@@ -40,7 +40,7 @@ class RecordedTest {
         }
 
         private fun opens(n: Int, app: String, kind: SensorKind, source: Int?, silent: Boolean, at: Long) {
-            uses[n] = Use(app, kind, at, namings.began(kind, source, n.toLong(), moment(at), silent))
+            uses[n] = Use(app, kind, at, namings.began(kind, source, n.toLong(), moment(at), silent, already = false))
         }
 
         private fun ends(n: Int, at: Long) {
@@ -144,15 +144,12 @@ class RecordedTest {
         for (sdk in listOf(29, 30, 34, 36)) for (hazards in microphone + cameras) println("$sdk $hazards: ${count(sdk, phones, hazards)}")
     }
 
-    /**
-     * No app is named that the use was not of, over made-up phones of each kind of hazard. Two are left with a few: a clock set back, before anything
-     * else, to within a second of an old use beside a recording of Android's own; and all hazards at once.
-     */
+    /** No app is named that the use was not of, over made-up phones of each kind of hazard, and all of them at once. */
     @Test
     fun noWrongAppIsNamed() {
         for (sdk in listOf(29, 30, 34, 36)) for (hazards in microphone + cameras) {
             val got = count(sdk, 400, hazards)
-            val most = if (hazards.containsAll(setOf(Hazard.CLOCK_BEFORE, Hazard.SYSTEM)) || hazards.size > 5) got.uses / 100 else 0
+            val most = 0
             assertTrue("$sdk $hazards: $got", (got.wrong[Answer.ONE] ?: 0) <= most && got.wrongEarly <= most)
             assertTrue("$sdk $hazards: $got", (got.wrong[Answer.BESIDE] ?: 0) <= most)
             // On Android 10, whose list leaves recordings out: no app stands alone over another that no card tells of, whatever the hazards.

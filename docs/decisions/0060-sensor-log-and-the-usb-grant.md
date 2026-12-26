@@ -403,6 +403,18 @@ Basic's page only, where one is refused.
     - a clock set by more than half a second while the use ran settles nothing, but for a name given at the opening;
     - of uses of less than ten seconds twenty a minute are read, each at its opening and its end; one whose opening was not read is read once it has
       lasted ten seconds, and that reading stands for the opening's; one of ten seconds or more always has a reading at its end.
+    - **and, by the review of the build** (2026-12-27, on a second set of made-up phones that take each step in Android's own order [code:
+      `AudioPolicyInterfaceImpl.cpp`, android14-release; lab: every kept run]):
+      - a recording that begins takes the sound from another some milliseconds before Android's list has it, so where the app that the record shows began only
+        as this one ended, another recording is looked for up to a second after that;
+      - at an opening an access that was over by the reading names only where the recording's own sound was over by then too; and of what ran as the
+        log began, or was cleared, nothing is named by its opening, since what ran just before is not known;
+      - an app that may have opened the use and is not in the record any more was removed from the phone with it: "not settled";
+      - after the clock was set back, and until it reads again what it did, no access that was over at the opening counts, and a use whose opening was not read
+        in time is "not settled";
+      - an app stands among several only if it used the sensor by a second after the use's end: after a late reading, others are "not settled";
+      - on Android 10 a recording whose opening was never read is "not settled";
+      - of a use in pieces, one that began with the mode off counts as not settled, so that the others' app is told "for a part".
   - **The answer never tells of a call** (added 2026-12-26). It is worked out twice, and an hour after the call only the second is held: without the
     recordings that began in the call or its margin, and by the stretches away from it. Where the readings do not allow that, it is "not settled". A
     name learned by a reading in a call goes with the call's hour.
@@ -617,8 +629,9 @@ apps that may have recorded (amended 2026-12-21; decision 8's limits).
   is built.
 - **What the record does not tell apart** (added 2026-12-26). It holds the apps of every user of the phone, which the log and the pages never name nor hint
   at. It has nothing of Android's own parts: from Android 11 of no app that shares the system's identity, on any version of a native camera client,
-  such as some face unlock, though the log sees both. So "another recording ran too" may be of something that no record names; and beside one of these
-  an app can still be named wrongly where the clock was set back to within a second of an old use of it.
+  such as some face unlock, though the log sees both. So "another recording ran too" may be of something that no record names. Beside one of these
+  an app could still be named wrongly where the clock was set back to within a second of an old use of it; since the review of the build (2026-12-27) such an access
+  counts no more, and on made-up phones none is.
 - **The 2,000 accesses are settled** (2026-12-26, by reading [code: `AppOpsService.java`, `collectOps`, android16- and android17-release]): the count is
   compared before each operation is added, so a question for one operation always gets that operation whole.
 - **Beside Android's record the log can date a call** (added 2026-12-26): for 24 hours an app's page, and from Android 12 Android's own dashboard, has the

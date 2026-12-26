@@ -173,11 +173,15 @@ internal class Naming(
     val number: Long,
     /** When it opened, by the time since the phone started; the wall clock less that; and whether Android gave a recording silence then. */
     open: Long,
-    private val offset: Long,
+    val offset: Long,
     silent: Boolean,
     private val sdk: Int,
     /** The phone's user that Datapavan runs for: an app of another counts as possible and is never named. */
     private val user: Int,
+    /** Whether it ran as the log began, or was cleared: what else ran just before that, the log does not know. */
+    private val already: Boolean = false,
+    /** Whether the clock had been set back by then, and what was before that bears times of now ([Namings]). */
+    private val behind: Boolean = false,
 ) {
     /** An app, by the identity it runs as too: a second copy for another user of the phone has the same name. */
     private data class App(val uid: Int, val name: String)
@@ -198,8 +202,9 @@ internal class Naming(
     /** The stretches of a recording, the last [MOST_SOUNDS]. */
     private val sounds = ArrayList<Sound>().also { if (kind == SensorKind.MICROPHONE) it += Sound(open, null, silent) }
 
-    /** What the record held already as this opened, and that was none of this use's. */
+    /** What the record held already as this opened, and that was none of this use's; and whether it was read then. */
     private var past: Set<Access> = emptySet()
+    private var before = false
 
     /**
      * The apps that may have opened it, by the reading as it opened, or as a recording first had sound ([begins]); and the one app that this shows to use
@@ -300,14 +305,17 @@ internal class Naming(
 
     /**
      * The record as this opened, or soon after. An access that is over then, a recording's for more than [LATE_MS] before the opening,
-     * is never this use's, whatever time it bears later: so nothing hangs on the clock having been right before.
+     * is never this use's, whatever time it bears later: so nothing hangs on the clock having been right before. Nor is any that is over where
+     * the clock is [behind] what it was, since its times then say nothing of how long ago it was.
      */
     fun opened(reading: Reading) {
         clock(reading.wall(reading.elapsed), reading.elapsed)
         if (moved) return
         past = reading.accesses.filter {
-            !it.runs && (kind == SensorKind.CAMERA || it.ended < reading.wall(open) - LATE_MS || ahead(it, reading))
+            !it.runs && (kind == SensorKind.CAMERA || behind || it.ended < reading.wall(open) - LATE_MS || ahead(it, reading))
         }.mapTo(HashSet(), ::key)
+        // Of one that was read only later, what was over by then may have been beside it.
+        before = !behind || reading.elapsed - open <= LATE_MS
         sounds.firstOrNull()?.let { began(reading, it) }
     }
 
@@ -325,16 +333,20 @@ internal class Naming(
     }
 
     /**
-     * [LATE_MS] after the reading at a recording's opening: names the one app that may have opened it, where its access began with it
-     * and no other recording had sound since that access began, up to [now]. So the pieces of a recorder, which follow each other in some
+     * [LATE_MS] after the reading at a recording's opening: names the one app that may have opened it, where its access began with it, goes on as long
+     * as it has sound, and no other recording had sound since that access began, up to [now]. So the pieces of a recorder, which follow each other in some
      * hundredths of a second, each have their own access here; at a piece's end the next one's may stand in its place already.
      */
     fun settleOpening(now: Long, together: Together) {
         val reading = opened ?: return
         opened = null
         val one = first?.singleOrNull() ?: return
-        if (moved || !held || !mine(one) || told) return
-        val began = kept(reading).filter { app(it) == one && it.began >= reading.wall(begins) - LATE_MS && !ahead(it, reading) && !it.noted }
+        if (moved || !held || !mine(one) || told || already) return
+        // Of an access that was over by the reading this is none, unless its sound was over by then too.
+        val over = sounds.firstOrNull { it.from == begins }?.until?.let(reading::wall)
+        val began = kept(reading).filter {
+            app(it) == one && it.began >= reading.wall(begins) - LATE_MS && !ahead(it, reading) && !it.noted && (it.runs || over != null && it.ended > reading.wall(begins) && it.ended >= over - LATE_MS)
+        }
         if (began.all { together.another(kind, number, reading.since(it.began), now) }) return
         opener = one
         // Sound that came later than the opening may have come with a call's end.
@@ -344,7 +356,7 @@ internal class Naming(
     /** [LATE_MS] after a [reading] while a camera was still open: its app begins to use it with the stream, not at its opening. */
     fun settleRunning(reading: Reading, now: Long, together: Together) {
         clock(reading.wall(reading.elapsed), reading.elapsed)
-        if (named != null || told || moved) return
+        if (named != null || told || moved || behind && !before) return
         val told = camera(reading, null, now, together, emptyList())
         if (told.answer == Recorded.Answer.ONE) named = kept(reading).filter { it.began >= reading.wall(open) - LATE_MS }.map(::app).first()
     }
@@ -361,7 +373,7 @@ internal class Naming(
     /** [LATE_MS] after the [reading] at its end: the answer, by what else was in use up to [now]. */
     fun settleEnd(reading: Reading, now: Long, together: Together) {
         clock(reading.wall(reading.elapsed), reading.elapsed)
-        if (!held || moved) return settle()
+        if (!held || moved || behind && !before) return settle()
         val spans = calls.mapNotNull { it.span }
         if (kind == SensorKind.CAMERA) {
             tell(camera(reading, end, now, together, emptyList()), camera(reading, end, now, together, spans), Recorded.UNSETTLED)
@@ -442,15 +454,33 @@ internal class Naming(
     private fun reach(accesses: List<RecordedAccess>, reading: Reading, from: Long) = accesses.filter { it.runs || it.ended >= reading.wall(from) - LATE_MS }
 
     /**
-     * Android 10: no app is ruled out, since the list may lack its recording. An app whose first word in the record is from within a call of [but] may have
+     * Android 10: no app is ruled out, since the list may lack its recording; nor by an opening that was not read, or that had an app which the record
+     * lacks by now, being removed from the phone. An app whose first word in the record is from within a call of [but] may have
      * recorded before it too, and is the call's own else: then nothing is settled.
      */
     private fun inTen(reading: Reading, together: Together, but: List<CallSpan>): Recorded {
         val until = end ?: return Recorded.UNSETTLED
         val accesses = kept(reading)
-        val left = reach(accesses, reading, open).mapTo(HashSet(), ::app)
-        if (left.any { begunIn(it, accesses, reading, but) }) return Recorded.UNSETTLED
-        return told(left, shown(accesses, reading, reading.wall(open), reading.wall(until)), together.another(kind, number, open, until, but))
+        val reach = reach(accesses, reading, open)
+        val left = reach.mapTo(HashSet(), ::app)
+        if (first == null || removed(reading) || left.any { begunIn(it, accesses, reading, but) }) return Recorded.UNSETTLED
+        return told(left, shown(accesses, reading, reading.wall(open), reading.wall(until)).apps(), near(reach, reading.wall(until)), together.another(kind, number, open, until, but))
+    }
+
+    /** Whether an app that may have opened it is not in the record any more: it was removed, and what it did went with it. */
+    private fun removed(reading: Reading) = first.orEmpty().any { one -> reading.accesses.none { app(it) == one } }
+
+    /** The apps of those of [accesses] that began by [until] or just after it: the others used it only later, where the reading came late. */
+    private fun near(accesses: List<RecordedAccess>, until: Long): Set<App> = accesses.filter { it.began <= until + LATE_MS }.mapTo(HashSet(), ::app)
+
+    /**
+     * Whether another recording than this had sound in a stretch from [from] to [until]; or just after it, where the app that is [shown] began only as it
+     * ended: from Android 11 on another app's operation begins first, then this one is silenced, and only then, some hundredths of a second later, is the
+     * other in the list. One that began before that would be in it.
+     */
+    private fun beside(together: Together, shown: List<RecordedAccess>, reading: Reading, from: Long, until: Long, but: List<CallSpan> = emptyList()): Boolean {
+        val late = sdk >= WHOLE_LIST && shown.isNotEmpty() && shown.all { it.began > reading.wall(until) - LATE_MS }
+        return together.another(kind, number, from, if (late) until + LATE_MS else until, but)
     }
 
     private fun recording(reading: Reading, together: Together, but: List<CallSpan>): Recorded {
@@ -464,7 +494,9 @@ internal class Naming(
         val accesses = kept(reading)
         // Its sound ended before a call: of an app that used it in that the record may have lost what it did before.
         if (but.any { until < it.from } && accesses.any { inCall(it.began, reading, but) }) return Recorded.UNSETTLED
-        var left: Set<App> = accesses.filter { it.runs || it.ended >= to - LATE_MS }.mapTo(HashSet(), ::app)
+        if (removed(reading)) return Recorded.UNSETTLED
+        val reach = reach(accesses, reading, until)
+        var left: Set<App> = reach.mapTo(HashSet(), ::app)
         val opened = first
         if (last.from == begins && opened != null) {
             val at = reading.wall(begins)
@@ -473,7 +505,8 @@ internal class Naming(
         } else if (left.any { begunIn(it, accesses, reading, but) }) {
             return Recorded.UNSETTLED
         }
-        return told(left, shown(accesses, reading, from, to), together.another(kind, number, last.from, until, but))
+        val shown = shown(accesses, reading, from, to)
+        return told(left, shown.apps(), near(reach, to), beside(together, shown, reading, last.from, until, but))
     }
 
     /** By its last moment alone, whatever a call did before it: whose sound it was then, if no other had any. */
@@ -483,15 +516,19 @@ internal class Naming(
         if (but.any { until in it }) return Recorded.UNSETTLED
         val from = maxOf(last.from, until - LATE_MS)
         val accesses = kept(reading)
-        val left = reach(accesses, reading, until).mapTo(HashSet(), ::app)
+        val reach = reach(accesses, reading, until)
+        val left = reach.mapTo(HashSet(), ::app)
         // On Android 10 another app may have recorded before that, unlisted; which one is not said, since it may be the call's.
         if (sdk < WHOLE_LIST && left.size == 1 && reach(accesses, reading, last.from).any { app(it) !in left }) return Recorded.UNSETTLED
-        return told(left, shown(accesses, reading, reading.wall(from), reading.wall(until)), together.another(kind, number, from, until))
+        val shown = shown(accesses, reading, reading.wall(from), reading.wall(until))
+        return told(left, shown.apps(), near(reach, reading.wall(until)), beside(together, shown, reading, from, until))
     }
 
-    /** The apps whose access covers the end of a stretch [from] and [until], and lies in it. */
-    private fun shown(accesses: List<RecordedAccess>, reading: Reading, from: Long, until: Long): Set<App> =
-        accesses.filter { it.began <= until && (it.runs || it.ended >= until - LATE_MS) && !ahead(it, reading) && within(it, from, until) }.mapTo(HashSet(), ::app)
+    /** The accesses that cover the end of a stretch [from] and [until], and lie in it. */
+    private fun shown(accesses: List<RecordedAccess>, reading: Reading, from: Long, until: Long): List<RecordedAccess> =
+        accesses.filter { it.began <= until && (it.runs || it.ended >= until - LATE_MS) && !ahead(it, reading) && within(it, from, until) }
+
+    private fun List<RecordedAccess>.apps(): Set<App> = mapTo(HashSet(), ::app)
 
     private fun camera(reading: Reading, end: Long?, now: Long, together: Together, but: List<CallSpan>): Recorded {
         val at = reading.wall(open)
@@ -499,16 +536,18 @@ internal class Naming(
         val accesses = kept(reading)
         // An app's use of a camera in a call may stand in the place of one before it.
         if (accesses.any { inCall(it.began, reading, but) }) return Recorded.UNSETTLED
-        val since = accesses.filter { it.began >= at - LATE_MS }
+        // Of one that ran as the log began, a use from just before that may be of another camera, which the log never saw.
+        val since = accesses.filter { it.began >= if (already) at else at - LATE_MS }
         val left = since.mapTo(HashSet(), ::app)
         val shown = since.filter { !ahead(it, reading) && within(it, if (end == null) it.began else at, until) }.mapTo(HashSet(), ::app)
-        return told(left, shown, together.another(kind, number, open - LATE_MS, now, but))
+        return told(left, shown, near(since, until), together.another(kind, number, open - LATE_MS, now, but))
     }
 
-    /** The answer where the record leaves [left], and [shown] are those of them it shows in this use. */
-    private fun told(left: Set<App>, shown: Set<App>, beside: Boolean): Recorded = when {
+    /** The answer where the record leaves [left], [shown] are those of them it shows in this use, and [near] those that used it at about that time. */
+    private fun told(left: Set<App>, shown: Set<App>, near: Set<App>, beside: Boolean): Recorded = when {
         // One of another user's is never listed, and never hinted at.
         left.isEmpty() || !left.all(::mine) -> Recorded.UNSETTLED
+        !near.containsAll(left) -> Recorded.UNSETTLED
         left.size > 1 -> Recorded(Recorded.Answer.SEVERAL, left.map { it.name }.distinct().sorted())
         left.single() !in shown && left.single() != opener -> Recorded.UNSETTLED
         else -> Recorded(if (beside) Recorded.Answer.BESIDE else Recorded.Answer.ONE, listOf(left.single().name))
@@ -525,8 +564,8 @@ internal class Naming(
 
     private fun inCall(wall: Long, reading: Reading, but: List<CallSpan>) = but.any { wall - reading.wall(0) in it }
 
-    /** Whether it began, by its own time, only after the [reading]: the clock was set back since. It names nobody. */
-    private fun ahead(it: RecordedAccess, reading: Reading) = it.began > reading.wall(reading.elapsed) + AHEAD_MS
+    /** Whether it began, by its own time, only after the [reading], or is over and ended only then: the clock was set back since. It names nobody. */
+    private fun ahead(it: RecordedAccess, reading: Reading) = (if (it.runs) it.began else it.ended) > reading.wall(reading.elapsed) + AHEAD_MS
 
     /** Whether it was a use that went on, and not an app's word at one moment, within [from] and [until], and not only near them. */
     private fun within(it: RecordedAccess, from: Long, until: Long) = !it.noted && it.began < until && it.ended > from

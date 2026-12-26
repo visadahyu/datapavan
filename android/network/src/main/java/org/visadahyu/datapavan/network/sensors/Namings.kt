@@ -31,6 +31,13 @@ internal class Namings(private val sdk: Int, private val user: Int) {
     private val made = ArrayDeque<Long>()
     private val calls = ArrayList<Called>()
 
+    /**
+     * The wall clock less the time since the phone started, as last heard; and once it was found set back, what it would have read by then: until it reads
+     * that again, the record may hold a use of before with a time of now.
+     */
+    private var offset: Long? = null
+    private var ahead = Long.MIN_VALUE
+
     fun clear() {
         together.clear()
         live.clear()
@@ -40,9 +47,9 @@ internal class Namings(private val sdk: Int, private val user: Int) {
         calls.clear()
     }
 
-    /** A use opens at [at], or the log begins to hold one that runs. */
-    fun began(kind: SensorKind, source: Int?, number: Long, at: Moment, silenced: Boolean): Naming {
-        val naming = Naming(kind, source, number, at.elapsed, at.wall - at.elapsed, silenced, sdk, user)
+    /** A use opens at [at]; or the log begins to hold one that runs [already]. */
+    fun began(kind: SensorKind, source: Int?, number: Long, at: Moment, silenced: Boolean, already: Boolean): Naming {
+        val naming = Naming(kind, source, number, at.elapsed, at.wall - at.elapsed, silenced, sdk, user, already, behind = at.wall < ahead + Naming.LATE_MS)
         live += naming
         if (sounds(kind, silenced)) together.began(kind, number, at.elapsed)
         val opening = Wanted(naming, Why.OPENING)
@@ -61,6 +68,8 @@ internal class Namings(private val sdk: Int, private val user: Int) {
 
     fun ended(naming: Naming, at: Long) {
         val long = at - naming.open >= SHORT_MS
+        // From Android 11 on an access has its end by its beginning and its length: by the clock as it was set then, whatever was set since.
+        offset?.let { if (it < naming.offset - Naming.MOVED_MS) ahead = maxOf(ahead, at + naming.offset) }
         naming.ended(at)
         together.ended(naming.kind, naming.number, at)
         if (naming.asksLast && (long || affordable(naming, at))) wanted += Wanted(naming, Why.END) else due += Due(at + Naming.LATE_MS, naming, Why.END, null)
@@ -116,6 +125,7 @@ internal class Namings(private val sdk: Int, private val user: Int) {
 
     /** What fell due by [now], in its order; whether a use was told, or named. */
     fun settle(now: Moment): Boolean {
+        clock(now)
         live.forEach { if (it.end == null) it.clock(now.wall, now.elapsed) }
         if (due.isEmpty() && later.isEmpty()) return forgetPast(now.elapsed).let { false }
         for (one in later.filter { it.first <= now.elapsed }) {
@@ -141,6 +151,11 @@ internal class Namings(private val sdk: Int, private val user: Int) {
         }
         forgetPast(now.elapsed)
         return told
+    }
+
+    private fun clock(now: Moment) {
+        offset?.let { if (now.wall - now.elapsed < it - Naming.MOVED_MS) ahead = maxOf(ahead, now.elapsed + it) }
+        offset = now.wall - now.elapsed
     }
 
     /** What none of the uses can need any more goes. */
