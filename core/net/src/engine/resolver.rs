@@ -685,7 +685,8 @@ impl Resolver {
     /// hold and its answers. Other ways start everything afresh. "Only Oblivious `DoH`" turned on forgets the holds, what was
     /// learned, the answers and the waits of the keys' fetches: the switch would seem broken for as long as they last,
     /// and answers of a way below would hide for a day that this network has no relay that answers. Turned off, it keeps them
-    /// all, so that names go on at once by the next way. Whether it was turned, on or off.
+    /// all, so that names go on at once by the next way; only that names had no answer is of before. Whether it was turned, on
+    /// or off.
     pub(super) fn set(&self, config: Option<Arc<DnsConfig>>) -> bool {
         if let Some((low, high)) = config.as_ref().and_then(|c| c.refresh) {
             self.set_refresh_delay(low, high);
@@ -725,6 +726,8 @@ impl Resolver {
             lock(&self.ladder).reset();
             lock(&self.cache).clear();
             self.try_keys_again();
+        } else if before && !now {
+            lock(&self.ladder).unsay();
         }
         now != before
     }
@@ -6804,6 +6807,104 @@ mod tests {
         assert!(way(&shared).starts_with("failing"));
         assert!(shared.pause_only_odoh(true));
         assert_eq!(way(&shared), "none", "of the pause before");
+    }
+
+    /// A pair answers late what was asked on the network before, or by the setting before, the switch turned off and on: that says
+    /// nothing of the pause that began since. A chained app's question, which the ladder records nothing of, among them.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_pairs_answer_of_before_does_not_end_the_pause_of_now() {
+        for what in ["network", "setting", "setting, chained", "neither"] {
+            let (shared, fake) = resolving(ONLY);
+            *lock(&fake.direct_late) = Some(1_000);
+            *lock(&fake.through_late) = Some(1_000);
+            let by_tool = what.ends_with("chained");
+            if by_tool {
+                *lock(&shared.chain) = Some(tool_chain());
+            }
+            let asking = {
+                let shared = Arc::clone(&shared);
+                tokio::spawn(async move {
+                    if by_tool {
+                        chained(&shared, "late").await
+                    } else {
+                        found(&shared, "late.example.com").await
+                    }
+                })
+            };
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            assert!(!fake.seen(Carry::Odoh).is_empty(), "handed over");
+            match what {
+                "network" => shared.resolver.network_moved(),
+                "setting" | "setting, chained" => {
+                    sets(&shared, "strict 1");
+                    sets(&shared, ONLY);
+                }
+                _ => {}
+            }
+            assert!(shared.pause_only_odoh(true));
+            assert!(asking.await.unwrap_or(false), "the app has its answer");
+            let paused = switch(&shared).starts_with("paused");
+            assert_eq!(paused, what != "neither", "{what}");
+        }
+    }
+
+    /// An engine that takes over with the switch off ends the pause that it was handed: turned on again while no engine is in place,
+    /// the switch is on.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn an_engine_that_takes_over_with_the_switch_off_ends_the_pause() {
+        let (shared, _) = resolving(ONLY);
+        assert!(shared.pause_only_odoh(true));
+        let next = |setting: &str| {
+            let mut next = Resolver::new(Arc::clone(&shared.resolver.clock));
+            next.pause = Arc::clone(&shared.resolver.pause);
+            next.set(Some(lab_config(setting)));
+            next.pause.left(next.now()).is_some()
+        };
+        assert!(next(ONLY), "the same setting");
+        assert!(!next("strict 1"));
+        assert!(!next(ONLY), "turned on again");
+    }
+
+    /// A way that is on trial, or that had no answer to the engine's own question, is none that is left; what that question came to
+    /// on the network before says nothing of this one, where a dead name would else be told of all.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_way_is_left_by_what_is_known_of_it_on_this_network() {
+        let (shared, _) = resolving("pairs ra>ta\nonly-odoh 1");
+        let left = || {
+            let config = shared.resolver.config();
+            config.is_some_and(|config| way_left(&shared, &config))
+        };
+        assert!(left());
+        put_on_trial(&shared, &[Step::Pair(0)]);
+        assert!(!left(), "on trial");
+        lock(&shared.resolver.ladder).heard(Step::Pair(0), shared.resolver.now());
+        assert!(left());
+        let epoch = lock(&shared.resolver.ladder).epoch();
+        lock(&shared.resolver.own).push(Own {
+            step: Step::Pair(0),
+            epoch,
+            under_way: false,
+            silent: false,
+            failed: Some((Failure::Timeout, shared.resolver.now())),
+        });
+        assert!(!left(), "its own question had none");
+        shared.resolver.network_moved();
+        assert!(left(), "another network");
+    }
+
+    /// Turned off while names had no answer, the switch takes that word with it, whatever strict says: other ways are asked now.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn turned_off_the_switch_no_longer_says_that_names_have_no_answer() {
+        for after in ["", "strict 1"] {
+            let (shared, fake) = resolving(ONLY);
+            fake.does(Carry::Odoh, Does::Fail(Failure::Refused));
+            assert_eq!(look_up(&shared, "one").await.0, None);
+            assert!(way(&shared).starts_with("failing"));
+            sets(&shared, after);
+            assert_eq!(way(&shared), "none", "{after}");
+            assert_ne!(holds(&shared), "", "the holds stay");
+            assert_eq!(look_up(&shared, "two").await.1, "doh-target ta");
+        }
     }
 
     /// The pause changes the list of ways and nothing else: a lookup of no app still goes through no tunnel.
