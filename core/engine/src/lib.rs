@@ -9,6 +9,7 @@ pub mod attestation;
 pub mod datapack;
 pub mod dex;
 pub mod trackers;
+pub mod transparency;
 
 /// Version of the engine, taken from the crate manifest at build time.
 #[must_use]
