@@ -73,7 +73,7 @@
     <string name="record_unreadable">Android did not let Datapavan read this app\'s file, so it cannot compare it.</string>
 
     <!-- The imported data pack: %1$d is its number, %2$s a file name. -->
-    <string name="record_pack_none">No proof has come yet for data pack %1$d. Get the file %2$s from the release page and import it here.</string>
+    <string name="record_pack_none">No proof has come yet for data pack %1$d. Get the file %2$s from the release page and import it here. If the release page has no data pack %1$d, the project did not publish it: do not rely on it.</string>
     <!-- %2$d is how many witnesses, always two or more; %3$s a day. -->
     <plurals name="record_pack_seen">
         <item quantity="one">Data pack %1$d is in the public record of releases. The entry is signed with the project\'s key, and %2$d witness outside the project had seen it by %3$s.</item>

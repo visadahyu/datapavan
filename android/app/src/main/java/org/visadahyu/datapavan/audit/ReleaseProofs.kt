@@ -258,6 +258,13 @@ internal fun recordState(
     }
 }
 
+/**
+ * Whether a proof that is kept has no more to say: it [holds] for no file on the phone, and each of [copies] was read. The
+ * page is read again as the user comes back from an update, and a copy that Android holds back in that moment may be the
+ * proof's own.
+ */
+internal fun isOutlived(holds: Boolean, copies: List<InstalledCopy>): Boolean = !holds && copies.all { it.file != null }
+
 /** What came of a file the user picked: null where one of its proofs holds for a file on this phone, else why not. */
 internal fun importRefusal(answer: ProofAnswer?, asked: List<AskedFile>, keys: List<SubmitKey>): ProofRefusal? {
     val checks = when (answer) {

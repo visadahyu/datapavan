@@ -39,7 +39,9 @@ internal class RecordReader(context: Context) {
     private val keys = SubmitKeys.ALL
     private val policies get() = RecordPolicies.held(packs.bundled, packs.active.takeIf { packs.isImported })
 
-    private class Phone(val own: InstalledCopy, val others: List<Pair<RecordEdition, InstalledCopy?>>, val pack: List<AskedFile>, val number: Int)
+    private class Phone(val own: InstalledCopy, val others: List<Pair<RecordEdition, InstalledCopy?>>, val pack: List<AskedFile>, val number: Int) {
+        val copies get() = others.mapNotNull { it.second } + own
+    }
 
     fun read(): RecordReading {
         val phone = phone()
@@ -57,8 +59,8 @@ internal class RecordReader(context: Context) {
                     }
                 }
                 val seen = found.map { (index, check) -> index to held(check, asked[index].sha256, keys) }.filter { it.second is ProofCheck.Seen }
-                // Kept until no file on the phone needs it.
-                if (seen.isEmpty()) proofs.drop(kept) else seen.forEach { (index, check) -> checks[index] += check }
+                seen.forEach { (index, check) -> checks[index] += check }
+                if (isOutlived(seen.isNotEmpty(), phone.copies)) proofs.drop(kept)
             }
             val answered = packs.file(LIST)?.let { text -> answer(reader, text, asked).also { if (it == null) isWhole = false } }
             val list = answered as? ProofAnswer.Listed
@@ -102,7 +104,7 @@ internal class RecordReader(context: Context) {
     }
 
     private fun asked(phone: Phone): List<AskedFile> =
-        ((phone.others.mapNotNull { it.second } + phone.own).mapNotNull { copy -> copy.file?.let { AskedFile(it.sha256, listed(copy)) } } + phone.pack).distinct()
+        (phone.copies.mapNotNull { copy -> copy.file?.let { AskedFile(it.sha256, listed(copy)) } } + phone.pack).distinct()
 
     /** The name a copy's version has on a list; one that is no version of the project's has none, and is never repeated. */
     private fun listed(copy: InstalledCopy): String =

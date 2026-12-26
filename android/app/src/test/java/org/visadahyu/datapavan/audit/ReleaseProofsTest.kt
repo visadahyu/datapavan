@@ -185,6 +185,14 @@ class ReleaseProofsTest {
         assertEquals(RecordSigner.TEST, RecordReader.signerOf(SignatureVerdict.Modified("Datapavan", "f", debugKey = true), debug = true))
     }
 
+    @Test
+    fun `a proof is kept until no file on the phone needs it, and each was read`() {
+        assertEquals(false, isOutlived(holds = true, listOf(copy())))
+        assertEquals(true, isOutlived(holds = false, listOf(copy(), copy())))
+        // In the middle of an update the other edition may not be read: its proof waits.
+        assertEquals(false, isOutlived(holds = false, listOf(copy(), copy(file = null))))
+    }
+
     /** By the file as just read: an edition that came, or took a fake one's place, since the audit ran is judged as it is now. */
     @Test
     fun `an edition is judged by the signature read with its file`() {
