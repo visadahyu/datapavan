@@ -33,6 +33,8 @@
     <string name="dns_only_odoh_failing_provider">Oblivious DoH does not answer on this network. \"Only Oblivious DoH\" is on, so Datapavan cannot look up names until it does. Android asks Datapavan for the address of the provider that apps\' names go to: while it has none, no app can look up names. Datapavan keeps trying.</string>
     <string name="dns_only_odoh_pause">Use other encrypted ways for one hour</string>
     <string name="dns_only_odoh_pause_does">Names then go to other operators, still encrypted, and each of them sees both your address and the names. That ends after an hour, or sooner: once Oblivious DoH answers again, or when the network changes.</string>
+    <!-- Below the pause's words while "Keep nothing on this phone" (the switch's label, profile_switch) is on. -->
+    <string name="dns_only_odoh_pause_profile">With Keep nothing on this phone on, the pause also ends when the screen turns off. No notification says so.</string>
     <!-- While it is paused. %1$s: when the pause ends, as the phone writes the time. -->
     <string name="dns_only_odoh_paused">\"Only Oblivious DoH\" is paused until %1$s. Names may go to other operators, still encrypted, and each of them sees both your address and the names. The pause ends sooner once Oblivious DoH answers again, or when the network changes.</string>
     <string name="dns_only_odoh_paused_failing">\"Only Oblivious DoH\" is paused until %1$s, but no other encrypted way answers on this network either. Apps that go directly cannot look up names until one does.</string>

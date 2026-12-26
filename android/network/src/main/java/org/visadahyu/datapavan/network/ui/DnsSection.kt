@@ -21,6 +21,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +51,7 @@ import org.visadahyu.datapavan.network.dns.DnsCatalogue
 import org.visadahyu.datapavan.network.dns.DnsSettings
 import org.visadahyu.datapavan.network.dns.DnsStatus
 import org.visadahyu.datapavan.network.dns.OnlyOdoh
+import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.text.inAppLanguage
 
 /** What the network screen shows of the names of apps that go directly (W8, part 1). */
@@ -241,10 +243,20 @@ internal fun OnlyOdohLine(says: OnlyOdoh.Says, until: Long?, onPause: (Boolean) 
     when (says.button) {
         OnlyOdoh.Button.NONE -> Unit
         OnlyOdoh.Button.PAUSE -> PauseOnlyOdoh { onPause(true) }
-        OnlyOdoh.Button.END -> OutlinedButton(onClick = { onPause(false) }, modifier = Modifier.testTag("dns-only-odoh-end")) {
-            Text(stringResource(R.string.dns_only_odoh_end))
+        OnlyOdoh.Button.END -> {
+            PauseUnderProfile()
+            OutlinedButton(onClick = { onPause(false) }, modifier = Modifier.testTag("dns-only-odoh-end")) {
+                Text(stringResource(R.string.dns_only_odoh_end))
+            }
         }
     }
+}
+
+/** Under ADR 0047's profile the pause ends with the screen too (NetworkProcess.clearSequence), and nothing outside the app says so. */
+@Composable
+private fun PauseUnderProfile() {
+    val profile by Profile.state.collectAsState()
+    if (profile) Text(stringResource(R.string.dns_only_odoh_pause_profile), style = MaterialTheme.typography.bodyMedium)
 }
 
 /** The way back while a name has no answer, with what it lets through, in the names' section, in "Now" and in a configuration's row. */
@@ -252,6 +264,7 @@ internal fun OnlyOdohLine(says: OnlyOdoh.Says, until: Long?, onPause: (Boolean) 
 internal fun PauseOnlyOdoh(onPause: () -> Unit) {
     OutlinedButton(onClick = onPause, modifier = Modifier.testTag("dns-only-odoh-pause")) { Text(stringResource(R.string.dns_only_odoh_pause)) }
     Text(stringResource(R.string.dns_only_odoh_pause_does), style = MaterialTheme.typography.bodyMedium)
+    PauseUnderProfile()
 }
 
 /**

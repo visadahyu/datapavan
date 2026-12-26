@@ -125,7 +125,7 @@ class OnlyOdohTest {
             it.startsWith("dns_only_odoh") || it.startsWith("dns_no_answer") || it.startsWith("dns_paused") || it.startsWith("unnamed_lookups_only") ||
                 it.startsWith("tunnel_state_name") || it in setOf("dns_odoh_detail_only", "dns_strict_part", "dns_own_server", "dns_notify_no_answer", "dns_names_channel")
         }
-        assertEquals("a string of the switch that no test reads", 29, ours.size)
+        assertEquals("a string of the switch that no test reads", 30, ours.size)
         val judging = listOf(
             "suspicious", "unusual", "abnormal", "excessive", "leak", "spying", "secretly", "malicious", "threat", "risk", "normal", "expected",
             "safe", "secure", "private", "anonymous", "dangerous", "always", "never",
@@ -155,6 +155,20 @@ class OnlyOdohTest {
                 assertFalse("$name: $word", word in said(name).lowercase())
             }
         }
+    }
+
+    /**
+     * Under ADR 0047's profile the pause ends when the screen turns off, and there is no notification: said wherever the pause is
+     * offered or goes on, since "until 15:40" alone would leave names without an answer untold (the review of 2026-12-26).
+     */
+    @Test
+    fun underTheProfileItIsSaidThatThePauseEndsWithTheScreen() {
+        val words = said("dns_only_odoh_pause_profile")
+        assertTrue("the screen turns off" in words && "No notification" in words && "Keep nothing on this phone" in words)
+        val section = code("ui/DnsSection.kt")
+        section.has("OnlyOdoh.Button.END -> { PauseUnderProfile()")
+        section.has("private fun PauseUnderProfile() {", "if (profile) Text(stringResource(R.string.dns_only_odoh_pause_profile)")
+        section.has("internal fun PauseOnlyOdoh(onPause: () -> Unit) {", "R.string.dns_only_odoh_pause_does", "PauseUnderProfile() }")
     }
 
     private val main = File("src/main/java/org/visadahyu/datapavan/network")
