@@ -293,7 +293,7 @@ def shell(words):
         else:
             say(f"  mCurrentFocus=Window{{c4d u0 {front}/{front}.Main}}")
     elif line == "dumpsys power":
-        say(f"  mWakefulness={'Asleep' if has('flags', 'asleep') else 'Awake'}")
+        say(f"  getWakefulnessLocked()={'Asleep' if has('flags', 'asleep') else 'Awake'}")
     elif line in ("dumpsys deviceidle get deep", "dumpsys deviceidle get light"):
         say("ACTIVE")
     elif line == "dumpsys connectivity":

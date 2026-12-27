@@ -125,7 +125,8 @@ take_uids() {
     [ -n "$UID_A" ] && [ -n "$UID_B" ] && [ -n "$UID_ADVANCED" ]
 }
 networks() { a shell dumpsys connectivity | reads networks "${UID_ADVANCED:--}" 2>/dev/null; }
-wakefulness() { a shell dumpsys power | tr -d '\r' | sed -nE 's/^ *mWakefulness=([A-Za-z]+)$/\1/p' | first; }
+# Android writes "mWakefulness=Awake", One UI "getWakefulnessLocked()=Awake" (lab/gaps-lib.sh, fact_screen).
+wakefulness() { a shell dumpsys power | tr -d '\r' | sed -nE 's/^ *(mWakefulness|getWakefulnessLocked\(\))=([A-Za-z]+)$/\2/p' | first; }
 battery() { a shell dumpsys battery | tr -d '\r' | sed -nE 's/^ *level: *([0-9]+)$/\1/p' | first; }
 free_disk() { df --output=avail -BG "$SET" | tail -1 | tr -dc 0-9; }
 net() { a shell dumpsys activity service "$SERVICE" "$@" | tr -d '\r' | sed 's/^ *//'; }
