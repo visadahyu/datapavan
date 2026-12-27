@@ -8,6 +8,8 @@
 #![cfg(target_os = "linux")]
 
 mod common;
+#[path = "netlab/standstill.rs"]
+mod standstill;
 
 use common::{
     ConnectMode, ConnectProxy, ConnectSettings, Got, Settings, connect_proxy, named, origin, proxy,
