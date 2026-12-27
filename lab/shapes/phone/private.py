@@ -27,6 +27,9 @@ SECTIONS = ("serial", "phone", "here", "wifi", "packages")
 MAC = re.compile(r"(?<![0-9A-Fa-f:-])[0-9A-Fa-f]{2}([:-])[0-9A-Fa-f]{2}(?:\1[0-9A-Fa-f]{2}){4}(?![0-9A-Fa-f:-])")
 # Where a number is said to be a UID: "uid=10123", "OwnerUid: 10123", "UID 10123", "u0a123", "u0_a123", and the lines of the study's own files.
 UIDS = re.compile(r"uids?\W{1,3}(\d{4,})|\bu\d+_?a(\d+)\b|^way (\S+) |^[A-Z] (\d+)$|^\s*\"[A-Z]\": (\d+),?$", re.IGNORECASE | re.MULTILINE)
+# To whoever reads it at the phone's first start: what is there instead, and where it is mended.
+NO_NAME = ("the Wi-Fi's name: `dumpsys wifi` has no line `mWifiInfo SSID: \"NAME\", BSSID: ...` with a name on this phone. Look on your own terminal at `adb shell dumpsys wifi | grep -m3 SSID`, say "
+           "to nobody what the name is but only how the line is written, and have `known` in private.py read it so")
 LOOPBACK = ("127.0.0.1", "::1", "0.0.0.0")
 
 
@@ -48,15 +51,16 @@ def known(text):
         out |= addresses | macs
     # The network the phone is on, as Android says it of itself: the first is enough, and saved networks' names are not asked for.
     for line in parts.get("wifi", ()):
-        if "mWifiInfo" in line and (name := re.search(r'SSID: "?([^"]+)"?, BSSID: ', line)) and name[1] != "<unknown ssid>":
-            out.add(("wifi", name[1]))
+        # In quotes where there is one; "<none>" and "<unknown ssid>" are Android's words for none.
+        if "mWifiInfo" in line and (name := re.search(r'SSID: (?:"([^"]+)"|([^"<][^"]*)), BSSID: ', line)):
+            out.add(("wifi", name[1] or name[2]))
             break
     for package, uid in re.findall(r"^package:(\S+)(?: uid:(\d+))?", "\n".join(parts.get("packages", ())), re.MULTILINE):
         # "android" and the like are words; a package that somebody installed has a dot.
         if "." in package and not package.startswith(reads.OURS):
             out.add(("package", package))
     kinds = {kind for kind, _ in out}
-    lacks += [words for kind, words in (("serial", "the serial"), ("wifi", "the Wi-Fi's name"), ("package", "the other apps' names")) if kind not in kinds]
+    lacks += [words for kind, words in (("serial", "the serial"), ("wifi", NO_NAME), ("package", "the other apps' names")) if kind not in kinds]
     return sorted(out), lacks
 
 
@@ -72,7 +76,11 @@ def found(data, what, ours):
         elif one in text and re.search(rf"(?<![\w.]){re.escape(one)}(?![\w])", text):
             kinds.add({"wifi": "the Wi-Fi's name", "package": "another app's name"}[kind])
     if data[:4] == tracefile.MAGIC:
-        trace = tracefile.decode([data])
+        try:
+            trace = tracefile.decode([data])
+        except tracefile.TraceError:
+            # Whose packets a cut one holds nobody can say. The runner keeps none (put_away): one that is there has another story, and somebody reads it.
+            return kinds | {"a packet trace that is not whole, and so cannot be searched,"}
         if {e.uid for e in trace.events if isinstance(e, tracefile.Packet)} - ours:
             kinds.add("another app's UID")
         return kinds

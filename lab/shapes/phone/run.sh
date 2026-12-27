@@ -18,11 +18,16 @@
 # the clipboard, accounts or another app's log, or changes Wi-Fi, mobile data, flight mode, Private DNS, Play Protect or the lock. The Wi-Fi's name is asked for once a run,
 # into this script's memory alone, to look for it in what was kept.
 #
+# **No microphone of the study's stays open beside a call.** When a session breaks off, whatever for, and when a run ends, the two recorders are stopped before anything else is asked or done, in a
+# call too: it is all that this script ever sends to a phone in a call. No app of the study's is started over somebody's screen: before each start the home screen or one of the study's own is in front.
+#
 # A session is what study.sh makes of it on an emulator, but for what a phone has not: no firewall that counts, no capture beside the engine's trace. Its peer runs on this computer, at its address
 # in the network the phone is on, ports 18850 to 18859, which the maintainer opens for the phone alone. In that place stand the peer's totals (study_phone.py).
 #
-# **What a try comes to.** `whole`; "not kept", a try that did not stand, three a session; and "interrupted" (a call, adb away, another app in front, the Wi-Fi) or "not begun", no tries,
-# five a session together. After an interruption the runner waits until the phone is free, and sends it nothing meanwhile.
+# **What a try comes to.** `whole`; "not kept", a try that did not stand, three a session; and "interrupted" (the phone not free, adb away, another app in front, the Wi-Fi) or "not begun", no
+# tries, five a session together. After an interruption the runner waits until the phone is free, and sends it nothing meanwhile. Three tries running that did not begin for one reason end the run, so
+# that a fault that lasts is not paid for with the list; after each of them the addresses and the ports are looked at again. What is kept says "the phone was not free", and never that there was a
+# call, or when; the terminal says why.
 #
 # **What ends the study, until a person takes the file SET/stopped away:** three tries running that were counted otherwise than sent, by the engine or by the peer; a find of the private check;
 # a phone that is not as it was found.
@@ -67,7 +72,7 @@ FLOOR=50 # GB of this computer's disk that stay free: the machine's rule
 # Seconds: that a session has to begin; that the phone may be away or in use before a run ends; between two looks at a phone that is not free; between two looks within a session; that a
 # word from the phone has to reach the peer's ports. The tests shorten them.
 read -r BEGIN READY_S PAUSE LOOK_S REACH_S <<<"${SHAPES_PHONE_WAITS:-60 600 10 5 12}"
-W='' HALT='' WHY='' REST='' KNOWN='' PP='' UID_A='' UID_B='' UID_ADVANCED='' PHONE_AT='' HOST='' HOME_APP='' WIFI='' JUDGED='' FILL=0 EPOCH=''
+W='' HALT='' WHY='' REST='' KNOWN='' PP='' UID_A='' UID_B='' UID_ADVANCED='' PHONE_AT='' HOST='' HOME_APP='' WIFI='' JUDGED='' FILL=0 EPOCH='' LOUD='' NTH=1
 LEFT_BY=left-open-by:lab/shapes/phone/run.sh
 # In the snapshot too, so that another runner of this phone's that reads it back says whose it is.
 snapshot_rest() { echo "$LEFT_BY yes"; }
@@ -75,6 +80,8 @@ open_ours() { grep -q "^$LEFT_BY " "$STATE/open"; }
 changed_by_us() { [ -s "$STATE/open" ] && open_ours && echo yes || echo no; }
 
 note() { if [ -n "$W" ]; then echo "$*" | tee -a "$W/run.txt"; else echo "$*"; fi; }
+# A line on the run: to the terminal with the hour, and with the words $2 where they are others; into the run's own notes as $1 and without it.
+line_on() { echo "$(date -u +%H:%M) ${2:-$1}"; echo "$1" >>"$W/run.txt"; }
 stamp() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 stop_study() {
     HALT="the study stops: $1"
@@ -102,6 +109,16 @@ at_rest() {
     REST=${REST##*: }
     return 1
 }
+# What is written of the reason $1: of a call that the phone was not free. That its state could not be read is another thing, and is said.
+written() {
+    case $1 in
+        *"is in a call"*) echo "the phone was not free" ;;
+        "reading the call state took"*) echo "whether the phone was free took too long to read" ;;
+        "the call state could not be read"*) echo "whether the phone was free could not be read" ;;
+        *"left adb"*) echo "adb was away" ;;
+        *) echo "$1" ;;
+    esac
+}
 uid_of() { a shell pm list packages -U "$1" | tr -d '\r' | sed -n "s/^package:${1//./\\.} uid:\([0-9]*\)$/\1/p" | first; }
 take_uids() {
     UID_A=$(uid_of "$RECORDER_A") UID_B=$(uid_of "$RECORDER_B") UID_ADVANCED=$(uid_of "$ADVANCED")
@@ -127,20 +144,24 @@ home_app() {
 # The phone's address and this computer's in the network they share, into this script's memory.
 addresses() {
     PHONE_AT=$(a shell ip -o -4 addr show wlan0 | tr -d '\r' | sed -nE 's/.*\binet ([0-9.]+\/[0-9]+) .*/\1/p' | first) && [ -n "$PHONE_AT" ] || return 1
-    HOST=$(ip -o addr | reads own "$PHONE_AT" 2>/dev/null)
+    HOST=$({ echo "$PHONE_AT"; ip -o addr; } | reads own 2>/dev/null)
 }
 # The ports of the peer's that nothing sent by the phone reached, each by its own protocol.
 ports_missed() {
-    local port want=() tcp=() udp=() line=''
+    local port want=() tcp=() udp=() line='' left
     for port in "$PORT" "$ALSO"; do tcp+=("$port" "$((port + 2))" "$((port + 3))") udp+=("$((port + 1))"); done
     for port in "${tcp[@]}"; do want+=("$port/tcp"); done
     for port in "${udp[@]}"; do want+=("$port/udp"); done
-    exec 5< <(exec 7>&-; reads listen "${PHONE_AT%/*}" "$HOST" "${want[@]}" "$REACH_S" 2>/dev/null)
+    exec 5< <(exec 7>&-; echo "${PHONE_AT%/*} $HOST" | reads listen "${want[@]}" "$REACH_S" 2>/dev/null)
     read -r line <&5 || { exec 5<&-; echo "one of them is taken on this computer"; return; }
-    A_BOUND=20 a_once shell "for p in ${tcp[*]}; do nc -w 3 $HOST \$p </dev/null >/dev/null 2>&1 & done; for p in ${udp[*]}; do (echo x | nc -u -w 1 $HOST \$p >/dev/null 2>&1) & done; wait" >/dev/null || true
+    A_BOUND=20 a_once shell "for p in ${tcp[*]}; do nc -w 3 $HOST \$p </dev/null >/dev/null 2>&1 & done; for p in ${udp[*]}; do (echo x | nc -u -q 1 -w 1 $HOST \$p >/dev/null 2>&1) & done; wait" >/dev/null || true
     read -r line <&5 || line="missed all"
     exec 5<&-
-    echo "${line#missed}"
+    line=${line#missed}
+    # Each of them ends by itself. Counted on the phone, so that no other's name crosses the cable.
+    left=$(a shell "ps -A -o ARGS | grep -c '^nc -[uw] '; true" | tr -d '\r' | sed -nE '/^[0-9]+$/p' | first) || left=''
+    [ "$left" = 0 ] || line="${line:+$line, and }${left:-an unread number} of this check's own processes still on the phone"
+    echo "$line"
 }
 microphone() { { a shell dumpsys audio && echo @record && a shell dumpsys appops --op RECORD_AUDIO; } | reads microphone 2>/dev/null | paste -sd' '; }
 # What there is to look for in what was kept, into KNOWN: the serial, both ends' addresses, the Wi-Fi's name, the other apps. From a pipe into memory, and never a file.
@@ -189,6 +210,8 @@ check_phone() {
     line "no VPN set always-on" "$([[ $value = null || -z $value ]] || echo "one is: a person switches it off")"
     if [ "$1" = yes ]; then line "no other VPN up" "$(! has '^vpn [0-9]+ other' <<<"$reads_" && has '^vpns' <<<"$reads_" || echo "one is, or unread")"
     else line "no VPN up" "$(has '^vpns 0$' <<<"$reads_" || echo "one is, or unread: a person switches it off")"; fi
+    value=$(front) || value=unread
+    line "the home screen, or one of the study's, in front" "$(case $value in ours | home) ;; another) echo "another's is: press Home on the phone" ;; dialog) echo "a dialog of Android's is: look at the phone" ;; *) echo unread ;; esac)"
     if addresses; then
         line "the peer's ports reached from it" "$(ports_missed)"
     else line "the peer's ports reached from it" "no address of its own, or none of this computer's in its network"; fi
@@ -201,13 +224,28 @@ check_phone() {
 
 # ---- What it changes, and takes back.
 
-# Nothing is sent to a phone in a call.
-quiet() { at_rest || { WHY="interrupted: the phone was in a call, or its sound not at rest"; return 1; }; }
+# Nothing is sent to a phone in a call, but for this: the study's own recorders are stopped. A phone that is away is asked again once it is back (LOUD).
+hush() {
+    local app
+    LOUD=''
+    for app in "$RECORDER_A" "$RECORDER_B"; do A_BOUND=10 a_once shell am force-stop "$app" >/dev/null || LOUD=yes; done
+    [ -z "$LOUD" ]
+}
+quiet() { at_rest || { WHY="interrupted: $(written "$REST")"; return 1; }; }
+# Whether an app of the study's may be put in front: only over the home screen or another of the study's.
+nobody_there() {
+    local seen _
+    # Between two screens Android names none for a moment.
+    for _ in 1 2 3; do seen=$(front); [ "$seen" = none ] || break; sleep 1; done
+    case $seen in ours | home) return 0 ;; esac
+    device_there && WHY="interrupted: another screen was in front" || WHY="interrupted: adb was away"
+    return 1
+}
 tunnel_up() { networks | paste -sd' ' | has '^wifi [0-9-]+ vpns 1 vpn [0-9]+ ours$'; }
 start_tunnel() {
     local try
     for try in 1 2 3; do
-        quiet && networks | has '^vpns 0$' || return 1
+        quiet && nobody_there && networks | has '^vpns 0$' || return 1
         a_once shell am start -n "$ADVANCED/org.visadahyu.datapavan.network.MainActivity" --ez start true >/dev/null || true
         for _ in $(seq "$BEGIN"); do
             ! tunnel_up || return 0
@@ -271,7 +309,7 @@ prepare() {
         refuse "Advanced's own files could not be written: is it the debug build?"
     # An app that is told of an install while its own tunnel is up is cut off from every answer (adb-ui.sh, install_told): first Android is to have told them all.
     A_BOUND=90 a_once shell am wait-for-broadcast-idle >/dev/null || echo "Android did not say that it had told the apps of the installs"
-    start_tunnel || refuse "Advanced's tunnel did not come up${WHY:+: $WHY}"
+    start_tunnel || refuse "Advanced's tunnel did not come up${WHY:+: $WHY}. Look at the phone: where Android asks whether the VPN may be set up, answer it, and run this again"
     watch_microphones || answer "$REST"
     net sensor-stop >/dev/null || true
     printf '%s\n' "prepared $(stamp)" "uid $UID_A" "uid $UID_B" "uid $UID_ADVANCED" >"$SET/prepared"
@@ -417,13 +455,20 @@ before() {
 }
 
 ms() { date +%s%3N; }
+# The app whose screen is on top by Android's list of activities, "-" where it names none. That one list alone, as study 1 asked: phone-lib.sh's on_top asks for the windows as well, too much
+# every few seconds while packets are counted.
+top_app() {
+    a shell dumpsys activity activities | tr -d '\r' | awk '
+        !r && match($0, /(topResumedActivity=|mResumedActivity: )ActivityRecord\{[^ ]* [^ ]* [^ \/]*\//) { r = substr($0, RSTART, RLENGTH); sub(/\/$/, "", r); sub(/.* /, "", r) }
+        END { print (r == "" ? "-" : r) }'
+}
 # Whether the app $1 is in front. Between two screens Android names none for a moment: then it is asked again, up to three times a second apart.
 in_front() {
     local top _
     for _ in 1 2 3 4; do
-        top=$(on_top) || top="- -"
-        [ "${top%% *}" != "$1" ] || return 0
-        [ "${top%% *}" = - ] || return 1
+        top=$(top_app) || top=-
+        [ "$top" != "$1" ] || return 0
+        [ "$top" = - ] || return 1
         sleep 1
     done
     return 1
@@ -444,7 +489,7 @@ play() {
         port=$PORT records=()
         [ "$letter" = A ] || port=$ALSO
         [ "$sound" = - ] || records=(--ez records true)
-        quiet || return 1
+        quiet && nobody_there || return 1
         WHY="not begun: $letter did not begin"
         # Sent once, whatever is answered: a start sent twice is two.
         a_once shell am start -n "$(package_of "$who")/$SCREEN" --es peer "$HOST:$port" --es session "$name.$letter" "${records[@]}" >/dev/null || return 1
@@ -540,12 +585,28 @@ no_fault() {
     [ -z "$WIFI" ] || [ "$now" = "$WIFI" ] || WHY="interrupted: the Wi-Fi was away, or came back as another connection"
 }
 # The recorders' own lines in the phone's log since its second $2.
-keep_log() { a logcat -d -v epoch -T "$2.000" -s ShapesLab:I | reads log >"$W/logs/$1-$(date -u +%H%M%S).txt" 2>/dev/null || true; }
+keep_log() { a logcat -d -v epoch -T "$2.000" -s ShapesLab:I | reads log >"$W/logs/$1-$NTH.txt" 2>/dev/null || true; }
+# The number of the next try at the session $1 in this run, into NTH: what a try leaves is told by it, and not by its hour.
+count_try() { NTH=1; while [ -n "$(find "$W/broken" "$W/logs" -maxdepth 1 -name "$1-$NTH*" 2>/dev/null)" ]; do NTH=$((NTH + 1)); done; }
 put_away() {
-    local letter time
-    time=$(date -u +%H%M%S)
-    [ ! -d "$W/sessions/$1" ] || mv "$W/sessions/$1" "$W/broken/$1-$time"
-    for letter in A B; do [ ! -d "$W/apps/$1.$letter" ] || { mkdir -p "$W/broken/$1-$time-apps"; mv "$W/apps/$1.$letter" "$W/broken/$1-$time-apps/$letter"; }; done
+    local letter trace=$W/sessions/$1/engine-0.bin
+    # A trace that was cut can be read by nobody, the private check neither.
+    [ ! -f "$trace" ] || tools shapes.py head "$trace" >/dev/null 2>&1 || rm -f "$trace"
+    [ ! -d "$W/sessions/$1" ] || mv "$W/sessions/$1" "$W/broken/$1-$NTH"
+    for letter in A B; do [ ! -d "$W/apps/$1.$letter" ] || { mkdir -p "$W/broken/$1-$NTH-apps"; mv "$W/apps/$1.$letter" "$W/broken/$1-$NTH-apps/$letter"; }; done
+}
+# What became of the session that was being played when the runner ended. One that was labelled and told whole before that stays where it is.
+leave_session() { # NAME WORDS
+    if [ -f "$W/sessions/$1/session.json" ] && grep -q "^$1	.*	whole$" "$W/sessions/ledger.tsv" 2>/dev/null; then
+        against no
+        line_on "$1: whole"
+    else
+        count_try "$1"
+        put_away "$1"
+        study tell "$W/sessions" "$1" "$2"
+        line_on "$1: $2"
+    fi
+    rm -f "$W/playing"
 }
 # Three tries running that were counted otherwise than sent, whatever runs they were in, end the study.
 against() {
@@ -556,23 +617,29 @@ against() {
 }
 attempt() {
     local name=$1 since='' good=''
-    WIFI='' JUDGED='' WHY=''
+    WIFI='' JUDGED='' WHY='' REST=''
     echo "$name" >"$W/playing"
     since=$(a shell date +%s | tr -d '\r' | sed -nE '/^[0-9]{10}$/p' | first) || since=''
-    if before "$name" && play "$name" && after "$name"; then good=yes; fi
+    count_try "$name"
+    # A whole one is no longer being played, whatever ends the runner now.
+    if before "$name" && play "$name" && after "$name"; then
+        good=yes WHY=whole
+        rm -f "$W/playing"
+        against no
+    fi
+    hush || true
     if [ -z "$good" ]; then
         no_fault
         [ -z "$since" ] || ! device_there || keep_log "$name" "$since"
     fi
-    a shell am force-stop "$RECORDER_A" >/dev/null || true
-    a shell am force-stop "$RECORDER_B" >/dev/null || true
     if [ -n "$good" ]; then
-        against no
-        note "$(date -u +%H:%M) $name: whole"
+        line_on "$name: whole"
     else
+        # Its peer may not have heard that it is over, above all where the Wi-Fi went: the next try has one of its own, which says nothing late of this one.
+        end_peer "$W"
         put_away "$name"
         study tell "$W/sessions" "$name" "$WHY"
-        note "$(date -u +%H:%M) $name: $WHY"
+        line_on "$name: $WHY" "$name: $WHY${REST:+ ($REST)}"
         [[ $WHY != "not kept: "*"counted otherwise than sent"* ]] || against yes
     fi
     rm -f "$W/playing"
@@ -608,6 +675,7 @@ MENDS=0
 wait_free() {
     local until=$((SECONDS + READY_S)) told=''
     while :; do
+        [ -z "$LOUD" ] || ! device_there || hush || true
         if free; then
             tunnel_up && return 0
             # A tunnel that went down is started again, three times a run at the most.
@@ -615,28 +683,47 @@ wait_free() {
             MENDS=$((MENDS + 1))
             note "Advanced's tunnel is down: started again"
             ! start_tunnel || return 0
-            REST="Advanced's tunnel is down"
+            REST="Advanced's tunnel does not come up; look at the phone for Android's own question on the VPN"
         fi
-        [ "$told" = "$REST" ] || { note "waiting: $REST"; told=$REST; }
+        [ "$told" = "$REST" ] || { line_on "waiting: $(written "$REST")" "waiting: $REST"; told=$REST; }
         ! enough || return 1
-        [ "$SECONDS" -lt "$until" ] || { HALT="the phone was not free for $((READY_S / 60)) minutes: $REST"; return 1; }
+        [ "$SECONDS" -lt "$until" ] || {
+            HALT="the phone was not free for $((READY_S / 60)) minutes"
+            [ "$(written "$REST")" = "the phone was not free" ] || HALT+=": $(written "$REST")"
+            return 1
+        }
         sleep "$PAUSE"
     done
 }
 
+# After a session that did not begin: what may have changed under the run is looked at again, before the peer is begun on it. HALT says what does not serve any more.
+look_again() {
+    local missed known=$KNOWN
+    device_there && at_rest || return 0
+    addresses || { HALT="the phone and this computer have no address in one network any more"; return 1; }
+    missed=$(ports_missed)
+    [ -z "$missed" ] || { HALT="the phone does not reach the peer's ports any more:$missed"; return 1; }
+    # What was known stays known: the run's last look needs it, whatever is read now.
+    if know 2>/dev/null; then KNOWN=$known$'\n'$KNOWN; else KNOWN=$known HALT="what the private check looks for cannot be read any more"; return 1; fi
+}
+# How many tries running did not begin for one reason, whichever sessions they were of; an interruption between two says nothing.
+RUNNING=0 REASON=''
+not_begun() {
+    local reason=${WHY/ [AB] did/ an app did}
+    case $WHY in "interrupted: "*) return ;; "not begun: "*) ;; *) RUNNING=0 REASON=''; return ;; esac
+    if [ "$reason" = "$REASON" ]; then RUNNING=$((RUNNING + 1)); else RUNNING=1 REASON=$reason; fi
+    if [ "$RUNNING" -ge 3 ]; then HALT="three tries running did not begin, and for one reason: ${reason#not begun: }"; else look_again || true; fi
+}
+
 # Every end of a run comes here once: the peer ended, the phone left idle, and what was kept looked at.
 finish() {
-    local code=$? left
+    local code=$?
     set +e
     trap '' INT TERM HUP PIPE
     trap - EXIT
+    hush || { device_wait && hush; }
     end_peer "$W"
-    if [ -f "$W/playing" ]; then
-        left=$(cat "$W/playing")
-        put_away "$left"
-        study tell "$W/sessions" "$left" "interrupted: the runner was ended within it"
-        rm -f "$W/playing"
-    fi
+    [ ! -f "$W/playing" ] || leave_session "$(cat "$W/playing")" "interrupted: the runner was ended within it"
     if device_there && at_rest; then idle_phone; else note "!! the phone could not be left idle: \`recover\` does it"; code=4; fi
     private_look
     [ ! -e "$SET/stopped" ] || code=3
@@ -648,12 +735,12 @@ finish() {
 # No recorder runs or may record, and nothing watches or counts; the tunnel stays up for the next run.
 idle_phone() {
     local app
-    net sensor-stop >/dev/null
-    packets stop >/dev/null
     for app in "$RECORDER_A" "$RECORDER_B"; do
         a shell am force-stop "$app" >/dev/null
         a shell pm revoke --user 0 "$app" android.permission.RECORD_AUDIO >/dev/null
     done
+    net sensor-stop >/dev/null
+    packets stop >/dev/null
     return 0
 }
 
@@ -673,15 +760,18 @@ run_sessions() {
     check_phone yes || refuse "the phone is not as a session needs it"
     [ "$(printf 'uid %s\n' "$UID_A" "$UID_B" "$UID_ADVANCED")" = "$(grep '^uid ' "$SET/prepared")" ] || refuse "an app was installed anew since the phone was prepared: restore, install and prepare"
     know || refuse "the private check has nothing to look by"
+    # Android may have taken a grant back since: that is found here, and not by five tries at each session.
+    watch_microphones || refuse "$REST: run.sh prepare"
 
     W=$SET/runs/a40-$(date -u +%Y%m%dT%H%M%SZ)
     mkdir -p "$SET/runs" && mkdir "$W" && mkdir "$W/sessions" "$W/apps" "$W/state" "$W/broken" "$W/logs"
+    echo "ROOM=$ROOM" >"$W/how"
     who $$ >"$W/owner"
     trap finish EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM HUP
     # The firmware's build and its security patch are the same on every phone of the model.
-    printf '%s\n' "ROOM=$ROOM" "BUILD=$(prop ro.build.display.id | sed -nE '/^[A-Za-z0-9._-]+$/p' | first)" "PATCH=$(prop ro.build.version.security_patch | sed -nE '/^[0-9-]+$/p' | first)" >"$W/how"
+    printf '%s\n' "BUILD=$(prop ro.build.display.id | sed -nE '/^[A-Za-z0-9._-]+$/p' | first)" "PATCH=$(prop ro.build.version.security_patch | sed -nE '/^[0-9-]+$/p' | first)" >>"$W/how"
     note "== A40, $(stamp): a run of the set; its folder is runs/$(basename "$W")"
     start_peer || { note "the peer did not start"; exit 1; }
     while :; do
@@ -695,11 +785,12 @@ run_sessions() {
         ! enough && wait_free || { note "$HALT; what is left is not played"; exit 1; }
         attempt "$name"
         private_look "$W" || exit 3
+        not_begun
     done
 }
 
 recover() {
-    local run name found=''
+    local run found=''
     # What it left running on this computer needs no phone.
     for run in "$SET"/runs/*/; do
         run=${run%/}
@@ -707,19 +798,14 @@ recover() {
         [ "$(who "$(cut -d' ' -f1 "$run/owner")")" != "$(cat "$run/owner")" ] || refuse "runs/$(basename "$run") goes on still: run.sh stop"
         found=yes W=$run
         end_peer "$run"
-        if [ -f "$run/playing" ]; then
-            name=$(cat "$run/playing")
-            put_away "$name"
-            study tell "$run/sessions" "$name" "interrupted: the runner ended within it"
-            rm -f "$run/playing"
-            note "$name: interrupted: the runner ended within it"
-        fi
+        [ ! -f "$run/playing" ] || leave_session "$(cat "$run/playing")" "interrupted: the runner ended within it"
         stamp >"$run/ended"
         rm -f "$run/owner"
     done
     [ -n "$found" ] || echo "no run of this set was broken off"
     take_phone
-    at_rest || refuse "$REST: what runs on the phone is ended once it is free"
+    hush || true
+    at_rest || refuse "$REST: what else runs on the phone is ended once it is free"
     take_uids || refuse "the study's apps are not on the phone"
     idle_phone || true
     know || refuse "the private check has nothing to look by"

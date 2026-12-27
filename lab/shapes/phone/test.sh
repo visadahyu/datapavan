@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # The tests of the study on the lab's phone (README.md): no phone, no emulator, no adb, and no network but a namespace's own.
 #
-#   lab/shapes/phone/test.sh            the tools' tests and the runner's on a stand-in, side by side, about a minute
+#   lab/shapes/phone/test.sh            the tools' tests and the runner's on a stand-in, side by side, one to two minutes
 #   lab/shapes/phone/test.sh without    each rule taken out of a copy in turn, and the test that holds it asked: it must fail (test-without.sh; some minutes)
 #
 # The recorder's two builds have their test in lab/shapes-recorder/test.sh.

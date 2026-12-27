@@ -49,12 +49,17 @@ class Reads(unittest.TestCase):
         ours = "org.visadahyu.lab.recorder.a"
         text = "\n".join([session.format(ours, "com.example.keys"), change.format(ours, 10301), change.format("com.example.bank", 10777), change.format("com.example.keys", 10778), change.format("other3", "-"),
                           "sensor-ops-failed at=9 op=record_audio result=refused error=SecurityException:_uid_10777", "sensor-ops-change at=9 prev=8 op=record_audio app=com.example.bank gone=true",
-                          "sensor-note HomeWifi", "sensor-mode at=9 mode=NORMAL by=192.168.7.23", "someone said sensor-mode at=9", session.format(ours, "com.example.keys/HomeWifi")])
+                          "sensor-note HomeWifi", "sensor-session n=2 kind=camera key=0 start=1 end=2 screen_start=on lock_start=- mode_start=NORMAL screen_end=on lock_end=- mode_end=NORMAL candidates=- candidates_end=-",
+                          "sensor-session n=3 kind=mic key=41 source=MIC start=1 end=2 silenced=1:- screen_start=on lock_start=unlocked mode_start=- screen_end=off lock_end=locked mode_end=- at_observer_start=true candidates=-", "sensor-mode at=9 mode=NORMAL by=192.168.7.23", "someone said sensor-mode at=9", session.format(ours, "com.example.keys/HomeWifi")])
         self.assertEqual(reads.observer(text), [
             session.format(ours, "other-1"), change.format(ours, 10301),
             # Two of them stay two, one stays itself, and the build's own stand-ins are as they were.
             change.format("other-2", "-"), change.format("other-1", "-"), change.format("other3", "-"),
-            "sensor-ops-failed at=9 op=record_audio result=refused", "sensor-ops-change at=9 prev=8 op=record_audio app=other-2 gone=true", "withheld 3"])
+            "sensor-ops-failed at=9 op=record_audio result=refused", "sensor-ops-change at=9 prev=8 op=record_audio app=other-2 gone=true",
+            # A camera's, and one that was open when the observer began and of whose silence Android said nothing: all that SensorLog.kt may write.
+            "sensor-session n=2 kind=camera key=0 start=1 end=2 screen_start=on lock_start=- mode_start=NORMAL screen_end=on lock_end=- mode_end=NORMAL candidates=- candidates_end=-",
+            "sensor-session n=3 kind=mic key=41 source=MIC start=1 end=2 silenced=1:- screen_start=on lock_start=unlocked mode_start=- screen_end=off lock_end=locked mode_end=- at_observer_start=true candidates=-",
+            "withheld 3"])
 
     def test_the_log(self):
         line = "         1798315625.424  6109  6140 I ShapesLab: session=c09-a30-1.A result="
@@ -77,12 +82,12 @@ class Reads(unittest.TestCase):
 
     def test_this_computers_address(self):
         mine = "1: lo    inet 127.0.0.1/8 scope host lo\n2: enp5s0    inet 192.168.7.5/24 brd 192.168.7.255 scope global\n3: docker0    inet 172.17.0.1/16 scope global\n4: x    inet 192.168.7.23/32 scope global"
-        self.assertEqual(reads.own(mine, ["192.168.7.23/24"]), ["192.168.7.5"])
-        for other in ("192.168.8.23/24", "10.0.0.7/8"):
-            self.assertRaises(ValueError, reads.own, mine, [other])
+        self.assertEqual(reads.own(f"192.168.7.23/24\n{mine}"), ["192.168.7.5"])
+        for other in ("192.168.8.23/24", "10.0.0.7/8", ""):
+            self.assertRaises(ValueError, reads.own, f"{other}\n{mine}")
 
     def test_an_error_says_nothing(self):
-        done = subprocess.run([sys.executable, "-I", "-B", reads.__file__, "own", "192.168.7.23/x"], input="HomeWifi", capture_output=True, text=True)
+        done = subprocess.run([sys.executable, "-I", "-B", reads.__file__, "own"], input="192.168.7.23/x\nHomeWifi", capture_output=True, text=True)
         self.assertEqual((done.returncode, done.stdout, done.stderr), (1, "", "reads.py: a reading failed (NetmaskValueError)\n"))
 
 
@@ -96,8 +101,11 @@ class Private(unittest.TestCase):
         self.assertEqual(what, [("address", "192.168.7.23"), ("address", "192.168.7.5"), ("address", "fe80::1234:56ff:fe78:9abc"), ("mac", "02:11:22:33:44:55"), ("package", "com.example.bank"),
                                 ("serial", "R00FAKE0XYZ"), ("wifi", "Home Wifi")])
         self.assertEqual(lacks, [])
-        # What was not read cannot be looked for, and that is no clean bill.
-        for gone, words in (("R00FAKE0XYZ", "the serial"), ("Home Wifi", "the Wi-Fi's name"), ("com.example.bank", "the other apps' names"), ("link/ether 02:11:22:33:44:55", "the phone's own device address"),
+        for written, name in (('"Home Wifi"', "Home Wifi"), ("Home Wifi", "Home Wifi"), ("<none>", None), ("<unknown ssid>", None), ('""', None)):
+            given = private.known(self.GIVEN.replace('"Home Wifi"', written))
+            self.assertEqual(([one for kind, one in given[0] if kind == "wifi"], given[1]), ([name], []) if name else ([], [private.NO_NAME]), written)
+        # What was not read cannot be looked for, and that is no clean bill. Of the Wi-Fi's name it is said how this phone may write it, and what to do.
+        for gone, words in (("R00FAKE0XYZ", "the serial"), ("Home Wifi", private.NO_NAME), ("com.example.bank", "the other apps' names"), ("link/ether 02:11:22:33:44:55", "the phone's own device address"),
                             ("inet 192.168.7.5/24", "this computer's addresses")):
             self.assertEqual(private.known(self.GIVEN.replace(gone, ""))[1], [words])
 
@@ -120,6 +128,9 @@ class Private(unittest.TestCase):
             for uid, finds in ((10301, []), (10777, [(os.path.join(os.path.basename(folder), "engine-0.bin"), "another app's UID")])):
                 tracefile.write(os.path.join(folder, "engine-0.bin"), tracefile.Trace(1, 1, [tracefile.Packet(1, 1, 1, uid, False, 10, 38)]))
                 self.assertEqual(private.look(what, {10301}, [folder]), finds)
+            # One that was cut is told in words of its own, and not as an error without any.
+            os.truncate(os.path.join(folder, "engine-0.bin"), 60)
+            self.assertEqual(private.look(what, {10301}, [folder]), [(os.path.join(os.path.basename(folder), "engine-0.bin"), "a packet trace that is not whole, and so cannot be searched,")])
             os.remove(os.path.join(folder, "engine-0.bin"))
             with open(os.path.join(folder, "R00FAKE0XYZ.txt"), "w", encoding="ascii"):
                 pass

@@ -10,12 +10,12 @@
     reads.py log                   of the phone's log: the recorder's own lines, of a failure the kind alone
     reads.py clean                 lines as they come, each network address in them replaced (the peer's words)
     reads.py microphone            of `dumpsys audio` and, after a line "@record", `dumpsys appops`: "recording N" and "running N", how many record now, or "unread"
-    reads.py own PHONE...          of `ip -o addr` of this computer: its address in the phone's own network, given as the phone's `ADDRESS/PREFIX`
-    reads.py listen PHONE HOST PORT/tcp|udp... FOR      takes what comes to these ports of this computer's from the phone; prints those that nothing reached
+    reads.py own                   of a line with the phone's `ADDRESS/PREFIX` and then `ip -o addr` of this computer: its address in the phone's own network
+    reads.py listen PORT/tcp|udp... FOR      of a line "PHONE HOST", both addresses: takes what comes to these ports of HOST from PHONE; prints those that nothing reached
 
 **Nothing of anybody's is printed.** An answer of the phone holds its network's name and addresses, other apps' names and numbers, hosts. So only what is known to say
 none of it is let through, by its whole shape, and never the rest with something taken out; and an error is told by its kind. `own` and `listen` deal in addresses, for
-the runner's memory alone.
+the runner's memory alone, and are given them where no list of this computer's processes shows them.
 """
 import ipaddress
 import re
@@ -86,13 +86,13 @@ class Names:
         return self.given.setdefault(app, f"other-{len(self.given) + 1}")
 
 
-STATES = r"(?:\d+:(?:true|false|null))(?:\|\d+:(?:true|false|null))*"
+STATES = r"(?:\d+:(?:true|false|-))(?:\|\d+:(?:true|false|-))*"
 ACCESS = r"(?:-|-?\d+:-?\d+)"
 WORD, REASONS = r"[A-Za-z0-9_-]+", r"[a-z+-]+"
 # By the first word of a line, what each of its fields may hold (SensorLog.kt and OpsRecord.kt write them). `app` and `cands` name apps.
 FIELDS = {
     "sensor-session": {"n": r"\d+", "kind": WORD, "key": r"[\w-]+", "source": WORD, "start": r"\d+", "end": r"\d+|open", "silenced": STATES + "|-", "screen_start": WORD, "lock_start": WORD,
-                       "mode_start": WORD, "screen_end": WORD, "lock_end": WORD, "mode_end": WORD, "candidates": "cands", "candidates_end": "cands"},
+                       "mode_start": WORD, "screen_end": WORD, "lock_end": WORD, "mode_end": WORD, "at_observer_start": "true", "candidates": "cands", "candidates_end": "cands"},
     "sensor-mode": {"at": r"\d+", "mode": WORD, "by": WORD},
     "sensor-screen": {"at": r"\d+", "event": WORD},
     "sensor-torch": {"at": r"\d+", "camera": r"\d+", "state": WORD},
@@ -205,15 +205,14 @@ def microphone(text):
     return [f"recording {recording}", f"running {running}"]
 
 
-def own(text, phones):
-    """This computer's address in the network of one of the phone's, private both."""
-    found = []
-    for phone in phones:
-        there = ipaddress.IPv4Interface(phone)
-        for one in re.findall(r"\binet (\d+(?:\.\d+){3}/\d+)", text):
-            here = ipaddress.IPv4Interface(one)
-            if here.ip != there.ip and here.ip in there.network and here.ip.is_private and here.network.prefixlen < 32:
-                found.append(str(here.ip))
+def own(text):
+    """This computer's address in the network of the phone's, private both."""
+    phone, _, text = text.partition("\n")
+    there, found = ipaddress.IPv4Interface(phone.strip()), []
+    for one in re.findall(r"\binet (\d+(?:\.\d+){3}/\d+)", text):
+        here = ipaddress.IPv4Interface(one)
+        if here.ip != there.ip and here.ip in there.network and here.ip.is_private and here.network.prefixlen < 32:
+            found.append(str(here.ip))
     if not found:
         raise ValueError("no address")
     return [min(found)]
@@ -252,12 +251,13 @@ def main(args):
             print(clean(line.rstrip("\n")), flush=True)
         return 0
     if what == "listen":
-        out = listen(args[1], args[2], args[3:-1], float(args[-1]))
+        phone, host = sys.stdin.readline().split()
+        out = listen(phone, host, args[1:-1], float(args[-1]))
         print("missed", *out)
         return int(bool(out))
     text = sys.stdin.buffer.read().decode("utf-8", "replace")
     say = {"networks": lambda: networks(text, args[1]), "engine": lambda: engine(text, args[1:]), "observer": lambda: observer(text), "log": lambda: log(text),
-           "microphone": lambda: microphone(text), "own": lambda: own(text, args[1:])}
+           "microphone": lambda: microphone(text), "own": lambda: own(text)}
     if what not in say:
         print(__doc__, file=sys.stderr)
         return 2

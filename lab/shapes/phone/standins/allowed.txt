@@ -18,7 +18,9 @@ logcat -d -v epoch -T [0-9]{10}\.000 -s ShapesLab:I
 exec-out run-as V cat no_backup/lab/packets-[0-9]+\.bin
 shell run-as V (ls no_backup/lab|stat -c %s no_backup/lab/packets-[0-9]+\.bin)
 # A word from it to each of the peer's ports.
-shell for p in [0-9 ]+; do nc -w 3 192\.168\.7\.5 \$p </dev/null >/dev/null 2>&1 & done; for p in [0-9 ]+; do \(echo x [|] nc -u -w 1 192\.168\.7\.5 \$p >/dev/null 2>&1\) & done; wait
+shell for p in [0-9 ]+; do nc -w 3 192\.168\.7\.5 \$p </dev/null >/dev/null 2>&1 & done; for p in [0-9 ]+; do \(echo x [|] nc -u -q 1 -w 1 192\.168\.7\.5 \$p >/dev/null 2>&1\) & done; wait
+# Whether one of those is there still: a number and no name.
+shell ps -A -o ARGS [|] grep -c '\^nc -\[uw\] '; true
 # Waiting until Android has told the apps of the installs.
 shell am wait-for-broadcast-idle
 # Changing: the three grants, RECORD_AUDIO, one setting, and the study's own apps with their own files.

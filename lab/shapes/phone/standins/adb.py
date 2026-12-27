@@ -168,8 +168,7 @@ def sensor(words):
         since = int(text("sensor"))
         mine = [tuple(r) for one in sessions(since) for r in one["recordings"]]
         # Another app of the phone's, as the build would name it if it named it: whatever the build does, none of it is to be kept.
-        others = [f"sensor-ops-change at={since} prev=- op=record_audio app={OTHER} uid={OTHER_UID} mode=0 running=false fg={since - 9000}:20 bg=- states=200:{since - 9000}:20 parts=200/1/0:{since - 9000}:20",
-                  f"sensor-note {WIFI} {PHONE4}"]
+        others = [f"sensor-ops-change at={since} prev=- op=record_audio app={OTHER} uid={OTHER_UID} mode=0 running=false fg={since - 9000}:20 bg=- states=200:{since - 9000}:20 parts=200/1/0:{since - 9000}:20"]
         if flag("no-record"):
             others.append(f"sensor-ops-failed at={now} op=record_audio result=refused error=SecurityException:_uid_{OTHER_UID}_{SERIAL}")
         said = made.observer(mine, since, others, granted)
@@ -304,8 +303,10 @@ def shell(words):
     elif line == "dumpsys appops --op RECORD_AUDIO":
         say("Current AppOps Service state:", f"    Package {OTHER}:", "      RECORD_AUDIO (allow): ", *(["          Running start at: +2s100ms"] if has("flags", "uses") else []))
     elif line == "dumpsys wifi":
-        say(f'mWifiInfo SSID: "{WIFI}", BSSID: 0a:bb:cc:dd:ee:ff, MAC: {MAC}, Supplicant state: COMPLETED')
+        say(f'mWifiInfo SSID: {"<none>" if has("flags", "no-name") else WIFI.join(chr(34) * 2)}, BSSID: 0a:bb:cc:dd:ee:ff, MAC: {MAC}, Supplicant state: COMPLETED')
     elif line in ("ip -o addr", "ip -o -4 addr show wlan0"):
+        if has("flags", "no-address"):
+            return say()
         print(NOISE, f"30: wlan0    inet {PHONE4}/24 brd 192.168.7.255 scope global wlan0\\       valid_lft forever", *([f"30: wlan0    inet6 {PHONE6}/64 scope link \\       valid_lft forever"] if len(words) == 3 else []), sep="\n")
     elif line == "ip -o link":
         say(f"30: wlan0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP \\    link/ether {MAC} brd ff:ff:ff:ff:ff:ff")
@@ -343,6 +344,8 @@ def shell(words):
     elif line == "am wait-for-broadcast-idle":
         say("All broadcast queues are idle!")
     elif words[:2] == ["am", "force-stop"]:
+        if has("flags", "slow-stop") and has("played"):
+            time.sleep(float(text("flags", "slow-stop")))
         player(words[2])
         if text("front") == words[2]:
             put(ADVANCED if has("vpn") else "com.example.home", "front")
@@ -370,6 +373,8 @@ def shell(words):
         run_as(words[2:])
     elif line.startswith("for p in "):
         reach(line)
+    elif line == "ps -A -o ARGS | grep -c '^nc -[uw] '; true":
+        say(text("flags", "nc-stays", default="0"))
     elif line == "date +%s":
         say(int(time.time()))
     else:
@@ -383,6 +388,14 @@ def main():
     words = sys.argv[3:]
     with open(path("calls"), "a", encoding="utf-8") as f:
         f.write(" ".join(words).replace("\n", " ") + "\n")
+    if has("flags", "call"):
+        with open(path("calls-in-a-call"), "a", encoding="utf-8") as f:
+            f.write(" ".join(words).replace("\n", " ") + "\n")
+    # "WORDS|FLAG|ITS WORD": once a call with these words has come, the flag is there.
+    after, name, word = (text("flags", "then") + "||").split("|")[:3]
+    if after and after in " ".join(words):
+        os.remove(path("flags", "then"))
+        put(word or "yes", "flags", name)
     print(f"* daemon started; {NOISE}", file=sys.stderr)
     # A cable that is out: nothing is answered, and adb's own words name the phone.
     if has("flags", "gone"):

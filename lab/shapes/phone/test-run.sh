@@ -89,7 +89,7 @@ of() { python3 -I -c 'import glob, json, sys; print(eval(sys.argv[2], {"s": json
 # With nothing changed on the phone, and nothing said that would.
 case_check() {
     fresh c01-a30-1
-    run check; code 0; [ "$(grep -c "^  ok " "$C/out")" = 13 ] || bad "not all thirteen"
+    run check; code 0; [ "$(grep -c "^  ok " "$C/out")" = 14 ] || bad "not all fourteen"
     not_called "^shell (pm grant|pm revoke|appops set|settings (put|delete)|am |pm uninstall|run-as)"; [ ! -e "$STATE/open" ] && [ ! -e "$SET/prepared" ] || bad "it kept something"
 }
 # Each has a line of its own and a word on what is wrong, whatever the others came to. $1: the lines that are to say no, in their order, by how they begin.
@@ -107,11 +107,12 @@ its screen on: Asleep"
 }
 case_check_its_networks() {
     fresh c01-a30-1
-    flag other-vpn; flag always-on; flag closed 18850,18856; run check
+    flag other-vpn; flag always-on; flag closed 18850,18856; flag covered; flag nc-stays 2; run check
     no "no VPN set always-on: one is: a person switches it off
 no VPN up: one is, or unread: a person switches it off
-the peer's ports reached from it:  18850/tcp 18856/udp"
-    for f in other-vpn always-on closed; do unflag $f; done; flag no-wifi; run check; no "on Wi-Fi: not its default network, or unread"
+the home screen, or one of the study's, in front: another's is: press Home on the phone
+the peer's ports reached from it:  18850/tcp 18856/udp, and 2 of this check's own processes still on the phone"
+    for f in other-vpn always-on closed covered nc-stays; do unflag $f; done; flag no-wifi; run check; no "on Wi-Fi: not its default network, or unread"
 }
 case_check_the_rest() {
     fresh c01-a30-1
@@ -165,6 +166,8 @@ case_what_it_refuses() {
     sha256sum "$SET/frozen/SUMS" >"$C/registration"; REGISTRATION=$C/registration play; code 2; says "was not prepared"
     run run; code 2; says "only by the maintainer's word that nobody is in it"
     run install; code 2; run restore x; code 2; run run 0; code 2
+    # A grant that Android took back since: found before a session is spent on it.
+    prepared c01-a30-1; grep -v GET_APP_OPS_STATS "$PHONE/grants" >"$C/grants"; cp "$C/grants" "$PHONE/grants"; play; code 2; says "Android's record of use is not open to the observer: run.sh prepare"; [ -z "$(told)" ] || bad "a session was spent"
     prepared c01-a30-1; rm "$STATE/open"; echo "packages x" >"$STATE/open"; play; code 2; run restore; code 2; says "left open by run-phone.sh"; [ -s "$STATE/open" ] || bad "another runner's snapshot is gone"
 }
 
@@ -180,6 +183,8 @@ case_whole() {
     [ "$(of c03-a30-1 's["came"]["A"]["s"][1] == s["came"]["A"]["s"][3] > 0')" = True ] || bad "not the connection's bytes"
     # B behind before A in front; each told whether it records, and holding the permission; and between runs neither may.
     [ "$(grep -oE "session c10-a30-1.[AB] .*" "$PHONE/calls" | paste -sd,)" = "session c10-a30-1.B --ez records true,session c10-a30-1.A --ez records true" ] || bad "not in its order"
+    # Between its last start and its end a session costs the phone no list of windows.
+    [ -z "$(awk '/session c10-a30-1.A/ { on = 1 } /lab-packets stop/ { on = 0 } on && /dumpsys window$/' "$PHONE/calls")" ] || bad "the windows were asked for within a session"
     ! grep -q RECORD_AUDIO "$PHONE/grants" && [ ! -e "$PHONE/sensor" ] && [ -e "$PHONE/vpn" ] || bad "not left idle"
     [ -z "$(pgrep -f "$SET/frozen/shapes/phone/../peer.py")" ] || bad "its peer runs on"
     play; code 0; says "nothing is missing"; [ "$(told | tail -1)" = "c01-a30-1 whole" ] || bad "it did not go on"
@@ -193,14 +198,45 @@ covered:1500:2000
 gone:1500:2000
 wifi-140:1500:0"
     play; code 0
-    tells "c01-a30-1 interrupted: the phone was in a call, or its sound not at rest" "c01-a30-1 interrupted: another screen was in front" "c01-a30-1 interrupted: adb was away" \
+    tells "c01-a30-1 interrupted: the phone was not free" "c01-a30-1 interrupted: another screen was in front" "c01-a30-1 interrupted: adb was away" \
         "c01-a30-1 interrupted: the Wi-Fi was away, or came back as another connection" "c01-a30-1 whole"
 }
-# The tries and what broke off are counted apart: five of these and it is given up, with no try told of it.
-# What the recorder said of it in the phone's log is kept, and not whom it did not reach.
+# Three running that did not begin for one reason end the run, and the list is not spent on what lasts. The next run may go on with the session: five in all, counted apart from its tries, and it is
+# given up. What the recorder said of it in the phone's log is kept, and not whom it did not reach.
 case_broken_off_five_times() {
-    prepared c01-a30-1 c03-a30-1; flag refused; SHAPES_PHONE_WAITS="1 4 0.3 1 1.5" play 1; code 0; tells_like "^c01-a30-1 not begun: A did not begin"{,,,,}; says "# 2 sessions: 0 kept, 1 given up, 1 missing"
+    prepared c01-a30-1 c03-a30-1; flag refused; export SHAPES_PHONE_WAITS="1 4 0.3 1 1.5"
+    play; code 1; says "three tries running did not begin, and for one reason: an app did not begin; what is left is not played"; tells_like "^c01-a30-1 not begun: A did not begin"{,,}
+    play 1; code 0; tells_like "^c01-a30-1 not begun: A did not begin"{,,,,}; says "# 2 sessions: 0 kept, 1 given up, 1 missing"
     [ "$(cat "$SET"/runs/*/logs/*.txt | cut -d' ' -f2- | sort -u)" = "session=c01-a30-1.A result=failed error=ConnectionRefusedError" ] || bad "not the recorder's own lines, or more: $(cat "$SET"/runs/*/logs/*.txt | head -2)"
+}
+# After one that did not begin the addresses and the ports are looked at again: what does not serve any more ends the run at once, and is named.
+case_a_port_that_closed() {
+    prepared c01-a30-1 c03-a30-1; export SHAPES_PHONE_WAITS="1 4 0.3 1 1.5"
+    flag refused; flag then "lab-packets start|closed|18850,18852"; play; code 1; says "the phone does not reach the peer's ports any more: 18850/tcp 18852/tcp"; tells "c01-a30-1 not begun: A did not begin"
+    unflag closed; flag then "lab-packets start|no-address"; play; code 1; says "have no address in one network any more"; [ "$(told | wc -l)" = 2 ] || bad "more than one was spent on it"
+    # Where what the private check looks for is not read again, what was known serves for the last look, and the study is not stopped for it.
+    unflag no-address; flag then "lab-packets start|no-name"; play; code 1; says "what the private check looks for cannot be read any more"; [ ! -e "$SET/stopped" ] || bad "the study was stopped for it"
+}
+# No microphone of the study's stays open beside a call: once it has come its recorders are stopped, and nothing else is said to the phone but what reads. It is told that the phone was not free.
+case_a_long_call() {
+    prepared c10-a30-1; flag within "once call:1500:60000"; play; code 4; says "in a call"; says "the phone was not free for 0 minutes"; tells "c10-a30-1 interrupted: the phone was not free"
+    [ -z "$(ls "$PHONE/players")" ] || bad "a recorder runs on"
+    [ "$(grep -vE "^(get-state|shell (echo @audio|dumpsys (activity activities|window|battery|power|connectivity)( |$)|getprop|ip |ps |pm list|date|settings get)|logcat -d)" "$PHONE/calls-in-a-call" | sort -u)" = "shell am force-stop $A
+shell am force-stop $B" ] || bad "said to a phone in a call: $(sort -u "$PHONE/calls-in-a-call")"
+    [ "$(grep -n "" "$PHONE/calls-in-a-call" | grep -m1 "force-stop" | cut -d: -f1)" -le 5 ] || bad "not first"
+    # And where the run ends just then, before it has looked: its last act is the same.
+    prepared c01-a30-1; flag within "once call:300:60000"; (for _ in $(seq 300); do [ -e "$PHONE/flags/call" ] && { pkill -TERM -f "^bash $SET/frozen/shapes/phone/run.sh"; break; }; sleep 0.1; done) &
+    SHAPES_PHONE_WAITS="8 4 0.3 9 1.5" play; wait; code 4; tells "c01-a30-1 interrupted: the runner was ended within it"; [ -z "$(ls "$PHONE/players")" ] || bad "a recorder runs on after its run"
+    # Of a reading that was slow or empty that is said, and no call.
+    asks() { bash -c 'eval "$(sed -n "/^written()/,/^}/p" "$1")"; written "$2"' sh "$HERE/run.sh" "$1"; }
+    [ "$(asks "the phone is in a call or its call state is not normal (audio)")" = "the phone was not free" ] && [ "$(asks "reading the call state took 2400 ms, more than 2000 ms")" = "whether the phone was free took too long to read" ] &&
+        [ "$(asks "the call state could not be read (telephony)")" = "whether the phone was free could not be read" ] && [ "$(asks "the phone left adb, and did not come back within 180 s")" = "adb was away" ] || bad "not its reason"
+}
+# Another's screen that comes up at the last moment: no app of the study's is put over it, no recorder before its session and Advanced not a second time.
+case_over_somebodys_screen() {
+    prepared c01-a30-1; flag then "lab-packets start|covered"; play; code 1; tells "c01-a30-1 interrupted: another screen was in front"; not_called "ShapesRecorderPhoneActivity"
+    fresh c01-a30-1; flag no-tunnel; flag then "MainActivity --ez start true|covered"; SHAPES_PHONE_WAITS="1 4 0.3 1 1.5" run prepare; code 2; says "Look at the phone"; [ "$(grep -c "MainActivity --ez start true" "$PHONE/calls")" = 1 ] || bad "started over it"
+    unflag covered; unflag no-tunnel
 }
 # A session that was judged with the phone as it should be at both ends is a try, whatever comes to the phone after it.
 case_no_excuse_after() {
@@ -238,6 +274,16 @@ case_never_free() {
     prepared c01-a30-1; flag within "once covered:1000:60000"; play; code 1; says "waiting: another screen is in front"; says "the phone was not free for 0 minutes: another screen is in front"
     [ "$(grep -c "ShapesRecorderPhoneActivity" "$PHONE/calls")" = 1 ] || bad "a session was begun over somebody's screen"
 }
+# A session that was told whole stays where it is, whatever ends the runner after that: by a signal while its apps are being stopped, and by a crash that left the note that it was being played.
+# And of one that was broken off a trace that was cut is not kept: nobody could search it, and the study would stop for it.
+case_whole_stays() {
+    prepared c01-a30-1 c03-a30-1 c07-a30-1; flag slow-stop 2; (lines 1; pkill -TERM -f "^bash $SET/frozen/shapes/phone/run.sh") & play; wait; tells "c01-a30-1 whole"; unflag slow-stop
+    local r; r=$(echo "$SET"/runs/*); [ -f "$r/sessions/c01-a30-1/session.json" ] && [ -z "$(ls "$r/broken")" ] || bad "a whole session was put away"
+    rm "$r/ended"; echo "1 1" >"$r/owner"; echo c01-a30-1 >"$r/playing"
+    run recover; code 0; tells "c01-a30-1 whole"; [ -f "$r/sessions/c01-a30-1/session.json" ] && [ ! -e "$r/playing" ] || bad "recover put a whole session away"
+    rm "$r/ended"; echo "1 1" >"$r/owner"; echo c03-a30-1 >"$r/playing"; mkdir "$r/sessions/c03-a30-1"; head -c 100 "$r/sessions/c01-a30-1/engine-0.bin" >"$r/sessions/c03-a30-1/engine-0.bin"
+    run recover; code 0; tells "c01-a30-1 whole" "c03-a30-1 interrupted: the runner ended within it"; [ -d "$r/broken/c03-a30-1-1" ] && [ ! -e "$r/broken/c03-a30-1-1/engine-0.bin" ] && [ ! -e "$SET/stopped" ] || bad "a cut trace"
+}
 # A runner that is killed leaves its peer, its session and the phone as they stand.
 case_recover() {
     prepared c01-a30-1; (for _ in $(seq 200); do grep -q "session goes" "$SET"/runs/*/peer.log 2>/dev/null && { sleep 0.5; pkill -KILL -f "^bash $SET/frozen/shapes/phone/run.sh"; break; }; sleep 0.1; done) & play; wait
@@ -259,6 +305,8 @@ case_install_by_hand() {
     fresh c01-a30-1
     ! grep -v '^ *#' "$HERE/run.sh" "$HERE/apps.sh" "$HERE/test.sh" | grep -E 'install\.sh|checks install|adb.* install' || bad "a program installs"
     grep -qF '[ -t 0 ] && [ -t 1 ] || refuse' "$HERE/install.sh" || bad "it does not wait for a terminal"
+    # And no program of this folder is given an address as a word, which the list of processes would show.
+    ! grep -nE 'reads (own|listen) .*(PHONE_AT|HOST)' "$HERE/run.sh" || bad "an address is a word of a program"
     ! grep -nE '(echo|printf|cat).*SERIAL|pm grant|appops|am start|settings (put|delete)' "$HERE/install.sh" || bad "it says the serial, or does more than install"
 }
 
@@ -269,6 +317,7 @@ after_each() {
     local found patterns
     # The case's own words to the runner's folder are not the runner's: notes.txt is taken away by its case.
     found=$(grep -rlaE "$GIVEN" "$SET" "$C/state" "$C/all" | grep -v "^$SET/frozen/")
+    ! grep -iw call "$SET"/runs/*/{run.txt,sessions/ledger.tsv} 2>/dev/null || bad "it is kept that there was a call"
     [ -z "$found" ] || bad "something of the phone's was kept or said: $(sed "s|$C/||" <<<"$found" | paste -sd' '): $(grep -rhaoE ".{0,40}($GIVEN)" $found | head -3)"
     # And the stand-in did give all of it away, or this shows nothing.
     [ "$(FAKE_PHONE=$PHONE "$ANDROID_HOME/platform-tools/adb" -s R00FAKE0XYZ shell dumpsys battery 2>/dev/null | head -1 | grep -oE "$GIVEN" | sort -u | wc -l)" -ge 9 ] || bad "the stand-in gives nothing away"
@@ -293,7 +342,7 @@ one() {
 }
 if [ "${ONE:-}" = yes ]; then one "$1"; fi
 # The longest first, so that none of them is begun last.
-[ $# -gt 0 ] || set -- counted_otherwise interrupted $(declare -F | sed -n 's/^declare -f case_//p' | grep -vx -e counted_otherwise -e interrupted)
+[ $# -gt 0 ] || set -- counted_otherwise interrupted a_long_call $(declare -F | sed -n 's/^declare -f case_//p' | grep -vx -e counted_otherwise -e interrupted -e a_long_call)
 if [ "${FIRST:-}" = yes ]; then
     NAME=base; fresh c01-a30-1; run prepare
     [ "$CODE" = 0 ] || { bad "the phone cannot be prepared: exit $CODE"; exit 1; }
