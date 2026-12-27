@@ -28,12 +28,13 @@ class KindsTest {
         for ((name, kind) in listOf(
             "a.counts.example" to Kind.ANALYTICS, "a.adverts.example" to Kind.ADVERTISEMENT, "a.profiles.example" to Kind.PROFILING,
             "a.who.example" to Kind.IDENTIFICATION, "a.where.example" to Kind.LOCATION, "a.crashes.example" to Kind.CRASH_REPORTING,
-            "a.nokind.example" to Kind.LEFT_OPEN, "a.elsewhere.example" to Kind.OTHER,
+            "a.nokind.example" to Kind.LEFT_OPEN, "a.unlisted.example" to Kind.OTHER,
         )) {
             for (by in listOf(tls, quic)) assertEquals(name, Kinds.Told(setOf(kind), setOf(kind), byDns = false), told(by, name))
         }
         assertEquals("one tracker of two kinds", setOf(Kind.ANALYTICS, Kind.PROFILING), told(tls, "a.two.example").kinds)
         assertEquals("a word this does not know leaves the others", setOf(Kind.ANALYTICS), told(tls, "a.new.example").kinds)
+        assertEquals("a signature matches inside a longer word too, as the list's do", setOf(Kind.LOCATION), told(tls, "elsewhere.example").kinds)
         assertEquals(setOf(Kind.NO_NAME), told(unknown, "").kinds)
     }
 
@@ -62,7 +63,7 @@ class KindsTest {
     @Test
     fun aNameFromADnsAnswerIsToldAsSuchAndIsNotSure() {
         assertEquals(Kinds.Told(setOf(Kind.ANALYTICS), setOf(Kind.OTHER), byDns = true), told(dns, "a.counts.example.evil.example"))
-        assertEquals(Kinds.Told(setOf(Kind.OTHER), setOf(Kind.OTHER), byDns = true), told(dns, "elsewhere.example"))
+        assertEquals(Kinds.Told(setOf(Kind.OTHER), setOf(Kind.OTHER), byDns = true), told(dns, "unlisted.example"))
         // Nor is a name the app's own company's by a DNS answer alone, for sure.
         assertEquals(Kinds.Told(setOf(Kind.SAME_COMPANY), setOf(Kind.OTHER), byDns = true), told(dns, "a.counts.example", group = "counting"))
     }

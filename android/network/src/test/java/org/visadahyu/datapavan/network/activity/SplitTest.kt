@@ -148,7 +148,7 @@ class SplitTest {
             split(
                 listOf(
                     MadeUpList.segment("a.counts.example", dns, 5),
-                    MadeUpList.segment("elsewhere.example", dns, 6),
+                    MadeUpList.segment("unlisted.example", dns, 6),
                     MadeUpList.segment("own.app.example", tls, 7, dnsName = "a.counts.example"),
                 ),
             ),
