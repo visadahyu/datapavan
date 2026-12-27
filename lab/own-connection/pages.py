@@ -125,7 +125,15 @@ def statement(lines):
                 if r := pattern.fullmatch(line):
                     said |= {"by": by, "every": int(r[1]) * (60 if r[2] == "min" else 1)}
         found.append(said)
-    return max(found, key=lambda said: said["minutes"], default=None)
+    longest = max(found, key=lambda said: said["minutes"], default=None)
+    # "Now" is read anew each second: a row that said "16 min" in one dump says "17 min" in the next, and joined() leaves out the lines under it that
+    # did not change (run 52027631048). One that began in the same minute is the same statement, and has them.
+    for other in found:
+        if other is not longest and abs((longest["until"] - other["until"]) % 1_440 - (longest["minutes"] - other["minutes"])) <= 1:
+            longest = {**other, **{name: longest[name] for name in ("minutes", "until", "unused")},
+                       **{name: longest.get(name, False) or other.get(name, False) for name in ("noted", "service", "bytes")},
+                       **({"by": longest["by"], "every": longest["every"]} if longest["by"] else {})}
+    return longest
 
 
 class Run:
@@ -307,6 +315,19 @@ def self_test():
             broken(folder)
             found = {of for of, _ in check(folder)[0]}
             assert found == {name}, f"case {i}, {name}: {check(folder)[0]}"
+        # The minute passed between two dumps of a row: the second says one more, and the lines that did not change stand once in the reading. What
+        # neither says is missed all the same, and so is what a statement of another beginning would have to say itself.
+        def minute_passed(folder, end="2:02"):
+            folder.mkdir()
+            made_up(folder)
+            path = folder / "pages/now-returns/01.xml"
+            lines = [text for text, _ in nodes(path)]
+            dump(path.with_name("02.xml"), ["Sent 6 kB and received 7 kB."] + [line.replace("17 min", "18 min").replace("2:01 PM", f"{end} PM") for line in lines])
+            return {of for of, _ in check(folder)[0]}
+        assert minute_passed(pathlib.Path(made, "minute")) == set(), check(pathlib.Path(made, "minute"))[0]
+        assert "17 min" in " ".join(view(pathlib.Path(made, "minute/pages/now-returns"))) and "18 min" in " ".join(view(pathlib.Path(made, "minute/pages/now-returns")))
+        assert statement([line for line in view(pathlib.Path(made, "minute/pages/now-returns")) if not line.startswith("A little")])["by"] is None
+        assert "said" in minute_passed(pathlib.Path(made, "minute-other"), end="2:09")
         # On Android 12 no permission stands between a service and its notification: nothing is said of the service.
         old = pathlib.Path(made, "old")
         old.mkdir()
