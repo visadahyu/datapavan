@@ -45,6 +45,7 @@
 use super::logbook::{Live, without_destination};
 use super::now::{Counts, Seen, same_place};
 use super::proxied::{own_proxy, strips, tool_own, windowed};
+use super::sending::FULL;
 use super::{Flow, Shared, lock};
 use crate::log::Record;
 use crate::states::{Interval, Known, Placed, Screen, State, Told, Unknown};
@@ -149,12 +150,15 @@ const SPANS: usize = 256;
 const INTERVALS: usize = 256;
 
 /// The first count of a second in a flow, or in an app's lookups: the second of the wall clock, and the
-/// counts before it; and who sent the first and the last of the app's bytes in it (`logbook`'s `spoke`, for
-/// [`super::standing`]). In 32 bits the second lasts until 2106, and the mark is as small as without it.
+/// counts before it; who sent the first and the last of the app's bytes in it (`logbook`'s `spoke`, for
+/// [`super::standing`]); and the packets with a payload that the app sent in it, for [`super::sending`]. In 32 bits the second
+/// lasts until 2106, and the mark is as small as without them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Mark {
     second: u32,
     pub(super) spoke: u8,
+    /// How many packets, and how many of them small: 12 bits each, held at their end ([`super::sending::FULL`]).
+    packets: [u8; 3],
     pub(super) counts: [u64; 4],
 }
 
@@ -163,8 +167,26 @@ impl Mark {
         Self {
             second: u32::try_from(second).unwrap_or(u32::MAX),
             spoke: 0,
+            packets: [0; 3],
             counts,
         }
+    }
+
+    /// Notes the packets with a payload that the app sent in its second: how many in the low 32 bits, and of them the small ones in the
+    /// high ones.
+    pub(super) fn sent(&mut self, packets: u64) {
+        let held = |n: u64| (n & u64::from(u32::MAX)).min(FULL.into());
+        let [a, b, c, ..] = (held(packets) | held(packets >> 32) << 12).to_le_bytes();
+        self.packets = [a, b, c];
+    }
+
+    /// The packets with a payload that the app sent in its second, and how many of them were small.
+    pub(super) fn packets(&self) -> (u16, u16) {
+        let [a, b, c] = self.packets;
+        (
+            u16::from_le_bytes([a, b & 0xf]),
+            u16::from_le_bytes([b >> 4 | c << 4, c >> 4]),
+        )
     }
 
     pub(super) fn second(&self) -> u64 {
@@ -638,9 +660,16 @@ impl Activity {
 
     /// Tells the lists of connections kept open what was counted since the last time, in the order of time
     /// ([`super::standing`]): once every second a reading told is counted. `now` is the wall clock and the time since the
-    /// phone started, `None` where the seconds were placed by force, by the clock of before.
-    fn stand(&mut self, now: Option<(u64, Duration)>) {
+    /// phone started, `None` where the seconds were placed by force, by the clock of before. And looks at what each app sent up to
+    /// where its seconds are placed: the end of what was told, or of what `force` placed of that one app.
+    fn stand(&mut self, now: Option<(u64, Duration)>, force: Option<Force>) {
         self.counts.stand(now);
+        let told = self.timeline.until() / 1000;
+        self.counts.sent_until(|uid| {
+            force
+                .filter(|force| force.of == Whose::App(Some(uid)))
+                .map_or(told, |force| told.max(force.before))
+        });
     }
 
     /// Where the second `second` of the app `uid` falls now: placed by what was told, by `force`, or not
@@ -952,9 +981,14 @@ impl Shared {
         if let Some(lines) = lock(&self.activity).counts.lab_kept() {
             super::labtrace::keeps(&lines);
         }
+        #[cfg(feature = "lab-trace")]
+        super::labtrace::keeps(&lock(&self.activity).counts.lab_sends());
+        #[cfg(feature = "lab-trace")]
+        super::labtrace::keeps(&self.counted.lab(self.clock.wall_ms()));
         // A reading comes every 5 s with the screen on and every minute with it off, whether "Now" is drawn or
         // not: what passed its window leaves memory then too (audit-A 8).
         self.sweep_first_hops();
+        self.counted.look(self.clock.wall_ms());
         // One lock at a time: `waiting` is not held while `activity` is waited for (review b2, N7).
         let marks = lock(&self.waiting).total();
         let waits = marks > 0 || !lock(&self.activity).held.is_empty();
@@ -1102,7 +1136,7 @@ impl Shared {
                     oldest = Some(oldest.map_or(mark.second(), |o| o.min(mark.second())));
                 }
             }
-            activity.stand(force.is_none().then(|| self.now()));
+            activity.stand(force.is_none().then(|| self.now()), force);
             activity.forget_told_before(oldest);
             self.count_late(&mut activity);
             written = !records.is_empty();
@@ -1312,6 +1346,26 @@ pub(super) mod tests {
     ) {
         clock.set(T + at);
         bytes.up(shared, n, n + 40);
+    }
+
+    /// A mark holds the packets of its second in 12 bits each, at their end past them, and is as small as without them.
+    #[test]
+    fn a_mark_holds_its_packets_at_their_end() {
+        assert_eq!(size_of::<Mark>(), 40);
+        let mut mark = Mark::new(1, [0; 4]);
+        assert_eq!(mark.packets(), (0, 0));
+        for (packets, small, held) in [
+            (1, 0, (1, 0)),
+            (0x123, 0x0f0, (0x123, 0x0f0)),
+            (4_094, 4_094, (4_094, 4_094)),
+            (4_095, 1, (4_095, 1)),
+            (4_096, 4_096, (4_095, 4_095)),
+            (u64::from(u32::MAX), 0xabc, (4_095, 0xabc)),
+            (0xabc, u64::from(u32::MAX), (0xabc, 4_095)),
+        ] {
+            mark.sent(packets | small << 32);
+            assert_eq!(mark.packets(), held);
+        }
     }
 
     #[test]
@@ -2665,6 +2719,7 @@ pub(super) mod tests {
     /// Test 18 (W8): the table of ends goes to the next engine with the counts it times, and the window goes on
     /// there: a first hop shown in full stays so until ten minutes after its end, then is stripped.
     #[test]
+    #[allow(clippy::too_many_lines)]
     fn the_table_of_ends_goes_to_the_next_engine() -> std::io::Result<()> {
         use super::super::clock::Clock;
         use super::super::{Addresses, Config, Engine, Handover, Limits};
@@ -2716,6 +2771,25 @@ pub(super) mod tests {
             activity
                 .counts
                 .count(Some(UID), T / 1000, [10, 0, 0, 0], IN_USE, Seen::Flow(&hop));
+            activity.counts.count(
+                Some(UID),
+                T / 1000,
+                [7, 0, 0, 0],
+                BACKGROUND,
+                Seen::Flow(&hop),
+            );
+            // Another app that sent so for half a minute.
+            for second in T / 1000..T / 1000 + 30 {
+                let mut mark = Mark::new(second, [0; 4]);
+                mark.sent(0x32 | (0x32 << 32));
+                activity.counts.count_mark(
+                    Some(UID + 1),
+                    (mark, None),
+                    [3_000, 0, 0, 0],
+                    BACKGROUND,
+                    Seen::Flow(&hop),
+                );
+            }
             activity
                 .counts
                 .end(Some(UID), hop.clone(), clock.since_boot(), false);
@@ -2737,6 +2811,20 @@ pub(super) mod tests {
             full(&next),
             Some(true),
             "the window goes on in the next engine"
+        );
+        let view = next.shared.now_view(clock.wall_ms());
+        let another = view.apps.iter().find(|app| app.uid == Some(UID + 1));
+        let sending = another.and_then(|app| app.sending[1][1]);
+        assert_eq!(
+            sending.map(|said| (said.seconds, said.background)),
+            Some((30, 30)),
+            "what an app kept sending goes along"
+        );
+        let place = view.apps.iter().flat_map(|app| &app.places).next();
+        assert_eq!(
+            place.map(|p| (p.bytes[1], p.away[1])),
+            Some(([17, 0], [7, 0])),
+            "with what was sent to it while the app was not used"
         );
         clock.pass(9 * 60_000);
         assert_eq!(full(&next), Some(false), "and ends there");

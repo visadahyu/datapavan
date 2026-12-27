@@ -18,7 +18,7 @@ A window is read as R1's is: whole seconds of the wall clock, packets with paylo
 from dataclasses import dataclass
 
 import rules
-from counters import PAYLOAD
+from counters import PAYLOAD, Run
 
 
 @dataclass(frozen=True)
@@ -61,3 +61,52 @@ class KeptUp:
 P = rules.R1(small_max=300, small_share_pm=750, spread=rules.DEVIATION, spread_pm=250, min_per_s=10)
 K = KeptUp()
 L = KeptUp(min_per_s=3, in_ten_s=7, least_mean=None, most_kbit=None)
+
+
+@dataclass(frozen=True)
+class Engine(KeptUp):
+    """The product's own rule (core/net/src/engine/sending.rs; ADR 0061, decision 3), written here a second time from the ADR and not
+    from that file: K with 57 bytes a packet, half way between a game's and the quietest half minute of the one real call counted;
+    windows that touch are one statement; and no window with a second of so many packets that the engine's mark counts no more. P, K
+    and L above are the study's and stay as they were registered. sending_cases.py holds the two to each other."""
+
+    least_mean: int | None = 57
+    hold_s: int = 29  # rules.spans: a window that begins where the last one that held ends, or sooner, goes on with it
+    full: int = 4095
+
+    SOURCE = {**KeptUp.SOURCE, "full": "convention"}
+
+    def holds(self, window):
+        return all(s.up < self.full for s in window) and super().holds(window)
+
+
+E = Engine()
+
+
+@dataclass(frozen=True)
+class Told:
+    """What the product tells of a statement: from its first second with a packet to its last, `last`; and in how many of them the app
+    was in the background, and its notification could show, a quiet second being of the state on both sides of it or of none."""
+
+    last: int
+    seconds: int
+    packets: int
+    bytes: int
+    background: int
+    notification: int
+
+
+def told(seconds, states, until, rule=E):
+    """The product's statements about an app of these `seconds`, a counters.Second by its number, and `states`, "b" in the
+    background and "n" with its notification, once every second before `until` was counted, in the order of time."""
+    run, out = Run({0: seconds}, min(seconds) - rule.window_s, until - 1), []
+    for statement in rules.statements(run, rule):
+        sent = [s for s in range(statement.first, statement.end) if s in seconds and seconds[s].up]
+        span = range(sent[0], sent[-1] + 1)
+        # Each second's state: its own, or where nothing was sent that of the ones before and after it, if they are alike.
+        before = {s: states.get(max(x for x in sent if x <= s)) for s in span}
+        after = {s: states.get(min(x for x in sent if x >= s)) for s in span}
+        stood = [before[s] if before[s] == after[s] else None for s in span]
+        held = [seconds[s] for s in span if s in seconds]
+        out.append(Told(sent[-1], len(span), sum(s.up for s in held), sum(s.up_bytes for s in held), stood.count("b"), stood.count("n")))
+    return out

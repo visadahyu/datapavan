@@ -30,7 +30,9 @@
 //! host, so it is kept whatever "Log where these apps connect" says. Version 7 (the proxy record's unit B) added a
 //! proxy's local and unsure flags. Version 8 (the proxy record's unit S2) added the route 3, a direct flow the engine
 //! sent through the network's own proxy; the record's shape is version 7's, so that a reader takes route 3 from
-//! version 8 on only.
+//! version 8 on only. Version 9 (BH6, ADR 0061) says of each tracker kept of a proxied flow whether the app itself gave what it was
+//! matched on, in the highest bit of its id ([`crate::engine::SURE`]), in version 7's shape: a record of a version before has no
+//! such bit and never said, so that its trackers mean what they meant, matched on some name of the flow.
 
 use std::net::{IpAddr, SocketAddr};
 
@@ -39,8 +41,8 @@ use crate::owners::NetworkKind;
 use crate::proxies::{Asked, Kind};
 use crate::states::Placed;
 
-/// The version of the record format: 8 since the proxy record's unit S2, the route through the network's own proxy.
-pub const VERSION: u8 = 8;
+/// The version of the record format: 9 since BH6, the kept trackers that the app itself named.
+pub const VERSION: u8 = 9;
 
 /// One record of the log.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -183,7 +185,8 @@ pub(crate) fn named_by_code(named_by: NamedBy) -> u8 {
 /// credential is ever written: none is kept. Bit 4 and the trackers came in the fix round of W8 part 2a, before
 /// any release wrote version 5. Version 7 (the proxy record's unit B) added bit 5, its address is on the user's own
 /// network ([`Proxied::local`]), and bit 6, the engine could not tell it was a messenger's proxy ([`Proxied::unsure`]),
-/// only on an inferred kind's record left out.
+/// only on an inferred kind's record left out. Version 9 gave an id its highest bit, for what the app itself gave
+/// ([`Proxied::trackers`]).
 pub(crate) fn push_proxy(out: &mut Vec<u8>, proxy: Option<&Proxied>) {
     let Some(proxy) = proxy else {
         out.push(0);

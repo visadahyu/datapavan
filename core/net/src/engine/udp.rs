@@ -216,6 +216,8 @@ impl UdpWay {
 struct QuicRead {
     opened: Opened,
     read: ServerName,
+    /// The code of its hello, if that came whole.
+    code: Option<u64>,
     was_quic: bool,
 }
 
@@ -227,11 +229,12 @@ fn read_quic(quic: &mut Option<(Opened, Box<quic::Initial>)>, payload: &[u8]) ->
     if read == ServerName::Incomplete {
         return None;
     }
-    let was_quic = initial.is_quic();
+    let (code, was_quic) = (initial.code(), initial.is_quic());
     *quic = None;
     Some(QuicRead {
         opened,
         read,
+        code,
         was_quic,
     })
 }
@@ -3487,6 +3490,14 @@ impl Loop {
 
 /// Notes what a flow's QUIC Initial packets gave: the name of its hello, or that it could not be read.
 fn note_quic(shared: &Shared, quic: Option<QuicRead>) {
+    if let Some(QuicRead {
+        opened,
+        code: Some(code),
+        ..
+    }) = &quic
+    {
+        shared.greeted(opened.id, *code);
+    }
     match quic {
         Some(QuicRead {
             opened,
@@ -5767,6 +5778,34 @@ mod tests {
             text,
             "{path}: run with DATAPAVAN_WRITE_FIXTURE=1"
         );
+    }
+
+    /// A QUIC hello's code goes to what passes through its app, once the hello came whole; as one of TLS does, with a name in it
+    /// or none (`passing`).
+    #[test]
+    fn a_quic_hellos_code_reaches_its_app() {
+        use super::super::activity::tests::{T, UID, flow, telling_at};
+        let (shared, ..) = telling_at(T);
+        let hello = crate::tls::tests::handshake("www.example.com", false);
+        let half = hello.len() / 2;
+        let cid = [0x24; 8];
+        assert!(shared.record(flow(1, Some(UID))).is_some());
+        let opened = Opened {
+            id: 1,
+            uid: Some(UID),
+            port: 443,
+            destination: flow(1, None).destination,
+            sniffs: false,
+            dns: crate::DnsUse::None,
+            dns_held_until: Duration::ZERO,
+        };
+        let mut quic = Some((opened, Box::new(quic::Initial::new())));
+        let app = shared.counted.of(Some(UID));
+        for (pn, part, kinds) in [(0, (0, half), 0), (1, (half, hello.len()), 1)] {
+            let read = read_quic(&mut quic, &quic_part(&cid, pn, &hello, part));
+            note_quic(&shared, read);
+            assert_eq!(app.passed(T).hellos, kinds, "datagram {pn}");
+        }
     }
 
     /// A QUIC hello over two datagrams is held, nothing sent, until it is read whole; then its flow is refused with
