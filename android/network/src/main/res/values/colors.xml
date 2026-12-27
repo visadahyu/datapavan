@@ -2,4 +2,6 @@
 <resources>
     <!-- The window's background before Compose draws, the same as the theme's (ui/Theme.kt). -->
     <color name="window_background">#FBF7F0</color>
+    <!-- The home-screen widget's ink on that background (ADR 0046: no colour). -->
+    <color name="widget_ink">#1C1B1F</color>
 </resources>

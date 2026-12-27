@@ -2172,6 +2172,7 @@ class NetworkVpnService : VpnService() {
         // be left out (ADR 0066, decision 5).
         ownersTurn()
         summary.start()
+        org.visadahyu.datapavan.network.widget.Widget.start(this)
         events.start()
         val watch = org.visadahyu.datapavan.network.sensors.SensorWatch(
             SensorSpike.phone(org.visadahyu.datapavan.network.sensors.AndroidPhone(this)), pieces = SensorSpike.pieces(),
@@ -2881,6 +2882,7 @@ class NetworkVpnService : VpnService() {
         namesWereOut = false
         if (live === this) live = null
         summary.stop()
+        org.visadahyu.datapavan.network.widget.Widget.stop(this)
         events.stop()
     }
 

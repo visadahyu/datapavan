@@ -124,11 +124,12 @@ val allowedExported = mapOf(
 )
 // Advanced's own exported components beyond the shared ones (W9, part 2; ADR 0034): its two Quick Settings tiles, which
 // only SystemUI may bind, and the long press's way to "Now", which SystemUI starts for QS_TILE_PREFERENCES and which
-// reads nothing of its intent.
+// reads nothing of its intent; and the home-screen widget's receiver (ADR 0046, decision 2 (b)), which reads nothing of it either.
 val allowedExportedAdvanced: Map<String, String> = mapOf(
     "org.visadahyu.datapavan.network.tiles.NetworkTile" to "android.permission.BIND_QUICK_SETTINGS_TILE",
     "org.visadahyu.datapavan.network.tiles.PauseTile" to "android.permission.BIND_QUICK_SETTINGS_TILE",
     "org.visadahyu.datapavan.network.tiles.TilePreferencesActivity" to "",
+    "org.visadahyu.datapavan.network.widget.NowWidget" to "",
 )
 val allowedExportedInDebug = if (advanced) {
     mapOf("org.visadahyu.datapavan.network.MainActivity" to "", "org.visadahyu.datapavan.network.setup.SetupActivity" to "")

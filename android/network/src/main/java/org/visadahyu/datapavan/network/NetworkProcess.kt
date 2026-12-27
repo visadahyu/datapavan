@@ -27,6 +27,7 @@ import org.visadahyu.datapavan.network.sensors.SensorWatch
 import org.visadahyu.datapavan.network.summary.EventsNotice
 import org.visadahyu.datapavan.network.summary.NoticeMarks
 import org.visadahyu.datapavan.network.tunnel.TunnelStore
+import org.visadahyu.datapavan.network.widget.Widget
 import org.visadahyu.datapavan.safety.PanicPin
 import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.ScreenProtection
@@ -163,6 +164,7 @@ object NetworkProcess {
             if (profile) clearScreen(context, off, on, ons) else raiseCleared(ons)
             // The summary is read again at screen-on (W9, part 2).
             org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()
+            if (on) Widget.again(context)
         }
     }
 
@@ -285,10 +287,10 @@ object NetworkProcess {
         SensorWatch.current?.follow(on)
         // And the hours and returns that wait for the log (ADR 0061, decision 4): none of before the switch is written after it.
         DayMarks.current.forget()
+        // The days on which the opt-in notice spoke of marks, whose yes went above; made before the baseline, whose days it is told of as they end.
+        NoticeMarks.of(context).let { if (on) it.forget() }
         // Nor is the baseline kept there, and turned off again, nothing is kept that was not asked for anew: it is on where its file is.
         BaselineStore.of(context).let { if (on) it.wipe() else it.settle() }
-        // And the days on which the opt-in notice spoke of marks, whose yes went above.
-        NoticeMarks.of(context).let { if (on) it.forget() }
         try {
             TunnelStore.of(context).setProfile(on)
         } catch (e: java.security.GeneralSecurityException) {
@@ -308,6 +310,8 @@ object NetworkProcess {
         // And so does the notice of the sensors' uses, with its channel.
         EventsNotice.follow(context)
         if (!NetworkVpnService.running.value) EventsNotice.cancel(context)
+        // Offered without the profile alone; one that is placed shows the app's mark under it.
+        Widget.follow(context)
     }
 
     /**
@@ -390,6 +394,8 @@ object NetworkProcess {
             forgetLive(context, goesOn = false)
             Stretches.forget()
             context.getSystemService(NotificationManager::class.java)?.cancelAll()
+            // Its counts were of what went.
+            Widget.draw(context)
             SensitiveCopy.forget(context)
             AppLock.lock(context)
             Wipe.done(context, Stores.WIPE_NETWORK)

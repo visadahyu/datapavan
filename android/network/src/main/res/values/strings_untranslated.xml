@@ -239,4 +239,11 @@
     <!-- "Each app's largest days": the name of a setting, baseline_switch. -->
     <string name="setup_marks_needs">There are no marks without records for 30 days, or each app\'s largest days kept. You choose either in the settings of the connection log.</string>
     <string name="setup_marks_stopped">The notice counts no marks now, since they came on more than 4 of the last 28 days. Marks still show in \"Now\" and in each app\'s history. The notice counts them again by itself once enough days have passed.</string>
+
+    <!--
+        The home-screen widget (ADR 0046, decision 2 (b)). Its own words are the tile's (tile_on, tile_off) and the summary's (summary_ten_minutes and the
+        others). The first here stands in Android's list of widgets; the second under the switch Keep nothing on this phone, while it is on.
+    -->
+    <string name="widget_description">How many apps sent data while you were not using them, and how much. It names no app. Anyone who sees your home screen can read it.</string>
+    <string name="widget_remove">If you put Datapavan\'s widget on your home screen, it now shows only Datapavan\'s mark. Remove it yourself if you do not want it seen: no app can take it off your home screen.</string>
 </resources>
