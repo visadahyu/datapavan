@@ -2650,6 +2650,13 @@ second at most, Android is asked. What no kernel has unacknowledged, none sends,
 - **Not held:** what an app sends, which its own kernel sends; answers over UDP, a ping's and those through WireGuard, which are written into the
   tunnel itself, where no route takes them elsewhere; the opening and the end of a connection, which carry no bytes.
 
-**What stays.** What an app itself sends in that moment leaves beneath as before. An app that had not acknowledged everything after the
+**Measured with it** (`lab/handover`, run 52138192442, the same cases on Android 10, 12, 14 and 15): nothing of a download left beneath in any
+of them, in 18 setups on each. Nothing was on its way any more 6 to 17 ms after the hold began, on Android 10 up to 62. A download over
+IPv4 went on through every setup that kept the list, on one connection, where it had needed six or seven on Android 12, 14 and 15. In the network lab, 72
+setups in the middle of a download at full speed: bytes beneath in 61 of them without the hold, up to 595 kB of one connection, and in none
+with it, by IPv4 and by IPv6.
+
+**What stays.** When another VPN takes the slot, Datapavan hears of it only afterwards, so nothing can be held: 0 to 97 kB of the one
+download left beneath at that moment (the case `download-other`, told as a fact). What an app itself sends in that moment leaves beneath as before. An app that had not acknowledged everything after the
 tenth of a second may have a segment repeated beneath. An app whose receive window was full and that begins to read in the very moment in
 which the routes go may get some of what waited for it that way.
