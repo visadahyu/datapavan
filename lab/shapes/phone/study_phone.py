@@ -26,6 +26,7 @@ Totals say nothing on when a packet came. And a datagram that the engine missed 
 import argparse
 import json
 import os
+import re
 import sys
 from collections import Counter, defaultdict
 
@@ -86,7 +87,14 @@ def witness(folder, cell):
     return out
 
 
+def withheld(folder):
+    """How many lines of the observer's were of no shape that reads.py knows, and so are not kept: what they said nobody can say, and it may be what makes a session void."""
+    return sum(int(line.split()[1]) for line in study.text(folder, "observer.txt").splitlines() if line.startswith("withheld "))
+
+
 def judged(folder):
+    if n := withheld(folder):
+        raise StudyError(f"{n} lines of the observer's are of no known shape, and were not kept")
     stood = study.stands(folder)
     return stood, witness(folder, stood.cell)
 
@@ -154,15 +162,21 @@ def record_of(folder):
     return ops, [s for s in seen if s["kind"] == "mic"], timeline
 
 
-def openings(folder, p):
-    """In words, for a session of situation 10: who began first and by how much, by the logs and by Android's list; what the reading at A's open was; what the record left."""
+def openings(folder):
+    """In words, for a try of situation 10, whole or void: which recording began first and by how much, by the logs and by Android's list; what Android's record had running when it was read at
+    A's open, and when that was; what it left possible for A's recording by the rule of naming.py; and, where both had sound, for how long."""
     ops, seen, timeline = record_of(folder)
-    begun, listed = {}, {}
-    for a in p.cell.apps:
+    cell, letter_of = situations.read(study.cell_file(folder)), {naming.PACKAGES[who]: letter for letter, who in (("A", "lab-a"), ("B", "lab-b"))}
+    named = lambda apps: {letter_of.get(app, naming.PHONE) for app in apps}
+    begun, listed, own, sound = {}, {}, {}, {}
+    for a in cell.apps:
         log = applog.parse(study.text(folder, f"{a.letter}/app.log"))
         if log.recordings:
-            begun[a.letter] = naming.wall(log)(log.recordings[0].begun)
-            listed[a.letter] = next((s["start"] for s in seen if int(s["key"]) == log.recordings[0].session), None)
+            first_one = log.recordings[0]
+            begun[a.letter] = naming.wall(log)(first_one.begun)
+            own[a.letter] = next((s for s in seen if int(s["key"]) == first_one.session), None)
+            listed[a.letter] = own[a.letter] and own[a.letter]["start"]
+            sound[a.letter] = sum(y - x for x, y in first_one.heard()) // 1000
 
     def first(times):
         if len(times) < 2 or None in times.values():
@@ -170,11 +184,21 @@ def openings(folder, p):
         (one, at), (_, after) = sorted(times.items(), key=lambda t: t[1])
         return f"{one} by {after - at:.0f} ms" if after != at else "both at once"
 
-    edge = next((t for t in timeline if t["what"] == "sensor-ops-edge" and t.get("kind") == "mic" and t["at"] == listed.get("A")), None)
-    late = int(edge["read"]) - edge["at"] if edge and edge.get("read", "-").isdigit() else None
-    left = {app for _, apps in p.heard.record for app in apps}
-    return (f"first by the logs: {first(begun)}; by Android's list: {first(listed)}; at A's open "
-            + (f"read={late} ms after, running={edge.get('running')}" if late is not None else "no reading") + f"; the record left {letters(left, p.recorders)}")
+    said = [f"first by the logs: {first(begun)}", f"by Android's list: {first(listed)}"]
+    both = [letter for letter, ms in sorted(sound.items()) if ms >= study.GLIMPSE_MS]
+    if len(both) > 1:
+        said.append("sound: " + ", ".join(f"{letter} {sound[letter] / 1000:.2f} s" for letter in both))
+    record, session = ops.Record(timeline), own.get("A")
+    edge = session and next((t for t in timeline if t["what"] == "sensor-ops-edge" and t.get("kind") == "mic" and t["at"] == session["start"] and t.get("read", "-").isdigit()), None)
+    if not edge:
+        return "; ".join([*said, "no reading of the record at A's open"])
+    read = int(edge["read"])
+    ran = ops.fit(record.at(naming.OP, read), lambda e: e["running"])
+    said.append(f"at A's open the record, read {read - edge['at']} ms after it, had {edge.get('running')} running: {', '.join(sorted(named(ran))) or 'none by name'}")
+    if session["end"] is not None:
+        left = named(naming.by_the_record(session, record.at(naming.OP, session["end"] + ops.TOLERANCE_MS), (read, ran), int(cell.android)))
+        said.append(f"it left {letters(left, set(both))} possible")
+    return "; ".join(said)
 
 
 def another(folder):
@@ -208,23 +232,48 @@ def tries(folder):
     return out
 
 
+def which(folder, at):
+    """How a try that was not kept is called: "c10-a30-2, number 3 of run 1"."""
+    session, _, number = os.path.basename(at).rpartition("-")
+    return f"{session}, number {number} of run {order.runs(folder).index(os.path.dirname(os.path.dirname(at))) + 1}"
+
+
 def as_read(folder):
     """What a try that was not kept named, or why nobody can say."""
     try:
         p = naming.read(folder, counted=False)
         got, plan = naming.named(p.heard, p.session), naming.may_be(p.cell)
         other = [f"{way}: {letters(got[way], p.recorders)}, foretold {naming.shown(p.cell)[way]}" for way in WAYS if got[way] not in plan[way]]
-        return ("; ".join(other) or "as foretold") + (f". {openings(folder, p)}" if p.cell.number == order.TEN else "")
+        return "; ".join(other) or "as foretold"
     except (OSError, ValueError, KeyError) as e:
         return f"cannot be named: {e}"
 
 
+def opened(folder):
+    """The same of the openings of a try of situation 10: also of one in which both had sound, which no way can be asked about."""
+    try:
+        return openings(folder)
+    except (OSError, ValueError, KeyError) as e:
+        return f"its openings cannot be read: {type(e).__name__}"
+
+
 def facts_of(folder, key):
-    """Each run's word for a line of its run's facts (run.sh, `how`)."""
+    """Each run's word for a line of its run's facts (run.sh, `how`); None of a run that ended before it wrote any."""
     out = []
     for run in order.runs(folder):
-        with open(os.path.join(run, "how"), encoding="ascii") as f:
-            out += [line.rstrip("\n").split("=", 1)[1] for line in f if line.startswith(key + "=")]
+        path = os.path.join(run, "how")
+        lines = study.text(run, "how").splitlines() if os.path.exists(path) else []
+        out.append(next((line.split("=", 1)[1] for line in lines if line.startswith(key + "=")), None))
+    return out
+
+
+def hours(folder):
+    """[(when a run began, when it ended or None, how many lines its ledger has)], in UTC."""
+    out = []
+    for run in order.runs(folder):
+        began = re.search(r"(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)", os.path.basename(run))
+        ended = study.text(run, "ended").strip() if os.path.exists(os.path.join(run, "ended")) else None
+        out.append(("{}-{}-{} {}:{}".format(*began.groups()) if began else os.path.basename(run), ended and ended[:16].replace("T", " "), len(scoring.ledger([os.path.join(run, "sessions", "x")]))))
     return out
 
 
@@ -260,23 +309,39 @@ def tell(folder, emulators, say):
     say(f"What the plans foretold did not come out {len(odd)} times:" if odd else "Everything came out as the plans foretold.")
     for line in odd:
         say(line)
+    differ = {int(line[3:5]) for line in odd}
+    say(f"Of {len(words)} situations, {sum(number not in differ and bool(here[number][RECORD]) for number in words)} came out as foretold in every session kept and every way.")
+    say(f"In {sum('**B' in what for what in here[order.TEN][RECORD])} of {len(here[order.TEN][RECORD])} sessions of situation {order.TEN} kept, Android's record left the silenced app possible.")
 
     say(f"\n## Each session of situation {order.TEN}\n")
     for at, (p, _) in kept:
         if p.cell.number == order.TEN:
-            say(f"- {p.cell.session}: {openings(at, p)}")
+            say(f"- {p.cell.session}: {openings(at)}")
+    aside = tries(folder)
+    for at in (at for session in sorted(aside) if int(session[1:3]) == order.TEN for at in aside[session]):
+        say(f"- not kept, {which(folder, at)}: {opened(at)}")
     say("On study 1's emulators of Android 11:")
     for at, p in emulators:
         if p.cell.number == order.TEN:
-            say(f"- {p.cell.session}: {openings(at, p)}")
+            say(f"- {p.cell.session}: {openings(at)}")
+
+    say("\n## The instrument\n\nWhat the engine counted of each app within the session's time against what the app sent in it, in bytes; and all that it sent in the session against what reached the peer.\n")
+    say("| Session | App | counted | sent | within two seconds' traffic | datagrams: sent, came | connections: bytes sent, came |\n|---|---|---|---|---|---|---|")
+    off = []
+    for _, (p, made) in kept:
+        for letter, (n, size, least, most) in p.counted.items():
+            within = least <= n <= most
+            off += [] if within else [p.cell.session]
+            streams = [f"{channel} {v[1]}, {v[3]}" for channel, v in made["came"][letter].items() if channel != DATAGRAMS]
+            air = made["came"][letter].get(DATAGRAMS)
+            say(f"| {p.cell.session} | {letter} | {n} | {size} | {'yes' if within else '**no**'} | {f'{air[0]}, {air[2]}' if air else '–'} | {'; '.join(streams) or '–'} |")
+    say(f"\nCounts further from what was sent than two seconds' traffic: {len(off)}" + (f", in {', '.join(off)}." if off else "."))
 
     say("\n## What else was there\n")
     foreign = [(p.cell.session, when) for at, (p, _) in kept if (when := another(at))]
     say(f"{ANOTHER[0].upper()}{ANOTHER[1:]} stood in Android's record as using the microphone in {len(foreign)} sessions" + ("." if not foreign else ": " + ", ".join(
-        f"{s} ({'before it began' if when == 'before' else 'only meanwhile'})" for s, when in foreign) + "."))
-    withheld = [p.cell.session for at, (p, _) in kept if "withheld " in study.text(at, "observer.txt")]
-    if withheld:
-        say(f"Lines of the observer's that were of no known shape were not kept in {len(withheld)} sessions: {', '.join(withheld)}.")
+        f"{s} ({'before it began' if when == 'before' else 'only meanwhile'})" for s, when in foreign) + ".")
+        + f" The way by the record named one in {sum(naming.PHONE in what for found in here.values() for what in found[RECORD])}.")
     air = [(p.cell.session, letter, *made["came"][letter][DATAGRAMS]) for _, (p, made) in kept for letter in made["came"] if DATAGRAMS in made["came"][letter]]
     lost = [(session, letter, n, n - m) for session, letter, n, _, m, _ in air if m < n]
     say(f"Of {sum(n for _, _, n, *_ in air)} datagrams sent in the sessions kept, {sum(k for *_, k in lost)} were {LOST}, in {len({s for s, *_ in lost})} sessions" + ("." if not lost else ": " + ", ".join(
@@ -290,22 +355,27 @@ def tell(folder, emulators, say):
     broken = [(s, what) for _, s, what in lines if order.no_try(what)]
     given = [(s, state[s][1]) for s, _ in rows if state[s][0] == "given up"]
     say(f"\n## Sessions\n\nKept {len(kept)} of {len(rows)}; {len(void)} tries void; {len(broken)} broken off for no fault of theirs, and no tries; given up {len(given)}.")
-    aside = tries(folder)
+    few = [number for number in sorted(words) if len(here[number][RECORD]) < 2]
+    if few:
+        say(f"With fewer than two kept, and so not shown to repeat: {', '.join(map(str, few))}.")
     for session, what in void:
         say(f"- void, {session}: {what}")
     for session in sorted(aside):
         for at in aside[session]:
             if any(s == session for s, _ in void):
-                say(f"  - what was named in {os.path.basename(at)}, in no number above: {as_read(at)}")
+                say(f"  - what was named in {which(folder, at)}, in no number above: {as_read(at)}")
     for session, what in broken:
         say(f"- {session}: {what}")
     for session, why in given:
         say(f"- given up, {session}: {why}")
+    say("\nThe hours, in UTC: " + ("; ".join(f"{began} to {ended or 'no end that was told'}, {n} tries told" for began, ended, n in hours(folder)) or "no run") + ".")
     rooms = Counter(facts_of(folder, "ROOM"))
-    say("\nThe room, by the maintainer's word before each run: " + (", ".join(f"{room} in {n}" for room, n in rooms.items()) or "no run") + ".")
+    say("The room, by the maintainer's word before each run: " + (", ".join(f"{room or 'no word kept'} in {n}" for room, n in rooms.items()) or "no run") + ".")
     path = os.path.join(folder, "deviations.txt")
     if os.path.exists(os.path.join(folder, "answer.txt")):
         say("What the phone refused at some time: " + "; ".join(study.text(folder, "answer.txt").strip().splitlines()) + ".")
+    say("Study 1's outcome was known before any of these sessions was played. Not told apart here from the maker's hand: the processor, the package's name, another build of the recorder, Wi-Fi,\n"
+        "what else ran on the phone, and what One UI does to services behind.")
     say("Deviations: " + (study.text(folder, "deviations.txt").strip() if os.path.exists(path) else "none was written down (deviations.txt in the set's folder)."))
 
 

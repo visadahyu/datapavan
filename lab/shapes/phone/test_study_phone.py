@@ -21,14 +21,14 @@ import tracefile  # noqa: E402
 ZERO = 1_800_000_000_000
 
 
-def session(name, folder, first=made.FIRST_MS, others=(), at=None, **peer):
-    """A session's folder as run.sh leaves it. `first`: B's recording begins so many ms before A's; `peer`: how the peer's count of A differs."""
+def session(name, folder, first=made.FIRST_MS, others=(), at=None, alone=1, **peer):
+    """A session's folder as run.sh leaves it. `first`: B's recording begins so many ms before A's; `alone`: how long B has sound; `peer`: how the peer's count of A differs."""
     cell = situations.make(name)
     at = os.path.join(folder, at or name)
     situations.write(at, cell)
     packets, recordings = [], []
     for a in cell.apps:
-        text, mine, own = made.played(a.plan, a.letter, ZERO, a.sound, first)
+        text, mine, own = made.played(a.plan, a.letter, ZERO, a.sound, first, alone)
         packets += mine
         recordings += [(a.letter, *r) for r in own]
         made.write(os.path.join(at, a.letter, "app.log"), text)
@@ -139,7 +139,7 @@ class Label(Case):
 class Table(Case):
     def setUp(self):
         super().setUp()
-        self.set, self.run = os.path.join(self.folder, "set"), os.path.join(self.folder, "set", "runs", "a40-1")
+        self.set, self.run = os.path.join(self.folder, "set"), os.path.join(self.folder, "set", "runs", "a40-20261228T100501Z")
         os.makedirs(os.path.join(self.set, "frozen"))
         made.write(os.path.join(self.run, "how"), "ROOM=empty\nBUILD=x\n")
 
@@ -181,11 +181,45 @@ class Table(Case):
         self.assertIn("- c06-a30-2, record: A**+**, foretold A", text)
         self.assertIn("Another app of the phone stood in Android's record as using the microphone in 1 sessions: c06-a30-2 (before it began).", text)
         # Who began first, by both, and the reading at A's open.
-        self.assertIn("- c10-a30-1: first by the logs: B by 19 ms; by Android's list: B by 19 ms; at A's open read=1 ms after, running=2; the record left A**B**", text)
-        self.assertIn("- c10-a30-2: first by the logs: A by 25 ms; by Android's list: A by 25 ms; at A's open read=1 ms after, running=1; the record left A", text)
+        self.assertIn("- c10-a30-1: first by the logs: B by 19 ms; by Android's list: B by 19 ms; at A's open the record, read 1 ms after it, had 2 running: A, B; it left A**B** possible\n", text)
+        self.assertIn("- c10-a30-2: first by the logs: A by 25 ms; by Android's list: A by 25 ms; at A's open the record, read 1 ms after it, had 1 running: A; it left A possible\n", text)
+        self.assertIn("In 1 of 2 sessions of situation 10 kept, Android's record left the silenced app possible.", text)
+        # Each app's count beside what it sent, and what the peer had of it: datagrams, and a connection's bytes.
+        self.assertIn("| c10-a30-2 | A | 309691 | 309691 | yes | 3060, 3000 | – |", text)
+        self.assertIn("| c06-a30-1 | A | 2220 | 2220 | yes | – | s 900, 900 |", text)
         self.assertIn(", 60 were lost on the air, in 1 sessions: c10-a30-2 A 60 of 3060.", text)
         self.assertIn("The engine carried 48 packets of the phone's other apps meanwhile, from 12 to 12 a session.", text)
         self.assertIn("The room, by the maintainer's word before each run: empty in 1.", text)
+
+    def test_the_hours_and_a_run_without_its_facts(self):
+        self.listed("c06-a30-1")
+        self.play("c06-a30-1")
+        made.write(os.path.join(self.run, "ended"), "2026-12-28T12:31:07Z\n")
+        # One that ended before it wrote anything of itself.
+        os.makedirs(os.path.join(self.set, "runs", "a40-20261229T080000Z", "sessions"))
+        text = self.told()
+        self.assertIn("The hours, in UTC: 2026-12-28 10:05 to 2026-12-28 12:31, 1 tries told; 2026-12-29 08:00 to no end that was told, 0 tries told.", text)
+        self.assertIn("before each run: empty in 1, no word kept in 1.", text)
+
+    def test_a_void_try_in_which_both_had_sound(self):
+        # No way can be asked about it; that they began far apart, and what the record had then, is told all the same.
+        self.listed("c10-a30-1", "c10-a30-2")
+        self.play("c10-a30-1")
+        void = session("c10-a30-2", os.path.join(self.run, "broken"), first=480, alone=479, at="c10-a30-2-1")
+        with self.assertRaisesRegex(study.StudyError, "2 apps recorded with sound") as raised:
+            study_phone.judged(void)
+        scoring.write_ledger(os.path.join(self.run, "sessions", "c10-a30-2"), "c10-a30-2", "c10", "study", f"not kept: {raised.exception}")
+        text = self.told()
+        self.assertIn("- not kept, c10-a30-2, number 1 of run 1: first by the logs: B by 480 ms; by Android's list: B by 480 ms; sound: A 60.00 s, B 0.48 s; at A's open the record, read 1 ms after it, "
+                      "had 2 running: A, B; it left AB possible\n", text)
+        self.assertIn("  - what was named in c10-a30-2, number 1 of run 1, in no number above: cannot be named: 2 apps recorded with sound", text)
+
+    def test_what_the_record_left_is_what_the_way_named(self):
+        for first in (19, -25, 0, 1, -1):
+            at = session("c10-a30-1", self.folder, first=first)
+            p = naming.read(at)
+            self.assertIn(f"it left {naming.letters(naming.named(p.heard, p.session)['record'], p.recorders)} possible", study_phone.openings(at))
+            shutil.rmtree(at)
 
     def test_as_on_the_emulators(self):
         # Only where all of a cell's sessions here and there were kept, and named the same.
@@ -199,8 +233,8 @@ class Table(Case):
         self.play("c10-a30-1")
         lost = session("c10-a30-2", os.path.join(self.run, "sessions"), lost=400)
         os.makedirs(os.path.join(self.run, "broken"))
-        for time in ("100000", "100500", "101000"):
-            shutil.copytree(lost, os.path.join(self.run, "broken", f"c10-a30-2-{time}"))
+        for number in (1, 2, 3):
+            shutil.copytree(lost, os.path.join(self.run, "broken", f"c10-a30-2-{number}"))
             scoring.write_ledger(lost, "c10-a30-2", "c10", "study", "not kept: A: 400 of its 3060 datagrams, 13.1%, were lost on the air")
         for _ in range(5):
             scoring.write_ledger(lost, "c07-a30-1", "c07", "study", "interrupted: another screen was in front")
@@ -208,7 +242,9 @@ class Table(Case):
         text = self.told()
         self.assertIn("Kept 1 of 3; 3 tries void; 5 broken off for no fault of theirs, and no tries; given up 2.", text)
         self.assertEqual(text.count("- void, c10-a30-2: not kept: A: 400 of its 3060 datagrams"), 3)
-        self.assertIn("  - what was named in c10-a30-2-100500, in no number above: as foretold. first by the logs: B by 19 ms", text)
+        self.assertIn("  - what was named in c10-a30-2, number 2 of run 1, in no number above: as foretold\n", text)
+        self.assertIn("- not kept, c10-a30-2, number 3 of run 1: first by the logs: B by 19 ms", text)
+        self.assertIn("With fewer than two kept, and so not shown to repeat: 7, 10.", text)
         self.assertEqual(text.count("- c07-a30-1: interrupted: another screen was in front"), 5)
         self.assertIn("- given up, c07-a30-1: broken off 5 times, the last: interrupted: another screen was in front", text)
         self.assertIn("- 7, any: none kept here", text)
@@ -232,6 +268,27 @@ class Table(Case):
 
 
 class SameReading(Case):
+    def test_what_is_void_whole_is_void_filtered(self):
+        """A recording that was open when the observer began, another app's, voids a session by the dump as it is, and by what is kept of it; and so does a line that nobody here can read."""
+        import reads
+
+        at = session("c07-a30-1", self.folder)
+        whole = study.text(at, "observer.txt")
+        open_before = (f"sensor-session n=9 kind=mic key=9 source=MIC start={ZERO - 9000} end={ZERO - 6000} silenced={ZERO - 9000}:false screen_start=on lock_start=unlocked mode_start=NORMAL screen_end=on "
+                       "lock_end=unlocked mode_end=NORMAL at_observer_start=true candidates=com.example.bank/fgs-typed/granted/1 candidates_end=-\n")
+        made.write(os.path.join(at, "observer.txt"), open_before + whole)
+        with self.assertRaises(study.StudyError) as raw:
+            study.stands(at)
+        kept = reads.observer(open_before + whole)
+        made.write(os.path.join(at, "observer.txt"), "\n".join(kept) + "\n")
+        with self.assertRaises(study.StudyError) as filtered:
+            study_phone.judged(at)
+        self.assertEqual(str(raw.exception), str(filtered.exception))
+        self.assertIn("an app of the phone's own recorded meanwhile", str(filtered.exception))
+        made.write(os.path.join(at, "observer.txt"), "\n".join(reads.observer(open_before.replace("at_observer_start", "at_some_time") + whole)) + "\n")
+        with self.assertRaisesRegex(study.StudyError, "1 lines of the observer's are of no known shape"):
+            study_phone.judged(at)
+
     def test_the_filter_changes_no_reading(self):
         """What the runner lets through of the observer's dump gives the same names by every way as the dump does whole."""
         import reads

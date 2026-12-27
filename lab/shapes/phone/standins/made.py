@@ -19,9 +19,9 @@ KEYS = {"A": 41, "B": 33}
 FIRST_MS = 19  # B's recording begins so long before A's, as in study 1's c10-a30-1
 
 
-def played(plan, letter, zero, sound, first=FIRST_MS):
+def played(plan, letter, zero, sound, first=FIRST_MS, alone=1):
     """(the app's log, its packets with `us` since the plan's start, its recordings [(key, begun, closed, [(at, silenced)])] in ms) of a plan that begins at `zero`. `sound`: what Android
-    gives its recording, "sound" or "silenced"."""
+    gives its recording, "sound" or "silenced"; a silenced one has the microphone for `alone` ms before that."""
     trace, log = synthetic.play(plan)
     marks = list(zip((-250_000, plan.seconds * 1_000_000 + 250_000), applog.mark_sizes(plan.sha256())))
     packets = [Packet(us, 0, 9, 0, False, size, size + 28) for us, size in marks] + trace.events
@@ -33,9 +33,10 @@ def played(plan, letter, zero, sound, first=FIRST_MS):
     for us, lasts in plan.records:
         begun, closed = us + 40_000 - (first * 1000 if letter == "B" else 0), us + lasts + 40_000
         silent = sound == "silenced"
-        lines += [f"a\t{us - 900_000}\t{us}", f"o\t{begun}\t{key}", f"i\t{begun + 100_000}\t{key}\t{int(silent)}", f"c\t{closed}\t{key}", f"n\t{key}\t{lasts // 1000 * 32}"]
+        lines += [f"a\t{us - 900_000}\t{us}", f"o\t{begun}\t{key}", *([f"i\t{begun + 100_000}\t{key}\t0", f"i\t{begun + alone * 1000}\t{key}\t1"] if silent and alone > 100 else [
+            f"i\t{begun + 100_000}\t{key}\t{int(silent)}"]), f"c\t{closed}\t{key}", f"n\t{key}\t{lasts // 1000 * 32}"]
         ms = lambda at: zero + at // 1000
-        recordings.append((key, ms(begun), ms(closed), [(ms(begun), False), (ms(begun) + 1, True)] if silent else [(ms(begun), False)]))
+        recordings.append((key, ms(begun), ms(closed), [(ms(begun), False), (ms(begun) + alone, True)] if silent else [(ms(begun), False)]))
         key += 8
     text = "\n".join([*lines, f"end\t{len(lines)}"]) + "\n"
     return text, sorted(packets, key=lambda p: p.us), recordings
