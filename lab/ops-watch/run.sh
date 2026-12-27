@@ -26,6 +26,9 @@
 # DIR/run.txt what ran; DIR/cases/NAME.txt and NAME.log each case; DIR/summary.txt and rows.tsv the check's; DIR/screens what was
 # on the screen where a tap found nothing. Exit status: check.py's.
 set -uo pipefail
+# Nothing here reads the script's own input, and the shared helpers' `adb shell` takes all it finds there: in the first run it
+# was the list of the cases, and the run ended after the first case that tapped (GitHub's run 52087220282).
+exec </dev/null
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -47,6 +50,7 @@ export ANDROID_SERIAL=$SERIAL
 WATCHER=org.visadahyu.lab.opswatch
 PEER=org.visadahyu.lab.opwatch.peer
 STORE=org.visadahyu.lab.installsource.store
+PEER_LABEL="Op watch peer (lab)"
 TAG=OpsWatchLab
 OPS="SYSTEM_ALERT_WINDOW GET_USAGE_STATS REQUEST_INSTALL_PACKAGES ACTIVATE_VPN"
 WATCHER_APK=$ROOT/build/ops-watch/ops-watch.apk
@@ -155,6 +159,11 @@ step_switch() {
     local action title
     IFS='|' read -r action title <<<"$(page "$1")"
     start_page -a "$action" -d "package:$PEER"
+    # Android 11 opens the list of the apps for this one, whichever app is asked for.
+    if [ "$1" = SYSTEM_ALERT_WINDOW ] && [ "$SDK_INT" -ge 30 ]; then
+        tap text "$PEER_LABEL" || return 1
+        sleep 2
+    fi
     tap text "$title"
 }
 step_guided() {
@@ -312,7 +321,7 @@ one_case() {
         *) WHY="no such step"; false ;;
     esac || did="no ${WHY:-the step failed}"
     echo "did $did" >>"$FILE"
-    [ "$did" = yes ] || say "$NAME: $did"
+    [ "$did" = yes ] || say "$NAME was not brought about: ${WHY:-the step failed}"
     # A callback comes within milliseconds; that none comes is asked of this window.
     sleep 4
     mark end
@@ -333,9 +342,9 @@ NAME=start FILE=/dev/null
 watcher_read
 sh_ "logcat -d -v raw -s $TAG:I" >"$OUT/start.log"
 grep_whole -q '^ready ' <"$OUT/start.log" || die "the watcher did not start"
-while read -r name step before; do
-    one_case "$name" "$step" "$before"
-done <<<"$CASES"
+while read -r -u 3 name step before; do
+    one_case "$name" "$step" "$before" 3<&-
+done 3<<<"$CASES"
 home
 for package in $WATCHER $PEER $STORE; do ad uninstall "$package" >/dev/null 2>&1; done
 echo "ended $(date -u +%H:%M:%SZ)" >>"$OUT/run.txt"

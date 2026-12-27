@@ -97,6 +97,7 @@ class Device:
             return [] if self.mode == "no-switch" and "USAGE" in name else [("text", PAGES[name][1])]
         return {
             "apps": [("content-desc", "More options")], "menu": [("text", "Reset app preferences")], "sure": [("text", "Cancel"), ("text", "Reset apps")],
+            "overlay-apps": [("text", "Display over other apps"), ("text", "Op watch peer (lab)"), ("text", "Not allowed")],
             "vpn-question": [("text", "Cancel"), ("text", "OK")], "asked": [("text", "Cancel"), ("text", "Settings")],
             "vpns": [("text", "Op watch peer (lab)")] + ([] if self.mode == "no-gear" else [("content-desc", "Settings")]),
             "vpn": [("text", "Always-on VPN"), ("text", "Forget VPN")], "forget": [("text", "Forget"), ("text", "Done")],
@@ -110,6 +111,8 @@ class Device:
         if self.screen in PAGES:
             op, _, off = PAGES[self.screen]
             self.set(PEER, op, off if self.effective(PEER, op) == "allow" else "allow")
+        elif (self.screen, text) == ("overlay-apps", "Op watch peer (lab)"):
+            self.screen = "android.settings.action.MANAGE_OVERLAY_PERMISSION"
         elif (self.screen, text) == ("apps", "More options"):
             self.screen = "menu"
         elif text == "Reset app preferences":
@@ -156,6 +159,9 @@ class Device:
         action = args[args.index("-a") + 1] if "-a" in args else ""
         if action:
             self.screen = {"android.settings.MANAGE_APPLICATIONS_SETTINGS": "apps", "android.settings.VPN_SETTINGS": "vpns"}.get(action, action)
+            # Android 11 opens the list of the apps, whichever app its page was asked for (GitHub's run 52087220282).
+            if self.sdk == 30 and "OVERLAY" in action:
+                self.screen = "overlay-apps"
         elif component.startswith(PEER + "/"):
             self.screen = "vpn-question"
         elif component.startswith(STORE + "/"):
@@ -279,6 +285,9 @@ def main():
     else:
         with open(STATE, encoding="utf-8") as file:
             device = Device(json.load(file))
+        # As the real one: `adb shell` takes all that is on its input, a loop's list among it.
+        if sys.argv[2] == "shell" and not sys.stdin.isatty():
+            sys.stdin.read()
         said = device.adb(sys.argv[2:])
     with open(STATE, "w", encoding="utf-8") as file:
         json.dump(device.__dict__, file)

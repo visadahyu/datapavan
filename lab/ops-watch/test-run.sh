@@ -4,6 +4,7 @@
 #
 #   lab/ops-watch/test-run.sh
 set -euo pipefail
+exec </dev/null
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -30,6 +31,9 @@ try() (
         exit 1
     }
     [ "$code" = "$want" ] || fail "run.sh ended with $code, not $want"
+    # Whatever one case ends as, the rest run: each has its file, whole, and the run says that it ended.
+    [ "$(grep -lx end "$WORK/$kind"/cases/*.txt | wc -l)" = "$(python3 -I "$HERE/check.py" --cases 29 | wc -l)" ] && grep -q '^ended ' "$WORK/$kind/run.txt" ||
+        fail "not every case ran to its end"
     ! grep -q 'does not know' "$WORK/$kind/run.log" "$WORK/$kind.txt" || fail "run.sh asked what the made-up device does not know"
     for line in "$@"; do
         grep -qxF -- "$line" "$WORK/$kind/summary.txt" || fail "its summary does not say: $line"
@@ -46,8 +50,9 @@ try ten 0 "told: holds" "missed: holds" "proven: holds" "guided: holds" \
     "case vpn-consent: peer ACTIVATE_VPN: ignore to allow; told: peer ACTIVATE_VPN" \
     "case install-asked: store REQUEST_INSTALL_PACKAGES: default to deny; told: store REQUEST_INSTALL_PACKAGES" \
     "case killed: peer SYSTEM_ALERT_WINDOW: default to allow; told: nothing" & pids+=($!)
-try eleven 0 "unwatched: holds" "agrees: holds" "case overlay-allowed: peer SYSTEM_ALERT_WINDOW: default to allow; told: not watched" & pids+=($!)
-try deaf-to-vpn 3 "told: DOES NOT HOLD" "  vpn-consent: peer's ACTIVATE_VPN changed and was told 0 times" "brought: holds" & pids+=($!)
+try eleven 0 "unwatched: holds" "agrees: holds" "case overlay-allowed: peer SYSTEM_ALERT_WINDOW: default to allow; told: not watched" \
+    "case overlay-off: peer SYSTEM_ALERT_WINDOW: allow to deny; told: not watched" & pids+=($!)
+try deaf-to-vpn 3 "told: DOES NOT HOLD" "missed: holds" "  vpn-consent: peer's ACTIVATE_VPN changed and was told 0 times" "brought: holds" & pids+=($!)
 try no-gear 0 'not measured: vpn-forgotten: no "Settings" on the screen' & pids+=($!)
 try stays 0 "alive: holds" & pids+=($!)
 try no-restart 3 "brought: DOES NOT HOLD" "  restarted: the emulator did not come back from its restart" & pids+=($!)
