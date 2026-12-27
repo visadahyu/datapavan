@@ -2179,6 +2179,23 @@ pub(super) mod tests {
         assert_eq!(said(UID + 1), Some((80, 1, 80)));
     }
 
+    /// As many of an app's oldest seconds give way as are asked for, with those of the same second as the last of them, and no more.
+    #[test]
+    fn the_oldest_seconds_give_way_and_no_more() {
+        for (n, left) in [(1, 38), (5, 34), (6, 34), (39, 0), (99, 0)] {
+            let (shared, clock, _) = telling_at(T);
+            let flows = [open(&shared, 1), open(&shared, 2)];
+            for second in 0..20 {
+                for bytes in &flows {
+                    up_at(&shared, &clock, bytes, second * 1_000, 10);
+                }
+            }
+            clock.set(T + 60_000);
+            shared.give_way(Some(UID), n);
+            assert_eq!(shared.waiting_marks(), left, "{n}");
+        }
+    }
+
     /// An app past its share of [`MARKS`] has its own oldest seconds told too late, never another
     /// app's, and each is counted (review b1 of W5's second part, engine, finding 2).
     #[test]
