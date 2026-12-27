@@ -211,6 +211,16 @@ class SensorHistoryTest {
         }
     }
 
+    /** A call through an app is no call of the phone's: its recording keeps its times in the file, for as long as the log is kept. */
+    @Test
+    fun aCallThroughAnAppKeepsItsTimes() {
+        val from = at("2026-12-22T10:00:00")
+        val file = day(listOf(Step(from - 2_000) { mode(IN_COMMUNICATION) }) + recorder(from, from + 600_000, source = VOICE_COMMUNICATION) + Step(from + 601_000) { mode(NORMAL) })
+        val use = file.sensors.filterIsInstance<SensorRecord.Session>().single()
+        assertEquals(from to from + 600_000, use.start.wall to use.end.wall)
+        assertEquals("said of its source", VOICE_COMMUNICATION, use.source)
+    }
+
     /**
      * What lies well apart from every call, or runs on both sides of one, in one piece or in many, is written as if there was
      * none: with no call at all, with one or with three, the files have the same rows of the same sizes in the same batches,

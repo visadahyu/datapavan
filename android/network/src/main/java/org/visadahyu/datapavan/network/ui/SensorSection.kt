@@ -75,7 +75,8 @@ private fun whileOff(line: ScreenOffLine): List<Say> {
     val used = SensorLine.of(line)
     val silent = Say(R.string.sensors_off_silent_up_to, SensorLine.span(line.silent)).takeIf { line.silent > 0 }
     if (used == null && silent == null) return emptyList()
-    return listOfNotNull(used ?: Say(R.string.sensors_off, SensorLine.span(line.minutes)), silent, SensorLine.calls)
+    // Not the words that the summary has here, which send the reader to "Now".
+    return listOfNotNull(used ?: Say(R.string.sensors_off, SensorLine.span(line.minutes)), silent, Say(R.string.now_sensors_calls))
 }
 
 private fun sensorLines(now: SensorSnapshot, kind: SensorKind, phone: SensorUses.Phone): List<Say> {

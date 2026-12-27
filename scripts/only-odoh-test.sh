@@ -181,14 +181,14 @@ section() {
     echo "Where names go:"
     for n in 1 2 3 4 5; do echo "Choice $n"; done
     echo "Only Oblivious DoH"
-    echo "Names that apps going directly look up then go by Oblivious DoH, or get no answer."
+    echo "When an app that goes directly looks up a name, the lookup goes by Oblivious DoH or gets no answer."
     if is tool out && ! fault row-holds; then
-        echo "Until this phone restarts, your tool is left out of Datapavan's VPN, and its own lookups go to the network."
+        echo "Until this phone restarts, your tool is left out of Datapavan's VPN, and its own lookups go to the network. \"Only Oblivious DoH\" does not hold for those lookups."
     fi
     if { is tool in || fault row-holds || fault both-rows; } && ! fault no-row; then
         echo "This holds for the names of your tool's and your WireGuard servers too."
     fi
-    echo 'It also turns on "Notify me" below.'
+    echo 'It also turns on the notification switch below.'
     echo "Strict: never the network's resolver"
     echo "On, as a part of it."
 }

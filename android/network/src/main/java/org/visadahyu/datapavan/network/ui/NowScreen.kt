@@ -362,7 +362,7 @@ private fun NowList(
         }
         // Below the apps, of whom it speaks: beside the section on the microphone and the cameras, which tells of the same time with the
         // screen off, its names would read as the answer to who recorded (ADR 0060; the maintainer, 2026-12-26).
-        item { KeptWhileOff(view) }
+        item { KeptWhileOff(view, keys.mapNotNull(byUid::get)) }
         item { OutsideApps(view, onAllowAccess) }
         item { OwnerLines(always = false) }
         item { CannotSee() }

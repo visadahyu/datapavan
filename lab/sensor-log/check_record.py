@@ -107,8 +107,8 @@ NOT_RUN = {"17"}
 
 # How a card's sentence on the record begins, by the log's answer (network/src/main/res/values/strings_untranslated.xml), and what follows it.
 SAID = {
-    "ONE": "As Android recorded it, it was this app", "PART": "As Android recorded it, it was this app for a part of this use.",
-    "SEVERAL": "Android's record does not settle which app it was. It has these apps using ", "BESIDE": "Android recorded this app using ",
+    "ONE": "As Android recorded it, this app ", "PART": "As Android recorded it, this app was the one for a part of this use.",
+    "SEVERAL": "Android's record does not settle which app it was. It has these apps using ", "BESIDE": "Android's record has this app using ",
     "SILENT": "Android gave this recording silence, so its record cannot tell whose it was.", "UNSETTLED": "Android's record does not settle which app it was.",
 }
 WAITS, OWN, CANNOT = "Android's record may name the app once this use is over.", "Datapavan's own list, made without that record", "Datapavan cannot tell which app it was."
@@ -700,7 +700,7 @@ def self_test():
     broken("a page that was not read", 34, lambda f: f.pop("product/pages/record/cameras/00.xml") and f.pop("product/pages/record/cameras/01.xml"), 8)
     broken("a page with a gap", 34, lambda f: f.update({"product/pages/record/microphone/01.xml": drawn(["Something else", pages.LIMITS])}), 8)
     broken("a guide that does not say it is on", 34, drawn_otherwise("guide/00.xml", GUIDE_ON, "Datapavan does not have this permission."), 9)
-    broken("an app's page without its last use", 34, drawn_otherwise("app/00.xml", "last use", "Android recorded none"), 9)
+    broken("an app's page without its last use", 34, drawn_otherwise("app/00.xml", "last use", "Android has recorded no use"), 9)
     broken("a time in Advanced on Android 11", 30, drawn_otherwise("app/00.xml", "on December 23, 2026", "on December 23, 2026 at 10:05 AM"), 9)
     broken("another time than the fixture's", 34, lambda f: f.update({"product/pages/app/00.xml": [re.sub(r":(\d\d) PM", lambda m: f":{(int(m[1]) + 5) % 60:02} PM", f["product/pages/app/00.xml"][0])]}), 9)
     with tempfile.TemporaryDirectory() as folder:

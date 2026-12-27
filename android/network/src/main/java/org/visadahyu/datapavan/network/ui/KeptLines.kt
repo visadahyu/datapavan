@@ -61,9 +61,9 @@ internal fun KeptMeaning(app: Snapshot.App, view: NowView) {
     Text(stringResource(R.string.kept_meaning), style = MaterialTheme.typography.bodySmall)
 }
 
-/** What ended while the screen was off, longer ago than any window shows: the first few, and all on request. */
+/** What ended while the screen was off, longer ago than any window shows: the first few, and all on request. [above]: the apps whose rows stand over it. */
 @Composable
-internal fun KeptWhileOff(view: NowView) {
+internal fun KeptWhileOff(view: NowView, above: List<Snapshot.App>) {
     val snapshot = view.snapshot ?: return
     val only = view.only
     val ended = KeptRows.ended(snapshot, only?.let { app -> { uid: Int -> view.names[uid]?.packages?.contains(app) == true } })
@@ -81,7 +81,7 @@ internal fun KeptWhileOff(view: NowView) {
             TextButton(onClick = { all = true }) { Text(pluralStringResource(R.plurals.kept_off_more, more, more)) }
         }
         Text(stringResource(R.string.kept_off_note), style = MaterialTheme.typography.bodySmall)
-        Text(stringResource(R.string.kept_meaning), style = MaterialTheme.typography.bodySmall)
+        if (KeptRows.meansBelow(above, snapshot, view.window)) Text(stringResource(R.string.kept_meaning), style = MaterialTheme.typography.bodySmall)
     }
 }
 

@@ -18,7 +18,7 @@
 # The names' section, from its heading to the first line under what is said of the names now; and the switch's own row.
 NAMES_FROM="How apps that go directly look up names"
 NAMES_TO="Where names go:"
-ROW_FROM="Names that apps going directly look up then go by Oblivious DoH"
+ROW_FROM="When an app that goes directly looks up a name, the lookup goes by Oblivious DoH"
 ROW_TO="Strict: never the network"
 SAYS_APPS='Oblivious DoH does not answer on this network. "Only Oblivious DoH" is on, so apps that go directly cannot look up names'
 SAYS_PROVIDER='Oblivious DoH does not answer on this network. "Only Oblivious DoH" is on, so Datapavan cannot look up names'

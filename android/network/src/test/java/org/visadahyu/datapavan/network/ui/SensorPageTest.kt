@@ -145,7 +145,7 @@ class SensorPageTest {
                 "The screen was off when it began and when it ended.",
                 "Datapavan cannot tell which app it was. This app was active then. It may also be one that is not listed.",
                 "As it began:",
-                "It was at work without its screen open, by a service that may use the microphone.", "It was installed later.", "Recorder · $recorder",
+                "Its screen was not open. It ran a service that may use the microphone.", "It was installed later.", "Recorder · $recorder",
                 "It can also be one of these. They can use the microphone at any time. That does not show that one of them did it, nor that none did.",
                 "It was the phone's assistant.", "It came with the phone.", "Google · $google",
                 "Its accessibility service was on.", "It was installed later.", "Screen Helper · $helper",
@@ -181,7 +181,7 @@ class SensorPageTest {
                 "Today, 08:00 to 08:10 (10 min)", "The screen was on when it began.",
                 "Datapavan cannot tell which app it was. It may be one of these, which were active then, or one that is not listed.", "As it began:",
                 "It ran a service that may use the microphone.", "It was on the screen.", "It came with the phone.", "Keys · $keys",
-                "It was at work without its screen open, by another service.", "It was installed later.", "Recorder · $recorder",
+                "Its screen was not open. It ran a service that is not marked for this use.", "It was installed later.", "Recorder · $recorder",
                 "It had left the screen less than two minutes before.", "It did not have the microphone permission when Datapavan looked.", "com.example.gone",
                 "It can also be one of these. They can use the microphone at any time. That does not show that one of them did it, nor that none did.",
                 "It was the phone's assistant.", "It came with the phone.", "Google · $google",
@@ -363,7 +363,7 @@ class SensorPageTest {
             lines(ScreenOffUse(0, 20 * minute, callMicrophoneMs = 18 * minute)),
         )
         assertEquals(
-            listOf("The screen was off for 20 min.", "Android kept the microphone silent for 5 min in that time."),
+            listOf("The screen was off for 20 min.", "An app had the microphone open for 5 min in that time, but Android gave it silence."),
             lines(ScreenOffUse(0, 20 * minute, silencedMs = 5 * minute)),
         )
         assertEquals("nothing was in use", emptyList<String>(), lines(ScreenOffUse(0, 20 * minute)))
@@ -380,7 +380,8 @@ class SensorPageTest {
      */
     @Test
     fun anOlderTimeWithTheScreenOffIsToldAsOutsideTheApp() {
-        val calls = "A use that began or ended in a phone call, or close to one, is not counted here, or only hours later. For one hour after a call, \"Now\" can show it."
+        // Not the summary's words, which send the reader to "Now".
+        val calls = "A use that a phone call touched is not in this time, or only hours later. For one hour after the call, the pages \"Microphone\" and \"Cameras\" can show it."
         fun lines(line: ScreenOffLine?, exact: Boolean = false) =
             sensorRows(view(log(off = ScreenOffUse(0, 20 * minute, callMicrophoneMs = 18 * minute)).copy(line = line, exact = exact)), null).lines.map(::english)
         assertEquals(
@@ -390,13 +391,13 @@ class SensorPageTest {
         assertEquals(
             listOf(
                 "Before you last unlocked the phone, its screen was off for 8 h 5 min. In that time a camera was in use for up to 5 min.",
-                "Android kept the microphone silent for up to 1 h in that time. Silence that a phone call brought is not counted.", calls,
+                "An app had the microphone open for up to 1 h in that time, but Android gave it silence. Silence that a phone call brought is not counted.", calls,
             ),
             lines(ScreenOffLine(0, 485, camera = 5, silent = 60)),
         )
         assertEquals(
             "a notice can come with this alone",
-            listOf("The screen was off for 8 h 5 min.", "Android kept the microphone silent for up to 15 min in that time. Silence that a phone call brought is not counted.", calls),
+            listOf("The screen was off for 8 h 5 min.", "An app had the microphone open for up to 15 min in that time, but Android gave it silence. Silence that a phone call brought is not counted.", calls),
             lines(ScreenOffLine(0, 485, silent = 15)),
         )
         assertEquals("nothing in place of nothing", emptyList<String>(), lines(ScreenOffLine(0, 485)))
@@ -466,8 +467,8 @@ class SensorPageTest {
                 listOf(
                     if (kind == SensorKind.MICROPHONE) "Microphone" else "Cameras",
                     "Start here if someone else may have put an app on this phone. They may see what you do on it, and that you changed something. " +
-                        "Change nothing yet. Taking an app or its access away can warn that person. It can also delete proof. First talk to a support " +
-                        "service for abuse, or to someone you trust, from a phone or computer that this person cannot reach.",
+                        "Change nothing yet. Taking an app or its access away can warn that person. It can also delete proof. First talk to a service " +
+                        "that supports people facing abuse, or to someone you trust, from a phone or computer that this person cannot reach.",
                     "Someone can also know what you do without any app on this phone, such as with a password of yours. This page cannot show that.",
                 ),
                 parts.take(3).flatMap { english(it) },
@@ -477,7 +478,7 @@ class SensorPageTest {
             assertEquals(listOf(Press.BACK, Press.PRIVACY, Press.WHAT_TO_DO), presses.take(3))
             val android = parts.indexOfFirst { it is Part.Button && it.press == Press.PRIVACY }
             val list = english(parts[android - 1]).single()
-            if (sdk >= 31) assertTrue(list.startsWith("Android's own list of the past 24 hours may name the app. Datapavan cannot.") && "system apps" in list && "silent" in list)
+            if (sdk >= 31) assertTrue(list.startsWith("Android's own list of the past 24 hours may name the app. Datapavan cannot.") && "system apps" in list && "silence" in list)
             else assertEquals("Android ${if (sdk == 29) 10 else 11} keeps no list that names the app. The maker of your phone may have added one: look in the privacy settings.", list)
             val cannot = parts.indexOfFirst { it is Part.Line && english(it).single().startsWith("Datapavan cannot tell whether ") }
             val todo = parts.indexOfFirst { it is Part.Button && it.press == Press.WHAT_TO_DO }
@@ -507,9 +508,26 @@ class SensorPageTest {
         val leaves = "Until this page holds six hours, it leaves such uses out after that hour."
         val holds = "This page holds 24 hours."
         fun said(held: Long) = read(view(log(held = held)))
-        said(3 * hour).let { assertTrue(begins.format("06:30") in it && leaves in it && holds in it && "Uses of the microphone that Datapavan saw since 06:30, newest first." in it) }
+        said(3 * hour).let { assertTrue(begins.format("06:30") in it && leaves in it && holds in it) }
         said(20 * hour).let { assertTrue(begins.format("yesterday, 13:30") in it && leaves !in it && holds in it) }
-        said(90 * hour).let { all -> assertTrue(all.none { it.startsWith("What Datapavan holds here begins") } && leaves !in all && "Uses of the microphone that Datapavan saw since yesterday, 09:30, newest first." in all) }
+        said(90 * hour).let { all -> assertTrue(all.none { it.startsWith("What Datapavan holds here begins") } && leaves !in all) }
+    }
+
+    /** What the uses are and since when stands over uses alone: where none can show, or none is there, the time stands once. */
+    @Test
+    fun theTimeStandsOnceWhereThereIsNoUse() {
+        val one = use(side("2026-12-23T08:00:00"), side("2026-12-23T08:10:00"))
+        val over = "Uses of the microphone that Datapavan saw since "
+        for ((held, since) in listOf(3 * hour to "06:30", 20 * hour to "yesterday, 13:30", 90 * hour to "yesterday, 09:30")) {
+            assertEquals(1, read(view(log(one, held = held))).count { it == "$over$since, newest first." })
+            for (log in listOf(log(held = held), log(held = held, sees = false), log(one.copy(number = 7), held = held))) {
+                val asked = if (log.uses.isEmpty()) microphone else microphone.copy(upTo = 1)
+                val page = read(view(log), asked)
+                assertTrue("$page", page.none { it.startsWith(over) })
+                assertEquals("$page", if (held > 24 * hour && (log.uses.isNotEmpty() || !log.seesMicrophone)) 0 else 1, page.count { since in it })
+            }
+        }
+        assertTrue("the cameras' too", read(view(log(one)), cameras).none { it.startsWith("Uses of the cameras") })
     }
 
     /**
@@ -521,8 +539,10 @@ class SensorPageTest {
         val means = "That does not mean that there was none."
         fun after(view: SensorsView, asked: SensorsAsked = microphone) = read(view, asked).let { it[it.indexOf(means) - 1] }
         fun row(log: SensorSnapshot) = sensorRows(view(log), null).rows.first().second.map(::english)
-        assertEquals("Datapavan has seen no use since yesterday, 13:30.", after(view(log())))
-        assertEquals("No use since 06:30 shows here.", after(view(log(held = 3 * hour))))
+        assertEquals("Datapavan has seen no use since yesterday, 09:30.", after(view(log(held = 30 * hour))))
+        assertEquals("the line above gives the time", "Datapavan has seen no use since then.", after(view(log())))
+        assertEquals("No use since then shows here.", after(view(log(held = 3 * hour))))
+        for (held in listOf(3 * hour, 20 * hour)) read(view(log(held = held))).let { assertTrue(it[it.indexOf(means) - 2].startsWith("What Datapavan holds here begins at ")) }
         assertEquals("Datapavan saw no use with this app in the list.", after(view(log()), microphone.copy(only = setOf(recorder))))
         assertEquals("No use with this app in the list shows here.", after(view(log(held = 3 * hour)), microphone.copy(only = setOf(recorder))))
         assertEquals(listOf("Datapavan has seen no use since yesterday, 13:30.", means), row(log()))
@@ -616,7 +636,7 @@ class SensorPageTest {
         assertEquals(
             listOf(
                 "Microphone and cameras", "In use now.", "2 uses since yesterday, 13:30.", "Datapavan has seen no use since yesterday, 13:30.", "That does not mean that there was none.",
-                "While the screen was off (8 h 0 min), the microphone was in use for 30 min.", "During phone calls in that time: the microphone for 12 min.", "During phone calls in that time: a camera for 1 min.", "Android kept the microphone silent for 5 min more.",
+                "While the screen was off (8 h 0 min), the microphone was in use for 30 min.", "During phone calls in that time: the microphone for 12 min.", "During phone calls in that time: a camera for 1 min.", "An app also had the microphone open for 5 min, but Android gave it silence.",
             ),
             read.map(::english),
         )
@@ -644,7 +664,7 @@ class SensorPageTest {
         assertEquals("the list stays whole", listOf(recorder, helper), parts.filterIsInstance<Part.Use>().single().card.apps.let { it.active + it.anyTime }.map { it.app })
         assertTrue(parts.none { it is Part.NoTimes })
         assertTrue(
-            "Only uses with Screen Helper in the list. An app is there for what it was doing then, or since it can use the microphone at any time. This does not show that it used the microphone."
+            "Only uses with Screen Helper in the list. An app is there for what it was doing then, or because it can use the microphone at any time. This does not show that it used the microphone."
                 in read(view(log), asked) && "[Show all uses]" in read(view(log), asked),
         )
     }
@@ -683,7 +703,7 @@ class SensorPageTest {
                 "2026-12-22, 10:00 to 10:20 (20 min)", "The screen was off when it began and when it ended.", "Android gave the app silence for part of that time.",
                 "It was still in use when Datapavan's VPN stopped.", "2026-12-22, 00:00 to 01:00 (1 h 0 min)", "It began before midnight.",
             ),
-            kept(keptView(records)).filterNot { "Datapavan cannot tell" in it || it.startsWith("As ") || "at work" in it || "installed later" in it || "ecorder" in it },
+            kept(keptView(records)).filterNot { "Datapavan cannot tell" in it || it.startsWith("As ") || "Its screen was not open" in it || "installed later" in it || "ecorder" in it },
         )
     }
 
@@ -810,7 +830,7 @@ class SensorPageTest {
         assertEquals(
             listOf(
                 "Today, 08:00 to 08:10 (10 min)", "The screen was on when it began.",
-                "As Android recorded it, it was this app for all of this use that had sound:", "It was installed later.", "Recorder · $recorder",
+                "As Android recorded it, this app was the one for all of this use that had sound:", "It was installed later.", "Recorder · $recorder",
                 "$own These apps were active then:", "As it began:",
                 "It was on the screen.", "It was installed later.", "Recorder · $recorder",
                 "These can use the microphone at any time. That does not show that one of them did it, nor that none did.",
@@ -856,7 +876,7 @@ class SensorPageTest {
         assertTrue(later in card(running.copy(recordWaits = true)))
         assertTrue(card(running).none { "Android's record" in it || "As Android recorded" in it })
         val part = card(running.copy(recordWaits = true, recorded = Recorded(Recorded.Answer.PART, listOf(recorder))))
-        assertTrue("$part", later in part && part.any { it.startsWith("As Android recorded it, it was this app for a part of this use.") })
+        assertTrue("$part", later in part && part.any { it.startsWith("As Android recorded it, this app was the one for a part of this use.") })
     }
 
     /** Of one that a call touched the app that the record has stands alone, on its card, among the uses without times and in a kept day. */
@@ -864,9 +884,9 @@ class SensorPageTest {
     fun whatACallTouchedHasTheRecordsAppAlone() {
         val one = events(app(recorder, Reason.ACCESSIBILITY))
         val lost = use(null, morning.second, one).copy(recorded = Recorded(Recorded.Answer.ONE, listOf(recorder)))
-        assertEquals(listOf("As Android recorded it, it was this app for all of this use that had sound:", "It was installed later.", "Recorder · $recorder"), card(lost).takeLast(3))
+        assertEquals(listOf("As Android recorded it, this app was the one for all of this use that had sound:", "It was installed later.", "Recorder · $recorder"), card(lost).takeLast(3))
         val beside = page(view(log(beside = listOf(SeenBeside(SensorKind.MICROPHONE, one, recorded = true))))).filterIsInstance<Part.NoTimes>().single().let(::english)
-        assertEquals(listOf("As Android recorded it, it was this app for all of this use that had sound:", "Its accessibility service was on.", "It was installed later.", "Recorder · $recorder"), beside)
+        assertEquals(listOf("As Android recorded it, this app was the one for all of this use that had sound:", "Its accessibility service was on.", "It was installed later.", "Recorder · $recorder"), beside)
         val touched = SensorRecord.Touched(SensorKind.MICROPHONE, 60, 0, 0, one, recorded = true)
         val record = SensorUses.record(SensorRecord.Day(0, 0, 0, 0, 0, listOf(touched), listOf(SensorRecord.Running(SensorKind.MICROPHONE, one, recorded = true))), SensorKind.MICROPHONE, null, phone)
         for (apps in listOf(record.lists.single().apps, record.running.single().apps)) assertEquals(beside, english(apps))
@@ -875,7 +895,7 @@ class SensorPageTest {
             SensorRecord.Side(morning.second.wall, Edge.SENSOR, interactive = true, locked = false), Silence.NEVER, events(app(helper, Reason.ACCESSIBILITY)), recorded = recorder,
         )
         val kept = SensorUses.cards(listOf(session), day("2026-12-23"), SensorKind.MICROPHONE, null, phone).single()
-        assertEquals("As Android recorded it, it was this app for all of this use that had sound:", english(kept.record!!.lines.single()))
+        assertEquals("As Android recorded it, this app was the one for all of this use that had sound:", english(kept.record!!.lines.single()))
         assertEquals(setOf(recorder, helper), SensorUses.apps(listOf(session)))
     }
 
@@ -887,10 +907,12 @@ class SensorPageTest {
             assertEquals("the safety words", off.take(3), on.take(3))
             assertTrue(off.any { it.startsWith("Android does not tell Datapavan which app it was.") } && on.none { it.startsWith("Android does not tell Datapavan which app it was.") })
             assertTrue("$on", on.none { "Datapavan cannot. The list" in it })
-            assertEquals(listOf(1, 0), listOf(off, on).map { page -> page.count { "one step with a computer" in it } })
+            assertEquals(listOf(1, 0), listOf(off, on).map { page -> page.count { "once you allow that" in it } })
             assertEquals(1, on.count { it.startsWith("Where Android's record leaves only one app possible") })
             val limits = on.drop(on.indexOf("What this page cannot see")) - off.toSet()
             assertEquals("its limits: $limits", 4, limits.size)
+            // In a work profile or for a second user the computer's step reaches no copy of Datapavan.
+            assertTrue("not offered where it cannot be", read(view(log(), sdk = sdk).copy(recordable = false), asked).let { page -> page.none { "once you allow that" in it } && page.size == off.size - 1 })
         }
     }
 
@@ -916,7 +938,7 @@ class SensorPageTest {
         for (now in listOf(log(named), log(beside = listOf(SeenBeside(SensorKind.MICROPHONE, one, recorded = true))))) for (sdk in listOf(30, 34)) {
             val page = read(view(now, sdk = sdk), microphone)
             assertTrue("$page", page.none { it.startsWith("Android does not tell Datapavan which app it was.") || "Datapavan cannot. The list" in it })
-            assertEquals("and how the record can be read again", 1, page.count { "one step with a computer" in it })
+            assertEquals("and how the record can be read again", 1, page.count { "once you allow that" in it })
             assertTrue("of the other sensor as ever", read(view(now, sdk = sdk), cameras).any { it.startsWith("Android does not tell Datapavan which app it was.") })
         }
         assertTrue(read(view(log(recorded(Recorded.Answer.UNSETTLED))), microphone).any { it.startsWith("Android does not tell Datapavan which app it was.") })
@@ -930,8 +952,8 @@ class SensorPageTest {
             recorded(Recorded.Answer.ONE, recorder, of = Inferred(Basis.NO_ACCESS)).copy(number = 4),
         )
         val said = read(view(log(*uses)).copy(record = true))
-        assertTrue("$said", "Uses here with one app that Android recorded: 2. Uses where Datapavan's own list had that app too: 1." in said)
-        assertTrue(read(view(log(uses[2])).copy(record = true)).none { it.startsWith("Uses here with one app") })
+        assertTrue("$said", "Uses here for which Android's record names one app: 2. Uses of these where Datapavan's own list had that app too: 1." in said)
+        assertTrue(read(view(log(uses[2])).copy(record = true)).none { it.startsWith("Uses here for which") })
         assertEquals("with one app asked for, the uses that the record gives it too", 2, page(view(log(*uses)), microphone.copy(only = setOf(helper))).filterIsInstance<Part.Use>().size)
     }
 

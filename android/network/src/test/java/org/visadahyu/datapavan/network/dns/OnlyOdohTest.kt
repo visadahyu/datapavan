@@ -167,7 +167,7 @@ class OnlyOdohTest {
             assertFalse("$name: $word", Regex("\\b$word\\b", RegexOption.IGNORE_CASE).containsMatchIn(text))
         }
         // Not every name: those of apps that go directly; and the target could guess, as PRIVACY.md says.
-        assertTrue(said("dns_only_odoh_does").startsWith("Names that apps going directly look up"))
+        assertTrue(said("dns_only_odoh_does").startsWith("When an app that goes directly looks up a name, the lookup goes by Oblivious DoH or gets no answer."))
         assertTrue("could guess" in said("dns_only_odoh_does"))
         assertTrue("no tool of yours carries them" in said("dns_only_odoh_does"))
         assertTrue("again on each such network" in said("dns_only_odoh_servers"))
@@ -210,7 +210,7 @@ class OnlyOdohTest {
      */
     @Test
     fun onceTheToolIsOutTheSwitchIsNotSaidToHoldForItsNames() {
-        assertTrue("does not hold for them" in said("dns_only_odoh_tool_out") && "go to the network" in said("dns_only_odoh_tool_out"))
+        assertTrue("does not hold for those lookups" in said("dns_only_odoh_tool_out") && "go to the network" in said("dns_only_odoh_tool_out"))
         code("ui/DnsSection.kt").has(
             "around.stoppedTool -> add(R.string.owners_stopped_tool)", "around.toolOut -> add(R.string.dns_only_odoh_tool_out)",
             "around.servers -> add(R.string.dns_only_odoh_servers)",

@@ -80,6 +80,8 @@ internal data class SensorsView(
     val offersNotice: Boolean = false,
     /** Whether Android's own record is read, the optional mode being on (ADR 0060, decision 4). */
     val record: Boolean = false,
+    /** Whether it can be read here at all: for the phone's first user alone, whom the computer's step reaches. */
+    val recordable: Boolean = true,
     val actions: SensorActions = SensorActions(),
 )
 
@@ -130,7 +132,7 @@ internal fun sensorPage(view: SensorsView, asked: SensorsAsked, open: Boolean): 
     if (view.sdk >= Build.VERSION_CODES.S) line(if (named) R.string.sensor_recorded_android_list else R.string.sensor_android_list) else line(R.string.sensor_android_no_list, android)
     add(Part.Button(Press.PRIVACY, Say(R.string.sensor_open_privacy)))
     line(if (named) R.string.sensor_recorded_which else R.string.sensor_which_app)
-    if (!view.record) line(R.string.sensor_recorded_offer)
+    if (!view.record && view.recordable) line(R.string.sensor_recorded_offer)
     line(if (microphone) R.string.sensor_not_on_screen_microphone else R.string.sensor_not_on_screen_camera)
     line(if (microphone) R.string.sensor_sent_microphone else R.string.sensor_sent_camera)
     add(Part.Button(Press.WHAT_TO_DO, Say(R.string.sensor_what_to_do)))
@@ -156,29 +158,34 @@ private fun MutableList<Part>.lastDay(view: SensorsView, asked: SensorsAsked) {
     if (now != null && view.running == true) {
         val since = SensorUses.time(sinceOf(now), view.phone)
         val sees = if (microphone) now.seesMicrophone else now.seesCameras
+        val days = SensorUses.days(now.copy(uses = now.uses.filter { it.number <= asked.upTo }), asked.kind, asked.only, view.phone)
+        val beside = SensorUses.beside(now, asked.kind, asked.only, view.phone)
+        val waiting = waiting(now, asked)
+        val begins = now.heldMs < HeldUse.DAY_MS
         if (!sees) line(R.string.sensors_not_told)
-        line(if (microphone) R.string.sensor_since_microphone else R.string.sensor_since_camera, since)
-        if (now.heldMs < HeldUse.DAY_MS) line(R.string.sensor_begins, since)
+        // Over uses alone: with none to come it would promise some.
+        if (days.isNotEmpty()) line(if (microphone) R.string.sensor_since_microphone else R.string.sensor_since_camera, since)
+        if (begins) line(R.string.sensor_begins, since)
+        if (days.isEmpty() && beside.isEmpty() && waiting == 0 && sees) {
+            // A younger page leaves out what a call touched, so it does not say that nothing was seen; nor by that that something was.
+            val all = now.showsAll(asked.kind)
+            when {
+                asked.only != null -> line(if (all) R.string.sensor_only_none else R.string.sensor_only_none_shown)
+                // The line above gives the time.
+                begins -> line(if (all) R.string.sensors_none_since_then else R.string.sensors_none_shown_then)
+                else -> line(if (all) R.string.sensors_none_since else R.string.sensors_none_shown, since)
+            }
+            line(R.string.sensors_none_means)
+        }
         if (!view.profile) line(R.string.sensor_holds)
         line(R.string.sensor_holds_call)
         if (!now.wide) line(R.string.sensor_six_hours)
         if (view.profile) line(R.string.sensor_profile)
-        val waiting = waiting(now, asked)
         if (waiting > 0) {
             add(Part.Aloud(Say.many(R.plurals.sensor_new_waiting, waiting)))
             add(Part.Button(Press.SHOW_NEW, Say.many(R.plurals.sensor_show_new, waiting)))
         }
-        val days = SensorUses.days(now.copy(uses = now.uses.filter { it.number <= asked.upTo }), asked.kind, asked.only, view.phone)
-        val beside = SensorUses.beside(now, asked.kind, asked.only, view.phone)
         if (asked.only == null) SensorUses.agree(now, asked.kind)?.let { add(Part.Line(it)) }
-        if (days.isEmpty() && beside.isEmpty() && waiting == 0 && sees) {
-            // A younger page leaves out what a call touched, so it does not say that nothing was seen; nor by that that something was.
-            when {
-                asked.only != null -> line(if (now.showsAll(asked.kind)) R.string.sensor_only_none else R.string.sensor_only_none_shown)
-                else -> line(if (now.showsAll(asked.kind)) R.string.sensors_none_since else R.string.sensors_none_shown, since)
-            }
-            line(R.string.sensors_none_means)
-        }
         for ((day, cards) in days) {
             add(Part.Heading(day))
             addAll(cards.map { Part.Use(it) })

@@ -13,9 +13,11 @@ import org.visadahyu.datapavan.network.sensors.SensorSnapshot
  * - **A copy is taken only when the log changed** ([wants]), or another day began, by whose name the times are told.
  * - **A clear empties it at once** ([drop]), a paused view's too; and what was being read then, a copy or a day, is thrown away as it
  *   comes: each reading carries the number of clears before it ([clears]).
+ *
+ * [recordable]: whether Android's own record can be read by this copy at all ([SensorsView.recordable]).
  */
-internal class SensorsHeld(actions: SensorActions) {
-    val state = mutableStateOf(SensorsView(actions = actions))
+internal class SensorsHeld(actions: SensorActions, recordable: Boolean = true) {
+    val state = mutableStateOf(SensorsView(actions = actions, recordable = recordable))
     val view: SensorsView get() = state.value
 
     /** How often this was emptied: a reading begun before the last time is of what is forgotten. */
@@ -52,7 +54,7 @@ internal class SensorsHeld(actions: SensorActions) {
         clears++
         changes = null
         stale = true
-        state.value = SensorsView(asked = view.asked?.copy(upTo = Long.MAX_VALUE), days = view.days, actions = view.actions)
+        state.value = SensorsView(asked = view.asked?.copy(upTo = Long.MAX_VALUE), days = view.days, recordable = view.recordable, actions = view.actions)
     }
 
     /** An app was installed, updated or removed: what the phone says of the apps is asked for again. */

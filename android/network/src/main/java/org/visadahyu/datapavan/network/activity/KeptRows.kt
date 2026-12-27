@@ -52,6 +52,12 @@ internal object KeptRows {
     fun any(app: Snapshot.App, snapshot: Snapshot, window: Int): Boolean =
         (app.destinations.map { it.kept } + app.keptAlone.map { it.kept }).any { shown(it, snapshot, window) != null }
 
+    /**
+     * Whether what ended while the screen was off says itself what such a connection can be: no row of [apps], those shown above it in [window],
+     * says so already.
+     */
+    fun meansBelow(apps: List<Snapshot.App>, snapshot: Snapshot, window: Int): Boolean = apps.none { any(it, snapshot, window) }
+
     /** The sentences on one connection, or on several one after another, at the moment [taken]. */
     fun lines(kept: Snapshot.Kept, taken: Long): List<KeptSay> = listOfNotNull(
         // Where its notification could show, or it ran a foreground service that may show none, the user may have used the app all the

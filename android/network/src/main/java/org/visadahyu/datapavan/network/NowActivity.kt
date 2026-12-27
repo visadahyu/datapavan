@@ -211,7 +211,10 @@ class NowActivity : ComponentActivity() {
     )
 
     /** The sensor log's section and its two pages (BH2), with the page that is open and the day it shows. */
-    private val sensors = SensorsHeld(SensorActions(onOpen = ::openSensors, onApp = ::openHistoryOf, onPress = ::pressed, onSeen = ::sawSensors))
+    private val sensors = SensorsHeld(
+        SensorActions(onOpen = ::openSensors, onApp = ::openHistoryOf, onPress = ::pressed, onSeen = ::sawSensors),
+        recordable = android.os.Process.myUid() / ProxyChoice.PER_USER_RANGE == 0,
+    )
 
     /** What the phone says of the apps in their lists; worker only. */
     private val sensorFacts by lazy { SensorFacts(this) }

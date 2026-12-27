@@ -184,6 +184,12 @@ class KeptRowsTest {
         assertEquals(listOf("Messenger: chat.example", "Mail: imap.example", "Messenger, through your tool", "Messenger, through Tunnel 3"), told.map { english(it.to) })
         assertEquals("Kept a connection open for 4 h 0 min while you were not using the app, until 03:00.", english(told[0].lines[0]))
         assertEquals(listOf(10_124), KeptRows.ended(snapshot(keptOff = ended)) { it == 10_124 }.map { it.uid })
+        // What such a connection can be is said once on the screen: by the rows above, or below where none of them says it.
+        val now = snapshot(keptOff = ended)
+        assertTrue(KeptRows.meansBelow(emptyList(), now, Snapshot.HOUR))
+        assertTrue(KeptRows.meansBelow(listOf(app(place("a.example", 900, null))), now, Snapshot.HOUR))
+        assertFalse(KeptRows.meansBelow(listOf(app(place("a.example", 900, null)), app(place("b.example", 900, kept()))), now, Snapshot.HOUR))
+        assertTrue("one that says it in another window", KeptRows.meansBelow(listOf(app(place("b.example", 900, kept("2026-12-25T07:20:00")))), now, Snapshot.TEN_MINUTES))
         // Nothing while the screen is still off, or was not since the network part started.
         assertEquals(emptyList<Any>(), KeptRows.ended(snapshot(on = null, keptOff = ended), null))
     }
