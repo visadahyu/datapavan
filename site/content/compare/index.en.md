@@ -27,10 +27,13 @@ You can use more than one. Only one app at a time can hold Android's VPN slot, b
 
 ## Where Datapavan is behind
 
-Datapavan is the youngest of the six. Both editions are previews: nobody outside the project has reviewed their code or
-their security yet. One person maintains it. It is on neither Google Play nor F-Droid yet. It is tested on Samsung phones
-and on Android emulators only. Datapavan Advanced blocks the hosts of known trackers and nothing else: no blocking per app
-and no lists of your own. If that is what you need, take one of the others.
+Datapavan is the youngest of the six. Both editions are previews: nobody outside the project has reviewed their code
+or their security yet. One person maintains it. It is on neither Google Play nor F-Droid yet. It is tested on Samsung
+phones and on Android emulators only. Datapavan Advanced 0.2.2 repairs five weaknesses of 0.2.1, some of them not
+wholly: if you have that version, please update. [The
+changelog](https://github.com/visadahyu/datapavan/blob/main/CHANGELOG.md) says, under "Security", what stays open.
+Datapavan Advanced blocks the hosts of known trackers and nothing else: no blocking per app and no lists of your own.
+If that is what you need, take one of the others.
 
 ## Side by side
 
@@ -45,8 +48,8 @@ and no lists of your own. If that is what you need, take one of the others.
 | Uses Android's VPN slot | No | Yes | Yes | Yes, but not with root | No | Yes | Yes |
 | Works beside another VPN or proxy tool | Yes | A tool in proxy mode; or WireGuard of its own | WireGuard of its own, or a SOCKS5 proxy for TCP | With root; without it, a SOCKS5 proxy for TCP | Yes | A SOCKS5 proxy for TCP | WireGuard of its own, several at once; SOCKS5 and HTTP proxies |
 | Has internet permission | No | Yes | Yes | Yes | Yes | Yes | Yes |
-| What it sends by itself, as it comes | Nothing | The names your apps look up, encrypted whenever an encrypted way answers, to DNS servers you can change | Nothing about your apps; it fetches its tracker list | Nothing | The list of your installed apps, after you agree | Nothing about your apps | The names your apps look up, encrypted, to DNS servers you can change; its settings name more |
-| Keeps a history on the phone | Of what you changed, never of connections | Of connections, if you turn it on | Of trackers contacted, until you clear it | Only what you save | The last reports | If you turn it on | Yes, seven days unless you change it |
+| What it sends by itself, as it comes | Nothing | The names your apps look up, encrypted whenever an encrypted way answers, to DNS servers you can change; and each time its VPN starts, a request for a key, which shows one of those servers your address but no name | Nothing about your apps; it fetches its tracker list | Nothing | The list of your installed apps, after you agree | Nothing about your apps | The names your apps look up, encrypted, to DNS servers you can change; its settings name more |
+| Keeps a history on the phone | Of what you changed, never of connections | Of what you changed; of connections only if you turn it on | Of trackers contacted, until you clear it | Only what you save | The last reports | If you turn it on | Yes, seven days unless you change it |
 | Needs root | No | No | No | No; it does more with root | No | No | No |
 | Price | Free | Free | Free | Free; the firewall, malware detection and one file format are paid | Free | Free; the full log, rules by address and other extras are paid | Free; its own VPN service is paid |
 | Licence | Apache 2.0 | Apache 2.0 | GPL 3 | GPL 3 or later | GPL 3 | GPL 3 or later | Apache 2.0 |
@@ -54,7 +57,7 @@ and no lists of your own. If that is what you need, take one of the others.
 | Oldest Android | 10 | 10 | 6 | 6 | 7 | 6 | 6 |
 | First release | 2026 | 2026 | 2019 | 2019 | 2018 | 2015 | 2020 |
 | Security review by others | None yet | None yet | None found | None found | None found | None found | None yet, says its FAQ |
-| Version read | 0.2.1 | 0.2.1 | 2026.11.01 | 2.0.5 | 3.4.1 | 2.337 | 0.5.8 |
+| Version read | 0.2.2 | 0.2.2 | 2026.11.01 | 2.0.5 | 3.4.1 | 2.337 | 0.5.8 |
 
 "As it comes" means with the settings it has right after you install it. "None found" means that we found none named on the maker's own pages, not that there is none. Two other apps check signing
 keys and little else: [Verified Apps](https://github.com/privacyguides/verified-apps-android) and

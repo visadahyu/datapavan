@@ -31,6 +31,12 @@ asks() { # $1 the status wanted, then the question
     "$@" || got=$?
     [ "$got" = "$want" ] || { echo "screen-has-test.sh: \"$*\" ended with $got, not $want" >&2; failed=1; }
 }
+# A find in the first part of what a slow writer sends, and no find: through the pipe, as the checks ask it.
+slow() { echo "left-out-turn none waits false"; sleep 0.05; echo "$FILL"; }
+piped() { slow | tr -d '\r' | grep_whole "$@"; }
+asks 0 piped -q '^left-out-turn none'
+asks 0 piped -qxF 'left-out-turn none waits false'
+asks 1 piped -q '^routes'
 SCREEN=shown
 asks 0 screen_has "Names get no answer"
 asks 1 screen_has "get no answer"
@@ -46,5 +52,13 @@ SCREEN=none
 asks 1 screen_has "Names get no answer"
 asks 1 has_id names
 asks 1 selected_id names
+# No check that sources adb-ui.sh pipes into a `grep -q` of its own, but in a `sh -c`, which has no pipefail.
+while IFS= read -r file; do
+    if found=$(grep -nE '\| *grep -[a-zA-Z]*q' "$file" | grep -vE '^[0-9]+: *#|sh -c "'); then
+        echo "screen-has-test.sh: $file pipes into grep -q, which can call a find none: use grep_whole" >&2
+        echo "$found" | cut -c1-160 >&2
+        failed=1
+    fi
+done < <(grep -lE '^[^#]*(\.|source) .*adb-ui\.sh' "$ROOT"/scripts/*.sh)
 [ "$failed" = 0 ] || exit 1
 echo "ok: a screen's texts, tags and tabs are read whole before they are searched"
