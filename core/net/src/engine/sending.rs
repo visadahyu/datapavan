@@ -1129,6 +1129,7 @@ mod through_the_engine {
         let (nobodys, nobody) = direct(3, None);
         let (_unread, unread) = direct(4, Some(UID + 2));
         let large = phone.datagrams(5, UID + 3);
+        let largest = phone.datagrams(6, UID + 5);
         for second in 0..40 {
             for packet in 0..10 {
                 phone.clock.set(T + second * 1_000 + packet * 50);
@@ -1141,13 +1142,22 @@ mod through_the_engine {
                 unread.up(shared, 60, 112);
                 shared.lookup(Some(UID + 4), 70);
                 large.up(shared, 701, 729);
+                largest.up(shared, 700, 728);
             }
-            sent.up(shared, 600, 0);
+            // The relay reads what came in two seconds in the first of them: packets alone are counted too.
+            if second % 2 == 0 {
+                sent.up(shared, 1_200, 0);
+            }
         }
         let told = phone.said(UID, 41_000, false);
         assert_eq!(
             told.map(|s| (s.seconds, s.packets, s.bytes)),
             Some((40, 400, 24_000))
+        );
+        assert_eq!(
+            phone.seconds(UID + 5, 41_000),
+            Some(40),
+            "the largest that is small"
         );
         for uid in [UID + 1, UID + 3] {
             let app = phone.app(uid, 41_000);
@@ -1169,6 +1179,26 @@ mod through_the_engine {
         let view = shared.now_view(T + 43_000);
         let nobody = view.apps.iter().find(|app| app.uid.is_none());
         assert_eq!(nobody.map(|app| app.sending), Some([[None; 2]; 3]));
+    }
+
+    /// The window since the screen came on begins anew each time it does: a statement that ended before is not of its number.
+    #[test]
+    fn the_screen_coming_on_begins_the_count_anew() {
+        let phone = Phone::new();
+        let voice = phone.datagrams(1, UID);
+        phone.send(&[&voice], 0..40, 50);
+        phone.read(0..80, &[]);
+        let times = |at| {
+            let app = phone.app(UID, at)?;
+            Some(app.sending.map(|[all, _]| all.map(|said| said.times)))
+        };
+        assert_eq!(times(81_000), Some([Some(1); 3]));
+        let mut reading = told(T + 80_000, T + 95_000, &[]);
+        reading.screen = crate::states::Screen::On(Some(T + 90_000));
+        phone.clock.set(T + 95_000);
+        phone.shared.tell(&reading);
+        phone.send(&[&voice], 100..140, 50);
+        assert_eq!(times(141_000), Some([Some(2), Some(2), Some(1)]));
     }
 
     /// It needs no destination: an app through the user's tool with its destinations left out is told, and so is the tool. Of an SDK

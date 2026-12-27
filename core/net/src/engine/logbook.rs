@@ -270,9 +270,9 @@ impl FlowBytes {
     }
 
     /// The flow's app sent a first hello on it whose code is `code`.
-    pub(super) fn greets(&self, code: u64, now: u64) {
+    pub(super) fn greets(&self, code: u64) {
         if let Some(line) = &self.line {
-            self.counted.greets(line, code, now);
+            self.counted.greets(line, code);
         }
     }
 

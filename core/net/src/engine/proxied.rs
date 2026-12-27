@@ -4443,11 +4443,17 @@ mod tests {
         let kinds = app.held().1;
         shared.clear_activity();
         assert_eq!((kinds, said()), (2, (0, 0)));
-        shared.finish(one.id);
-        assert_eq!(said(), (0, 0), "a code cleared is taken from nothing");
-        let (_, bytes) = begun([198, 51, 100, 5], "www.six.example", 443);
+        // A hello alike that comes since is of its own connection: the end of the one before the clear takes nothing from it.
+        let (six, bytes) = begun([198, 51, 100, 5], "www.six.example", 443);
+        relay(
+            &shared,
+            six,
+            &bytes,
+            &[&crate::tls::tests::hello("www.six.example", 1000)],
+        );
         answers(&bytes);
-        assert_eq!(said(), (1, 0));
+        shared.finish(one.id);
+        assert_eq!((said(), app.held().1), ((1, 1), 1));
     }
 
     /// An SDK's `CONNECT` to its own server, which ignores it: the request alone names nothing (the fix

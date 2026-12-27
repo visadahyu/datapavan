@@ -486,7 +486,8 @@ impl Passing {
         }
     }
 
-    /// Its connection `line` sent a first hello whose code is `code`; what it sends later is none.
+    /// Its connection `line` sent a first hello whose code is `code`; what it sends later is none. It needs no time: the next thing told
+    /// of the app, that connection's end at the latest, notes the kinds open in its own minute first.
     pub(super) fn greets(&mut self, line: &Line, code: u64) {
         if line.hello.load(Ordering::Relaxed) != 0 {
             return;
@@ -682,7 +683,7 @@ mod tests {
             let now = T + u64::from(i) * 1_000;
             app.tried(Some(&format!("site{i}.example")), at("192.0.2.1"), now);
             let line = app.begins(Some(&format!("other{i}.example")), at("192.0.2.1"));
-            app.greets(&line, u64::from(i), now);
+            app.greets(&line, u64::from(i));
             last.push(line);
         }
         let now = T + 300_000;
@@ -719,10 +720,17 @@ mod tests {
     #[test]
     fn the_place_reached_the_longest_ago_gives_way() {
         let mut app = Passing::default();
-        let name = |i: usize| format!("site{i}.example");
+        // Two of so many are alike in 24 bits once in 500 runs: only names that are not.
+        let mut hashes = std::collections::HashSet::new();
+        let names: Vec<String> = (0..)
+            .map(|i| format!("site{i}.example"))
+            .filter(|name| hashes.insert(app.place(Some(name), at("192.0.2.1")) >> 40))
+            .take(PLACES + 1)
+            .collect();
+        let name = |i: usize| names[i].as_str();
         let reach = |app: &mut Passing, i: usize, minute: u64| {
             app.moves_on(T + minute * 60_000);
-            app.tried(Some(&name(i)), at("192.0.2.1"));
+            app.tried(Some(name(i)), at("192.0.2.1"));
         };
         for i in 0..PLACES {
             reach(&mut app, i, u64::from(i >= 2));
@@ -730,7 +738,7 @@ mod tests {
         reach(&mut app, 0, 2);
         reach(&mut app, PLACES, 2);
         let knows = |i: usize| {
-            let place = low(app.place(Some(&name(i)), at("192.0.2.1")) >> 32);
+            let place = low(app.place(Some(name(i)), at("192.0.2.1")) >> 32);
             app.places.iter().any(|known| *known >> 8 == place >> 8)
         };
         assert_eq!((knows(0), knows(1), knows(PLACES)), (true, false, true));
@@ -792,20 +800,20 @@ mod tests {
         ]);
         let hellos = |now| app.passed(now).hellos;
         assert_eq!(hellos(T), 0);
-        app.greets(&lines[0], 7, T);
-        app.greets(&lines[1], 7, T);
-        app.greets(&lines[0], 8, T);
+        app.greets(&lines[0], 7);
+        app.greets(&lines[1], 7);
+        app.greets(&lines[0], 8);
         assert_eq!(hellos(T), 1);
         app.ends(&lines[0], T);
         assert_eq!(app.held().1, 1, "the other has it still");
         app.ends(&lines[1], T);
         assert_eq!(app.held().1, 0, "a code goes with its last connection");
-        app.greets(&lines[2], 9, T);
+        app.greets(&lines[2], 9);
         assert_eq!(hellos(T), 1, "one after another is one at a time");
-        app.greets(&lines[3], 7, T);
+        app.greets(&lines[3], 7);
         assert_eq!(hellos(T), 2);
         app.ends(&lines[3], T);
-        app.greets(&lines[4], 9, T);
+        app.greets(&lines[4], 9);
         app.ends(&lines[4], T);
         assert_eq!(hellos(T), 2, "the most of the minute, not its latest");
         let minute = |m: u64| T + m * 60_000;
@@ -827,7 +835,7 @@ mod tests {
             ("cdn.one.example", 3),
         ]
         .map(|(name, network)| app.begins(Some(name), IpAddr::from([192, 0, network, 1])));
-        app.greets(&one, 7, T);
+        app.greets(&one, 7);
         app.passes(&one, (T, 1_500), Way::Arrived);
         app.passes(&two, (T + 5, 1_500), Way::Left);
         app.passes(&one, (T + 500, 1_500), Way::Arrived);
@@ -845,8 +853,14 @@ mod tests {
         app.passes(&two, (T + 3_005, 1_500), Way::Left);
         let said = app.passed(T + 5_000);
         assert_eq!((said.arrived, said.passed), (2, 1), "not to its own site");
+        // Nor to it on a connection that began since: the key is the one by which the first knows its place.
+        let since = app.begins(Some("api.one.example"), at("192.0.9.1"));
+        app.passes(&one, (T + 6_000, 1_500), Way::Arrived);
+        app.passes(&since, (T + 6_005, 1_500), Way::Left);
+        let said = app.passed(T + 7_000);
+        assert_eq!((said.arrived, said.passed), (3, 1));
         // With no connection left, the app and its key go.
-        drop((app, one, two, same));
+        drop((app, one, two, same, since));
         counted.clear();
         assert!(!counted.of(Some(UID)).follows());
     }
@@ -862,8 +876,14 @@ mod tests {
         counted.look(T + 15 * 60_000);
         assert_eq!(app.held().0, 0, "with nobody asking for the numbers");
         assert!(app.follows(), "a connection of the app's is open");
-        drop(app);
-        counted.look(T + 15 * 60_000);
+        // One that ends is of the minute it ended in, whenever something was told before.
+        let line = app.begins(NAME, at("192.0.2.1"));
+        app.greets(&line, 7);
+        app.ends(&line, T + 25 * 60_000);
+        assert_eq!(app.passed(T + 39 * 60_000), through(1, 0, 0, 1));
+        assert_eq!(app.passed(T + 40 * 60_000), Through::default());
+        drop((app, line));
+        counted.look(T + 40 * 60_000);
         assert!(!counted.of(Some(UID)).follows());
         // While a burst waits, or a minute has a number, they stay, though its place was reached long before.
         let app = counted.of(Some(UID));
@@ -952,8 +972,8 @@ mod tests {
     #[test]
     fn a_clock_set_back_empties_the_numbers() {
         let (app, lines) = app_to(&["www.one.example", "www.two.example"]);
-        app.greets(&lines[0], 7, T);
-        app.greets(&lines[1], 8, T);
+        app.greets(&lines[0], 7);
+        app.greets(&lines[1], 8);
         app.passes(&lines[0], (T, 1_500), Way::Arrived);
         app.passes(&lines[1], (T + 5, 1_500), Way::Left);
         assert_eq!(app.passed(T + 1_000), through(1, 1, 1, 2));
@@ -1092,11 +1112,14 @@ mod tests {
         let Some(site) = shared.record(to(2, "www.two.example", 101)) else {
             unreachable!("open")
         };
-        gate.down(&shared, 1_500, 1_540);
-        clock.pass(10);
-        // The tunnel's packets alone are no bytes of the app's.
-        site.up(&shared, 0, 1_540);
-        site.up(&shared, 1_500, 0);
+        for app in [0, 1_500] {
+            clock.pass(1_000);
+            gate.down(&shared, 1_500, 1_540);
+            clock.pass(10);
+            // The tunnel's packets alone are no bytes of the app's.
+            site.up(&shared, 0, 1_540);
+            site.up(&shared, app, 0);
+        }
         for (id, outcome) in [(3, Outcome::Refused), (4, Outcome::Blocked)] {
             let shut = Flow {
                 outcome,
@@ -1104,9 +1127,9 @@ mod tests {
             };
             assert!(shared.record(shut).is_none());
         }
-        assert_eq!(passed(&shared, T + 1_000), through(3, 1, 1, 0));
+        assert_eq!(passed(&shared, T + 3_000), through(3, 2, 1, 0));
         shared.finish(2);
-        assert_eq!(passed(&shared, T + 1_000).places, 4, "it had no answer");
+        assert_eq!(passed(&shared, T + 3_000).places, 4, "it had no answer");
         // Named by its network's organisation alone, a flow has no name.
         let unnamed = |id| Flow {
             named_by: NamedBy::Organisation,
@@ -1118,7 +1141,7 @@ mod tests {
             name: Some("Another Host Ltd".into()),
             ..unnamed(6)
         });
-        assert_eq!(passed(&shared, T + 1_000).places, 5);
+        assert_eq!(passed(&shared, T + 3_000).places, 5);
         // A reading looks at what waits.
         clock.pass(100);
         gate.down(&shared, 1_500, 1_540);

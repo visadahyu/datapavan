@@ -262,9 +262,8 @@ impl Shared {
 
     /// The first hello of the flow `id` came whole, and its code is `code`: for what passes through its app (`passing`).
     pub(super) fn greeted(&self, id: u64, code: u64) {
-        let now = self.log_now();
         if let Some(live) = lock(&self.live).get(&id) {
-            live.bytes.greets(code, now);
+            live.bytes.greets(code);
         }
     }
 

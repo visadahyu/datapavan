@@ -2145,6 +2145,40 @@ pub(super) mod tests {
         })
     }
 
+    /// The seconds of one app placed too late say nothing of another's, whose seconds still wait: what that one kept sending is not
+    /// parted there.
+    #[test]
+    fn seconds_forced_of_one_app_part_no_others_time_of_sending() {
+        let (shared, clock, _) = telling_at(T);
+        let flows = [open_of(&shared, 1, UID), open_of(&shared, 2, UID + 1)];
+        let send = |seconds: std::ops::Range<u64>| {
+            for packet in seconds.start * 10..seconds.end * 10 {
+                clock.set(T + packet * 100);
+                for bytes in &flows {
+                    bytes.up(&shared, 100, 140);
+                }
+            }
+        };
+        send(0..36);
+        shared.tell(&told(T, T + 35_000, &[]));
+        send(36..80);
+        shared.settle(Some(Force::late(Some(UID), T / 1000 + 75)));
+        clock.set(T + 82_000);
+        shared.tell(&told(T + 35_000, T + 80_000, &[]));
+        let view = shared.now_view(T + 82_000);
+        let said = |uid| {
+            let app = view.apps.iter().find(|app| app.uid == Some(uid));
+            let said = app.and_then(|app| app.sending[1][0]);
+            said.map(|said| (said.seconds, said.times, said.background))
+        };
+        assert_eq!(
+            said(UID),
+            Some((80, 1, 40)),
+            "its forced ones have no state"
+        );
+        assert_eq!(said(UID + 1), Some((80, 1, 80)));
+    }
+
     /// An app past its share of [`MARKS`] has its own oldest seconds told too late, never another
     /// app's, and each is counted (review b1 of W5's second part, engine, finding 2).
     #[test]

@@ -262,11 +262,8 @@ impl AppCount {
     }
 
     /// Its connection `line` sent a first hello whose code is `code`.
-    pub(super) fn greets(&self, line: &Line, code: u64, now: u64) {
-        self.passing(&mut |passing| {
-            passing.moves_on(now);
-            passing.greets(line, code);
-        });
+    pub(super) fn greets(&self, line: &Line, code: u64) {
+        self.passing(&mut |passing| passing.greets(line, code));
     }
 
     /// Its connection `line` ended.
