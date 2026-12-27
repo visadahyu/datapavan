@@ -67,8 +67,9 @@ rules the app side adds to the format. The code is `core/net/src/engine/labtrace
   (`2001:db8:0:0:0:0:0:1`). Strings are JSON strings, with `"`, `\`, control characters, U+2028 and U+2029 escaped.
 - `proxy`, where not null, holds every property of `LogRecord.Proxy` in its order (`kind`, `setting`, `password`,
   `outsideMaker`, `asked`, `askedPort`, `proxyName`, `organisation`, `cover`, `leftOut`, `trackers` as an array of
-  εxodus ids, `local` as true, false or null, `unsure`), then its two derived ones: `declared` (read from the
-  connection, kind 1 to 4) and `kept` (not `leftOut`).
+  εxodus ids, `local` as true, false or null, `unsure`, and `sureTrackers`, those of `trackers` that the app itself
+  gave, empty for a record from before version 9), then its two derived ones: `declared` (read from the connection,
+  kind 1 to 4) and `kept` (not `leftOut`).
 
 ### The integer codes (the log's own, `core/net/src/log.rs` and `LogRecord.kt`)
 | field | codes |
