@@ -310,7 +310,8 @@ once; so a call's minutes there would be a line of a call log. What the two may 
     not counted at it would tell the call to minutes.
 
 "Now" tells a time with the screen off that began within the last fifty minutes to the minute, a call's apart, where it was the only one since the last
-unlock; any other by the summary's sentences, the same whether a call was in it or not, with Android's silence in one of its own, in steps.
+unlock; any other by the summary's sentences, the same whether a call was in it or not, with Android's silence in one of its own, in steps
+(since 2026-12-27 the sentence on calls is "Now"'s own, since the summary's sends the reader to "Now": it names the two pages).
 It says how many uses are new since the last look.
 
 Both can be read and dismissed by any app that holds notification access, as stalkerware often does
