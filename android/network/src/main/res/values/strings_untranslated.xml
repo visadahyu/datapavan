@@ -162,12 +162,34 @@
     <string name="past_kinds_held">On some of these days Datapavan did not keep where this app connected, so kinds of destination are not compared yet.</string>
     <string name="past_kinds_blocked">On some of these days Datapavan blocked trackers in this app, so kinds of destination are not compared yet.</string>
     <string name="past_tool">This app carries other apps\' traffic, so its days are not marked.</string>
-    <string name="past_needs_30">Datapavan marks days only when it keeps records for 30 days.</string>
-    <string name="past_no_log">Datapavan keeps no records, so it cannot compare days.</string>
+    <!-- "Each app's largest days": the name of a setting, baseline_switch. -->
+    <string name="past_needs_30">Datapavan marks days only when it keeps records for 30 days, or each app\'s largest days.</string>
+    <string name="past_no_log">Datapavan keeps nothing of other days, so it cannot compare them. It can keep records for 30 days, or each app\'s largest days: you choose it in the settings of the connection log.</string>
     <!-- Keep nothing on this phone: the name of a switch, profile_switch. -->
     <string name="past_keep_nothing">With Keep nothing on this phone on, days are not compared.</string>
     <string name="past_reading">Reading the other days.</string>
     <string name="past_closed">The other days cannot be opened now.</string>
+    <!--
+        The same comparison where Datapavan keeps no records for 30 days, but the user had it keep each app's largest days (baseline_switch): of
+        today alone. Each of the first three follows a sentence on today, as "On the other days kept" does. The date is the first day that the
+        numbers are of.
+    -->
+    <!-- %1$s: a date. -->
+    <string name="past_since_nothing">From %1$s until today, Datapavan saw it send nothing in the background.</string>
+    <string name="past_since_nothing_there">From %1$s until today, Datapavan saw it send them nothing in the background.</string>
+    <!-- %1$s: a size, such as 3 MB; %2$s: a date. -->
+    <string name="past_since_most">From %2$s until today, at most %1$s in a day.</string>
+    <!-- While they are not enough to compare with. %1$s: a size. -->
+    <string name="past_since_nothing_short">On the days before today, Datapavan saw it send nothing in the background.</string>
+    <string name="past_since_nothing_there_short">On the days before today, Datapavan saw it send them nothing in the background.</string>
+    <string name="past_since_most_short">On the days before today, at most %1$s in a day.</string>
+    <string name="past_not_compared">What it sends while you use it, or while its notification could show, is not in this comparison.</string>
+    <string name="past_since_unseen">What it sent while the VPN was off, or while the app was outside it, is not in it either. Nor is what Android named no app for.</string>
+    <string name="past_since_counts">A day counts when Datapavan\'s VPN ran for six hours or more in one go and could tell which app was in use.</string>
+    <!-- "Such": those of past_since_counts, which stands before both. -->
+    <string name="past_since_kinds_held">On some of these days Datapavan blocked trackers in this app, or did not keep where it connected. Kinds of destination are not compared yet.</string>
+    <!-- %1$s: a date. -->
+    <string name="past_since_new_list">On %1$s the tracker list changed. The kinds of destination that it changed are compared after 7 such days.</string>
     <!-- Beside the amounts. %1$s: a size, then a date. -->
     <string name="past_bound">Marked today above %1$s.</string>
     <string name="past_updated">The app was updated on %1$s.</string>
@@ -184,7 +206,22 @@
     <string name="now_marked_yesterday">Marked yesterday. The app\'s history says what it sent that day.</string>
     <string name="now_marked_quiet">Marked, with nothing sent in this time</string>
     <string name="now_marked_tap">These apps were marked today or yesterday. Tap one to see in its history what it sent.</string>
-    <string name="cannot_see_marks">With a log of 30 days, Datapavan marks an app that sent far more in the background than on its other days. No mark says nothing about the app: its history says what is compared, and what is not.</string>
+    <string name="cannot_see_marks">With a log of 30 days, or with each app\'s largest days kept, Datapavan marks an app that sent far more in the background than on its other days. No mark says nothing about the app: its history says what is compared, and what is not.</string>
     <!-- Under the choice of how many days to keep records: what 30 days give and fewer do not, and at once what they cost. It advises nothing. -->
     <string name="log_30_compares">With 30 days, Datapavan can also mark a day on which an app sent more in the background than on the other days. Whoever can open Datapavan on this phone can then read 30 days of where each app connected.</string>
+    <!--
+        Below it, a choice of its own, off until turned on (ADR 0046, decision 4): what it gives, what it keeps and does not, and what
+        somebody who opens the phone then learns. "These numbers": those of baseline_kept.
+    -->
+    <string name="baseline_title">Each app\'s largest days</string>
+    <string name="baseline_what">Without records for 30 days, Datapavan can still mark a day on which an app sent far more in the background than on the days before.</string>
+    <string name="baseline_kept">For that it keeps a few numbers of each app: the most it sent in the background in one day, in all and to each kind of destination. It keeps them for the last 30 days that count, and for the 30 before those. It also keeps what the app sent today.</string>
+    <string name="baseline_not_kept">It keeps no time of day and no destination. It does keep the date on which each 30 days began, and how many days counted.</string>
+    <string name="baseline_cost">Whoever can open Datapavan on this phone can then read which kinds of trackers an app sent to, and the most it sent them in a day.</string>
+    <string name="baseline_today">A mark shows on its own day alone.</string>
+    <string name="baseline_switch">Keep each app\'s largest days</string>
+    <string name="baseline_again_what">Start again deletes all of these numbers and begins anew. Deleting the log does the same.</string>
+    <string name="baseline_again">Start again</string>
+    <string name="baseline_begun">The numbers are deleted. Datapavan begins anew.</string>
+    <string name="baseline_refused">Datapavan could not keep these numbers on this phone now, so this stays off.</string>
 </resources>

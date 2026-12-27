@@ -76,16 +76,22 @@ internal data class Compared(
     val carries: Boolean,
     /** The day of the app's last update, where that is at most seven days before this one. */
     val updated: Long?,
+    /**
+     * Null by the log. By the baseline ([Baseline.compared]), for each of the ten numbers, the day since which its most is held, and null for one
+     * that cannot be compared; and the day on which another list of trackers began a kind anew that is not compared yet.
+     */
+    val since: List<Long?>? = null,
+    val relisted: Long? = null,
 ) {
     /** One number: what was sent on the day in the background, and the most on a day before it, by the app's state. */
     data class Beside(
         val sent: Long,
         val background: Long,
-        val notification: Long,
-        val inUse: Long,
-        val noState: Long,
+        val notification: Long = 0,
+        val inUse: Long = 0,
+        val noState: Long = 0,
         /** The most that may have gone there besides, in a day whose records do not say it. */
-        val maybe: Long,
+        val maybe: Long = 0,
         /** The most in a day over the background, no state and what may have gone there together: what a mark is judged by. */
         val most: Long,
     )
@@ -112,6 +118,9 @@ internal data class Compared(
     data class Marked(val uid: Int, val today: Compared?, val yesterday: Compared?)
 
     companion object {
+        /** The phone's days that count before [day], by the [days] kept. */
+        fun counted(day: Long, days: Map<Long, HeldDay>): Int = days.values.count { it.counts && it.day in day - (SendMarks.LOG_DAYS - 1) until day }
+
         /** The apps marked today or yesterday, by the [days] kept; [app] is asked only of those that sent anything in the background then. */
         fun marked(today: Long, days: Map<Long, HeldDay>, app: (Int) -> App): List<Marked> {
             val asked = listOf(today, today - 1).mapNotNull(days::get).filter { it.counts }
@@ -169,7 +178,7 @@ internal data class Compared(
                 over = day < today,
                 beside = beside,
                 marks = SendMarks.judge(LongArray(SendMarks.NUMBERS) { beside[it].sent }, LongArray(SendMarks.NUMBERS) { beside[it].most }, held, SendMarks.S1),
-                counted = days.values.count { it.counts && it.day in day - (SendMarks.LOG_DAYS - 1) until day },
+                counted = counted(day, days),
                 own = seen,
                 ownKinds = ownKinds,
                 counts = judged?.counts == true,

@@ -49,6 +49,8 @@ internal object Kinds {
         val groupOf: (Match) -> String?,
         /** Which tables these are, with the rule that reads them ([RULE]), as a SHA-256 in hex: sums made by others are made anew. */
         val lists: String,
+        /** The same of each kind that is compared ([Kinds.byPlace]), for numbers that cannot be made anew ([Baseline]). */
+        val byPlace: List<Long> = List(SendMarks.NUMBERS - 1) { 0 },
     )
 
     /**
@@ -73,6 +75,30 @@ internal object Kinds {
             update(table)
         }
         digest().joinToString("") { "%02x".format(it) }
+    }
+
+    /**
+     * By what each of the nine kinds that are compared is told, in the order of [SendMarks]' places: a number that is another once anything
+     * of it is. For a kind of tracker that is each tracker that states it, with its network signature and its website, and each that shares
+     * an alternative with one of them, since such a one can take the kind away; for [Kind.LEFT_OPEN] each that states none, and each that
+     * shares any; for the app's own company and for what is not on the list, every one. The [companies]' tables are part of all, since
+     * they can turn a tracker of any kind into one of the app's own company.
+     */
+    fun byPlace(table: String, companies: List<ByteArray>): List<Long> {
+        val rows = table.lineSequence().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }.filter { it.size >= 6 && it[5].isNotEmpty() }.toList()
+        val stated = byId(table)
+        val sharing = rows.flatMap { row -> row[5].split('|').map { it to row } }.groupBy({ it.first }, { it.second }).values
+        val shared = sharing.filter { it.distinct().size > 1 }.flatten().toSet()
+        fun kinds(row: List<String>) = row[0].toIntOrNull()?.let(stated::get).orEmpty()
+        fun told(place: Int): Collection<List<String>> = when (place) {
+            in SendMarks.FIRST_KIND until SendMarks.LAST_KIND -> Kind.entries[place - 1].let { kind -> sharing.filter { rows -> rows.any { kind in kinds(it) } }.flatten().toSet() }
+            SendMarks.LAST_KIND -> rows.filter { kinds(it).isEmpty() } + shared
+            else -> rows
+        }
+        return (SendMarks.FIRST_KIND until SendMarks.NUMBERS).map { place ->
+            val lines = told(place).map { row -> listOf(row[0], row[2], row[3], row[5]).joinToString("\t") }.distinct().sorted()
+            lists(listOf(lines.joinToString("\n").toByteArray()) + companies).take(16).toULong(16).toLong()
+        }
     }
 
     /** The rule of this file and of [Split.went], one more with each change that moves bytes from one kind to another. */

@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import org.visadahyu.datapavan.network.activity.BaselineStore
 import org.visadahyu.datapavan.network.activity.DayMarks
 import org.visadahyu.datapavan.network.activity.PastDays
 import org.visadahyu.datapavan.network.blocking.BlockingSettings
@@ -154,6 +155,8 @@ object NetworkProcess {
             if (!on) NetworkVpnService.screenWentOff()
             // Whatever is chosen: a locked phone opens no earlier day to anyone (ADR 0037), so none that was opened stays (ADR 0061).
             if (off) PastDays.current.forget()
+            // What each app sent since the baseline was last written, while the phone can still open it.
+            if (off) BaselineStore.of(context).screenOff()
             // This screen-on's clear is raised only once it has run: "Now" waits meanwhile (review N6).
             screenFlow.value = screenFlow.value.copy(on = on, ons = ons)
             if (profile) clearScreen(context, off, on, ons) else raiseCleared(ons)
@@ -199,13 +202,14 @@ object NetworkProcess {
      * Forgets what this process's memory holds for "Now", all of it here, so that no clear leaves a part: the engine's live
      * view, with what Android counted of the apps outside the tunnel, which is compared with it and [goesOn] being counted while the
      * screen is on (BH4); the sensor log, of which nothing is kept across a clear (ADR 0060, decision 5); what the days' marks wait to
-     * have written, and what was read of the log's days (ADR 0061, decision 4); and the chain section's line of a stranger on the tool's port (E9), which is the session's as
+     * have written, what waits for the baseline, and what was read of the log's days (ADR 0061, decision 4); and the chain section's line of a stranger on the tool's port (E9), which is the session's as
      * the view is. Done when it returns.
      */
     internal fun forgetLive(context: Context, goesOn: Boolean) {
         org.visadahyu.datapavan.network.outside.Outside.clear(context, goesOn) { Engine.nativeClearActivity() }
         SensorWatch.current?.clear()
         DayMarks.current.forget()
+        BaselineStore.of(context).clear()
         PastDays.current.forget()
         NetworkVpnService.forgetStranger()
         forgetsFlow.update { it + 1 }
@@ -279,6 +283,8 @@ object NetworkProcess {
         SensorWatch.current?.follow(on)
         // And the hours and returns that wait for the log (ADR 0061, decision 4): none of before the switch is written after it.
         DayMarks.current.forget()
+        // Nor is the baseline kept there, and turned off again, nothing is kept that was not asked for anew: it is on where its file is.
+        BaselineStore.of(context).let { if (on) it.wipe() else it.settle() }
         try {
             TunnelStore.of(context).setProfile(on)
         } catch (e: java.security.GeneralSecurityException) {
@@ -345,6 +351,7 @@ object NetworkProcess {
             Setup.wiped(context)
             ScreenProtection.finishTasks(context)
             wipeLog(ConnectionLog.of(context))
+            BaselineStore.of(context).wipe()
             // The sealed settings whole first (W9, part 3b), before key A goes with the configurations: each store's own
             // wipe below then finds its section empty, and nothing is sealed again under a key made anew. Every change
             // is refused until key A is gone, so that no write between seals under the key the wipe deletes (W9 parts 3

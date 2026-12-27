@@ -137,12 +137,12 @@ class StoresTest {
         assertEquals(setOf("settings", "datapack", "profile", "profile.lock"), kept)
         val lockAndPin = Stores.all.filter { it.fate == Stores.Fate.LOCK_AND_PIN }.map { it.name }.toSet()
         assertEquals(setOf("lock", "network-lock", "panic", "panic.lock"), lockAndPin)
-        // What the profile does not keep (decision 3): the journal, the review, the scan, the log and its key, and the
+        // What the profile does not keep (decision 3): the journal, the review, the scan, the log and the baseline, each with its key, and the
         // chain's tool and the apps' proxies' lines, which are parts of their stores, and of the sealed file that holds
         // both (W9, part 3b).
         val profile = Stores.all.filter { it.fate == Stores.Fate.PROFILE || it.fate == Stores.Fate.PROFILE_PART }.map { it.name }.toSet()
         assertEquals(
-            setOf("journal.txt", "sensor_review", "tracker-scan.tsv", "log.db", "network-log", "chain", "logged_proxies", "network-settings"),
+            setOf("journal.txt", "sensor_review", "tracker-scan.tsv", "log.db", "network-log", "baseline", "network-baseline", "chain", "logged_proxies", "network-settings"),
             profile,
         )
     }
