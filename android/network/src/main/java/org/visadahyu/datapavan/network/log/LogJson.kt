@@ -70,7 +70,7 @@ object LogJson {
             "trackers" to ids(proxy.trackers),
             "local" to proxy.local,
             "unsure" to proxy.unsure,
-            "sureTrackers" to ids(proxy.sureTrackers),
+            "sureTrackers" to proxy.sureTrackers?.let(::ids),
             "declared" to proxy.declared,
             "kept" to proxy.kept,
         ),

@@ -147,6 +147,8 @@
     <string name="past_there_with_notification">While its notification could show, it sent them up to %1$s in a day.</string>
     <string name="past_there_in_use">While you used it, it sent them up to %1$s in a day.</string>
     <string name="past_there_no_state">On these days it also sent them up to %1$s in a day while Datapavan could not tell whether you were using it.</string>
+    <!-- Of days before the update that brought this comparison: a connection through a proxy that the app itself chose, whose destination is not kept. -->
+    <string name="past_there_maybe">On some of these days, up to %1$s in a day went through a proxy of the app\'s own and could have gone to them. Datapavan did not note it then.</string>
     <!-- Why nothing is marked, or not yet. %1$d: how many days count until now. -->
     <plurals name="past_learning">
         <item quantity="one">Datapavan compares after 7 days that count: %1$d so far.</item>

@@ -76,7 +76,7 @@ internal object Kinds {
     }
 
     /** The rule of this file and of [Split.went], one more with each change that moves bytes from one kind to another. */
-    private const val RULE: Byte = 2
+    private const val RULE: Byte = 3
 
     /** The kinds the table (`exodus/trackers.tsv`, six columns) states of each tracker, by its id; one with a word unknown here has the others. */
     fun byId(table: String): Map<Int, Set<Kind>> = table.lineSequence()
@@ -128,6 +128,17 @@ internal object Kinds {
      */
     fun ofKept(ids: List<Int>, appGroup: String?, trackers: Trackers): Set<Kind> =
         of(ids.mapNotNull { id -> trackers.byId(id)?.copy(alternative = "") }, appGroup, trackers)
+
+    /**
+     * Every kind that a flow can have reached of which only some of [ids] are true, which of them not known ([Split.Went.Proxied.untold]):
+     * those of each by itself, and [Kind.LEFT_OPEN], which several of them together can come to. Where there are as many as a record
+     * holds, others were left out of it, and it can be any kind of tracker.
+     */
+    fun possible(ids: List<Int>, appGroup: String?, trackers: Trackers): Set<Kind> = when {
+        ids.size >= LogRecord.Proxy.MAX_TRACKERS -> Kind.entries.filterTo(HashSet()) { it < Kind.OTHER }
+        ids.size > 1 -> ids.flatMapTo(hashSetOf(Kind.LEFT_OPEN)) { ofKept(listOf(it), appGroup, trackers) }
+        else -> ofKept(ids, appGroup, trackers)
+    }
 
     private fun of(matches: List<Match>, appGroup: String?, trackers: Trackers): Set<Kind> {
         if (matches.isEmpty()) return emptySet()

@@ -95,7 +95,7 @@ class DayCounterTest {
     /**
      * C1 where the destination is left out: another app looks up a tracker's name and gets the address of this app's own proxy, or of
      * what it asks it for, and the engine keeps that tracker's id too. By all the ids the day is one of 2 MB to analytics trackers;
-     * by those the app itself gave, it is not. A record from before the engine told them apart says the same: not known.
+     * by those the app itself gave, it is not.
      */
     @Test
     fun aTrackerThatTheAppDidNotGiveMakesNoAppASenderToTrackers() {
@@ -106,6 +106,29 @@ class DayCounterTest {
         val both = kept.copy(trackers = listOf(1, 2), sureTrackers = listOf(2))
         assertEquals(mapOf(total to 9L, advertising to 9L), counted(listOf(MadeUpList.leftOut(9, LogRecord.VIA_DIRECT, proxy = both))).numbers(State.BACKGROUND))
         assertEquals("it holds no kind out of the comparison", 0L, day.getValue(app).leftOut)
+    }
+
+    /**
+     * A record from before the engine told them apart (version 9) counts as not on the list too, and beside it every kind that it leaves
+     * open: of one tracker its own; of several each one's, and none that all of them state; of as many as a record holds, any.
+     */
+    @Test
+    fun whatARecordOfBeforeLeavesOpenIsKeptByItself() {
+        fun day(vararg trackers: Int, state: Int = AppState.BACKGROUND, group: String? = null, sure: List<Int>? = null) = counted(
+            listOf(MadeUpList.leftOut(100, LogRecord.VIA_DIRECT, state = state, proxy = LogRecord.Proxy(LogRecord.PROXY_SOCKS5, leftOut = true, trackers = trackers.toList(), sureTrackers = sure))),
+            group = group,
+        )
+        fun Map<Int?, DayRecord.App>.maybe() = getValue(app).maybe.withIndex().filter { it.value != 0L }.associate { it.index to it.value }
+        assertEquals(mapOf(total to 100L, offList to 100L), day(1).numbers(State.BACKGROUND))
+        assertEquals(mapOf(analytics to 100L), day(1).maybe())
+        assertEquals("of the app's own company", mapOf(sameCompany to 100L), day(1, group = "counting").maybe())
+        assertEquals("each of several, or a kind that they do not share", mapOf(analytics to 100L, advertising to 100L, leftOpen to 100L), day(1, 2).maybe())
+        assertEquals("others were left out of it", (1..8).associateWith { 100L }, day(1, 2, 3, 4, 5, 6, 7, 8).maybe())
+        assertEquals("no state is told", mapOf(analytics to 100L), day(1, state = AppState.LATE).maybe())
+        for (state in listOf(AppState.NOTIFICATION, AppState.IN_USE)) assertEquals("$state", emptyMap<Int, Long>(), day(1, state = state).maybe())
+        assertEquals("a record that says it", emptyMap<Int, Long>(), day(1, 2, sure = listOf(2)).maybe())
+        assertEquals(emptyMap<Int, Long>(), day().maybe())
+        assertEquals("it holds no kind out of the comparison", 0L, day(1).getValue(app).leftOut)
     }
 
     /** What tracker blocking refused is told by its SDK, an app that sent nothing for it included; what it did send counts (the audit's M1 and m1). */

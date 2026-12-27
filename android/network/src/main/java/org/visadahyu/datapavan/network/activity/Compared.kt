@@ -7,13 +7,18 @@ import org.visadahyu.datapavan.network.log.DayRecord.State
 internal class HeldDay(val day: Long, sums: DayRecord.Sums) {
     /** One app's day: its numbers that are not 0, each known by its place. */
     class App(of: DayRecord.App) {
-        private val there: Long = of.sent.withIndex().sumOf { (at, bytes) -> if (bytes == 0L) 0L else 1L shl at }
-        private val numbers: LongArray = of.sent.filter { it != 0L }.toLongArray()
+        private val there: Long = (of.sent + of.maybe).withIndex().sumOf { (at, bytes) -> if (bytes == 0L) 0L else 1L shl at }
+        private val numbers: LongArray = (of.sent + of.maybe).filter { it != 0L }.toLongArray()
         val leftOut: Long = of.leftOut
         val blocked: Set<String> = of.blocked.mapTo(HashSet()) { it.intern() }
 
-        fun at(state: State, number: Int): Long {
-            val bit = 1L shl (state.ordinal * DayRecord.NUMBERS + number)
+        fun at(state: State, number: Int): Long = at(state.ordinal * DayRecord.NUMBERS + number)
+
+        /** What it may have sent to a kind besides ([DayRecord.App.maybe]). */
+        fun maybe(number: Int): Long = at(DayRecord.ALL + number)
+
+        private fun at(place: Int): Long {
+            val bit = 1L shl place
             return if (there and bit == 0L) 0 else numbers[(there and (bit - 1)).countOneBits()]
         }
     }
@@ -40,7 +45,8 @@ internal class HeldDay(val day: Long, sums: DayRecord.Sums) {
  *   for the kinds of destination, after the last day on which its destinations were left out, or a tracker blocked that is not
  *   any more. Fewer than seven, and nothing of it is marked.
  * - What was sent with no state told can have been sent in the background: on the other days it counts towards the most, so that it
- *   can silence a mark, and on the day itself it makes none.
+ *   can silence a mark, and on the day itself it makes none. So with what a record from before version 9 leaves open: whether a kind
+ *   of tracker was reached through a proxy of the app's own.
  */
 internal data class Compared(
     val day: Long,
@@ -78,7 +84,9 @@ internal data class Compared(
         val notification: Long,
         val inUse: Long,
         val noState: Long,
-        /** The most in a day over the background and no state together: what a mark is judged by. */
+        /** The most that may have gone there besides, in a day whose records do not say it. */
+        val maybe: Long,
+        /** The most in a day over the background, no state and what may have gone there together: what a mark is judged by. */
         val most: Long,
     )
 
@@ -147,7 +155,8 @@ internal data class Compared(
                     notification = most { it.at(State.NOTIFICATION, at) },
                     inUse = most { it.at(State.IN_USE, at) },
                     noState = most { it.at(State.NONE, at) },
-                    most = most { it.at(State.BACKGROUND, at) + it.at(State.NONE, at) },
+                    maybe = most { it.maybe(at) },
+                    most = most { it.at(State.BACKGROUND, at) + it.at(State.NONE, at) + it.maybe(at) },
                 )
             }
             val held = when {

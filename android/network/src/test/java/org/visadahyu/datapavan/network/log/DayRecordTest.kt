@@ -13,8 +13,8 @@ import org.junit.Test
  */
 class DayRecordTest {
     /** An app's numbers: [some] of them by their place, the rest nought. */
-    private fun app(vararg some: Pair<Int, Long>, leftOut: Long = 0, blocked: Set<String> = emptySet()) =
-        DayRecord.App(some.toMap().let { by -> List(DayRecord.ALL) { by[it] ?: 0L } }, leftOut, blocked)
+    private fun app(vararg some: Pair<Int, Long>, leftOut: Long = 0, blocked: Set<String> = emptySet(), maybe: Map<Int, Long> = emptyMap()) =
+        DayRecord.App(some.toMap().let { by -> List(DayRecord.ALL) { by[it] ?: 0L } }, leftOut, blocked, List(DayRecord.NUMBERS) { maybe[it] ?: 0L })
 
     /** One of each kind, with every state, the first and the last number, and what no app was named for. */
     private val records = listOf(
@@ -30,6 +30,7 @@ class DayRecordTest {
             ),
         ),
         DayRecord.Sums("f".repeat(64), 0, emptySet(), emptyMap()),
+        DayRecord.Sums("0f".repeat(32), 24, emptySet(), mapOf(10_123 to app(0 to 9, 9 to 9, maybe = mapOf(1 to 5, 9 to 6)))),
     )
 
     private val path = "org/visadahyu/datapavan/network/log/day-records.hex"
@@ -88,7 +89,7 @@ class DayRecordTest {
         val app = 51
         assertNull("a UID below nought that is not no app's", with(app, 0xfe))
         assertNull("left out below nought", with(app + 11, 0x80))
-        assertNull("a number there is no place for", with(app + 12 + 5, 1))
+        assertNull("a number there is no place for", with(app + 12 + 6, 4))
         assertNull("a number said and nought", with(app + 20, 0))
         assertNull("the same app twice", DayRecord.parse(sums.copyOf().also { bytes -> for (i in 0 until 4) bytes[app + 32 + i] = -1 }))
     }
@@ -111,7 +112,7 @@ class DayRecordTest {
         fun fields(of: Class<*>) = of.declaredFields.map { it.name }.filterNot { it.startsWith("$") }.toSet()
         assertEquals(setOf("uids"), fields(DayRecord.Returned::class.java))
         assertEquals(setOf("lists", "hours", "returned", "apps"), fields(DayRecord.Sums::class.java))
-        assertEquals(setOf("sent", "leftOut", "blocked"), fields(DayRecord.App::class.java))
+        assertEquals(setOf("sent", "leftOut", "blocked", "maybe"), fields(DayRecord.App::class.java))
     }
 
     /** What could not be read back is not written. */
@@ -121,6 +122,7 @@ class DayRecordTest {
         for (wrong in listOf(
             DayRecord.Returned(emptySet()), DayRecord.Returned(setOf(-1)), sums.copy(lists = "ab"), sums.copy(hours = -1), sums.copy(apps = mapOf(-1 to app())),
             sums.copy(apps = mapOf(1 to app(0 to -1))), sums.copy(apps = mapOf(1 to app(leftOut = -1))), sums.copy(apps = mapOf(1 to DayRecord.App(listOf(1)))),
+            sums.copy(apps = mapOf(1 to app(maybe = mapOf(1 to -1)))), sums.copy(apps = mapOf(1 to app().copy(maybe = listOf(1)))),
             sums.copy(apps = mapOf(1 to app(blocked = setOf("x".repeat(256))))),
         )) assertTrue("$wrong", runCatching { wrong.bytes() }.exceptionOrNull() is IllegalArgumentException)
     }

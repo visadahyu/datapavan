@@ -122,6 +122,8 @@ internal object PastRows {
         other(beside.notification, R.string.past_with_notification, R.string.past_there_with_notification)
         other(beside.inUse, R.string.past_in_use, R.string.past_there_in_use)
         other(beside.noState, R.string.past_no_state, R.string.past_there_no_state)
+        // Of one kind alone: the total has every byte.
+        if (beside.maybe > 0) add(PastSay(R.string.past_there_maybe, sizes = listOf(beside.maybe)))
     }
 
     /** The words of the days beside: before an earlier day ([over]), anything sent on them ([any]), in all or to one kind, with their number or without. */

@@ -30,9 +30,10 @@ class PastRowsTest {
 
     private fun said(of: Compared, retentionDays: Int = 30) = PastRows.says(PastView.Read(of, retentionDays)).map(::english)
 
-    private val nothing = Beside(0, 0, 0, 0, 0, 0)
+    private val nothing = Beside(0, 0, 0, 0, 0, 0, 0)
 
-    private fun beside(sent: Long, background: Long = 0, notification: Long = 0, inUse: Long = 0, noState: Long = 0) = Beside(sent, background, notification, inUse, noState, background + noState)
+    private fun beside(sent: Long, background: Long = 0, notification: Long = 0, inUse: Long = 0, noState: Long = 0, maybe: Long = 0) =
+        Beside(sent, background, notification, inUse, noState, maybe, background + noState + maybe)
 
     /** An app seen on 22 days that count, with the numbers of [places]; marked by the rules themselves. */
     private fun compared(
@@ -109,6 +110,19 @@ class PastRowsTest {
             lines.take(10),
         )
         for (say in PastRows.place(compared(TOTAL to beside(1)), TOTAL, true).drop(2)) error("a state with nothing is said: ${english(say)}")
+    }
+
+    /** Where the records of some of the days do not say whether the app sent to a kind, "nothing" is not said of it without that. */
+    @Test
+    fun whatMayHaveGoneToAKindIsSaidBesideNothing() {
+        assertEquals(
+            listOf(
+                "Sent to analytics trackers in the background today: 240000 B.",
+                "On the other days kept, 22 of them long enough to compare, Datapavan saw it send them nothing in the background.",
+                "On some of these days, up to 300000 B in a day went through a proxy of the app's own and could have gone to them. Datapavan did not note it then.",
+            ),
+            PastRows.place(compared(TOTAL to beside(240_000, 300_000), ANALYTICS to beside(240_000, maybe = 300_000)), ANALYTICS, true).map(::english),
+        )
     }
 
     /** M5: an earlier day is compared with those before it and said so; what is of today alone is not said of it. */
