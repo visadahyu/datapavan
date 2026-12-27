@@ -451,7 +451,7 @@ play() {
         comes "session begun: $name.$letter" "$lines" "$BEGIN" || return 1
         last=$(package_of "$who")
     done 6< <(apps_of "$name")
-    in_front "$last" || { WHY="interrupted: another screen was in front"; return 1; }
+    glance "$last" || return 1
     WHY="not begun: not all of its apps began"
     for _ in $(seq $((BEGIN * 2))); do
         zero=$(sed -n "$((lines + 1)),\$s/^session goes: ${name//./\\.}\.. //p" "$W/peer.log" | first)
