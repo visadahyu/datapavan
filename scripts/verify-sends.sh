@@ -307,10 +307,10 @@ days_read() {
     }
     within 180 timed || fail "the days were not read within 180 s"
 }
-for reading in "first, which counts every connection," "second, which reads each day's sums,"; do
+for reading in "first reading, which counts every connection," "second reading, which reads each day's sums,"; do
     days_read
     [ "${DAYS_READ% *}" = days ] || fail "the days of a log with $ROWS connections were not read: $DAYS_READ"
-    echo "fact: a log with ${FILLED%% failures*}: the $reading reading took ${DAYS_READ#* } ms on this emulator"
+    echo "fact: a log with ${FILLED%% failures*}: the $reading took ${DAYS_READ#* } ms on this emulator"
 done
 send 1000 -
 told
@@ -332,11 +332,11 @@ adb shell input text "$CODE" </dev/null
 adb shell input keyevent KEYCODE_ESCAPE </dev/null >/dev/null 2>&1 || true
 tap_id lock-set-save || fail "no button to set the code"
 within 20 gone_id lock-set-code || fail "the code was not set"
-# What "Now" held went with the switch.
+# What "Now" holds of this run stays until the screen next goes off (ADR 0047), so it tells that the row was read; the days are gone.
 send 50000 "$TRACKER"
 sleep 4
 now_page now-6
-says_about now-6 split_analytics 50000
+says now-6 split_analytics >/dev/null || fail "\"Now\" does not show what the shell sent under \"Keep nothing on this phone\""
 says_not now-6 past_today_analytics
 says_not now-6 past_today
 says_not now-6 now_marked_yesterday
