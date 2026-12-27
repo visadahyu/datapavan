@@ -4498,13 +4498,15 @@ class NetworkVpnService : VpnService() {
      * writes a test record dated day N, `log-put-day N` writes one even past retention (as if put back by
      * hand), `log-retention N` sets retention, `log-raw` (in [dump]) prints the rows by day as the file
      * holds them, `log-wipe` wipes the log, and `log-model SEED STEPS` starts the log's model test
-     * ([org.visadahyu.datapavan.network.log.LogModel]), whose result `log-model-result` prints.
+     * ([org.visadahyu.datapavan.network.log.LogModel]), whose result `log-model-result` prints. For scripts/verify-sends.sh, `log-sends` and
+     * `log-fill` (with `log-fill-result`) put made-up days into it ([org.visadahyu.datapavan.network.log.LogFill]).
      */
     private fun debugLog(log: ConnectionLog, args: List<String>, writer: PrintWriter) {
         fun after(command: String) = args.indexOf(command).takeIf { it >= 0 }?.let { args.getOrNull(it + 1)?.toLongOrNull() }
         val day = after("log-day")
         val testDay = after("log-test-day") ?: after("log-put-day")
         val retention = after("log-retention")?.toInt()
+        org.visadahyu.datapavan.network.log.LogFill.answer(log, args)?.let(writer::println)
         when {
             "log-wipe" in args -> {
                 val done = java.util.concurrent.CountDownLatch(1)
