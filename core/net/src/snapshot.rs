@@ -1,8 +1,8 @@
 //! What the live view "Now" draws (ADR 0046, decision 2 (d)), as the engine hands it to the network part's Kotlin
 //! side once a second while the view is open: each app's bytes by its state in each window, and the
-//! destinations it reached, from memory only. Version 10, little-endian:
+//! destinations it reached, from memory only. Version 11, little-endian:
 //!
-//! - version (10), when it was taken (milliseconds since 1970, UTC), what the latest reading of the
+//! - version (11), when it was taken (milliseconds since 1970, UTC), what the latest reading of the
 //!   states knew (0 none came yet, 1 the states, 2 nothing: the network part has no usage access, 3 nothing: Android
 //!   gave no events, as before the first unlock after a restart), the end of what was told, the screen
 //!   (0 off, 1 on, 2 not known), when it last came on (0 not known), the window "while the screen was
@@ -56,7 +56,8 @@
 //! (its unsure flag is the log's alone: "Now" shows a flow as it is); version 7 (the proxy record's unit S2) the route 3,
 //! through the network's own proxy, in the same shape; version 8 (DESIGN §13.3, BH7) the connections kept open while their app
 //! was not in use; version 9 (BH6, ADR 0061) what was sent to each destination while its app was not used; version 10 (BH6,
-//! ADR 0061 decision 3) the apps that kept sending. Both sides ship in one build, so the Kotlin side reads version 10 only.
+//! ADR 0061 decision 3) the apps that kept sending; version 11 the proxy block of the log's version 9, in the same shape. Both
+//! sides ship in one build, so the Kotlin side reads version 11 only.
 
 use crate::engine::{Flow, Network, Via};
 use crate::log::{
@@ -65,7 +66,7 @@ use crate::log::{
 use crate::states::{Known, Placed, Screen};
 
 /// The version of the snapshot.
-pub const VERSION: u8 = 10;
+pub const VERSION: u8 = 11;
 
 /// Bytes up and down.
 pub type Ways = [u64; 2];
@@ -710,7 +711,7 @@ mod tests {
         };
         let mut text = String::from(
             "# The network part's live view with connections kept open: a snapshot as the engine writes it\n\
-             # (core/net/src/snapshot.rs, version 10), in hex. Written by its test\n\
+             # (core/net/src/snapshot.rs, version 11), in hex. Written by its test\n\
              # the_kotlin_sides_kept_fixture_is_what_the_engine_writes, which fails when the engine writes otherwise;\n\
              # run it with DATAPAVAN_WRITE_FIXTURE=1 to write it anew. Read by SnapshotTest. Not edited by hand.\n",
         );

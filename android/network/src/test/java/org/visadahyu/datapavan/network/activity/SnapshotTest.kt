@@ -91,9 +91,9 @@ class SnapshotTest {
         assertEquals(
             org.visadahyu.datapavan.network.log.LogRecord.Proxy(
                 org.visadahyu.datapavan.network.log.LogRecord.PROXY_SOCKS5, password = true,
-                proxyName = "proxy.example.net", organisation = "Hetzner Online GmbH", trackers = listOf(312),
-                // A snapshot's proxy block is the log's of version 7, which always says whether it is local.
-                local = false,
+                proxyName = "proxy.example.net", organisation = "Hetzner Online GmbH", trackers = listOf(49, 312),
+                // A snapshot's proxy block is the log's, which says whether it is local (version 7) and which trackers the app gave (9).
+                local = false, sureTrackers = listOf(312),
             ),
             proxied.proxy,
         )
@@ -413,7 +413,8 @@ class SnapshotTest {
         assertNull("version 7", Snapshot.parse(fixture.copyOf().also { it[0] = 7 }))
         assertNull("version 8", Snapshot.parse(fixture.copyOf().also { it[0] = 8 }))
         assertNull("version 9", Snapshot.parse(fixture.copyOf().also { it[0] = 9 }))
-        assertNull(Snapshot.parse(fixture.copyOf().also { it[0] = 11 }))
+        assertNull("version 10", Snapshot.parse(fixture.copyOf().also { it[0] = 10 }))
+        assertNull(Snapshot.parse(fixture.copyOf().also { it[0] = 12 }))
         assertNull("no engine runs", Snapshot.parse(ByteArray(0)))
     }
 

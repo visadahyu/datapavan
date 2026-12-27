@@ -50,6 +50,9 @@ const OPEN_DIRECT: usize = 4096;
 
 /// The most trackers a proxied flow keeps the marks of (the log's and the snapshot's proxy block).
 pub const MAX_TRACKERS: usize = 8;
+/// The bit of a kept tracker's id ([`Proxied::trackers`]) that says that the app itself gave what it was matched on. No id has
+/// it: the list's are small, and the log's reader never took one that has.
+pub const SURE: u32 = 1 << 31;
 
 /// The most `UDP ASSOCIATE`s of apps' own SOCKS5 proxies the engine ties relays to at once, and the most for each app
 /// ([`Association`], audit-U M6): past an app's share, its own oldest is forgotten; past the whole, the oldest of the
@@ -89,6 +92,11 @@ pub struct Proxied {
     /// name, the hello's, the destination asked for, the address), by their εxodus ids, at most
     /// [`MAX_TRACKERS`]: kept whatever the switch says, as they name a tracker's company, never an address or a
     /// name (the fix round's S-M1).
+    ///
+    /// With [`SURE`] where the app itself gave what one was matched on: the destination it asked its proxy for, the name in
+    /// its hello, or, of a proxy that was inferred, the address it connected to. Without, only a DNS answer's name for the
+    /// proxy's address or for the one asked for says it, which another app's lookup can have given, or a proxy's cover or own
+    /// address, which is not where the app went. Days are compared by the sure ones alone (ADR 0061, decision 4).
     pub trackers: Vec<u32>,
     /// Whether the proxy's address is on the user's own network ([`crate::local`], R4): decided where the proxy is
     /// named, from the network beneath's on-link prefixes, and kept whatever the switch says, as a fact that names
@@ -1497,37 +1505,37 @@ impl Shared {
         })
     }
 
-    /// The trackers matched on `hosts` (a name or an address as text, each with its port), by their εxodus ids,
-    /// sorted, at most [`MAX_TRACKERS`]; none before the network part handed the table.
-    fn marks(&self, hosts: &[(String, u16)]) -> Vec<u32> {
+    /// The trackers matched on `given`, what the app itself gave (a name or an address as text, each with its port), and on
+    /// `beside`, what else is known of the flow, by their εxodus ids as [`Proxied::trackers`] has them; none before the
+    /// network part handed the table.
+    fn marks(&self, given: &[(String, u16)], beside: &[(String, u16)]) -> Vec<u32> {
         let Some(table) = lock(&self.proxies).setting.trackers.clone() else {
             return Vec::new();
         };
-        let mut ids: Vec<u32> = hosts
-            .iter()
-            .flat_map(|(host, port)| table.matches(host, *port))
-            .filter_map(|(i, _)| table.trackers().get(i).map(|t| t.id))
-            .collect();
-        crate::sort(&mut ids);
-        ids.dedup();
-        ids.truncate(MAX_TRACKERS);
+        let mut ids = Vec::new();
+        for (hosts, sure) in [(given, SURE), (beside, 0)] {
+            let matched = hosts
+                .iter()
+                .flat_map(|(host, port)| table.matches(host, *port));
+            ids.extend(
+                matched.filter_map(|(i, _)| Some(table.trackers().get(i)?.id & !SURE | sure)),
+            );
+        }
+        join(&mut ids, &[]);
         ids
     }
 
-    /// Adds the trackers `name` at `port` matches to the proxied flow `id`'s, live and kept. The places its bytes
+    /// Adds the trackers that `name`, which the app's hello has, matches at `port` to the proxied flow `id`'s, live and kept. The places its bytes
     /// were counted under take the new marks too: a place keys on the proxy, and one left behind would lose its
     /// flow's match, and so its first hop, while the flow is still open.
     pub(super) fn mark_proxied(&self, id: u64, name: &str, port: u16) {
-        let found = self.marks(&[(name.to_owned(), port)]);
+        let found = self.marks(&[(name.to_owned(), port)], &[]);
         if found.is_empty() {
             return;
         }
         let mark = |flow: &mut Flow| {
             if let Some(proxy) = flow.proxy.as_mut() {
-                proxy.trackers.extend(&found);
-                crate::sort(&mut proxy.trackers);
-                proxy.trackers.dedup();
-                proxy.trackers.truncate(MAX_TRACKERS);
+                join(&mut proxy.trackers, &found);
             }
         };
         if self.keep_flows > 0
@@ -1607,9 +1615,10 @@ impl Shared {
                 .get(*address, opened.uid, Instant::now())
                 .map_or_else(|| address.to_string(), str::to_owned),
         });
-        let mut hosts = Self::hosts_of(current.as_ref(), destination);
+        let (mut given, mut beside) = (Vec::new(), Self::hosts_of(current.as_ref(), destination));
         if let Some(name) = &name {
-            hosts.push((name.clone(), request.port));
+            given.push(asked_host(&request.asked, request.port));
+            beside.push((name.clone(), request.port));
         }
         let proxied = Proxied {
             kind: request.kind,
@@ -1623,7 +1632,7 @@ impl Shared {
             organisation: organisation.as_ref().map(|(_, n)| n.clone()),
             cover: None,
             left_out: false,
-            trackers: self.marks(&hosts),
+            trackers: self.marks(&given, &beside),
             local: self.local(destination.ip()),
             unsure: false,
         };
@@ -1713,7 +1722,7 @@ impl Shared {
             .then(|| flow.name.clone())
             .flatten();
         let organisation = self.organisation(address).map(|(_, name)| name);
-        let trackers = self.marks(&Self::hosts_of(Some(flow), flow.destination));
+        let trackers = self.marks(&[], &Self::hosts_of(Some(flow), flow.destination));
         flow.proxy = Some(Box::new(Proxied {
             kind: Kind::Socks5,
             setting,
@@ -1761,7 +1770,7 @@ impl Shared {
                 .get(*address, opened.uid, Instant::now())
                 .map_or_else(|| address.to_string(), str::to_owned),
         };
-        let found = self.marks(&[(name.clone(), port)]);
+        let found = self.marks(&[asked_host(&asked, port)], &[(name.clone(), port)]);
         let current = self.flow_of(opened.id);
         let tied = current.as_ref().and_then(|f| f.proxy.as_deref());
         self.name_proxied((opened, tied), current.as_ref(), |flow, kept| {
@@ -1772,10 +1781,7 @@ impl Shared {
             else {
                 return;
             };
-            proxy.trackers.extend(&found);
-            crate::sort(&mut proxy.trackers);
-            proxy.trackers.dedup();
-            proxy.trackers.truncate(MAX_TRACKERS);
+            join(&mut proxy.trackers, &found);
             if kept {
                 proxy.asked = Some((asked.clone(), port));
                 flow.name = Some(name.clone());
@@ -1796,14 +1802,8 @@ impl Shared {
         }
         let destination = opened.destination;
         let current = self.flow_of(opened.id);
-        let mut hosts = Self::hosts_of(current.as_ref(), destination);
-        hosts.push((
-            match &request.asked {
-                Asked::Name(name) => name.clone(),
-                Asked::Address(address) => address.to_string(),
-            },
-            request.port,
-        ));
+        let given = [asked_host(&request.asked, request.port)];
+        let beside = Self::hosts_of(current.as_ref(), destination);
         let proxied = Proxied {
             kind: Kind::Forward,
             setting: self.android_setting(destination),
@@ -1814,7 +1814,7 @@ impl Shared {
             organisation: None,
             cover: None,
             left_out: false,
-            trackers: self.marks(&hosts),
+            trackers: self.marks(&given, &beside),
             local: self.local(destination.ip()),
             unsure: false,
         };
@@ -2012,9 +2012,13 @@ impl Shared {
             .filter(|f| f.named_by == NamedBy::Dns)
             .and_then(|f| f.name.clone());
         let organisation = self.organisation(opened.destination.ip());
-        let mut hosts = Self::hosts_of(current.as_ref(), opened.destination);
+        let given = [(
+            opened.destination.ip().to_string(),
+            opened.destination.port(),
+        )];
+        let mut beside = Self::hosts_of(current.as_ref(), opened.destination);
         if let Some(cover) = &cover {
-            hosts.push((cover.clone(), opened.destination.port()));
+            beside.push((cover.clone(), opened.destination.port()));
         }
         let proxied = Proxied {
             kind: family.kind(),
@@ -2026,7 +2030,7 @@ impl Shared {
             organisation: organisation.map(|(_, n)| n),
             cover,
             left_out: false,
-            trackers: self.marks(&hosts),
+            trackers: self.marks(&given, &beside),
             local: self.local(opened.destination.ip()),
             unsure: false,
         };
@@ -2146,6 +2150,37 @@ impl Shared {
             .filter(|f| f.named_by == NamedBy::Dns)
             .and_then(|f| f.name)
     }
+}
+
+/// Adds the trackers `found` to a flow's `held`, by their ids in order: each once, sure where either says so, and at most
+/// [`MAX_TRACKERS`], the sure ones before the others.
+fn join(held: &mut Vec<u32>, found: &[u32]) {
+    held.extend(found);
+    // Of two alike the sure one comes first, and is the one kept.
+    crate::sort_by(held, |a, b| {
+        (a & !SURE, b & SURE).cmp(&(b & !SURE, a & SURE))
+    });
+    held.dedup_by_key(|id| *id & !SURE);
+    if held.len() > MAX_TRACKERS {
+        crate::sort_by(held, |a, b| (b & SURE, a).cmp(&(a & SURE, b)));
+        held.truncate(MAX_TRACKERS);
+        crate::sort_by(held, |a, b| (a & !SURE).cmp(&(b & !SURE)));
+    }
+}
+
+/// The id of a tracker that the app itself gave.
+#[cfg(test)]
+pub(super) const fn sure(id: u32) -> u32 {
+    id | SURE
+}
+
+/// Where the app asked its proxy to go, as the trackers' table reads a host.
+fn asked_host(asked: &Asked, port: u16) -> (String, u16) {
+    let host = match asked {
+        Asked::Name(name) => name.clone(),
+        Asked::Address(address) => address.to_string(),
+    };
+    (host, port)
 }
 
 /// Whether `address` is private (`10/8`, `172.16/12`, `192.168/16`, `fc00::/7`), whichever network it is on.
@@ -2826,7 +2861,7 @@ mod tests {
         assert!(!holds_secret(&batch));
         for (id, kind, password, trackers) in [
             (socks.id, Kind::Socks5, true, vec![]),
-            (connect.id, Kind::Connect, false, vec![49]),
+            (connect.id, Kind::Connect, false, vec![sure(49)]),
             (mtproto.id, Kind::MtProto, false, vec![]),
         ] {
             let written = of_flow(&records, id);
@@ -2980,7 +3015,7 @@ mod tests {
         }
         assert_eq!(
             live(&shared, connect.id).proxy.map(|p| p.trackers),
-            Some(vec![49]),
+            Some(vec![sure(49)]),
             "the destination asked for marks it"
         );
         let snapshot = crate::snapshot::encode(&shared.now_view(T + 1_000));
@@ -4234,7 +4269,12 @@ mod tests {
         .into_iter()
         .map(|host| (host.to_owned(), 443))
         .collect();
-        assert_eq!(shared.marks(&hosts), [7, 49, 300]);
+        assert_eq!(shared.marks(&[], &hosts), [7, 49, 300]);
+        assert_eq!(
+            shared.marks(&hosts[..2], &hosts),
+            [7, sure(49), sure(300)],
+            "what the app itself gave is sure"
+        );
         learn(&shared, "203.0.113.9", "sdk.tracker.example");
         let (opened, bytes) = open(&shared, UID, at([203, 0, 113, 9], 443));
         relay_replied(
@@ -4246,7 +4286,7 @@ mod tests {
         );
         assert_eq!(trackers(&shared, opened.id), Some(vec![49]));
         shared.mark_proxied(opened.id, "x.alpha.example", 443);
-        assert_eq!(trackers(&shared, opened.id), Some(vec![7, 49]));
+        assert_eq!(trackers(&shared, opened.id), Some(vec![sure(7), 49]));
         let (shared, _clock) = engine_at(false);
         with_three(&shared);
         learn(&shared, "203.0.113.5", "proxy.example.net");
@@ -4259,7 +4299,68 @@ mod tests {
         let (relay, _) = udp_flow(&shared, UID, at([203, 0, 113, 5], 40_000), false);
         shared.relay_asked(&relay, &Target::Name("x.beta.example".into(), 443));
         shared.relay_asked(&relay, &Target::Name("x.alpha.example".into(), 443));
-        assert_eq!(trackers(&shared, relay.id), Some(vec![7, 300]));
+        assert_eq!(trackers(&shared, relay.id), Some(vec![sure(7), sure(300)]));
+    }
+
+    /// What another app's lookup can say is not sure: a tracker's name for the proxy's address, or for the address asked
+    /// for. The name the app asks for is, and so is its inner hello's, for a tracker that was not until then; and a cover is
+    /// where nobody went.
+    #[test]
+    fn only_what_the_app_itself_gave_makes_a_kept_tracker_sure() {
+        let marks = |lookups: &[(&str, &str)], reads: &[&[u8]], reply: &[u8]| {
+            let shared = engine(false);
+            with_trackers(&shared);
+            for (address, name) in lookups {
+                learn(&shared, address, name);
+            }
+            let (opened, bytes) = open(&shared, UID, at([203, 0, 113, 9], 3128));
+            relay_replied(&shared, opened, &bytes, reads, reply);
+            live(&shared, opened.id).proxy.map(|p| p.trackers)
+        };
+        let connect = |to: &str| format!("CONNECT {to} HTTP/1.1\r\n\r\n").into_bytes();
+        let (proxy, server) = ("203.0.113.9", "198.51.100.4");
+        let tracker = "sdk.tracker.example";
+        let named = connect("sdk.tracker.example:443");
+        let address = connect("198.51.100.4:443");
+        let hello = crate::tls::tests::hello(tracker, 1000);
+        for (lookups, reads, expected) in [
+            (vec![(proxy, tracker)], vec![&address], vec![49]),
+            (vec![(server, tracker)], vec![&address], vec![49]),
+            (vec![(server, "www.example.org")], vec![&address], vec![]),
+            (vec![(proxy, tracker)], vec![&named], vec![sure(49)]),
+            (
+                vec![(server, tracker)],
+                vec![&address, &hello],
+                vec![sure(49)],
+            ),
+        ] {
+            let reads: Vec<&[u8]> = reads.into_iter().map(Vec::as_slice).collect();
+            let found = marks(&lookups, &reads, CONNECTED);
+            assert_eq!(found, Some(expected), "{lookups:?}");
+        }
+        let messenger = UID + 1;
+        let shared = engine(false);
+        with_trackers(&shared);
+        let mut setting = lock(&shared.proxies).setting().clone();
+        setting.messengers = vec![(Family::Telegram, messenger)];
+        shared.set_proxies(setting);
+        looked_up(&shared, messenger, "web.example.org", [93, 184, 216, 99]);
+        let (covered, bytes) = open(&shared, messenger, at([93, 184, 216, 34], 443));
+        relay(&shared, covered, &bytes, &[&hello]);
+        let proxy = live(&shared, covered.id).proxy;
+        let proxy = proxy.unwrap_or_else(|| unreachable!("inferred"));
+        assert_eq!(proxy.cover.as_deref(), Some(tracker));
+        assert_eq!(proxy.trackers, [49]);
+    }
+
+    /// Of more trackers than a flow keeps, the sure ones stay; and all are in the order of their ids.
+    #[test]
+    fn the_sure_trackers_stay_where_there_are_too_many() {
+        let mut held: Vec<u32> = (1..=6).collect();
+        join(&mut held, &[sure(20), 4, 9, sure(3), 8]);
+        assert_eq!(held, [1, 2, sure(3), 4, 5, 6, 8, sure(20)]);
+        join(&mut held, &[20]);
+        assert_eq!(held.last(), Some(&(sure(20))), "sure once is sure");
     }
 
     /// An SDK's `CONNECT` to its own server, which ignores it: the request alone names nothing (the fix
@@ -4357,7 +4458,11 @@ mod tests {
         let proxy = live(&shared, opened.id)
             .proxy
             .unwrap_or_else(|| unreachable!("confirmed"));
-        assert_eq!(proxy.trackers, vec![49], "the inner hello's name marks it");
+        assert_eq!(
+            proxy.trackers,
+            vec![sure(49)],
+            "the inner hello's name marks it"
+        );
         // The destination asked for alone marks it.
         let shared = engine(false);
         with_trackers(&shared);
@@ -4374,7 +4479,7 @@ mod tests {
             .unwrap_or_else(|| unreachable!("confirmed"));
         assert_eq!(
             proxy.trackers,
-            vec![49],
+            vec![sure(49)],
             "the destination asked for marks it"
         );
     }
@@ -5139,7 +5244,7 @@ mod tests {
                     .flow
                     .proxy
                     .as_ref()
-                    .is_some_and(|p| p.trackers == [49]),
+                    .is_some_and(|p| p.trackers == [sure(49)]),
             "{places:?}"
         );
     }
@@ -5369,7 +5474,7 @@ mod tests {
             !held.is_empty()
                 && held
                     .iter()
-                    .all(|f| f.proxy.as_ref().is_some_and(|p| p.trackers == [49])),
+                    .all(|f| f.proxy.as_ref().is_some_and(|p| p.trackers == [sure(49)])),
             "{held:?}"
         );
     }
@@ -5670,7 +5775,7 @@ mod tests {
         );
         assert_eq!(
             live(&shared, by_datagram.id).proxy.map(|p| p.trackers),
-            Some(vec![49])
+            Some(vec![sure(49)])
         );
         for id in [by_relay.id, by_datagram.id] {
             shared.finish(id);
@@ -5679,13 +5784,14 @@ mod tests {
         clock.pass(11 * 60_000);
         another_record(&shared);
         let records = taken(&shared);
-        for id in [by_relay.id, by_datagram.id] {
+        for (id, mark) in [(by_relay.id, 49), (by_datagram.id, sure(49))] {
             let written = of_flow(&records, id);
             assert!(
                 !written.is_empty()
-                    && written.iter().all(
-                        |f| left_out(f) && f.proxy.as_ref().is_some_and(|p| p.trackers == [49])
-                    ),
+                    && written
+                        .iter()
+                        .all(|f| left_out(f)
+                            && f.proxy.as_ref().is_some_and(|p| p.trackers == [mark])),
                 "{written:?}"
             );
         }
@@ -5719,7 +5825,7 @@ mod tests {
             );
             assert_eq!(
                 after.proxy.map(|p| p.trackers),
-                Some(vec![49]),
+                Some(vec![sure(49)]),
                 "the switch {logs}"
             );
         }

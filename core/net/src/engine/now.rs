@@ -4798,7 +4798,7 @@ mod tests {
                 organisation: Some("Hetzner Online GmbH".into()),
                 cover: None,
                 left_out: false,
-                trackers: vec![312],
+                trackers: vec![49, super::super::proxied::sure(312)],
                 local: false,
                 unsure: false,
             })),
@@ -4874,7 +4874,7 @@ mod tests {
         assert_eq!(bytes_of(&snapshot, None)[0][8], [50, 0], "no app");
         let mut text = String::from(
             "# The network part's live view: one snapshot as the engine writes it (core/net/src/snapshot.rs,\n\
-             # version 10), in hex. Written by the engine's test the_kotlin_sides_snapshot_fixture_is_what_the_engine_writes\n\
+             # version 11), in hex. Written by the engine's test the_kotlin_sides_snapshot_fixture_is_what_the_engine_writes\n\
              # (core/net/src/engine/now.rs), which fails when the engine writes otherwise; run it with\n\
              # DATAPAVAN_WRITE_FIXTURE=1 to write it anew. Read by SnapshotTest. Not edited by hand.\n",
         );

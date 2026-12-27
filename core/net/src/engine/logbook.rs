@@ -1810,7 +1810,7 @@ mod tests {
                 without_destination(&Flow {
                     id: 23,
                     proxy: Some(Box::new(Proxied {
-                        trackers: vec![49, 312],
+                        trackers: vec![49, super::super::proxied::sure(312)],
                         local: false,
                         unsure: false,
                         ..proxy(Kind::Socks4)
@@ -1905,7 +1905,7 @@ mod tests {
         );
         let mut text = String::from(
             "# The network part's connection log: one batch of records as the engine writes them\n\
-             # (core/net/src/log.rs, version 8), in hex. Written by the engine's test the_kotlin_sides_fixture_is_what_the_engine_writes\n\
+             # (core/net/src/log.rs, version 9), in hex. Written by the engine's test the_kotlin_sides_fixture_is_what_the_engine_writes\n\
              # (core/net/src/engine/logbook.rs), which fails when the engine writes otherwise; run it with\n\
              # DATAPAVAN_WRITE_FIXTURE=1 to write it anew. Read by LogTest and LogDaysTest. Not edited by hand.\n",
         );

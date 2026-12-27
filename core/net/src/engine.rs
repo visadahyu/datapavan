@@ -109,7 +109,7 @@ use echo::Echoes;
 use logbook::{Live, Lookups, Segments, logger};
 #[cfg(test)]
 use naming::Begun;
-pub use proxied::{MAX_TRACKERS, Proxied, ProxySetting};
+pub use proxied::{MAX_TRACKERS, Proxied, ProxySetting, SURE};
 use tcp::{Listening, Pending, listen};
 #[cfg(test)]
 use tcp::{Upstream, accept};

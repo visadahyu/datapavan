@@ -5,8 +5,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * One record of the connection log, as the engine writes it (core/net/src/log.rs, version 6). The
- * bytes are kept as they are, sealed; this reads them back, and reads versions 1 to 5 too, which debug
+ * One record of the connection log, as the engine writes it (core/net/src/log.rs, version 9). The
+ * bytes are kept as they are, sealed; this reads them back, and reads versions 1 to 8 too, which releases before and debug
  * builds on test phones wrote (version 4 was also W7's, version 5 W8 part 2a's), as ADR 0044's decision 4
  * asked: a day sealed then stays readable until it expires. A record of another version is skipped and
  * counted, never read as this one.
@@ -121,6 +121,13 @@ sealed interface LogRecord {
          * proxy it was or would have been named. Only an inferred kind's, only left out, never in a snapshot.
          */
         val unsure: Boolean = false,
+        /**
+         * Those of [trackers] that the app itself gave (the highest bit of an id, version 9): by the destination it asked its proxy
+         * for, by its hello, or, of a proxy that was inferred, by the address it connected to. The others are known by a DNS answer's
+         * name alone, which another app's lookup can have given, or by the proxy's own address or its cover. So days are compared by
+         * these alone. Empty for a record before version 9, which never said, as where there is none.
+         */
+        val sureTrackers: List<Int> = emptyList(),
     ) {
         /** Whether it was read from the connection: SOCKS or an HTTP proxy; else inferred. */
         val declared: Boolean get() = kind <= PROXY_FORWARD
@@ -159,11 +166,12 @@ sealed interface LogRecord {
                 val cover = text(b)
                 val marks = b.get().toInt() and 0xff
                 require(marks <= MAX_TRACKERS)
-                val trackers = List(marks) { b.int.also { id -> require(id >= 0) } }
+                val written = List(marks) { b.int.also { id -> require(id >= 0 || version >= VERSION_9) } }
                 return Proxy(
                     kind, setting = flags and 1 != 0, password = flags and 2 != 0, outsideMaker = flags and 4 != 0,
                     asked = asked, askedPort = port, proxyName = proxyName, organisation = organisation, cover = cover,
-                    leftOut = flags and 16 != 0, trackers = trackers,
+                    leftOut = flags and 16 != 0,
+                    trackers = written.map { it and Int.MAX_VALUE }, sureTrackers = written.filter { it < 0 }.map { it and Int.MAX_VALUE },
                     local = if (version >= VERSION_7) flags and 32 != 0 else null, unsure = unsure,
                 )
             }
@@ -191,7 +199,7 @@ sealed interface LogRecord {
 
     companion object {
         /** The version the engine writes. */
-        const val VERSION: Byte = 8
+        const val VERSION: Byte = 9
 
         /** The version of a proxy's flags for local and unsure (bits 5 and 6; the proxy record's unit B). */
         const val VERSION_7: Byte = 7
@@ -331,6 +339,9 @@ sealed interface LogRecord {
 
         /** The version before a blocked flow's outcome and its row's SDK. */
         private const val VERSION_5: Byte = 5
+
+        /** The first version that says which of a proxied flow's trackers the app itself gave. */
+        const val VERSION_9: Byte = 9
 
         /** The version before a proxy's local and unsure flags. */
         private const val VERSION_6: Byte = 6

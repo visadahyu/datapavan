@@ -135,9 +135,32 @@ class LogTest {
         val record = LogRecord.parse(version5) as LogRecord.Segment
         assertEquals(false to "", record.blocked to record.blockedSdk)
         assertEquals(LogRecord.VIA_TUNNEL to null, record.via to record.proxy)
-        val (_, hidden) = EngineRecords.records[14]
+        val hidden = before9(EngineRecords.records[14].second)
         val proxied = LogRecord.parse(hidden.copyOf(hidden.size - 1).also { it[0] = 5 }) as LogRecord.Segment
         assertEquals(listOf(49, 312), proxied.proxy?.trackers)
+    }
+
+    /** The fixture's proxied record whose destination was left out, its last tracker's id as every version before 9 wrote it. */
+    private fun before9(hidden: ByteArray) = hidden.copyOf().also {
+        assertEquals("the highest byte of the last id", 0x80.toByte(), it[it.size - 2])
+        it[it.size - 2] = 0
+    }
+
+    /**
+     * Version 9 (BH6): which of a proxied flow's trackers the app itself gave, in the highest bit of an id. A record of a version
+     * before has the same ids and never said it of any; one with the bit is malformed there.
+     */
+    @Test
+    fun readsWhichTrackersTheAppItselfGaveFromVersion9() {
+        val (_, hidden) = EngineRecords.records[14]
+        val told = { bytes: ByteArray -> (LogRecord.parse(bytes) as LogRecord.Segment).proxy?.let { it.trackers to it.sureTrackers } }
+        assertEquals(listOf(49, 312) to listOf(312), told(hidden))
+        assertEquals("sure of none", listOf(49, 312) to emptyList<Int>(), told(before9(hidden)))
+        for (version in 6..8) {
+            val older = { bytes: ByteArray -> bytes.copyOf().also { it[0] = version.toByte() } }
+            assertNull("the bit in version $version", LogRecord.parse(older(hidden)))
+            assertEquals("version $version", listOf(49, 312) to emptyList<Int>(), told(older(before9(hidden))))
+        }
     }
 
     /**
@@ -171,7 +194,7 @@ class LogTest {
         assertEquals(false, mtproto.proxy?.declared)
         // Its destination left out: the kind alone, at an address of zeros, and no name; its trackers' marks stay.
         val hidden = records[3]
-        assertEquals(LogRecord.Proxy(LogRecord.PROXY_SOCKS4, leftOut = true, trackers = listOf(49, 312), local = false), hidden.proxy)
+        assertEquals(LogRecord.Proxy(LogRecord.PROXY_SOCKS4, leftOut = true, trackers = listOf(49, 312), local = false, sureTrackers = listOf(312)), hidden.proxy)
         assertEquals(true to "", hidden.address.isAnyLocalAddress to hidden.name)
         assertEquals(false, hidden.proxy?.kept)
         // A plain request: its own name and address, with what it asked for left out, and not left out itself.
@@ -206,7 +229,7 @@ class LogTest {
         assertNull("unsure not left out", LogRecord.parse(bytes.copyOf().also { it[flags] = 0x44 }))
         assertNull("bit 7", LogRecord.parse(bytes.copyOf().also { it[flags] = (0x54 or 0x80).toByte() }))
         // A version-6 record without the bits reads, local not told.
-        assertNull((LogRecord.parse(six(EngineRecords.records[14].second)) as LogRecord.Segment).proxy?.local)
+        assertNull((LogRecord.parse(six(before9(EngineRecords.records[14].second))) as LogRecord.Segment).proxy?.local)
     }
 
     /** A version 4 segment reads with no proxy; a proxy's kind or flag the engine never writes is malformed. */
@@ -229,7 +252,7 @@ class LogTest {
         assertNull("bit 7, never written", LogRecord.parse(hidden.copyOf().also { it[kind + 1] = 0x90.toByte() }))
         // Bit 5 is "local" in version 7, and a flag the engine never wrote in version 6.
         assertEquals(true, (LogRecord.parse(hidden.copyOf().also { it[kind + 1] = 0x30 }) as LogRecord.Segment).proxy?.local)
-        assertNull("bit 5 in version 6", LogRecord.parse(hidden.copyOf().also { it[0] = 6; it[kind + 1] = 0x30 }))
+        assertNull("bit 5 in version 6", LogRecord.parse(before9(hidden).also { it[0] = 6; it[kind + 1] = 0x30 }))
         assertNull("a destination that does not follow", LogRecord.parse(hidden.copyOf().also { it[kind + 1] = 0x18 }))
         assertNull("more trackers than the engine writes", LogRecord.parse(hidden.copyOf().also { it[kind + 5] = 9 }))
     }

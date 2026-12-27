@@ -7,7 +7,7 @@ import org.visadahyu.datapavan.network.log.AppState
 
 /**
  * What the live view "Now" draws (ADR 0046, decision 2 (d)), as the engine hands it over
- * ([org.visadahyu.datapavan.network.Engine.nativeActivity]; core/net/src/snapshot.rs, version 10): each app
+ * ([org.visadahyu.datapavan.network.Engine.nativeActivity]; core/net/src/snapshot.rs, version 11): each app
  * that sent or received in a window, with its bytes by state, those in no state by why, the window while
  * the screen was off, the destinations it reached with each one's route and proxy, and the WireGuard tunnel it went
  * through with its destinations not kept (W7); and what is said of the connections that apps kept open while they were not in
@@ -189,6 +189,7 @@ data class Snapshot(
 
     companion object {
         /**
+         * Version 11 (BH6): the proxy block is as the log's version 9 writes it, which says which trackers the app itself gave.
          * Version 10 (BH6, ADR 0061, decision 3): after what an app kept open, the times in which it kept sending.
          * Version 9 (BH6, ADR 0061): after each destination's bytes, what was sent to it while its app was not used, by window.
          * Version 8 (DESIGN §13.3, BH7): after each destination, after each app and at the end, what is said of the
@@ -196,7 +197,7 @@ data class Snapshot(
          * (LogRecord.VIA_NETWORK_PROXY), with the shape of version 6 (unit B), whose proxy block's flags are as the log's
          * version 7 writes them.
          */
-        const val VERSION: Byte = 10
+        const val VERSION: Byte = 11
 
         const val NOTHING_YET = 0
         const val STATES = 1
@@ -353,8 +354,8 @@ data class Snapshot(
                 require(away[window * 2] in 0..sent && away[window * 2 + 1] in 0..sent - away[window * 2])
             }
             val (via, tunnel) = route(b)
-            // The proxy block is the log's of version 7 (`log::push_proxy`), its local flag included.
-            val proxy = org.visadahyu.datapavan.network.log.LogRecord.Proxy.read(b, org.visadahyu.datapavan.network.log.LogRecord.VERSION_7)
+            // The proxy block is the log's, as the engine writes both (`log::push_proxy`).
+            val proxy = org.visadahyu.datapavan.network.log.LogRecord.Proxy.read(b, org.visadahyu.datapavan.network.log.LogRecord.VERSION)
             // "Unsure" marks records only: "Now" shows a flow as it is.
             require(proxy?.unsure != true)
             // Shown here only is an app's own proxy's first hop, kept whole: never left out, and of a plain request only
