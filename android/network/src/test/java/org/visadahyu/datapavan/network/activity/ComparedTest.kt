@@ -222,6 +222,33 @@ class ComparedTest {
         assertFalse(Days(today).send(today, 1).compared().blocked)
     }
 
+    /**
+     * The review's major 2: ten minutes' pause of blocking, or an hour's allowance of the app, in which the tracker blocked before and after it
+     * got what the app has for it. The cause is the user's own tap, so a first send to any kind marks nothing while a day beside it has
+     * something blocked; the total and a day above a most go on.
+     */
+    @Test
+    fun aPauseOfBlockingMarksNoFirstSend() {
+        val sdk = "org.example:counts"
+        fun phone(blocked: IntRange) = Days(today).send(ago(29), 50_000_000).also { days -> for (day in blocked) days.block(ago(day), sdk) }
+        fun Days.now(vararg places: Int, bytes: Long = 200_000) = also { for (place in places) send(today, bytes, place) }.marks(blockedNow = setOf(sdk))
+        assertEquals("before it and after it", 0, phone(0..29).now(ANALYTICS))
+        assertEquals("the app was quiet since", 0, phone(1..29).now(ANALYTICS))
+        assertEquals("long ago", 0, phone(20..29).now(ANALYTICS))
+        assertEquals("on the day alone", 0, phone(0..0).now(ANALYTICS))
+        assertEquals("nothing was ever blocked", firstTracker, phone(IntRange.EMPTY).now(ANALYTICS))
+        assertEquals("the app's own company", 0, phone(0..29).now(SendMarks.SAME_COMPANY))
+        // Every kind: what a pause lets through can bring others with it.
+        val quiet = Days(today).send(ago(29), 50_000_000, ANALYTICS).also { days -> for (day in 0..29) days.block(ago(day), sdk) }
+        assertEquals(0, quiet.now(OFF_LIST))
+        assertEquals("a day above a most", SendMarks.above(ANALYTICS), phone(0..29).send(ago(3), 20_000, ANALYTICS).now(ANALYTICS, bytes = 1_100_000))
+        assertEquals("a first send in all", SendMarks.first(TOTAL), Days(today).block(ago(3), sdk).now(ANALYTICS))
+        // Yesterday's pause, as its history says it today; and what the notice would count.
+        val yesterday = Days(today).send(ago(29), 50_000_000).also { days -> for (day in 0..29) days.block(ago(day), sdk) }.send(ago(1), 2_000_000, ANALYTICS)
+        assertEquals(0, yesterday.marks(ago(1), blockedNow = setOf(sdk)))
+        assertEquals(emptySet<Int>(), Compared.markedOn(ago(1), today, yesterday.held(), SendMarks.S3) { Compared.App(it, 0) { sdk -> sdk == "org.example:counts" } })
+    }
+
     /** Of a day that is over it is not known whether the tracker was let through that day: something blocked on it, in any app, says that blocking was on. */
     @Test
     fun aDayThatIsOverIsHeldWhereNothingWasBlockedOnIt() {

@@ -128,6 +128,9 @@ internal data class Compared(
     data class Marked(val uid: Int, val today: Compared?, val yesterday: Compared?)
 
     companion object {
+        /** The first sends to a kind, as [SendMarks.judge] says them: all but the one in all. */
+        private val FIRST_TO_A_KIND: Int = (SendMarks.FIRST_KIND until SendMarks.NUMBERS).sumOf { SendMarks.first(it) }
+
         /** The phone's days that count before [day], by the [days] kept. */
         fun counted(day: Long, days: Map<Long, HeldDay>): Int = days.values.count { it.counts && it.day in day - (SendMarks.LOG_DAYS - 1) until day }
 
@@ -196,7 +199,7 @@ internal data class Compared(
                 day = day,
                 over = day < today,
                 beside = beside,
-                marks = SendMarks.judge(LongArray(SendMarks.NUMBERS) { beside[it].sent }, LongArray(SendMarks.NUMBERS) { beside[it].most }, held, values),
+                marks = if (blocked) marks and FIRST_TO_A_KIND.inv() else marks,
                 counted = counted(day, days),
                 own = seen,
                 ownKinds = ownKinds,

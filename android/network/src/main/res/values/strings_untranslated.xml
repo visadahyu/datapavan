@@ -205,6 +205,8 @@
     <string name="past_bound">Marked today above %1$s.</string>
     <string name="past_updated">The app was updated on %1$s.</string>
     <string name="past_blocked">On some of these days Datapavan blocked connections of this app.</string>
+    <!-- After the one before. -->
+    <string name="past_blocked_first">A first send to a kind of destination is then not marked: it can come from a pause of the blocking.</string>
     <string name="past_unnamed">Some connections of those days had no app\'s name, and could be this app\'s.</string>
     <string name="past_lag">What an open connection sends is added at least every 15 minutes.</string>
     <!-- What is marked, whole: the amounts are those of the rules. The seven kinds of tracker are "a tracker", all else "elsewhere". -->

@@ -48,6 +48,10 @@ class PastRowsTest {
 
     private val means = "In the background means: you were not using the app, and it had no running service whose notification could show."
     private val counting = "A day counts when Datapavan's VPN ran for six hours or more and could tell which app was in use."
+    private val unseen = "What it sent while the VPN was off, while the app was outside it, or before Datapavan began to keep this is not in these amounts."
+    private val unnamed = "Nor is what Android named no app for."
+    private val blocked = "On some of these days Datapavan blocked connections of this app."
+    private val blockedFirst = "A first send to a kind of destination is then not marked: it can come from a pause of the blocking."
     private val lag = "What an open connection sends is added at least every 15 minutes."
     private val rule = strings.getValue("past_rule")
     private val limits = strings.getValue("past_limits")
@@ -214,7 +218,8 @@ class PastRowsTest {
         )
         assertFalse(unblocked in lines)
         val freed = said(compared(*kinds, ownKinds = 2, unblocked = true, blocked = true))
-        assertTrue(unblocked in freed && leftOut !in freed && "On some of these days Datapavan blocked connections of this app." in freed)
+        assertTrue(unblocked in freed && leftOut !in freed)
+        assertEquals(1, freed.indexOf(blockedFirst) - freed.indexOf(blocked))
         // Where nothing at all is compared, it is not said of the kinds alone.
         assertFalse(said(compared(*kinds, own = 2, ownKinds = 2, leftOut = true, unblocked = true)).any { it == leftOut || it == unblocked })
     }
@@ -254,6 +259,9 @@ class PastRowsTest {
         assertEquals(analytics, MarkRows.row(Compared.Marked(1, today, null)).map(::english))
         assertEquals(listOf(before), MarkRows.row(Compared.Marked(1, null, yesterday)).map(::english))
         assertEquals(analytics + before, MarkRows.row(Compared.Marked(1, today, yesterday)).map(::english))
+        // The review's major 2: a pause of blocking can be the cause, and the row says so too.
+        assertEquals(analytics + blocked + before, MarkRows.row(Compared.Marked(1, today.copy(blocked = true), yesterday)).map(::english))
+        assertEquals("yesterday's stands in its history", listOf(before), MarkRows.row(Compared.Marked(1, null, yesterday.copy(blocked = true))).map(::english))
     }
 
     /** Below the rows: the marked apps that have none, by name alone, in the order of the alphabet and never by what they sent; each opens at the day of its mark. */
@@ -284,10 +292,11 @@ class PastRowsTest {
     @Test
     fun whatHoldsBesideTheNumbersIsSaid() {
         val lines = listOf(
-            "On some of these days Datapavan blocked connections of this app.", "Some connections of those days had no app's name, and could be this app's.", "The app was updated on day 97.",
+            blocked, blockedFirst, "Some connections of those days had no app's name, and could be this app's.", "The app was updated on day 97.",
         )
         assertTrue(said(compared(TOTAL to beside(5), blocked = true, unnamed = true, updated = 97)).containsAll(lines))
         assertFalse(said(compared(TOTAL to beside(5))).any { it in lines })
+        assertFalse("with no mark at all, none is missing", said(compared(TOTAL to beside(5), blocked = true), retentionDays = 7).any { it == blockedFirst })
     }
 
     /** With no other day kept, nothing is said beside today: "nothing" would be of no day at all. */

@@ -48,9 +48,12 @@ internal object MarkRows {
     /** An app marked that has no row in the time shown: its name, and the day of its history that opens, today's or the one before. */
     data class Quiet(val uid: Int, val name: String, val index: Int)
 
-    /** Under the bytes on an app's row: what is marked today, in its history's own words, and that it was marked yesterday, whose words stand there. */
+    /**
+     * Under the bytes on an app's row: what is marked today, in its history's own words, and beside it that Datapavan blocked connections of the
+     * app on the days it speaks of, since a pause of that can be the cause; and that it was marked yesterday, whose words stand there.
+     */
     fun row(marked: Compared.Marked): List<PastSay> =
-        marked.today?.let { of -> of.marked.flatMap { PastRows.place(of, it, compares = true) } }.orEmpty() +
+        marked.today?.let { of -> of.marked.flatMap { PastRows.place(of, it, compares = true) } + listOfNotNull(PastRows.blocked(of)) }.orEmpty() +
             listOfNotNull(marked.yesterday?.let { PastSay(R.string.now_marked_yesterday) })
 
     /**
@@ -95,7 +98,10 @@ internal object PastRows {
         }
         addAll(whyNot(of, compares))
         if (compares && of.markable && !of.over) add(PastSay(R.string.past_bound, sizes = listOf(SendMarks.bound(of.beside[SendMarks.TOTAL].most, SendMarks.S1))))
-        if (of.blocked) add(PastSay(R.string.past_blocked))
+        if (of.blocked) {
+            add(PastSay(R.string.past_blocked))
+            if (compares && !of.carries) add(PastSay(R.string.past_blocked_first))
+        }
         if (of.unnamed) add(PastSay(R.string.past_unnamed))
         of.updated?.let { add(PastSay(R.string.past_updated, date = it)) }
         if (of.since != null) {
@@ -109,6 +115,16 @@ internal object PastRows {
         if (compares && !of.carries) add(PastSay(R.string.past_rule))
         add(PastSay(R.string.past_limits))
         if (!of.over) add(PastSay(R.string.past_lag))
+    }
+
+    /** The lines of what may have gone to a kind, which [R.string.past_may_means] explains. */
+    private val MAY = setOf(R.string.past_today_may, R.string.past_that_day_may, R.string.past_may, R.string.past_before_may)
+
+    /** That blocking refused the app something on the days compared: by the baseline, which does not know it apart, why its kinds are held. */
+    fun blocked(of: Compared): PastSay? = when {
+        of.blocked -> PastSay(R.string.past_blocked)
+        of.since != null && of.leftOut -> PastSay(R.string.past_since_kinds_held)
+        else -> null
     }
 
     /**
