@@ -190,6 +190,8 @@ for each recording, whether it was given sound or silence, never what the sample
 ([programs-check.sh](programs-check.sh)) before a night begins. How they are driven is not tried on Android yet, and one that cannot be played costs its own sessions alone. No session
 of the study has been recorded.
 
+**On a phone:** [phone/](phone/README.md) asks the same of one phone of the lab, by 48 sessions of the project's own apps, 39 of them by this study's own plan files for Android 11.
+
 A plan of a situation may have a line `record US FOR`; no other plan may. Of what a recording holds nothing is kept, and nothing of it is sent: what an app
 sends is made up, at the plan's moments, whether it records or not.
 
