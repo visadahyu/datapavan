@@ -2156,15 +2156,18 @@ impl Shared {
 /// [`MAX_TRACKERS`], the sure ones before the others.
 fn join(held: &mut Vec<u32>, found: &[u32]) {
     held.extend(found);
-    // Of two alike the sure one comes first, and is the one kept.
-    crate::sort_by(held, |a, b| {
-        (a & !SURE, b & SURE).cmp(&(b & !SURE, a & SURE))
-    });
-    held.dedup_by_key(|id| *id & !SURE);
-    if held.len() > MAX_TRACKERS {
-        crate::sort_by(held, |a, b| (b & SURE, a).cmp(&(a & SURE, b)));
-        held.truncate(MAX_TRACKERS);
-        crate::sort_by(held, |a, b| (a & !SURE).cmp(&(b & !SURE)));
+    // As numbers in the order wanted: the id, then 0 for a sure one and 1 for another. So of two alike the sure one is kept.
+    for id in &mut *held {
+        *id = (*id ^ SURE).rotate_left(1);
+    }
+    crate::sort(held);
+    held.dedup_by_key(|id| *id >> 1);
+    while held.len() > MAX_TRACKERS {
+        let last = held.iter().rposition(|id| id & 1 == 1);
+        held.remove(last.unwrap_or(MAX_TRACKERS));
+    }
+    for id in held {
+        *id = id.rotate_right(1) ^ SURE;
     }
 }
 
@@ -4235,10 +4238,10 @@ mod tests {
         let _ = DnsUse::None;
     }
 
-    /// The trackers' table of the tests: one tracker whose signature is `tracker\.example`.
+    /// The trackers' table of the tests: one tracker, by the names under `tracker.example` and by one address.
     fn with_trackers(shared: &Shared) {
         let table = crate::trackers::NetworkSignatures::parse(
-            "49\tTracker Co\t\thttps://tracker.example/\t\ttracker\\.example\n",
+            "49\tTracker Co\t\thttps://tracker.example/\t\ttracker\\.example|192\\.0\\.2\\.77\n",
         )
         .ok()
         .map(Arc::new);
@@ -4329,12 +4332,19 @@ mod tests {
         let tracker = "sdk.tracker.example";
         let named = connect("sdk.tracker.example:443");
         let address = connect("198.51.100.4:443");
+        let listed = connect("192.0.2.77:443");
         let hello = crate::tls::tests::hello(tracker, 1000);
         for (lookups, reads, expected) in [
             (vec![(proxy, tracker)], vec![&address], vec![49]),
             (vec![(server, tracker)], vec![&address], vec![49]),
             (vec![(server, "www.example.org")], vec![&address], vec![]),
             (vec![(proxy, tracker)], vec![&named], vec![sure(49)]),
+            (vec![], vec![&listed], vec![sure(49)]),
+            (
+                vec![("192.0.2.77", "www.example.org")],
+                vec![&listed],
+                vec![sure(49)],
+            ),
             (
                 vec![(server, tracker)],
                 vec![&address, &hello],
@@ -4368,6 +4378,9 @@ mod tests {
         assert_eq!(held, [1, 2, sure(3), 4, 5, 6, 8, sure(20)]);
         join(&mut held, &[20]);
         assert_eq!(held.last(), Some(&(sure(20))), "sure once is sure");
+        let mut held: Vec<u32> = (1..=9).map(sure).collect();
+        join(&mut held, &[0, sure(12)]);
+        assert_eq!(held, [1, 2, 3, 4, 5, 6, 7, 8].map(sure), "all of them sure");
     }
 
     /// What passes through an app (`passing`) knows a connection's place by the name in its hello, whatever name another

@@ -306,7 +306,7 @@ impl Passing {
     }
 
     /// A hash of `of` with the app's key, never 0.
-    fn hash(&self, of: impl std::hash::Hash) -> u32 {
+    fn hash(&self, of: &[u8]) -> u32 {
         low(self.keys.hash_one(of)).max(1)
     }
 
@@ -315,10 +315,10 @@ impl Passing {
     fn place(&self, name: Option<&str>, address: IpAddr) -> u64 {
         let network = match address.to_canonical() {
             made_up if crate::standins::is_stand_in(made_up) => 0,
-            IpAddr::V4(v4) => self.hash(u32::from(v4) >> 8),
-            IpAddr::V6(v6) => self.hash(u128::from(v6) >> 80),
+            IpAddr::V4(v4) => self.hash(&(u32::from(v4) >> 8).to_le_bytes()),
+            IpAddr::V6(v6) => self.hash(&(u128::from(v6) >> 80).to_le_bytes()),
         };
-        let site = name.map_or(0, |name| self.hash(site(name)));
+        let site = name.map_or(0, |name| self.hash(site(name).as_bytes()));
         u64::from(site) << 32 | u64::from(network)
     }
 
@@ -477,7 +477,7 @@ impl Passing {
         if line.hello.load(Ordering::Relaxed) != 0 {
             return;
         }
-        let code = self.hash(code);
+        let code = self.hash(&code.to_le_bytes());
         if let Some((_, open)) = self.hellos.iter_mut().find(|(known, _)| *known == code) {
             *open = open.saturating_add(1);
         } else if self.hellos.len() < HELLOS {
@@ -512,7 +512,7 @@ impl Passing {
     /// The hello of its connection `line` named it `name`.
     pub(super) fn names(&self, line: &Line, name: &str) {
         let network = line.place.load(Ordering::Relaxed) & u64::from(u32::MAX);
-        let site = u64::from(self.hash(site(name)));
+        let site = u64::from(self.hash(site(name).as_bytes()));
         line.place.store(site << 32 | network, Ordering::Relaxed);
     }
 

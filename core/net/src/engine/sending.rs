@@ -28,7 +28,6 @@
 
 use crate::snapshot::Sending;
 use crate::states::{Placed, State};
-use std::collections::VecDeque;
 
 /// `WINDOW`: seconds of a window.
 pub(super) const WINDOW: u32 = 30;
@@ -290,7 +289,7 @@ impl Longest {
 #[derive(Clone, Debug, Default)]
 pub(super) struct Upload {
     /// The seconds in which it sent something, in the order of time: those that a window to come can hold.
-    seconds: VecDeque<Second>,
+    seconds: Vec<Second>,
     /// The second after the last window looked at.
     end: u32,
     run: Option<Run>,
@@ -348,7 +347,7 @@ impl Upload {
         };
         self.seconds.insert(at_held, second);
         if self.seconds.len() > WAITING {
-            self.seconds.pop_front();
+            self.seconds.remove(0);
         }
     }
 
@@ -356,7 +355,7 @@ impl Upload {
     /// came on.
     pub(super) fn stand(&mut self, until: u64, session: Option<u32>) {
         let until = u32::try_from(until).unwrap_or(u32::MAX);
-        while let Some(oldest) = self.seconds.front() {
+        while let Some(oldest) = self.seconds.first() {
             // Windows with nothing in them are passed over.
             let end = self.end.max(oldest.at).saturating_add(1);
             if end > until || end <= self.end {
@@ -364,10 +363,10 @@ impl Upload {
             }
             self.window(end, session);
             self.end = end;
-            while let Some(oldest) = self.seconds.front()
+            while let Some(oldest) = self.seconds.first()
                 && oldest.at.saturating_add(WINDOW) <= end
             {
-                self.seconds.pop_front();
+                self.seconds.remove(0);
             }
         }
         // No window to come touches it.
@@ -420,18 +419,18 @@ impl Upload {
         session: Option<u32>,
     ) -> [[Option<Sending>; 2]; 3] {
         let now = self.run.as_ref().and_then(|run| run.said.as_ref());
-        let of = |list: &Longest, now: Option<&Said>| {
-            let [ten, hour] = minutes.map(|minute| {
-                let ended = list.ends.since(minute);
-                list.since(minute.saturating_mul(60), ended, now)
-            });
-            let session = session.and_then(|since| list.since(since, list.session, now));
-            [ten, hour, session]
-        };
-        let [ten, hour, screen] = of(&self.all, now);
-        let away = of(&self.away, now.filter(|said| said.away != [0; 2]));
-        let [ten_away, hour_away, screen_away] = away;
-        [[ten, ten_away], [hour, hour_away], [screen, screen_away]]
+        let away = now.filter(|said| said.away != [0; 2]);
+        let [ten, hour] = minutes.map(Some);
+        let mut told = [[None; 2]; 3];
+        for (minute, window) in [ten, hour, None].into_iter().zip(&mut told) {
+            let first = minute.map_or(session, |minute| Some(minute.saturating_mul(60)));
+            let lists = [(&self.all, now), (&self.away, away)];
+            for ((list, now), told) in lists.into_iter().zip(window) {
+                let ended = minute.map_or(list.session, |minute| list.ends.since(minute));
+                *told = first.and_then(|first| list.since(first, ended, now));
+            }
+        }
+        told
     }
 
     /// The latest statement, with its last second, where the lab is to be told of it: it came since the last time, went on for a minute
