@@ -58,10 +58,12 @@ class Device:
         self.installed, self.tunnel, self.gone_until, self.setups = set(), False, 0.0, {"kept": 0, "anew": 0}
         self.settings, self.always_on, self.locked, self.address = {}, False, False, "common"
         self.link, self.narrowest, self.mtu = 1500, 1500, 1500
-        self.meant, self.returns, self.observer, self.pid, self.unsaid = False, 0, False, 4321, 0
+        self.meant, self.returns, self.observer, self.pid = False, 0, False, 4321
         # The service beside the tunnel's; a new process stopped before its tunnel is up, and whether that one was due; a tunnel
         # that only the job can bring back; how often the lab's VPN was started.
         self.keeper, self.stopped, self.due, self.untold, self.observed = False, False, False, False, 0
+        # The consent of the lab's VPN: how often it was given, and how often it was read since.
+        self.given, self.read = 0, 0
         # An install that Android has not told of yet, as far as the network part knows, and the tunnel's routes.
         self.fresh, self.routes = False, "whole"
         # Whether an app goes through the tool, the cases whose traffic rests, whether a quiet moment is looked for, and for how many
@@ -267,18 +269,7 @@ class Device:
             threading.Timer(0.3, self.back).start()
         return "Running job [FORCED]"
 
-    def leave(self, package):
-        """Android's leave for a VPN: the lab's own VPN has it only at the third time it is asked for after its install."""
-        if package != ADVANCED and self.unsaid > 0:
-            self.unsaid -= 1
-            return "ACTIVATE_VPN: ignore"
-        return "ACTIVATE_VPN: allow"
-
     def observe(self):
-        # Without it the lab's VPN does not come up, as on Android 15 (run 51708038236).
-        if self.unsaid > 0:
-            self.unsaid -= 1
-            return
         self.observed += 1
         if self.fault == "breaks" and self.observed > 1:
             return
@@ -286,6 +277,14 @@ class Device:
         up, self.observer, self.meant = self.tunnel, True, False
         if up:
             self.end_tunnel(False)
+
+    def give(self):
+        self.given, self.read = self.given + 1, 0
+
+    def consent(self):
+        """The first consent of a run is lost once it was read, as on Android 15."""
+        self.read += 1
+        return "ACTIVATE_VPN: " + ("allow" if self.given > 1 or self.given == self.read == 1 else "ignore; rejectTime=+9s611ms ago")
 
     def by_hand(self, start):
         self.tunnel = self.meant = self.job = self.keeper = start
@@ -305,8 +304,6 @@ class Device:
         self.end_tunnel(self.always_on)
 
     def install(self, name):
-        if "gaps-observer" in name:
-            self.unsaid = 2
         if "advanced" in name:
             self.fresh = True
             if ADVANCED in self.installed:
@@ -406,7 +403,9 @@ class Device:
                 (r"shell dumpsys jobscheduler", lambda: "  JOB #u0a204/7300: 1a2b3c org/org.visadahyu.datapavan.network.CarriedJob\n"
                     "      Transient extras: mParcelledData.dataSize=65600\n" if self.job else ""),
                 (r"shell dumpsys package", lambda: "    pkgFlags=[ DEBUGGABLE HAS_CODE ]"),
-                (r"shell appops get", lambda: self.leave(words[-2])),
+                (r"shell appops set \S+gapsobserver ACTIVATE_VPN allow$", self.give),
+                (r"shell appops get \S+gapsobserver ", self.consent),
+                (r"shell appops get", lambda: "ACTIVATE_VPN: allow"),
                 (r"shell (dumpsys connectivity|su 0 dumpsys netd) trafficcontroller", lambda: f"mUidOwnerMap:\n    10204 HAPPY_BOX_MATCH IIF_MATCH BACKGROUND_MATCH {48 if self.cut else 0}"),
                 # Told of the install while the tunnel is up, by the broadcast that root sends; the made-up
                 # Android 10 by netd's own call alone, so that the run's second way is tried.
