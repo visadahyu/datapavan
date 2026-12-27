@@ -41,6 +41,8 @@ import org.visadahyu.datapavan.network.activity.Companies
 import org.visadahyu.datapavan.network.activity.History
 import org.visadahyu.datapavan.network.activity.Kinds
 import org.visadahyu.datapavan.network.activity.NowRows
+import org.visadahyu.datapavan.network.activity.PastDays
+import org.visadahyu.datapavan.network.activity.PastReader
 import org.visadahyu.datapavan.network.activity.PushApp
 import org.visadahyu.datapavan.network.activity.PushApps
 import org.visadahyu.datapavan.network.activity.SensorFacts
@@ -104,6 +106,9 @@ import org.visadahyu.datapavan.setup.Setup
 class NowActivity : ComponentActivity() {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "network-now") }.asCoroutineDispatcher()
     private val snapshot = mutableStateOf<Snapshot?>(null)
+
+    /** Reads the log's days for their comparison, on a thread of its own ([PastReader]). */
+    private val pastReader by lazy { PastReader(this, { trackerList() }, ::groupOfPackages) }
 
     /** Whether the network's own proxy asked the engine for a password, read with each snapshot (S2). */
     private val beneathPassword = mutableStateOf(false)
@@ -352,6 +357,10 @@ class NowActivity : ComponentActivity() {
         lifecycleScope.launch {
             NetworkProcess.forgets.drop(1).collect { dropSensors() }
         }
+        // What was read of the log's other days goes with what the process held of them, whatever took it.
+        lifecycleScope.launch {
+            PastDays.current.clears.drop(1).collect { dropPast() }
+        }
         lifecycleScope.launch {
             withContext(worker) { loadTables(this@NowActivity) }
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -371,6 +380,7 @@ class NowActivity : ComponentActivity() {
                     val open = org.visadahyu.datapavan.network.lock.AppLock.gate.value == org.visadahyu.datapavan.network.lock.AppLock.Gate.OPEN &&
                         org.visadahyu.datapavan.network.lock.LockGate.screenCleared(this@NowActivity, NetworkProcess.screen.value)
                     val page = sensors.view.asked != null
+                    if (open) turnDay()
                     if (open && history.value == null && !page && (!paused.value || snapshot.value == null)) refresh()
                     if (open && history.value == null && (page || !paused.value || sensors.view.now == null)) refreshSensors() else if (open) forgetSensors()
                     // Also while the counts are stopped: it says why nothing connects.
@@ -422,9 +432,30 @@ class NowActivity : ComponentActivity() {
     private fun dropCopy() {
         snapshot.value = null
         trackers.clear()
-        history.value = history.value?.copy(day = null, split = null, reading = false, closed = false)
+        history.value = history.value?.copy(day = null, split = null, past = null, reading = false, closed = false)
         blocking.value = blocking.value.copy(tallies = emptyList())
         dropSensors()
+    }
+
+    /** What the view holds of the comparison with the log's other days goes. */
+    private fun dropPast() {
+        history.value = history.value?.copy(past = null)
+    }
+
+    /** The day it was as the view was last looked at. */
+    private var dayShown = LocalDate.now().toEpochDay()
+
+    /**
+     * Another day began under the open view, or another time zone: the days kept are others, and nothing read of them is held over
+     * midnight. A history stays at the day it shows.
+     */
+    private fun turnDay() {
+        val today = LocalDate.now().toEpochDay()
+        val before = dayShown
+        if (today == before) return
+        dayShown = today
+        PastDays.current.forget()
+        history.value?.let { openHistory(it.app.uid, (it.index + today - before).coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), it.tool) }
     }
 
     /** What this screen holds of the sensor log and of a kept day goes ([SensorsHeld.drop]). */
@@ -522,6 +553,9 @@ class NowActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         worker.close()
+        pastReader.close()
+        // Turned, the screen comes back at once and goes on with what was read; closed, nobody looks at it any more.
+        if (!isChangingConfigurations) PastDays.current.forget()
     }
 
     /**
@@ -767,10 +801,13 @@ class NowActivity : ComponentActivity() {
     }
 
     /** The company group of an app's packages, by their signing, where the owners' table knows it (worker). */
-    private fun groupOf(app: AppNames.Named): String? {
+    private fun groupOf(app: AppNames.Named): String? = groupOfPackages(app.packages)
+
+    /** The same of the packages alone (any thread but the main one). */
+    private fun groupOfPackages(packages: List<String>): String? {
         val table = companies ?: return null
         return table.groupOfApp(
-            app.packages.map { name ->
+            packages.map { name ->
                 name to try {
                     appSigning(packageManager.getPackageInfo(name, PackageManager.GET_SIGNING_CERTIFICATES))
                 } catch (e: PackageManager.NameNotFoundException) {
@@ -823,6 +860,7 @@ class NowActivity : ComponentActivity() {
                         proxiesSeen = seen,
                         leftOut = uid != null && uid == org.visadahyu.datapavan.network.owner.Owners.toolOut ||
                             named.packages.any { it in (NetworkVpnService.leftOutNow.value?.apps ?: LeftOut.of(this@NowActivity).apps) },
+                        past = if (Split.hasStates(uid)) pastReader.before() else null,
                     ),
                     readBlocking(),
                     chosen,
@@ -841,7 +879,8 @@ class NowActivity : ComponentActivity() {
     private fun showDay(index: Int) {
         val shown = history.value ?: return
         val day = shown.days.getOrNull(index) ?: return
-        history.value = shown.copy(index = index, day = null, split = null, reading = true, closed = false)
+        history.value = shown.copy(index = index, day = null, split = null, past = null, reading = true, closed = false)
+        readPast(shown.app.uid, day, shown.tool)
         val seen = trackers.keys.toSet()
         lifecycleScope.launch {
             val (read, split) = withContext(worker) {
@@ -872,6 +911,22 @@ class NowActivity : ComponentActivity() {
                 val seen = now.proxiesSeen || read?.entries.orEmpty().any { it.proxy != null }
                 history.value = now.copy(day = read, split = split, reading = false, closed = read == null, proxiesSeen = seen)
             }
+        }
+    }
+
+    /**
+     * Reads the days before [day] for the history of the app [uid] ([tool]: whether it is a circumvention tool), which can take a
+     * while the first time: the day itself shows meanwhile.
+     */
+    private fun readPast(uid: Int?, day: Long, tool: Boolean) {
+        if (uid == null || !Split.hasStates(uid)) return
+        lifecycleScope.launch {
+            fun shows() = history.value?.takeIf { it.app.uid == uid && it.days.getOrNull(it.index) == day }
+            val before = withContext(worker) { pastReader.before() }
+            history.value = shows()?.copy(past = before) ?: return@launch
+            val read = pastReader.compared(uid, day, tool || uid == choices.value.pacHandler, blocking.value) ?: return@launch
+            // Never into a view that left the screen meanwhile, and dropped what it held.
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) history.value = shows()?.copy(past = read) ?: return@launch
         }
     }
 

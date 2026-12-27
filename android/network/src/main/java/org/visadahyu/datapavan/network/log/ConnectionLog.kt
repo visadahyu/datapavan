@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.network.log
 
+import org.visadahyu.datapavan.network.activity.PastDays
 import org.visadahyu.datapavan.safety.Stores
 import org.visadahyu.datapavan.safety.Profile
 import android.annotation.SuppressLint
@@ -50,6 +51,8 @@ class ConnectionLog internal constructor(
     private val expiryJob: (Boolean) -> Unit = {},
     /** ADR 0047's switch, which makes the retention 0. */
     private val profileOn: () -> Boolean = { false },
+    /** Told that what was read of the days goes from memory: at each wipe, and each time a retention is chosen (ADR 0061, decision 4). */
+    private val forgetRead: () -> Unit = {},
 ) {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "network-log") }
     private var database: Database? = null
@@ -96,6 +99,7 @@ class ConnectionLog internal constructor(
             require(days in RETENTION_CHOICES)
             val begins = days > 0 && storedRetentionDays == 0
             prefs.edit { putInt(RETENTION, days) }
+            forgetRead()
             worker.execute(
                 guarded {
                     // What was in use before the user chose to keep a history is not written into it.
@@ -583,6 +587,7 @@ class ConnectionLog internal constructor(
     /** Whether nothing is left: no file and no key pair. What waits to be written goes first, whatever becomes of the file. */
     private fun wipeNow(): Boolean {
         wipes++
+        forgetRead()
         forgetBeside()
         forgetKeys { true }
         database?.close()
@@ -740,7 +745,7 @@ class ConnectionLog internal constructor(
             instance ?: run {
                 val app = context.applicationContext
                 val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE) // Stores: LOG_PREFS
-                ConnectionLog(app, NAME, prefs, KeystoreWrap(prefs, Stores.LOG_KEY.name, screenLockOf(app)), LogClock.Phone, { keep -> LogExpiryJob.keep(app, keep) }) { Profile.on(app) }
+                ConnectionLog(app, NAME, prefs, KeystoreWrap(prefs, Stores.LOG_KEY.name, screenLockOf(app)), LogClock.Phone, { keep -> LogExpiryJob.keep(app, keep) }, { Profile.on(app) }, PastDays.current::forget)
                     .also { instance = it }
             }
         }

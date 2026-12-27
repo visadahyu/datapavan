@@ -207,9 +207,9 @@ recorded() {
     shell_row || return 1
     tap_holding com.android.shell || return 1
     within 10 screen_has "History of" || return 1
-    # The connections stand below what the day adds up to, by the kinds of destination.
+    # The connections stand below what the day adds up to, by the kinds of destination, and below its comparison with other days.
     local n
-    for n in 1 2 3 4; do
+    for n in 1 2 3 4 5 6 7 8; do
         screen_has_holding "$HOST" && return 0
         drag_up
     done

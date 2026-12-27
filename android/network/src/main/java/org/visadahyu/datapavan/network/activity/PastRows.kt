@@ -1,0 +1,138 @@
+package org.visadahyu.datapavan.network.activity
+
+import androidx.annotation.StringRes
+import org.visadahyu.datapavan.network.R
+import org.visadahyu.datapavan.network.log.ConnectionLog
+
+/** What an app's history says of its days compared (ADR 0061, decision 4), for the day it shows. */
+internal sealed interface PastView {
+    /** Nothing is compared, and [why]. */
+    data class Not(@StringRes val why: Int) : PastView
+
+    /** The day beside the ones before it, by a log that keeps its records for [retentionDays]. */
+    data class Read(val compared: Compared, val retentionDays: Int) : PastView
+
+    companion object {
+        /** While the other days are being read. */
+        val READING = Not(R.string.past_reading)
+
+        /**
+         * Why there are no days to read, or null where there are. Under ADR 0047's profile ([profile]) nothing is kept, whatever the
+         * user chose before; and a log of one day has no other.
+         */
+        fun hindrance(profile: Boolean, retentionDays: Int, list: Boolean): PastView? = when {
+            profile -> R.string.past_keep_nothing
+            retentionDays == 0 -> R.string.past_no_log
+            retentionDays == 1 -> R.string.past_needs_30
+            // Without the list no day's sums are read or made, and its kinds would all be "not on the list".
+            !list -> R.string.split_no_list
+            else -> null
+        }?.let(::Not)
+    }
+}
+
+/**
+ * One line of the comparison: its words, by themselves or for a [number] of days, and what stands in them after that, in this order:
+ * the [sizes] and a [date], as a day since 1970.
+ */
+internal data class PastSay(
+    val words: Int,
+    val number: Int? = null,
+    val sizes: List<Long> = emptyList(),
+    val date: Long? = null,
+    val heading: Boolean = false,
+)
+
+/** The comparison's lines, as pure functions that the JVM tests hold: amounts, each with its state and its days; and why nothing is marked. */
+internal object PastRows {
+    /** The words of what was sent to each place of the ten, by [SendMarks]' order: today, and on an earlier day. */
+    private val TODAY = listOf(
+        R.string.past_today, R.string.past_today_analytics, R.string.past_today_advertising, R.string.past_today_profiling, R.string.past_today_identification,
+        R.string.past_today_location, R.string.past_today_crash, R.string.past_today_no_kind, R.string.past_today_same_company, R.string.past_today_off,
+    )
+    private val THAT_DAY = listOf(
+        R.string.past_that_day, R.string.past_that_day_analytics, R.string.past_that_day_advertising, R.string.past_that_day_profiling,
+        R.string.past_that_day_identification, R.string.past_that_day_location, R.string.past_that_day_crash, R.string.past_that_day_no_kind,
+        R.string.past_that_day_same_company, R.string.past_that_day_off,
+    )
+
+    /** What stands under the title. */
+    fun says(view: PastView): List<PastSay> = when (view) {
+        is PastView.Not -> listOf(PastSay(view.why))
+        is PastView.Read -> says(view.compared, view.retentionDays >= ConnectionLog.KEPT_TO_COMPARE)
+    }
+
+    /** [compares]: whether the log keeps its records long enough for any day to be marked. */
+    private fun says(of: Compared, compares: Boolean): List<PastSay> = buildList {
+        val marked = if (compares) of.marked else emptyList()
+        if (marked.isNotEmpty()) {
+            add(PastSay(if (of.over) R.string.past_marked_day else R.string.past_marked, heading = true))
+            for (place in marked) addAll(place(of, place, compares))
+        }
+        // At any size, with no mark: all it sent, and each kind it sent to.
+        for (place in 0 until SendMarks.NUMBERS) {
+            if (place !in marked && (place == SendMarks.TOTAL || of.beside[place].sent > 0)) addAll(place(of, place, compares))
+        }
+        addAll(whyNot(of, compares))
+        if (compares && of.markable && !of.over) add(PastSay(R.string.past_bound, sizes = listOf(SendMarks.bound(of.beside[SendMarks.TOTAL].most, SendMarks.S1))))
+        if (of.blocked) add(PastSay(R.string.past_blocked))
+        if (of.unnamed) add(PastSay(R.string.past_unnamed))
+        of.updated?.let { add(PastSay(R.string.past_updated, date = it)) }
+        add(PastSay(R.string.past_means))
+        if (compares && !of.carries) add(PastSay(R.string.past_rule))
+        add(PastSay(R.string.past_limits))
+        if (!of.over) add(PastSay(R.string.past_lag))
+    }
+
+    /**
+     * What was sent to one [place] of the ten, and beside it the most on another day, or that Datapavan saw nothing sent there; then
+     * what was sent there in the other states, wherever there was any, so that "nothing" is never read as more than it says. The
+     * number of days stands in it only where they are enough: else it would tell of days on which Datapavan did not see the app.
+     */
+    fun place(of: Compared, place: Int, compares: Boolean): List<PastSay> = buildList {
+        val beside = of.beside[place]
+        val total = place == SendMarks.TOTAL
+        add(PastSay((if (of.over) THAT_DAY else TODAY)[place], sizes = listOf(beside.sent)))
+        if (!of.others) return@buildList
+        val days = (if (total) of.own else of.ownKinds).takeIf { compares && !of.carries && it >= SendMarks.DAYS_TO_COMPARE }
+        add(PastSay(besideWords(of.over, beside.background > 0, total, days != null), days, listOfNotNull(beside.background.takeIf { it > 0 })))
+        fun other(bytes: Long, inAll: Int, there: Int) {
+            if (bytes > 0) add(PastSay(if (total) inAll else there, sizes = listOf(bytes)))
+        }
+        other(beside.notification, R.string.past_with_notification, R.string.past_there_with_notification)
+        other(beside.inUse, R.string.past_in_use, R.string.past_there_in_use)
+        other(beside.noState, R.string.past_no_state, R.string.past_there_no_state)
+    }
+
+    /** The words of the days beside: before an earlier day ([over]), anything sent on them ([any]), in all or to one kind, with their number or without. */
+    private fun besideWords(over: Boolean, any: Boolean, total: Boolean, numbered: Boolean): Int = when {
+        any && numbered -> if (over) R.plurals.past_before_most else R.plurals.past_most
+        any -> if (over) R.string.past_before_most_short else R.string.past_most_short
+        total && numbered -> if (over) R.plurals.past_before_nothing else R.plurals.past_nothing
+        total -> if (over) R.string.past_before_nothing_short else R.string.past_nothing_short
+        numbered -> if (over) R.plurals.past_before_nothing_there else R.plurals.past_nothing_there
+        else -> if (over) R.string.past_before_nothing_there_short else R.string.past_nothing_there_short
+    }
+
+    /** Why nothing of the day is marked, or none of its kinds: every reason that holds, so that a missing mark is not read as one that says something. */
+    private fun whyNot(of: Compared, compares: Boolean): List<PastSay> = buildList {
+        if (of.carries) {
+            add(PastSay(R.string.past_tool))
+            return@buildList
+        }
+        if (!compares) {
+            add(PastSay(R.string.past_needs_30))
+            return@buildList
+        }
+        val learning = of.counted < SendMarks.DAYS_TO_COMPARE
+        val held = !learning && of.own < SendMarks.DAYS_TO_COMPARE
+        if (learning) add(PastSay(R.plurals.past_learning, of.counted))
+        if (learning || held || !of.counts) add(PastSay(R.string.past_counts))
+        if (held) add(PastSay(R.string.past_held))
+        if (!of.counts) add(PastSay(if (of.over) R.string.past_day_not else R.string.past_today_not_yet))
+        if (!learning && !held) {
+            if (of.leftOut) add(PastSay(R.string.past_kinds_held))
+            if (of.unblocked) add(PastSay(R.string.past_kinds_blocked))
+        }
+    }
+}

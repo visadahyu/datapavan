@@ -33,6 +33,7 @@ import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.activity.AppNames
 import org.visadahyu.datapavan.network.activity.Companies
 import org.visadahyu.datapavan.network.activity.History
+import org.visadahyu.datapavan.network.activity.PastView
 import org.visadahyu.datapavan.network.activity.Split
 import org.visadahyu.datapavan.network.activity.TrackerMarks
 import org.visadahyu.datapavan.network.log.ConnectionLog
@@ -75,6 +76,8 @@ internal data class HistoryView(
     val leftOut: Boolean = false,
     /** What the app sent on the day shown, by its state and the kinds of its destinations; null while no list of trackers was read. */
     val split: Split? = null,
+    /** The day shown beside the days before it; null for what has no days of its own ([Split.hasStates]). */
+    val past: PastView? = null,
 )
 
 /**
@@ -84,7 +87,8 @@ internal data class HistoryView(
  * the screen says how to keep one. Records older than the app now holding the UID belong to an app since
  * removed, and are counted apart. A segment the switch "Log where apps connect ..." left out says why, by its
  * recorded route and proxy ([History.leftOut]), and links to the switch ([onLogSwitch]). Above the entries stands what the
- * day adds up to, by the app's state and the kinds of its destinations ([SplitLines]; ADR 0061). Tracker blocking (W8, part 3a)
+ * day adds up to, by the app's state and the kinds of its destinations ([SplitLines]; ADR 0061), and above that the day beside
+ * the days before it, with what is marked first ([PastLines]; the same, decision 4). Tracker blocking (W8, part 3a)
  * says at the top what it blocked in the app, with the app's undo and each tracker's ([blocking], [blockingActions]),
  * and under each segment whether it was blocked, or why a host it reached is not. The user's choice for the app, "Log
  * where APP connects through a proxy" (the proxy record's unit C, C8), is a switch at the top where it can cover the app
@@ -204,6 +208,7 @@ internal fun HistoryScreen(
                     view.day != null && view.day.entries.isEmpty() ->
                         Text(stringResource(R.string.history_empty), style = MaterialTheme.typography.bodyMedium)
                 }
+                view.past?.let { PastLines(it) }
                 val read = view.day
                 if (read != null && read.entries.isNotEmpty()) SplitLines(view.split, tunnelNames)
                 if (read != null && read.lookups > 0) {

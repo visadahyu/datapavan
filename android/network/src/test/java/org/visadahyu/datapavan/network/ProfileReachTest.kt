@@ -84,10 +84,33 @@ class ProfileReachTest {
         assertEquals(listOf("NetworkProcess.kt"), calls)
         val source = File("src/main/java/org/visadahyu/datapavan/network/NetworkProcess.kt").readText()
         val body = source.substringAfter("fun forgetLive(context: Context, goesOn: Boolean) {").substringBefore("\n    }")
-        assertTrue(body, "Engine.nativeClearActivity()" in body && "SensorWatch.current?.clear()" in body && "DayMarks.current.forget()" in body)
+        assertTrue(body, "Engine.nativeClearActivity()" in body && "SensorWatch.current?.clear()" in body && "DayMarks.current.forget()" in body && "PastDays.current.forget()" in body)
         assertTrue("the screen's clear", "forgetLive(context, goesOn = on)" in source.substringAfter("private fun clearScreen(").substringAfter("clear = {").substringBefore("raise ="))
         assertTrue("a wipe's", "forgetLive(context, goesOn = false)" in source.substringAfter("fun wipeIfPending"))
         assertTrue("and the switch, turned on", "SensorWatch.current?.follow(on)" in source.substringAfter("fun apply("))
+    }
+
+    /**
+     * What was read of the log's earlier days (ADR 0061, decision 4; the build's audit of 2026-12-27, M6) goes from memory at each
+     * screen-off, whatever is chosen, one missed included; at each wipe and each choice of a retention, which the profile turned on
+     * is; and "Now" drops what it shows of them with it, over midnight too.
+     */
+    @Test
+    fun whatWasReadOfEarlierDaysGoesWithTheScreenAndTheLog() {
+        fun source(name: String) = File("src/main/java/org/visadahyu/datapavan/network/$name").readText()
+        val process = source("NetworkProcess.kt")
+        val receive = process.substringAfter("private class ScreenWatch").substringAfter("override fun onReceive(").substringBefore("\n        }\n")
+        assertTrue(receive, "val off = offMissed(on, screenFlow.value.on) || !on" in receive && "\n            if (off) PastDays.current.forget()\n" in receive)
+        val log = source("log/ConnectionLog.kt")
+        assertTrue("the process's log", "PastDays.current::forget)" in log.substringAfter("fun of(context: Context): ConnectionLog"))
+        assertTrue("a choice", "forgetRead()" in log.substringAfter("var retentionDays: Int").substringBefore("worker.execute("))
+        assertTrue("a wipe", "forgetRead()" in log.substringAfter("private fun wipeNow(): Boolean {").substringBefore("context.deleteDatabase"))
+        assertTrue("the profile, turned on", "log.retentionDays = 0" in process.substringAfter("internal fun logFollows("))
+        val now = source("NowActivity.kt")
+        assertTrue("PastDays.current.clears.drop(1).collect { dropPast() }" in now)
+        assertTrue("past = null" in now.substringAfter("private fun dropCopy() {").substringBefore("\n    }\n"))
+        assertTrue("PastDays.current.forget()" in now.substringAfter("private fun turnDay() {").substringBefore("\n    }\n"))
+        assertTrue("PastDays.current.forget()" in now.substringAfter("override fun onDestroy() {").substringBefore("\n    }\n"))
     }
 
     /**

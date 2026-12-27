@@ -1,0 +1,108 @@
+package org.visadahyu.datapavan.network.activity
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Test
+import org.visadahyu.datapavan.network.activity.PastDays.Reading
+import org.visadahyu.datapavan.network.log.DayRecord
+
+/** How long what was read of the log's days is held, and what takes it (ADR 0061, decision 4, with the build's audit of 2026-12-27, M6). */
+class PastDaysTest {
+    private var clock = 1_000_000L
+    private val days = PastDays { clock }
+    private val read = ArrayList<Long>()
+    private fun sums(hours: Int = 1) = DayRecord.Sums("", hours, emptySet(), emptyMap())
+
+    private fun reading(today: Long = 100, retentionDays: Int = 5, lists: String = "a", wanted: () -> Boolean = { true }, sums: (Long) -> DayRecord.Sums? = { sums() }): Reading {
+        read.clear()
+        return days.read(today, retentionDays, lists, wanted) { day ->
+            read += day
+            sums(day)
+        }
+    }
+
+    /** Every day kept, once; then only the last two, and those not within the minute. */
+    @Test
+    fun aDayThatIsOverIsReadOnce() {
+        val first = reading() as Reading.Days
+        assertEquals(listOf(100L, 99, 98, 97, 96), read)
+        assertEquals((96L..100).toSet(), first.days.keys)
+        assertEquals(100L, first.today)
+        clock += PastDays.FRESH_MS - 1
+        reading()
+        assertEquals(emptyList<Long>(), read)
+        clock += 1
+        reading()
+        assertEquals("today grows, and yesterday's last records come after midnight", listOf(100L, 99), read)
+        assertEquals(5, days.size)
+        // A clock that went back is no reading of a moment ago.
+        clock -= 10
+        reading()
+        assertEquals(listOf(100L, 99), read)
+    }
+
+    /** A screen that goes off, a wipe, a retention chosen, the profile: nothing is held, and who shows any of it is told. */
+    @Test
+    fun whatTakesTheDaysLeavesNone() {
+        reading()
+        days.forget()
+        assertEquals(0 to 1, days.size to days.clears.value)
+        reading()
+        assertEquals(listOf(100L, 99, 98, 97, 96), read)
+    }
+
+    /** It goes while the days are being read: what was read is not held, and not given either. */
+    @Test
+    fun aReadingUnderWayBringsNothingBack() {
+        val gone = reading { day ->
+            if (day == 98L) days.forget()
+            sums()
+        }
+        assertSame(Reading.Gone, gone)
+        assertEquals("nor is it read to its end", listOf(100L, 99, 98), read)
+        assertEquals(0, days.size)
+        // The day could not be opened since the log was wiped under it: that is no locked phone.
+        assertSame(Reading.Gone, reading { day -> if (day == 98L) null.also { days.forget() } else sums() })
+        // At the last day too.
+        assertSame(Reading.Gone, reading { day -> sums().also { if (day == 96L) days.forget() } })
+        assertEquals(0, days.size)
+    }
+
+    /** Another day begins, or other lists are read: what was held is of no use, nor is a reading that goes on by the ones before. */
+    @Test
+    fun anotherDayOrOtherListsReadAllAnew() {
+        reading()
+        reading(today = 101)
+        assertEquals(listOf(101L, 100, 99, 98, 97), read)
+        assertEquals("the day past the retention is not held", 5, days.size)
+        reading(today = 101, lists = "b")
+        assertEquals(listOf(101L, 100, 99, 98, 97), read)
+        reading(today = 100, lists = "b")
+        assertEquals("a time zone before this one", listOf(100L, 99, 98, 97, 96), read)
+        clock += PastDays.FRESH_MS
+        val crossed = days.read(100, 5, "b", { true }) { day -> sums().also { if (day == 99L) days.read(100, 5, "c", { true }) { sums() } } }
+        assertSame("the lists changed under it", Reading.Gone, crossed)
+        assertEquals("what is held is the later one's", 5, days.size)
+        reading(lists = "c") { error("read again") }
+        assertEquals(emptyList<Long>(), read)
+    }
+
+    /** A day that cannot be opened now closes the whole comparison, since a day left out unsaid could be the one with the most; what was read stays. */
+    @Test
+    fun aDayThatDoesNotOpenIsSaid() {
+        assertSame(Reading.Closed, reading { day -> sums().takeIf { day != 97L } })
+        assertEquals(3, days.size)
+        reading()
+        assertEquals(listOf(97L, 96), read)
+    }
+
+    /** Nobody waits any more: the rest is not read, and what was read serves the next. */
+    @Test
+    fun aReadingNobodyWaitsForStops() {
+        assertSame(Reading.Gone, reading(wanted = { read.size < 2 }))
+        assertEquals(listOf(100L, 99), read)
+        assertEquals(2, days.size)
+        reading()
+        assertEquals(listOf(98L, 97, 96), read)
+    }
+}

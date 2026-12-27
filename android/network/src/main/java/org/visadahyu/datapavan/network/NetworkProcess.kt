@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.visadahyu.datapavan.network.activity.DayMarks
+import org.visadahyu.datapavan.network.activity.PastDays
 import org.visadahyu.datapavan.network.blocking.BlockingSettings
 import org.visadahyu.datapavan.network.chain.ChainSettings
 import org.visadahyu.datapavan.network.dns.DnsSettings
@@ -151,6 +152,8 @@ object NetworkProcess {
             }
             val ons = screenFlow.value.ons + if (on) 1 else 0
             if (!on) NetworkVpnService.screenWentOff()
+            // Whatever is chosen: a locked phone opens no earlier day to anyone (ADR 0037), so none that was opened stays (ADR 0061).
+            if (off) PastDays.current.forget()
             // This screen-on's clear is raised only once it has run: "Now" waits meanwhile (review N6).
             screenFlow.value = screenFlow.value.copy(on = on, ons = ons)
             if (profile) clearScreen(context, off, on, ons) else raiseCleared(ons)
@@ -196,13 +199,14 @@ object NetworkProcess {
      * Forgets what this process's memory holds for "Now", all of it here, so that no clear leaves a part: the engine's live
      * view, with what Android counted of the apps outside the tunnel, which is compared with it and [goesOn] being counted while the
      * screen is on (BH4); the sensor log, of which nothing is kept across a clear (ADR 0060, decision 5); what the days' marks wait to
-     * have written (ADR 0061, decision 4); and the chain section's line of a stranger on the tool's port (E9), which is the session's as
+     * have written, and what was read of the log's days (ADR 0061, decision 4); and the chain section's line of a stranger on the tool's port (E9), which is the session's as
      * the view is. Done when it returns.
      */
     internal fun forgetLive(context: Context, goesOn: Boolean) {
         org.visadahyu.datapavan.network.outside.Outside.clear(context, goesOn) { Engine.nativeClearActivity() }
         SensorWatch.current?.clear()
         DayMarks.current.forget()
+        PastDays.current.forget()
         NetworkVpnService.forgetStranger()
         forgetsFlow.update { it + 1 }
     }

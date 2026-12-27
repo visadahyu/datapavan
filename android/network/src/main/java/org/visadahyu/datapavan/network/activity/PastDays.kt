@@ -1,0 +1,108 @@
+package org.visadahyu.datapavan.network.activity
+
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import org.visadahyu.datapavan.network.log.DayRecord
+
+/**
+ * What the log's days add up to, as it was read for the comparison of days (ADR 0061, decision 4), held so that a tap on another
+ * app or day does not open them all again. It is what each app sent on each of up to 30 days, by kind, so it stays no longer than
+ * the screen that shows it can: [forget] takes it at each screen-off, whatever is chosen, since a locked phone opens no earlier day
+ * to anyone (ADR 0037); at a wipe, at each choice of a retention and under ADR 0047's profile; and it goes as another day begins.
+ *
+ * A day that is over is read once. The last two are read anew when they were read more than [FRESH_MS] ago: today grows, and what
+ * an open connection sent before midnight is written after it.
+ */
+internal class PastDays(private val clock: () -> Long) {
+    /** What a reading came to. */
+    sealed interface Reading {
+        /** Every day kept, today the last. */
+        data class Days(val today: Long, val days: Map<Long, HeldDay>) : Reading
+
+        /** A day could not be opened now: a locked phone, or a failure. */
+        data object Closed : Reading
+
+        /** What was read went meanwhile, or nobody waits for it any more: nothing of it is shown. */
+        data object Gone : Reading
+    }
+
+    private class Held(val day: HeldDay, val readAt: Long)
+
+    private val held = HashMap<Long, Held>()
+
+    /** The day that was today, and the lists by which kinds were told, when the days held were read. */
+    private var today = Long.MIN_VALUE
+    private var lists = ""
+
+    /** One more whenever all that was held went: a reading that began before is of no use any more. */
+    private var epoch = 0
+
+    private val clearsFlow = MutableStateFlow(0)
+
+    /** Rises at each [forget]: a screen drops what it shows of the days then. */
+    val clears: StateFlow<Int> = clearsFlow.asStateFlow()
+
+    /** What was read goes, and what a reading under way still brings is not kept nor given to anyone. */
+    @Synchronized
+    fun forget() {
+        held.clear()
+        epoch++
+        clearsFlow.update { it + 1 }
+    }
+
+    /** How many days are held. */
+    val size: Int @Synchronized get() = held.size
+
+    /**
+     * Every day from [today] back that a retention of [retentionDays] keeps, those not held read by [sums], the newest first;
+     * [lists] are the ones the sums are made by. [wanted] is asked before each day.
+     */
+    fun read(today: Long, retentionDays: Int, lists: String, wanted: () -> Boolean, sums: (Long) -> DayRecord.Sums?): Reading {
+        val began = begin(today, lists)
+        val days = HashMap<Long, HeldDay>()
+        for (day in today downTo today - retentionDays + 1) {
+            if (!wanted()) return Reading.Gone
+            days[day] = kept(began, day) ?: run {
+                val read = sums(day) ?: return if (stands(began)) Reading.Closed else Reading.Gone
+                HeldDay(day, read).also { if (!keep(began, it)) return Reading.Gone }
+            }
+        }
+        return if (stands(began)) Reading.Days(today, days) else Reading.Gone
+    }
+
+    @Synchronized
+    private fun begin(today: Long, lists: String): Int {
+        if (today != this.today || lists != this.lists) {
+            held.clear()
+            epoch++
+        }
+        this.today = today
+        this.lists = lists
+        return epoch
+    }
+
+    /** Whether nothing went since the reading that [began]. */
+    @Synchronized
+    private fun stands(began: Int): Boolean = epoch == began
+
+    @Synchronized
+    private fun kept(began: Int, day: Long): HeldDay? =
+        held[day]?.takeIf { epoch == began && (day < today - 1 || clock() - it.readAt in 0 until FRESH_MS) }?.day
+
+    /** Holds [day] where nothing went since the reading that [began]; says whether that is so. */
+    @Synchronized
+    private fun keep(began: Int, day: HeldDay): Boolean {
+        if (epoch != began) return false
+        held[day.day] = Held(day, clock())
+        return true
+    }
+
+    companion object {
+        const val FRESH_MS = 60_000L
+
+        /** The process's own. */
+        val current = PastDays(android.os.SystemClock::elapsedRealtime)
+    }
+}

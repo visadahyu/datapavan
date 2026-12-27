@@ -57,7 +57,8 @@ import org.visadahyu.datapavan.network.sensors.UseDay
  * - the log's own rows of its days ([org.visadahyu.datapavan.network.activity.DayMarks], ADR 0061 decision 4) are held to it too, and
  *   are in the file only where it keeps its days for 30; and what a day adds up to is at every moment what its records and rows add up
  *   to, records that came late among them, by whichever of two lists it is asked: from a row of its own, one for a day, once the day is
- *   over and was looked at, with no record counted again.
+ *   over and was looked at, with no record counted again; and whoever holds what was read of the days is told that it goes, at every
+ *   wipe and every choice of a retention, before the log says that it is done.
  */
 object LogModel {
     private val state = AtomicReference("log-model idle")
@@ -160,6 +161,9 @@ private class Run(private val context: Context, private val seed: Long, private 
     private var profile = false
     private val retention: Int get() = if (profile) 0 else stored
     private var diskFull = false
+
+    /** How often the log had what was read of its days forgotten. */
+    private val forgets = java.util.concurrent.atomic.AtomicInteger()
 
     /** The next batch fails once, after its key rows and before its records: a disk that fills in the middle. */
     @Volatile
@@ -337,7 +341,7 @@ private class Run(private val context: Context, private val seed: Long, private 
         prefs.edit { clear() }
     }
 
-    private fun newLog() = ConnectionLog(context, NAME, prefs, wrap, clock, {}, { profile }).also {
+    private fun newLog() = ConnectionLog(context, NAME, prefs, wrap, clock, {}, { profile }, { forgets.incrementAndGet() }).also {
         it.beside = together
         it.partRows = 3
         it.beforeRecord = {
@@ -729,7 +733,9 @@ private class Run(private val context: Context, private val seed: Long, private 
         val days = ConnectionLog.RETENTION_CHOICES.filter { it != retention }.let { it[random.nextInt(it.size)] }
         note("retention $days")
         val begins = stored == 0
+        val forgotten = forgets.get()
         log.retentionDays = days
+        if (forgets.get() == forgotten) throw Violation("a retention of $days was chosen, and what was read of the days was not forgotten")
         stored = days
         log.settle(SETTLE)
         if (begins) newHistory()
@@ -741,8 +747,12 @@ private class Run(private val context: Context, private val seed: Long, private 
     private fun wipe(run: ((Boolean) -> Unit) -> Unit = { answer -> log.wipe(answer) }): Boolean {
         note("wipe")
         val failuresBefore = failures
+        val forgotten = forgets.get()
         var done: Boolean? = null
-        run { done = it }
+        run {
+            done = it
+            if (forgets.get() == forgotten) done = null
+        }
         log.settle(SETTLE)
         for (id in expected.keys) gone += id
         expected.clear()
@@ -752,7 +762,7 @@ private class Run(private val context: Context, private val seed: Long, private 
         sumRows.clear()
         newHistory()
         when {
-            done == null -> throw Violation("the wipe did not finish")
+            done == null -> throw Violation("the wipe did not finish, or what was read of the days was not forgotten before it did")
             !faulty() && done != true -> throw Violation("the wipe left something while nothing failed")
             done != true && failures == failuresBefore -> throw Violation("the wipe left something and counted no failure")
         }
