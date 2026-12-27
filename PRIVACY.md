@@ -221,7 +221,10 @@ from Google Play does not ask for the permission.
   for the last 30 days or so and as many again for the 30 before; and ten more for what it sent today. No time of day
   and no destination, only the dates those stretches began and how many days were counted. The older 30 days go when the
   newer are over, and "Start again" deletes everything. It is encrypted under a key that opens only while the phone is
-  unlocked, so that "Now" can say when an app sent more than on the days before. 
+  unlocked, so that "Now" can say when an app sent more than on the days before.
+- **The days with a mark, only if you let the notice count marks** (from 0.3.0, off until you do; never with "Keep nothing on
+  this phone"): for 28 days, on which days an app was marked for sending far more than before, so that the notice can leave
+  that app out, or stop counting marks. It is encrypted as the baseline is, and deleting the log deletes it too.
 - **For comparing an app's days, in the connection log** (from 0.3.0, only if you keep it for 7 days or more): for each
   day that is over, each app's sums of that day by kind of destination, and which trackers were blocked in it, made from
   its records and gone with them. If you keep the log for 30 days, it also holds how many whole hours of a day Datapavan's

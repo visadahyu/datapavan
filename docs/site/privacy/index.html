@@ -514,6 +514,9 @@ for the last 30 days or so and as many again for the 30 before; and ten more for
 and no destination, only the dates those stretches began and how many days were counted. The older 30 days go when the
 newer are over, and &ldquo;Start again&rdquo; deletes everything. It is encrypted under a key that opens only while the phone is
 unlocked, so that &ldquo;Now&rdquo; can say when an app sent more than on the days before.</li>
+<li><strong>The days with a mark, only if you let the notice count marks</strong> (from 0.3.0, off until you do; never with &ldquo;Keep nothing on
+this phone&rdquo;): for 28 days, on which days an app was marked for sending far more than before, so that the notice can leave
+that app out, or stop counting marks. It is encrypted as the baseline is, and deleting the log deletes it too.</li>
 <li><strong>For comparing an app&rsquo;s days, in the connection log</strong> (from 0.3.0, only if you keep it for 7 days or more): for each
 day that is over, each app&rsquo;s sums of that day by kind of destination, and which trackers were blocked in it, made from
 its records and gone with them. If you keep the log for 30 days, it also holds how many whole hours of a day Datapavan&rsquo;s
