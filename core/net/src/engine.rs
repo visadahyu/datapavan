@@ -88,6 +88,9 @@ pub mod resolver;
 use resolver::{DnsConfig, Exchange, Exchanges, Pause};
 mod proxied;
 mod standing;
+// Option B of ADR 0058's point 9, a prototype for the lab's debug build alone (-Pdatapavan.standInsB=true).
+#[cfg(feature = "standins-b")]
+mod standins_b;
 #[cfg(test)]
 mod taken;
 mod tcp;
@@ -1091,6 +1094,9 @@ pub struct Handover {
     blocking: BlockSetting,
     /// The network beneath's own proxy (S2), with what was learned of it.
     beneath: Option<Arc<Beneath>>,
+    /// Option B's switch, in the lab's build alone (`standins_b`).
+    #[cfg(feature = "standins-b")]
+    standins_b: standins_b::Setting,
     /// What the tunnel carried for each app (BH4), which the next engine's flows add to.
     counted: Arc<Counted>,
     /// The last flow number given: the next engine goes on from it, so that a number names one flow for the whole
@@ -1241,6 +1247,9 @@ struct Shared {
     /// The network beneath's own proxy (the proxy record's unit S2): a leaf lock, taken only to clone the `Arc`, once
     /// for each new TCP connection.
     beneath: Mutex<Option<Arc<Beneath>>>,
+    /// Option B's switch and counts, in the lab's build alone (`standins_b`).
+    #[cfg(feature = "standins-b")]
+    standins_b: standins_b::StandInsB,
     /// What the tunnel carried for each app, as Android may have counted it (BH4).
     counted: Arc<Counted>,
 }
@@ -1454,6 +1463,8 @@ impl Engine {
             direct,
             mut blocking,
             mut beneath,
+            #[cfg(feature = "standins-b")]
+            standins_b,
             counted,
             next_id,
             taken_back,
@@ -1473,6 +1484,8 @@ impl Engine {
             direct: Vec::new(),
             blocking: BlockSetting::default(),
             beneath: None,
+            #[cfg(feature = "standins-b")]
+            standins_b: standins_b::Setting::default(),
             counted: Arc::default(),
             next_id: 0,
             taken_back: proxied::TakenBack::default(),
@@ -1488,6 +1501,14 @@ impl Engine {
             beneath = setting.beneath;
         }
         let clock = platform.clock();
+        // Option B's floor reads the boot clock (crate::standins::FLOOR).
+        #[cfg(feature = "standins-b")]
+        let stand_ins = {
+            let mut stand_ins = stand_ins;
+            let boot = Arc::clone(&clock);
+            stand_ins.set_clock(crate::standins::BootClock::new(move || boot.since_boot()));
+            stand_ins
+        };
         let mut resolver = resolver::Resolver::new(Arc::clone(&clock));
         resolver.pause = dns_pause;
         // The live view counts from now on; a handed-over view keeps the moment its first engine began.
@@ -1548,6 +1569,8 @@ impl Engine {
             blocks: Mutex::default(),
             blocking_set: AtomicU64::new(0),
             beneath: Mutex::new(beneath),
+            #[cfg(feature = "standins-b")]
+            standins_b: standins_b::StandInsB::new(standins_b),
             counted,
         });
         // In place before the thread reads its first packet: no direct app's lookup goes to the network's
@@ -1675,6 +1698,8 @@ impl Engine {
             direct,
             blocking: shared.blocking(),
             beneath: lock(&shared.beneath).clone(),
+            #[cfg(feature = "standins-b")]
+            standins_b: shared.standins_b.setting(),
             counted: Arc::clone(&shared.counted),
             next_id: shared.next_id.load(Ordering::Relaxed),
             taken_back,
@@ -2275,7 +2300,7 @@ fn is_unreachable(error: &io::Error) -> bool {
 mod tests {
     use super::*;
 
-    struct NoPlatform;
+    pub(super) struct NoPlatform;
 
     impl Platform for NoPlatform {
         fn owner(&self, _: u8, _: SocketAddr, _: SocketAddr) -> Option<u32> {
@@ -2509,6 +2534,8 @@ mod tests {
             blocks: Mutex::default(),
             blocking_set: AtomicU64::new(0),
             beneath: Mutex::default(),
+            #[cfg(feature = "standins-b")]
+            standins_b: standins_b::StandInsB::default(),
             counted: Arc::default(),
         }
     }

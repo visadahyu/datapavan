@@ -29,7 +29,20 @@ impl Shared {
         // A stand-in is named by the lookup it answered (ADR 0038), and has no network of its own. One of another
         // app's is not reached, and does not name the flow.
         if is_stand_in(destination.ip()) {
+            #[cfg(not(feature = "standins-b"))]
             let name = lock(&self.stand_ins).name_for(destination.ip(), uid);
+            #[cfg(feature = "standins-b")]
+            let (name, b) = {
+                let mut map = lock(&self.stand_ins);
+                let name = map.name_for(destination.ip(), uid);
+                (name, map.is_b(destination.ip()))
+            };
+            // Option B's prototype: a flow of any app but the chained tool's to a B stand-in names its name, never the
+            // tool's from then on, as the other flows' names below (engine/standins_b.rs, step 7).
+            #[cfg(feature = "standins-b")]
+            if b && let Some(name) = &name {
+                self.b_flow_named(uid, name);
+            }
             let named_by = if name.is_some() {
                 NamedBy::Dns
             } else {

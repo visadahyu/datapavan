@@ -283,6 +283,21 @@ struct Tflow {
     reset_up: bool,
     /// When it closed, or its app last sent since, for the last segments' linger.
     closed: Option<Instant>,
+    /// Option B's prototype: what a TCP flow to a stand-in tries next while its SYN has no answer.
+    #[cfg(feature = "standins-b")]
+    next: Option<Box<Next>>,
+}
+
+/// Option B's prototype (BH8's review, M6): the addresses of a stand-in's name that a tunnelled connection has not tried.
+/// Its SYN goes to the next, in the last one's place, when the app sends it again, the last having been silent for as long
+/// as the app's stack waits (a second at first), and at once, sent again by the engine, when the last refuses it or
+/// cannot be reached; the app sees neither until none is left. An answer ends it.
+#[cfg(feature = "standins-b")]
+struct Next {
+    rest: std::collections::VecDeque<IpAddr>,
+    /// The app's SYN as it came, and whether it was sent on.
+    syn: Vec<u8>,
+    sent: bool,
 }
 
 impl Tflow {
@@ -319,7 +334,17 @@ impl Tflow {
             reset: false,
             reset_up: false,
             closed: None,
+            #[cfg(feature = "standins-b")]
+            next: None,
         }
+    }
+
+    /// Whether a segment of the server's with these flags and this acknowledgement is about this TCP connection: its answer to
+    /// the SYN that began it acknowledges it, and at most the data that came with it; what comes late for the socket that
+    /// held the ends before acknowledges another number.
+    fn hears(&self, flags: u8, acknowledged: u32) -> bool {
+        let past = acknowledged.wrapping_sub(self.first).wrapping_sub(1);
+        self.answered || (flags & ACK != 0 && past < 65_536)
     }
 }
 
@@ -1200,6 +1225,72 @@ impl Tunnels {
         admit(&table, t, app, shown, shared, same_version)
     }
 
+    /// As [`Tunnels::admit`], in the lab's B build (`engine/standins_b.rs`), for the flow `key`: one whose destination
+    /// is a B stand-in goes to `real`, its name's address, where the peer's `AllowedIPs` let it through and the
+    /// configuration has an address of its version. Where the way back's key, `(t, protocol, to, the source's port)`,
+    /// is another flow's, as two stand-ins whose names share an address make it for one app port (the plan's audit,
+    /// M2), the flow takes a source port of the engine's choosing, free in the way back and among the engine's own
+    /// lookups (as [`Tunnels::ask_dns`] chooses one); `forward` and `back` swap it. A flow of no stand-in takes such a
+    /// port only where a B flow holds its key, else it is admitted as before, and [`Tunnels::open`] refuses it as
+    /// before. `None` where the tunnel does not carry it, or where no port is free, which B counts.
+    #[cfg(feature = "standins-b")]
+    pub(super) fn admit_b(
+        &self,
+        t: u32,
+        key: FlowKey,
+        real: Option<IpAddr>,
+        shared: &Shared,
+        same_version: bool,
+    ) -> Option<Admitted> {
+        let table = lock(&self.table);
+        let (protocol, app, shown) = key;
+        let (from, to) = match real {
+            Some(ip) => {
+                let config = &table.tunnels.get(&t)?.config;
+                if !config.peer.allows(ip) {
+                    return None;
+                }
+                (
+                    SocketAddr::new(config.addresses.like(ip)?, app.port()),
+                    SocketAddr::new(ip, shown.port()),
+                )
+            }
+            None => admit(&table, t, app, shown, shared, same_version)?,
+        };
+        let other = |port: u16| {
+            table
+                .back
+                .get(&(t, protocol, to, port))
+                .filter(|other| **other != key)
+        };
+        let moves = other(from.port())
+            .is_some_and(|other| real.is_some() || crate::standins::is_stand_in(other.2.ip()));
+        if !moves {
+            return Some((from, to));
+        }
+        let mut bytes = [0u8; 2];
+        let port = (0..8).find_map(|_| {
+            getrandom::fill(&mut bytes).ok()?;
+            let port = u16::from_be_bytes(bytes).max(1_024);
+            (other(port).is_none() && !table.asks.contains_key(&(t, protocol, to, port)))
+                .then_some(port)
+        });
+        let Some(port) = port else {
+            shared.standins_b.count_collision();
+            return None;
+        };
+        Some((SocketAddr::new(from.ip(), port), to))
+    }
+
+    /// Whether the tunnel `t` carries a flow to `address`: inside its peer's `AllowedIPs`, of a version its
+    /// configuration has an address of (the lab's B build).
+    #[cfg(feature = "standins-b")]
+    pub(super) fn allows(&self, t: u32, address: IpAddr) -> bool {
+        lock(&self.table).tunnels.get(&t).is_some_and(|tunnel| {
+            tunnel.config.peer.allows(address) && tunnel.config.addresses.like(address).is_some()
+        })
+    }
+
     /// Whether the tunnel `t` takes a datagram between `key`'s two ends: else it goes nowhere ([`refuse_udp`]).
     pub(super) fn admits(&self, t: u32, key: (SocketAddr, SocketAddr), shared: &Shared) -> bool {
         self.admit(t, key.0, key.1, shared, false).is_some()
@@ -1266,6 +1357,34 @@ impl Tunnels {
 }
 
 impl Table {
+    /// Option B's prototype: points the TCP flow `key`, whose SYN the address it went to did not take, at its name's next
+    /// address, on the same source port, passing over one whose way back is another flow's ([`Next`]).
+    #[cfg(feature = "standins-b")]
+    fn next_address(&mut self, key: FlowKey) {
+        let Some(flow) = self.flows.get_mut(&key) else {
+            return;
+        };
+        let (tunnel, port) = (flow.tunnel, flow.from.port());
+        while let Some(ip) = flow.next.as_mut().and_then(|next| next.rest.pop_front()) {
+            let to = SocketAddr::new(ip, flow.to.port());
+            if self.back.contains_key(&(tunnel, key.0, to, port)) {
+                continue;
+            }
+            self.back.remove(&(tunnel, key.0, flow.to, port));
+            self.back.insert((tunnel, key.0, to, port), key);
+            flow.to = to;
+            return;
+        }
+    }
+
+    /// Option B's prototype: the SYN of the TCP flow `key`, where the address it went to refused it or cannot be reached
+    /// and its name has another ([`Next`]): sent there by the caller, the refusal kept from the app.
+    #[cfg(feature = "standins-b")]
+    fn syn_for_the_next(&self, key: FlowKey) -> Option<Vec<u8>> {
+        let next = self.flows.get(&key)?.next.as_ref()?;
+        (!next.rest.is_empty()).then(|| next.syn.clone())
+    }
+
     /// The tunnel flows of no app take while any app goes through one, as [`Tunnels::route_of`] gives it, or `None`.
     fn default_route(&self) -> Option<u32> {
         (!self.routes.is_empty()).then(|| {
@@ -1602,6 +1721,18 @@ fn forward(
     reassembled: bool,
 ) -> Option<(Forwarded, Later)> {
     let now = Instant::now();
+    // Option B's prototype: the app's SYN sent again goes to the next address of its stand-in's name (`Next`); another
+    // socket's on the same ends, whose first number is another, is decided below.
+    #[cfg(feature = "standins-b")]
+    if parsed.protocol == TCP
+        && packet::tcp_flags(packet, parsed) & (SYN | ACK) == SYN
+        && let Some(flow) = table.flows.get_mut(&key)
+        && flow.first == packet::tcp_sequence(packet, parsed)
+        && let Some(next) = flow.next.as_mut()
+        && std::mem::replace(&mut next.sent, true)
+    {
+        table.next_address(key);
+    }
     let flow = table.flows.get_mut(&key)?;
     if parsed.protocol == TCP {
         let flags = packet::tcp_flags(packet, parsed);
@@ -1751,7 +1882,21 @@ fn carry_up(
         Counters::add(&counters.tunnel_too_big, 1);
         return Some((Forwarded::Answer(error), later));
     }
-    swap::swap(packet, parsed, from.ip(), to.ip())?;
+    // In the lab's B build, a flow may leave from a port of the engine's choosing (`Tunnels::admit_b`).
+    #[cfg(feature = "standins-b")]
+    let swapped = if from.port() == parsed.source.port() {
+        swap::swap(packet, parsed, from.ip(), to.ip())
+    } else {
+        packet::set_ends(
+            packet,
+            parsed,
+            from,
+            SocketAddr::new(to.ip(), parsed.destination.port()),
+        )
+    };
+    #[cfg(not(feature = "standins-b"))]
+    let swapped = swap::swap(packet, parsed, from.ip(), to.ip());
+    swapped?;
     if parsed.protocol == TCP && packet::tcp_flags(packet, parsed) & SYN != 0 {
         swap::clamp_mss(packet, parsed, swap::largest_mss(mtu, to.is_ipv4()));
     }
@@ -1770,6 +1915,22 @@ fn carry_up(
     }
     later.up = bytes.map(|bytes| (bytes, app_bytes, sent.len()));
     Some((Forwarded::Sent(start), later))
+}
+
+/// Option B's prototype: sends the SYN of the TCP flow `key` again, as the app would, to the next address of its
+/// stand-in's name ([`Next`]). The app did not send it, so that Android counted nothing for it, and neither does the
+/// engine's own count (BH4).
+#[cfg(feature = "standins-b")]
+fn resend(table: &mut Table, shared: &Shared, key: FlowKey, mut syn: Vec<u8>) -> Later {
+    let Ok(parsed) = packet::parse(&syn) else {
+        return Later::default();
+    };
+    let later = forward(table, shared, key, (&mut syn, &parsed), false).map(|(_, later)| later);
+    Later {
+        up: None,
+        unlogged_up: None,
+        ..later.unwrap_or_default()
+    }
 }
 
 /// The tunnel `t` if its task must start again: marked carried.
@@ -1844,6 +2005,24 @@ fn back(
                 Counters::add(&counters.tunnel_unmatched, 1);
                 return (None, later);
             };
+            // Option B's prototype: a refusal sends the SYN to the next address of the stand-in's name; anything else that
+            // is about it is the server's answer (`Next`).
+            #[cfg(feature = "standins-b")]
+            if parsed.protocol == TCP {
+                let flags = packet::tcp_flags(&packet, &parsed);
+                let acknowledged = packet::tcp_acknowledgement(&packet, &parsed);
+                let ours = |flow: &Tflow| flow.hears(flags, acknowledged);
+                if table.flows.get(&key).is_some_and(ours) {
+                    if flags & RST != 0
+                        && let Some(syn) = table.syn_for_the_next(key)
+                    {
+                        return (None, resend(table, shared, key, syn));
+                    }
+                    if let Some(flow) = table.flows.get_mut(&key) {
+                        flow.next = None;
+                    }
+                }
+            }
             let Some(flow) = table.flows.get_mut(&key) else {
                 return (None, later);
             };
@@ -1871,11 +2050,8 @@ fn back(
             }
             if parsed.protocol == TCP {
                 let flags = packet::tcp_flags(&packet, &parsed);
-                // The server's answer to this connection's SYN acknowledges it, and at most the data that came with it;
-                // what comes late for the socket that held the ends before acknowledges another number.
                 let acknowledged = packet::tcp_acknowledgement(&packet, &parsed);
-                let past = acknowledged.wrapping_sub(flow.first).wrapping_sub(1);
-                let ours = flow.answered || (flags & ACK != 0 && past < 65_536);
+                let ours = flow.hears(flags, acknowledged);
                 flow.answered |= ours && flags & SYN != 0;
                 if flow.answered && flags & ACK != 0 && reaches(acknowledged, flow.acknowledged) {
                     flow.acknowledged = acknowledged;
@@ -1897,7 +2073,21 @@ fn back(
                     later.learn = tcp_answer(&packet, &parsed);
                 }
             }
-            if swap::swap(&mut packet, &parsed, shown.ip(), app.ip()).is_none() {
+            // In the lab's B build, the port of the engine's choosing gives way to the app's (`Tunnels::admit_b`).
+            #[cfg(feature = "standins-b")]
+            let swapped = if parsed.destination.port() == app.port() {
+                swap::swap(&mut packet, &parsed, shown.ip(), app.ip())
+            } else {
+                packet::set_ends(
+                    &mut packet,
+                    &parsed,
+                    SocketAddr::new(shown.ip(), parsed.source.port()),
+                    app,
+                )
+            };
+            #[cfg(not(feature = "standins-b"))]
+            let swapped = swap::swap(&mut packet, &parsed, shown.ip(), app.ip());
+            if swapped.is_none() {
                 return (None, later);
             }
             let app_bytes = if parsed.protocol == TCP {
@@ -1943,6 +2133,12 @@ fn back(
                         Counters::add(&counters.tunnel_unmatched, 1);
                         return (None, later);
                     };
+                    // Option B's prototype: an address that cannot be reached sends the SYN to the next one (`Next`).
+                    #[cfg(feature = "standins-b")]
+                    if let Some(syn) = table.syn_for_the_next((error.protocol, app, shown)) {
+                        let key = (error.protocol, app, shown);
+                        return (None, resend(table, shared, key, syn));
+                    }
                     (app.ip(), shown.ip())
                 }
                 _ => {
@@ -1954,6 +2150,19 @@ fn back(
                     (app, shown)
                 }
             };
+            // In the lab's B build, the quote gets the app's own port back where the flow left from one of the engine's
+            // choosing (`Tunnels::admit_b`), so that the app knows its packet.
+            #[cfg(feature = "standins-b")]
+            if matches!(error.protocol, TCP | UDP)
+                && let Some(&(_, own, _)) =
+                    table
+                        .back
+                        .get(&(t, error.protocol, error.to, error.from.port()))
+                && own.port() != error.from.port()
+                && swap::quoted_source_port(&mut packet, &error, own.port()).is_none()
+            {
+                return (None, later);
+            }
             if swap::swap_error(&mut packet, &error, app, (app, shown)).is_none() {
                 return (None, later);
             }
@@ -2241,16 +2450,29 @@ async fn judge(parts: Parts, waiting: Waiting, (mut packet, parsed): (Vec<u8>, P
 
 /// A held SYN of the app at `app` to `destination` whose app goes through the tunnel `t` (`tcp::open`):
 /// the flow is noted and recorded, and its SYN goes into the tunnel, swapped. Gives what the app gets at
-/// once, if anything: an error where the tunnel cannot carry it, or has no configuration yet.
+/// once, if anything: an error where the tunnel cannot carry it, or has no configuration yet. In the lab's B build,
+/// `real` holds the addresses of a B stand-in's name: the flow goes to the first in its place, and to the next while its
+/// SYN gets no answer (`engine/standins_b.rs`; [`Next`]); none for any other flow.
 pub(super) fn open_tcp(
     shared: &Arc<Shared>,
     (uid, t): (Option<u32>, u32),
     (mut held, parsed): (Vec<u8>, Packet),
+    #[cfg(feature = "standins-b")] real: &[IpAddr],
 ) -> Option<Vec<u8>> {
     let (app, destination) = (parsed.source, parsed.destination);
     let counters = &shared.counters;
     let mut flow = new_flow(shared, TCP, (app, destination), uid);
-    let Some((from, to)) = shared.tunnels.admit(t, app, destination, shared, true) else {
+    #[cfg(feature = "standins-b")]
+    let admitted = shared.tunnels.admit_b(
+        t,
+        (TCP, app, destination),
+        real.first().copied(),
+        shared,
+        true,
+    );
+    #[cfg(not(feature = "standins-b"))]
+    let admitted = shared.tunnels.admit(t, app, destination, shared, true);
+    let Some((from, to)) = admitted else {
         Counters::add(&counters.tunnel_refused, 1);
         flow.outcome = Outcome::Unreachable;
         shared.record_tunnelled(flow, t);
@@ -2261,15 +2483,32 @@ pub(super) fn open_tcp(
     let id = flow.id;
     let bytes = shared.record_tunnelled(flow, t);
     let first = packet::tcp_sequence(&held, &parsed);
-    let opened = shared.tunnels.open(
-        (TCP, app, destination),
-        Tflow::new((t, uid), (id, bytes), (from, to), lookups, first),
-        Instant::now(),
-    );
+    let flow = Tflow::new((t, uid), (id, bytes), (from, to), lookups, first);
+    #[cfg(feature = "standins-b")]
+    let flow = Tflow {
+        next: real.split_first().map(|(_, rest)| {
+            Box::new(Next {
+                rest: rest.iter().copied().collect(),
+                syn: held.clone(),
+                sent: false,
+            })
+        }),
+        ..flow
+    };
+    let opened = shared
+        .tunnels
+        .open((TCP, app, destination), flow, Instant::now());
     let Ok((start, replaced)) = opened else {
         Counters::add(&counters.tcp_refused, 1);
         if id != 0 {
             shared.finish(id);
+        }
+        // In the lab's B build, a B flow whose way back was taken meanwhile gets a reset, never silence (the plan's
+        // audit, M2).
+        #[cfg(feature = "standins-b")]
+        if !real.is_empty() {
+            let sequence = packet::tcp_sequence(&held, &parsed);
+            return packet::tcp_reset(destination, app, 0, Some(sequence.wrapping_add(1)));
         }
         return None;
     };
@@ -2361,13 +2600,15 @@ pub(super) async fn refuse_udp(
 /// The datagrams that waited for a new UDP destination whose app goes through the tunnel `t`
 /// (`udp::open_mapped`, `udp::open_lookups`), each with when it came, `asked` being when Android was asked who sent them:
 /// the flow is noted, recorded unless it is lookups, which the log counts by app, and each datagram goes into the tunnel.
-/// An error goes back to the app where the tunnel cannot carry it, or has no configuration yet.
+/// An error goes back to the app where the tunnel cannot carry it, or has no configuration yet. In the lab's B build,
+/// `real` is the address of a B stand-in's name, which the flow goes to in its place (`engine/standins_b.rs`).
 pub(super) async fn open_udp(
     shared: &Arc<Shared>,
     tun: &Arc<Tun>,
     (key, uid, t, asked): ((SocketAddr, SocketAddr), Option<u32>, u32, Instant),
     waiting: Vec<Waiter<Vec<u8>>>,
     flows: &UdpFlows,
+    #[cfg(feature = "standins-b")] real: Option<IpAddr>,
 ) {
     let (app, destination) = key;
     let counters = &shared.counters;
@@ -2375,7 +2616,13 @@ pub(super) async fn open_udp(
     let Some(first) = waiting.first().map(|waiter| &waiter.item) else {
         return;
     };
-    let Some((from, to)) = shared.tunnels.admit(t, app, destination, shared, false) else {
+    #[cfg(feature = "standins-b")]
+    let admitted = shared
+        .tunnels
+        .admit_b(t, (UDP, app, destination), real, shared, false);
+    #[cfg(not(feature = "standins-b"))]
+    let admitted = shared.tunnels.admit(t, app, destination, shared, false);
+    let Some((from, to)) = admitted else {
         return refuse_udp(shared, tun, (key, uid, t), first).await;
     };
     let flow = new_flow(shared, UDP, key, uid);
@@ -2390,6 +2637,15 @@ pub(super) async fn open_udp(
         Counters::add(&counters.udp_refused, waiting.len() as u64);
         if id != 0 {
             shared.finish(id);
+        }
+        // In the lab's B build, a B flow whose way back was taken meanwhile is told so, never left in silence (the
+        // plan's audit, M2).
+        #[cfg(feature = "standins-b")]
+        if real.is_some()
+            && let Ok(parsed) = packet::parse(first)
+            && let Some(error) = packet::unreachable(first, &parsed, Unreachable::Prohibited)
+        {
+            send_to_app(tun, shared, &error).await;
         }
         return;
     };
@@ -3944,6 +4200,19 @@ pub(super) mod tests {
         assert_eq!(answers[1].1, Some(AppRoute::Direct), "each with its answer");
     }
 
+    /// [`open_tcp`] for a flow to no stand-in of option B's, in either build.
+    fn opened(
+        shared: &Arc<Shared>,
+        route: (Option<u32>, u32),
+        syn: (Vec<u8>, Packet),
+    ) -> Option<Vec<u8>> {
+        #[cfg(feature = "standins-b")]
+        let answer = open_tcp(shared, route, syn, &[]);
+        #[cfg(not(feature = "standins-b"))]
+        let answer = open_tcp(shared, route, syn);
+        answer
+    }
+
     /// A SYN of the app at port 40,000 to 93.184.216.34:443, with an MSS of 1,460.
     fn syn_packet(shared: &Shared) -> (Vec<u8>, Packet) {
         let IpAddr::V4(from) = IpAddr::V4(shared.addresses.tun4) else {
@@ -4007,7 +4276,7 @@ pub(super) mod tests {
         ));
         let (syn, parsed) = syn_packet(&shared);
         let key = (TCP, parsed.source, parsed.destination);
-        let _ = open_tcp(&shared, (Some(10_300), 1), (syn.clone(), parsed));
+        let _ = opened(&shared, (Some(10_300), 1), (syn.clone(), parsed));
         let old = {
             let mut table = lock(&shared.tunnels.table);
             let Some(flow) = table.flows.get_mut(&key) else {
@@ -4018,7 +4287,7 @@ pub(super) mod tests {
             flow.id
         };
         assert!(lock(&shared.live).contains_key(&old));
-        let _ = open_tcp(&shared, (Some(10_300), 1), (syn, parsed));
+        let _ = opened(&shared, (Some(10_300), 1), (syn, parsed));
         let new = lock(&shared.tunnels.table).flows.get(&key).map(|f| f.id);
         assert!(new.is_some_and(|new| new != old));
         assert!(
@@ -4042,7 +4311,7 @@ pub(super) mod tests {
             false,
         ));
         let (syn, parsed) = syn_packet(&shared);
-        let _ = open_tcp(&shared, (Some(10_300), 1), (syn.clone(), parsed));
+        let _ = opened(&shared, (Some(10_300), 1), (syn.clone(), parsed));
         // The next count crosses a quarter hour.
         shared.quarter.store(0, Ordering::Release);
         let (done, finished) = mpsc::channel();
@@ -4203,7 +4472,7 @@ pub(super) mod tests {
         let received = |counted: &CountedNow| counted.apps.first().map(|app| (app.1, app.2));
 
         // A connection: its SYN, and 100 bytes each way with 40 of headers.
-        let _ = open_tcp(&shared, (app, 1), (syn.clone(), parsed));
+        let _ = opened(&shared, (app, 1), (syn.clone(), parsed));
         assert!(matches!(both(server, &[7; 100]), Forwarded::Sent(_)));
         let connection = shared.counted.now();
         let sent = syn.len() as u64;
@@ -4218,7 +4487,7 @@ pub(super) mod tests {
         let Ok(parsed) = packet::parse(&lookup) else {
             unreachable!("unparsed")
         };
-        let _ = open_tcp(&shared, (app, 1), (lookup, parsed));
+        let _ = opened(&shared, (app, 1), (lookup, parsed));
         assert!(matches!(both(dns, &[7; 100]), Forwarded::Sent(_)));
         let counted = shared.counted.now();
         assert_eq!(
@@ -4391,7 +4660,7 @@ pub(super) mod tests {
             let Ok(parsed) = packet::parse(&syn) else {
                 unreachable!("unparsed")
             };
-            assert!(open_tcp(&self.shared, (GIVES, 1), (syn, parsed)).is_none());
+            assert!(opened(&self.shared, (GIVES, 1), (syn, parsed)).is_none());
         }
 
         /// Whether the connection is there, and whether it closed.
@@ -4971,7 +5240,7 @@ pub(super) mod tests {
         let (app, server) = (parsed.source, parsed.destination);
         let inside = SocketAddr::from(([10, 77, 0, 2], app.port()));
         let mut expected = vec![(0, TCP, 0, syn.len())];
-        let _ = open_tcp(&shared, (Some(10_300), 1), (syn, parsed));
+        let _ = opened(&shared, (Some(10_300), 1), (syn, parsed));
         let flow = new_flow(&shared, UDP, (app, server), Some(10_300));
         let id = flow.id;
         let bytes = shared.record_tunnelled(flow, 1);
@@ -5319,5 +5588,460 @@ pub(super) mod tests {
         );
         assert!(!is_local(IpAddr::from([8, 8, 8, 8])));
         assert!(!is_local(IpAddr::from([0x2001, 0xdb8, 0, 0, 0, 0, 0, 1])));
+    }
+
+    /// The lab's B build: the tunnel 1 of `allowed`, "local network directly" as `local`, for the app 10,300, with a core
+    /// that keeps every packet it is given to send; what it keeps.
+    #[cfg(feature = "standins-b")]
+    pub(in crate::engine) fn kept_tunnel(
+        shared: &Shared,
+        allowed: &str,
+        local: bool,
+    ) -> Arc<Mutex<Vec<Vec<u8>>>> {
+        shared.tunnels.set(&setting(
+            vec![configured(1, allowed, local)],
+            &[(10_300, 1)],
+            false,
+        ));
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        let core = Box::new(Kept(Arc::clone(&sent)));
+        lock(&shared.tunnels.table).tunnels.insert(
+            1,
+            Tunnel::with_core(&configured(1, allowed, local), core, 9),
+        );
+        sent
+    }
+
+    /// The lab's B build: `answer` kept in the tunnel `t`'s answers, as its server's answer to a lookup is kept.
+    #[cfg(feature = "standins-b")]
+    pub(in crate::engine) fn keep_in_tunnel(shared: &Shared, t: u32, answer: &[u8]) {
+        let now = shared.clock.since_boot();
+        if let Some(tunnel) = lock(&shared.tunnels.table).tunnels.get_mut(&t) {
+            tunnel.answers.insert(answer, now);
+        }
+    }
+
+    /// The lab's B build: a B stand-in for `name`, at `port`.
+    #[cfg(feature = "standins-b")]
+    fn stand_in_for(shared: &Shared, name: &str, port: u16) -> SocketAddr {
+        let address = lock(&shared.stand_ins)
+            .address_b(name)
+            .unwrap_or(std::net::Ipv4Addr::UNSPECIFIED);
+        SocketAddr::new(IpAddr::V4(address), port)
+    }
+
+    /// A SYN of the app at `port` to `to`, with an MSS of 1,460.
+    #[cfg(feature = "standins-b")]
+    fn syn_to(shared: &Shared, port: u16, to: SocketAddr) -> (Vec<u8>, Packet) {
+        let IpAddr::V4(to_v4) = to.ip() else {
+            unreachable!("IPv4")
+        };
+        let mut syn = Vec::new();
+        let Ok(built) =
+            etherparse::PacketBuilder::ipv4(shared.addresses.tun4.octets(), to_v4.octets(), 64)
+                .tcp(port, to.port(), 1, 64_240)
+                .syn()
+                .options(&[etherparse::TcpOptionElement::MaximumSegmentSize(1460)])
+        else {
+            unreachable!("options")
+        };
+        let _ = built.write(&mut syn, &[]);
+        let Ok(parsed) = packet::parse(&syn) else {
+            unreachable!("unparsed")
+        };
+        (syn, parsed)
+    }
+
+    /// A segment or datagram of `protocol` from `from` to `to`, its flags those of a SYN-ACK for TCP.
+    #[cfg(feature = "standins-b")]
+    fn reply(protocol: u8, from: SocketAddr, to: SocketAddr) -> Vec<u8> {
+        let (IpAddr::V4(f), IpAddr::V4(t)) = (from.ip(), to.ip()) else {
+            unreachable!("IPv4")
+        };
+        let step = etherparse::PacketBuilder::ipv4(f.octets(), t.octets(), 64);
+        let mut out = Vec::new();
+        let _ = if protocol == TCP {
+            step.tcp(from.port(), to.port(), 9, 64_240)
+                .syn()
+                .ack(2)
+                .write(&mut out, &[])
+        } else {
+            step.udp(from.port(), to.port()).write(&mut out, b"answer")
+        };
+        out
+    }
+
+    /// Whether `packet`'s IPv4 header checksum and its TCP or UDP checksum hold, by etherparse's recomputation.
+    #[cfg(feature = "standins-b")]
+    fn sums_hold(packet: &[u8]) -> bool {
+        let Ok(sliced) = etherparse::SlicedPacket::from_ip(packet) else {
+            return false;
+        };
+        let Some(etherparse::NetSlice::Ipv4(v4)) = &sliced.net else {
+            return false;
+        };
+        let header = v4.header().to_header();
+        let (s, d) = (header.source, header.destination);
+        let transport = match &sliced.transport {
+            Some(etherparse::TransportSlice::Tcp(tcp)) => {
+                tcp.to_header()
+                    .calc_checksum_ipv4_raw(s, d, tcp.payload())
+                    .ok()
+                    == Some(tcp.checksum())
+            }
+            Some(etherparse::TransportSlice::Udp(udp)) => {
+                udp.to_header()
+                    .calc_checksum_ipv4_raw(s, d, udp.payload())
+                    .ok()
+                    == Some(udp.checksum())
+            }
+            _ => false,
+        };
+        header.calc_header_checksum() == header.header_checksum && transport
+    }
+
+    /// The MSS a SYN announces, if one.
+    #[cfg(feature = "standins-b")]
+    fn mss(packet: &[u8]) -> Option<u16> {
+        let sliced = etherparse::SlicedPacket::from_ip(packet).ok()?;
+        let Some(etherparse::TransportSlice::Tcp(tcp)) = sliced.transport else {
+            return None;
+        };
+        tcp.options_iterator().find_map(|option| match option {
+            Ok(etherparse::TcpOptionElement::MaximumSegmentSize(mss)) => Some(mss),
+            _ => None,
+        })
+    }
+
+    /// BH8's review, m3, on UDP: an app whose route is another tunnel by the time its tunnel's server answered for the
+    /// stand-in's name is refused, not sent into the tunnel it went through before; unchanged, it goes there.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_route_changed_while_the_name_was_asked_is_kept_to() {
+        use super::super::standins_b::{UdpB, udp_way};
+        const SITE: [u8; 4] = [93, 184, 216, 34];
+        for moved in [false, true] {
+            let shared = Arc::new(shared());
+            let sent = kept_tunnel(&shared, "0.0.0.0/0", false);
+            let to = stand_in_for(&shared, "site.example", 443);
+            let answered = async {
+                tokio::task::yield_now().await;
+                let query = lock(&sent).last().cloned().unwrap_or_default();
+                let Ok(parsed) = packet::parse(&query) else {
+                    unreachable!("no query in the tunnel")
+                };
+                let asked = packet::udp_payload(&query, &parsed).unwrap_or_default();
+                let end = crate::answers::question(asked).map_or(0, |question| question.end);
+                let mut answer = asked[..end].to_vec();
+                answer[2..12].copy_from_slice(&[0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0]);
+                answer.extend_from_slice(&[0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4]);
+                answer.extend_from_slice(&SITE);
+                if moved {
+                    let both = [1, 2].map(|id| configured(id, "0.0.0.0/0", false));
+                    let setting = setting(both.to_vec(), &[(10_300, 2)], false);
+                    shared.tunnels.set(&setting);
+                }
+                let packet = packet::udp(parsed.destination, parsed.source, &answer);
+                let mut table = lock(&shared.tunnels.table);
+                let _ = back(&mut table, &shared, 1, packet.unwrap_or_default());
+            };
+            let (way, ()) = tokio::join!(udp_way(&shared, Some(10_300), to, None), answered);
+            if moved {
+                assert!(matches!(way, Some(UdpB::Refused(_))), "{way:?}");
+            } else {
+                assert!(
+                    matches!(way, Some(UdpB::Tunnel(1, ip)) if ip == IpAddr::from(SITE)),
+                    "{way:?}"
+                );
+            }
+        }
+    }
+
+    /// BH8's review, M6: a tunnelled connection to a B stand-in goes to its name's next address in the tunnel when one does
+    /// not take its SYN: at the app's repeated SYN where the address was silent, at once where it refused, a reset or a
+    /// router's error, which the app never sees while an address is left. The answer of the one that takes it reaches the
+    /// app from the stand-in; one the first sends late is none of the flow's. The last one's refusal is the app's.
+    #[cfg(feature = "standins-b")]
+    #[test]
+    fn a_syn_an_address_does_not_take_goes_to_the_next() {
+        const PORT: u16 = 40_000;
+        let real: Vec<IpAddr> = (1..=5u8).map(|n| IpAddr::from([93, 184, 216, n])).collect();
+        let shared = Arc::new(shared());
+        let sent = kept_tunnel(&shared, "0.0.0.0/0", false);
+        let to = stand_in_for(&shared, "site.example", 443);
+        let app = SocketAddr::from((shared.addresses.tun4, PORT));
+        let went = || {
+            let packets = lock(&sent).clone();
+            packets
+                .iter()
+                .filter_map(|p| packet::parse(p).ok())
+                .map(|parsed| parsed.destination.ip())
+                .collect::<Vec<_>>()
+        };
+        let (syn, parsed) = syn_to(&shared, PORT, to);
+        // What the tunnel gives the app for the server `from`'s segment.
+        let segment = |from: IpAddr, reset: bool| {
+            let IpAddr::V4(v4) = from else {
+                unreachable!("IPv4")
+            };
+            let built = etherparse::PacketBuilder::ipv4(v4.octets(), [10, 77, 0, 2], 64)
+                .tcp(443, PORT, 7, 64_240)
+                .ack(2);
+            let built = if reset { built.rst() } else { built.syn() };
+            let mut packet = Vec::new();
+            let _ = built.write(&mut packet, &[]);
+            back(&mut lock(&shared.tunnels.table), &shared, 1, packet).0
+        };
+        assert_eq!(
+            open_tcp(&shared, (Some(10_300), 1), (syn.clone(), parsed), &real),
+            None
+        );
+        assert_eq!(went(), real[..1]);
+        // The first is silent: the app's SYN again.
+        let mut again = syn.clone();
+        let Ok(parsed) = packet::parse(&again) else {
+            unreachable!("unparsed")
+        };
+        let _ = forward(
+            &mut lock(&shared.tunnels.table),
+            &shared,
+            (TCP, app, to),
+            (&mut again, &parsed),
+            false,
+        );
+        assert_eq!(went(), real[..2]);
+        assert_eq!(segment(real[0], false), None, "the first's, late");
+        // The second refuses it, and a router says the third cannot be reached.
+        assert_eq!(segment(real[1], true), None, "kept from the app");
+        assert_eq!(went(), real[..3]);
+        let last = lock(&sent).last().cloned().unwrap_or_default();
+        let Some(error) = packet::parse(&last)
+            .ok()
+            .and_then(|parsed| packet::unreachable(&last, &parsed, Unreachable::Host))
+        else {
+            unreachable!("an error")
+        };
+        let told = back(&mut lock(&shared.tunnels.table), &shared, 1, error).0;
+        assert_eq!(told, None, "kept from the app");
+        assert_eq!(went(), real[..4]);
+        assert!(lock(&sent).iter().all(|packet| sums_hold(packet)));
+        // The fourth takes it: its answer comes from the stand-in, and nothing moves any more.
+        let Some(answer) = segment(real[3], false) else {
+            unreachable!("no answer")
+        };
+        let ends = packet::parse(&answer).map(|p| (p.source, p.destination));
+        assert_eq!(ends.ok(), Some((to, app)));
+        let reset = segment(real[3], true);
+        assert!(reset.is_some(), "a reset of a connection is the app's");
+        assert_eq!(went(), real[..4]);
+        assert_eq!(lock(&shared.tunnels.table).back.len(), 1);
+        // The last address's refusal, and a single one's, is the app's.
+        let to = stand_in_for(&shared, "other.example", 443);
+        let (syn, parsed) = syn_to(&shared, PORT, to);
+        let _ = open_tcp(&shared, (Some(10_300), 1), (syn, parsed), &real[4..]);
+        assert!(segment(real[4], true).is_some());
+    }
+
+    /// Option B's prototype, its plan's audit M2: two stand-ins whose names share one real address, reached from one
+    /// app port, are both carried into the tunnel to that address, the second from a port of the engine's choosing, MSS
+    /// clamped, every checksum holding; what comes back reaches the app from each stand-in, at its own port; and an
+    /// error that quotes the second flow's packet quotes the app's own port again.
+    #[cfg(feature = "standins-b")]
+    #[test]
+    fn two_stand_ins_of_one_address_are_both_carried_by_tcp() {
+        let shared = Arc::new(shared());
+        let sent = kept_tunnel(&shared, "0.0.0.0/0", false);
+        let real = IpAddr::from([93, 184, 216, 34]);
+        let (a, b) = (
+            stand_in_for(&shared, "a.example", 443),
+            stand_in_for(&shared, "b.example", 443),
+        );
+        for to in [a, b] {
+            let (syn, parsed) = syn_to(&shared, 40_000, to);
+            assert_eq!(
+                open_tcp(&shared, (Some(10_300), 1), (syn, parsed), &[real]),
+                None,
+                "into the tunnel, nothing back"
+            );
+        }
+        let packets = lock(&sent).clone();
+        let mtu = lock(&shared.tunnels.table)
+            .tunnels
+            .get(&1)
+            .map_or(0, |tunnel| tunnel.config.mtu());
+        let ends: Vec<(SocketAddr, SocketAddr)> = packets
+            .iter()
+            .filter_map(|p| packet::parse(p).ok())
+            .map(|parsed| (parsed.source, parsed.destination))
+            .collect();
+        let config = IpAddr::from([10, 77, 0, 2]);
+        let theirs = SocketAddr::new(real, 443);
+        assert_eq!(ends.len(), 2);
+        assert_eq!(ends[0], (SocketAddr::new(config, 40_000), theirs));
+        let chosen = ends[1].0.port();
+        assert_eq!((ends[1].0.ip(), ends[1].1), (config, theirs));
+        assert!(chosen != 40_000 && chosen >= 1_024, "{chosen}");
+        for packet in &packets {
+            assert!(sums_hold(packet));
+            assert_eq!(mss(packet), Some(swap::largest_mss(mtu, true)));
+        }
+        let app = SocketAddr::from((shared.addresses.tun4, 40_000));
+        for (port, shown) in [(40_000, a), (chosen, b)] {
+            let (answer, _) = {
+                let mut table = lock(&shared.tunnels.table);
+                back(
+                    &mut table,
+                    &shared,
+                    1,
+                    reply(TCP, theirs, SocketAddr::new(config, port)),
+                )
+            };
+            let Some(answer) = answer else {
+                unreachable!("no way back")
+            };
+            let Ok(parsed) = packet::parse(&answer) else {
+                unreachable!("unparsed")
+            };
+            assert_eq!((parsed.source, parsed.destination), (shown, app));
+            assert!(sums_hold(&answer));
+        }
+        // A router's error about the second flow's SYN quotes the app's own port and the stand-in.
+        let Ok(parsed) = packet::parse(&packets[1]) else {
+            unreachable!("unparsed")
+        };
+        let Some(error) = packet::unreachable(&packets[1], &parsed, Unreachable::Host) else {
+            unreachable!("an error")
+        };
+        let (answer, _) = {
+            let mut table = lock(&shared.tunnels.table);
+            back(&mut table, &shared, 1, error)
+        };
+        let Some(answer) = answer else {
+            unreachable!("no way back")
+        };
+        let Back::Error(told) = swap::read(&answer) else {
+            unreachable!("not an error")
+        };
+        assert_eq!((told.destination, told.from, told.to), (app.ip(), app, b));
+        assert_eq!(
+            packet::fold(packet::sum_words(&answer[told.icmp..told.length])),
+            0xffff
+        );
+    }
+
+    /// The same for UDP (the plan's audit, M2): one app socket sending to two stand-ins of one address has both flows
+    /// carried, and the answers reach it from each stand-in.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn two_stand_ins_of_one_address_are_both_carried_by_udp() -> io::Result<()> {
+        let shared = Arc::new(shared());
+        let sent = kept_tunnel(&shared, "0.0.0.0/0", false);
+        let (engine_end, _app_end) = std::os::unix::net::UnixDatagram::pair()?;
+        engine_end.set_nonblocking(true)?;
+        let tun = Arc::new(Tun::new(std::os::fd::OwnedFd::from(engine_end))?);
+        let real = IpAddr::from([93, 184, 216, 34]);
+        let (a, b) = (
+            stand_in_for(&shared, "a.example", 3_478),
+            stand_in_for(&shared, "b.example", 3_478),
+        );
+        let app = SocketAddr::from((shared.addresses.tun4, 5_000));
+        let asked = Instant::now();
+        let flows = UdpFlows::default();
+        for to in [a, b] {
+            let datagram = Waiter {
+                came: asked,
+                then: None,
+                item: packet::udp(app, to, b"binding").unwrap_or_default(),
+            };
+            open_udp(
+                &shared,
+                &tun,
+                ((app, to), Some(10_300), 1, asked),
+                vec![datagram],
+                &flows,
+                Some(real),
+            )
+            .await;
+        }
+        let packets = lock(&sent).clone();
+        let ends: Vec<(SocketAddr, SocketAddr)> = packets
+            .iter()
+            .filter_map(|p| packet::parse(p).ok())
+            .map(|parsed| (parsed.source, parsed.destination))
+            .collect();
+        let config = IpAddr::from([10, 77, 0, 2]);
+        let theirs = SocketAddr::new(real, 3_478);
+        assert_eq!(ends.len(), 2);
+        assert_eq!(ends[0], (SocketAddr::new(config, 5_000), theirs));
+        let chosen = ends[1].0.port();
+        assert!(chosen != 5_000 && ends[1].1 == theirs);
+        assert!(packets.iter().all(|p| sums_hold(p)));
+        for (port, shown) in [(5_000, a), (chosen, b)] {
+            let (answer, _) = {
+                let mut table = lock(&shared.tunnels.table);
+                back(
+                    &mut table,
+                    &shared,
+                    1,
+                    reply(UDP, theirs, SocketAddr::new(config, port)),
+                )
+            };
+            let parsed = answer.as_deref().map(packet::parse);
+            let Some(Ok(parsed)) = parsed else {
+                unreachable!("no way back")
+            };
+            assert_eq!((parsed.source, parsed.destination), (shown, app));
+            assert!(answer.as_deref().is_some_and(sums_hold));
+        }
+        Ok(())
+    }
+
+    /// Option B's prototype: a stand-in's name whose address is outside the tunnel's `AllowedIPs` is refused as any such
+    /// address is, "prohibited", and nothing enters the tunnel; a flow of no stand-in that meets a B flow's way back is
+    /// carried from a port of the engine's choosing, where two such flows of no stand-in stay refused as before.
+    #[cfg(feature = "standins-b")]
+    #[test]
+    fn a_b_flow_is_admitted_as_the_tunnel_admits_any() {
+        let shared = Arc::new(shared());
+        let sent = kept_tunnel(&shared, "10.0.0.0/8", false);
+        let a = stand_in_for(&shared, "a.example", 443);
+        let (syn, parsed) = syn_to(&shared, 40_000, a);
+        let refused = open_tcp(
+            &shared,
+            (Some(10_300), 1),
+            (syn, parsed),
+            &[IpAddr::from([93, 184, 216, 34])],
+        );
+        // IPv4's "destination unreachable", "communication administratively prohibited".
+        assert_eq!(refused.as_ref().map(|r| (r[20], r[21])), Some((3, 13)));
+        assert!(lock(&sent).is_empty());
+        let sent = kept_tunnel(&shared, "0.0.0.0/0", false);
+        let real = IpAddr::from([93, 184, 216, 34]);
+        let (syn, parsed) = syn_to(&shared, 40_000, a);
+        let _ = open_tcp(&shared, (Some(10_300), 1), (syn, parsed), &[real]);
+        let (syn, parsed) = syn_to(&shared, 40_000, SocketAddr::new(real, 443));
+        let _ = open_tcp(&shared, (Some(10_300), 1), (syn, parsed), &[]);
+        let ports: Vec<u16> = lock(&sent)
+            .iter()
+            .filter_map(|p| packet::parse(p).ok())
+            .map(|parsed| parsed.source.port())
+            .collect();
+        assert_eq!(ports.len(), 2, "both carried");
+        assert_eq!(ports[0], 40_000);
+        assert_ne!(ports[1], 40_000);
+        let key = |port: u16| {
+            (
+                TCP,
+                SocketAddr::from((shared.addresses.tun4, port)),
+                SocketAddr::new(real, 443),
+            )
+        };
+        assert!(
+            shared
+                .tunnels
+                .admit_b(1, key(40_001), None, &shared, true)
+                .is_some_and(|(from, _)| from.port() == 40_001),
+            "a free way back: the app's own port"
+        );
     }
 }

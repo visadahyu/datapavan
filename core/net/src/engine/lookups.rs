@@ -259,6 +259,18 @@ mod tests {
             unreachable!("an answer")
         };
         assert!(reverse.ends_with(b"\x07example\x03com\x00"));
+        // The reverse lookup is no use of the name (BH8's review, M5): it stays the one that gives way first.
+        // Two names to an app.
+        let mut map = crate::standins::StandIns::with_capacity(8);
+        let first = map.address_for("example.com", asker);
+        let _ = map.address_for("second.example", asker);
+        *lock(&shared.stand_ins) = map;
+        let ptr = reverse_of(first);
+        let named = super::answer(&shared, &chain, &ptr, asker).await;
+        assert!(named.is_some_and(|answer| answer.ends_with(b"\x07example\x03com\x00")));
+        let mut map = lock(&shared.stand_ins);
+        let _ = map.address_for("third.example", asker);
+        assert!(!map.holds(first.into()), "kept by a reverse lookup");
     }
 
     /// A chained app reads by reverse lookups the names behind its own stand-ins and no other's: one given to another app,
