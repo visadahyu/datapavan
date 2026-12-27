@@ -4194,6 +4194,28 @@ async fn decide(
     }
 }
 
+/// What the datagrams of `key` meet where no socket could be had for them, or none of the way they were to go: their flow is
+/// noted as failed, by `error`, and the app is told.
+async fn not_opened(
+    key: (SocketAddr, SocketAddr),
+    wanted: &Wanted,
+    error: &io::Error,
+    (tun, shared, flows): (&Arc<Tun>, &Arc<Shared>, &UdpFlows),
+) {
+    let (app, destination) = key;
+    let (_, mut flow) = begin_udp(shared, app, destination, wanted.uid);
+    if let Exit::Direct = wanted.exit {
+        shared.tie_relay(&mut flow, false);
+    }
+    flow.outcome = if is_unreachable(error) {
+        Outcome::Unreachable
+    } else {
+        Outcome::Failed
+    };
+    lock(flows).failed(app, wanted, flow.outcome);
+    udp_failed(key, flow, tun, shared, flows).await;
+}
+
 /// Makes a destination a peer of its app socket's mapping, opening the mapping first if the app has
 /// none, or if the one it has is another app's or leaves another way. The datagrams that waited leave
 /// under the table's lock, so that none that comes meanwhile overtakes them, and the peer is known
@@ -4206,7 +4228,7 @@ async fn open_peer(
     #[cfg(feature = "standins-b")] b_way: Option<PeerWay>,
     (tun, shared, flows, changes): Context<'_>,
 ) -> Made {
-    let (app, destination) = key;
+    let (app, _) = key;
     // Option B's prototype: a B stand-in's way, to its name's address ([`b_route`]).
     #[cfg(feature = "standins-b")]
     let toward = b_way.or_else(|| way_toward(key, &wanted, shared, flows));
@@ -4228,17 +4250,7 @@ async fn open_peer(
             return Made::Done;
         }
         Err(error) => {
-            let (_, mut flow) = begin_udp(shared, app, destination, wanted.uid);
-            if let Exit::Direct = wanted.exit {
-                shared.tie_relay(&mut flow, false);
-            }
-            flow.outcome = if is_unreachable(&error) {
-                Outcome::Unreachable
-            } else {
-                Outcome::Failed
-            };
-            lock(flows).failed(app, &wanted, flow.outcome);
-            udp_failed(key, flow, tun, shared, flows).await;
+            not_opened(key, &wanted, &error, (tun, shared, flows)).await;
             return Made::Done;
         }
     };
@@ -4282,17 +4294,7 @@ async fn open_peer(
         // As when a mapping's association fails: the stand-in's datagrams fail with it, and nothing
         // leaves another way.
         Leaving::Failed(error) => {
-            let (_, mut flow) = begin_udp(shared, app, destination, wanted.uid);
-            if let Exit::Direct = wanted.exit {
-                shared.tie_relay(&mut flow, false);
-            }
-            flow.outcome = if is_unreachable(&error) {
-                Outcome::Unreachable
-            } else {
-                Outcome::Failed
-            };
-            lock(flows).failed(app, &wanted, flow.outcome);
-            udp_failed(key, flow, tun, shared, flows).await;
+            not_opened(key, &wanted, &error, (tun, shared, flows)).await;
             return Made::Done;
         }
         Leaving::Left(None) => {}
