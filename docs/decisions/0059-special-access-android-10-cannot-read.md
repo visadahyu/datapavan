@@ -121,14 +121,14 @@ and so does an app that only asked to install something, whose switch is off bef
 
 1. **Advanced, while its VPN is on:** its network part hears of the four accesses, on Android 10 alone. It keeps in memory the newest
    time for each app and access, of apps that are here for this user, never of its own. Over the app's history stands: "Android noted a
-   change to "Usage access" for this app: 14:05. It does not say what it is now.", with a button to Android's own page; for installing
+   change to "Usage access" for this app: 14:05. It does not say whether the app has this access now.", with a button to Android's own page; for installing
    unknown apps also "An app that only asks to install something can cause this too."; and once, that it hears of such changes only
    while its VPN is on. The line goes once the user is back from that page, when the app is removed, when the VPN stops and with every
    clear of "Now"; an update leaves it. It is in no notification, no summary, no mark and no list of apps: it is a fact about one app,
    on that app's page (ADR 0025).
 2. **Both editions, around Android's page:** from the tap that opens Android's page of an access which this phone refused to show, until
    two seconds after the return, the audit listens for that access of that app. If it hears of a change, the page and the plan's card
-   say "Android noted a change while you were on its page. It does not say what it is now.", in place of point 8's "Datapavan cannot see
+   say "Android noted a change while you were on its page. It does not say whether the app has the access now.", in place of point 8's "Datapavan cannot see
    whether anything changed". **If it hears nothing it says what it said before,** and never "nothing changed": Android may have ended
    the process meanwhile.
 3. **Nothing is stored,** and the journal is unchanged: what the user says they saw, or a change without its result, would be a dated

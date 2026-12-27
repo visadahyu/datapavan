@@ -158,7 +158,7 @@ class SplitTest {
             listOf(
                 "5 B to analytics trackers",
                 "13 B to other destinations, not on the tracker list",
-                "11 B of this went to places named only by a DNS answer, which another app's lookup can give.",
+For                 "11 B of this, the name came only from a DNS answer. That name can come from another app's lookup, so the kind may not be right.",
             ),
             lines.subList(2, 5),
         )
@@ -176,7 +176,7 @@ class SplitTest {
     /** That the lines can add up to more is said once, and only where a destination counts twice. */
     @Test
     fun aTrackerOfSeveralKindsCountsUnderEachAndThatIsSaid() {
-        val sentence = "A tracker of several kinds counts under each, so these can add up to more than was sent."
+        val sentence = "A tracker of several kinds counts under each, so the amounts can add up to more than was sent."
         val two = listOf(MadeUpList.segment("a.two.example", tls, 9), MadeUpList.segment("a.two.example", tls, 8, AppState.IN_USE))
         val lines = said(split(two))
         assertEquals(1, lines.count { it == sentence })

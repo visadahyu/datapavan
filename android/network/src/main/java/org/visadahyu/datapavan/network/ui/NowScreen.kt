@@ -646,9 +646,10 @@ private fun AppRow(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
-            for (say in app.uid?.let(view.marked::get)?.let(MarkRows::row).orEmpty()) PastLine(say)
             NowSplitLines(view.splits?.get(app.uid)?.getOrNull(window))
             SendingLines(SendingRows.now(app, window, tool), "now-sending")
+            // Of today, below what is said of the time shown.
+            for (say in app.uid?.let(view.marked::get)?.let(MarkRows::row).orEmpty()) PastLine(say)
             if (app.throughTool) Text(profileString(R.string.now_through_tool_off), style = MaterialTheme.typography.bodyMedium)
             if (app.throughTunnel != 0L) {
                 Text(profileString(R.string.now_through_tunnel_off, tunnelName(view, app.throughTunnel)), style = MaterialTheme.typography.bodyMedium)

@@ -39,7 +39,7 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
   background on that day, and at most on the other days, in all and to each kind of tracker. It marks a day on which the app first
   sent to a kind, or sent far more than before. "Now" says which apps are marked. Datapavan compares after seven days, and the page
   says from what amount on a day is marked and what never is.
-  - Without such a log, Datapavan can keep each app's largest days instead: a few numbers, no time of day and no destination. Off
+  - Without such a log, Datapavan can keep each app's largest days instead: at most forty numbers for each app, no time of day and no destination. Off
     until you turn it on.
   - The quiet notice can count the largest of these marks, by a switch of its own. It names no app. Where marks come too often on
     your phone, it leaves out the app they come from, or stops counting them, and says so.

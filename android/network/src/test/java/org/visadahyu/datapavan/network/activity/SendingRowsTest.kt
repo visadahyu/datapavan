@@ -92,19 +92,19 @@ class SendingRowsTest {
     @Test
     fun howManyThereWere() {
         val three = sending(370, background = 370, times = 3)
-        assertEquals("It did so 3 times. This is the longest.", now(app(three))[2])
-        assertEquals("It did so 3 times. This is the longest.", page(app(three))[3])
+        assertEquals("It kept sending like this 3 times. The longest is the one above.", now(app(three))[2])
+        assertEquals("It kept sending like this 3 times. The longest is the one above.", page(app(three))[3])
         val others = app(sending(3_000, times = 5), three)
-        assertEquals("It did so 3 times while you were not using it, all of the time or part of it. This is the longest of those.", now(others)[2])
-        assertEquals("It did so 5 times. This is the longest.", page(others)[2])
-        assertEquals("It did so 2 times. This is the longest.", now(app(sending(370, background = 370, times = 2)))[2])
+        assertEquals("It kept sending like this 3 times while you were not using it, for all of the time or part of it. The longest of those is the one above.", now(others)[2])
+        assertEquals("It kept sending like this 5 times. The longest is the one above.", page(others)[2])
+        assertEquals("It kept sending like this 2 times. The longest is the one above.", now(app(sending(370, background = 370, times = 2)))[2])
         assertFalse(now(app(sending(370, background = 370))).any { "did so" in it })
     }
 
     /** A circumvention tool sends for others, and that is said of it alone. */
     @Test
     fun aToolSendsForOthersToo() {
-        val said = "This includes the apps sent through it."
+        val said = "These numbers include what other apps sent through this tool."
         val app = app(sending(370, background = 370, times = 2))
         for (lines in listOf(now(app, tool = true), page(app, tool = true))) assertEquals(listOf(said, limits), lines.takeLast(2))
         assertFalse(said in now(app) + page(app))

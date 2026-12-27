@@ -41,7 +41,7 @@ class WidgetTest {
         assertTrue("the mark is drawn before the provider goes: $at", at.all { it >= 0 } && at == at.sorted())
         assertTrue("Widget.follow(context)" in source("NetworkProcess.kt").substringAfter("fun apply(").substringBefore("\n    }\n"))
         assertTrue("the switch's screen asks for its removal", "if (on) Text(stringResource(R.string.widget_remove)" in source("ProfileActivity.kt"))
-        assertTrue("no app can remove it", "no app can take it off your home screen" in res("values/strings_untranslated.xml"))
+        assertTrue("Datapavan cannot remove it", "Datapavan cannot take it off your home screen" in res("values/strings_untranslated.xml"))
     }
 
     /** What it reads of the phone: the engine's memory only where a count may show, and never a mark, an app's name or a destination. */

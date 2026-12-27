@@ -22,6 +22,9 @@
   upload that is "kept up" in place of a steady rhythm; and no sentence that joins the microphone to what an app sent
   (decisions 1, 3, 3a, 4, 7 and 8; «بله، هر پنج», "yes, all five", to the coordinator's five proposals after one audit; the
   section "Amended by the maintainer on 2026-12-23"). It stands on ADR 0060's amendment of the same day.
+- Its sentences were settled on 2026-12-27, after all of 0.3.0's texts on it were read whole beside the code: five had said less or
+  more than the code does (the amounts, the days learned, what a shorter log lacks, the app's own bound), and what is not marked
+  stands under a heading of its own. No rule and no amount changed (decisions 3 and 4).
 
 ## Context
 
@@ -145,8 +148,8 @@ as a kind cannot be told. In the background neither reader found a harmless send
 not none.
 
 **Where:** always on the app's page; in "Now", on the app's row, when any of it was sent in the background or while the
-app's notification could show. No colour, no mark, and no order by it. On a circumvention tool's page it adds "This
-includes the apps sent through it." The cost, accepted: an ordinary call through an app shows in "Now" once the user
+app's notification could show. No colour, no mark, and no order by it. On a circumvention tool's page it adds "These numbers
+include what other apps sent through this tool." The cost, accepted: an ordinary call through an app shows in "Now" once the user
 moves to another app, and perhaps while the phone is held to the ear, which is not measured.
 
 It shows while it lasts and for the window "Now" shows. It is never logged in 0.3.0 (called 0.2.2 above): a user who
@@ -188,17 +191,21 @@ it counts the sensor log's events alone, and its switch says "It does not count 
 
 **What the page states, and what is marked, are two things.** An app's page always gives, at any size and with no mark,
 what it sent in the background today, its most on another day, and "first seen today", in all and for each kind. A
-**mark** (the flag) needs the amounts below, and the view says them: "Datapavan marks a day that reaches 10 KB to a
-tracker when no other day kept did, a first send of 100 KB or more elsewhere, and a day of more than twice its most and
-at least 1 MB above it. Smaller changes are in the numbers, with no mark: an app that began with a small day can go up
-by about 1 MB a day, and so can one already marked for a tracker; and one that stays just under these amounts has none."
-The page gives the app's own bound: "Marked today above 44 MB."
+**mark** (the flag) needs the amounts below, and the view says them: "Datapavan marks a day with 10 KB or more to a
+kind of tracker, when none of the days kept before had that much. It marks a first send of 100 KB or more, in all or to
+other destinations, trackers of the app's own company included. And it marks a day of more than twice the most before
+and at least 1 MB above it. Smaller changes are in the numbers, with no mark. So an app that began with a small day can
+go up by about 1 MB a day, and so can one already marked for a tracker. An app that stays just under these amounts has
+no mark." The page gives the app's own bound: "Today is marked when all that the app sends in the background comes to
+more than 44 MB. Each kind of destination has an amount of its own." And it says that a mark does not mean that the app
+did something wrong, and that a missing one says nothing about it. What is not marked stands below, under a heading of
+its own.
 
 **The rules,** for all four:
 - **A day that counts** is one on which the network part ran six hours or more with usage access, since without it no
   app has a state. The flags keep their own count of such days: with the log, one sealed mark for each day, gone with
   that day (ADR 0037); with the baseline, a number for the phone. A comparison needs **seven besides today;** until then
-  the view says how many there are ("Datapavan compares after 7 days that count: 3 so far."). Bytes seen on other days
+  the view says how many there are ("Datapavan marks a day only after 7 days that count. It has 3 from before this day."). Bytes seen on other days
   still count towards a most.
 - **An app is held back** for seven days that count after it was installed (Android's own install date, read and not
   kept; the baseline takes seven calendar days) and after the user took it back into the tunnel. Its kinds are held so
@@ -248,10 +255,10 @@ using the app, and it had no running service whose notification could show".
 
 | | With the log | With the baseline |
 |---|---|---|
-| First send | "Sent in the background today: 240 KB. On the other days kept, 22 of them long enough to compare, Datapavan saw it send nothing in the background." | "Sent in the background today: 240 KB. From 3 November until today, Datapavan saw it send nothing in the background." |
-| First send to a kind | "Sent to analytics trackers in the background today: 240 KB. On the other days kept, 22 of them long enough to compare, Datapavan saw it send them nothing in the background." | the same, "From 3 November until today" |
-| To a tracker kind, where smaller days came before | "Sent to analytics trackers in the background today: 900 KB. On the other days kept, 22 of them long enough to compare, at most 9 KB in a day." | "Sent to analytics trackers in the background today: 900 KB. From 3 November until today, at most 9 KB in a day." |
-| Above its most, in all or to a kind | "Sent in the background today: 8 MB. On the other days kept, 22 of them long enough to compare, at most 3 MB in a day." | "Sent in the background today: 8 MB. From 3 November until today, at most 3 MB in a day." |
+| First send | "Sent in the background today: 240 KB. On the other days kept, 22 of them long enough to compare, Datapavan saw it send nothing in the background." | "Sent in the background today: 240 KB. From 3 November until yesterday, Datapavan saw it send nothing in the background." |
+| First send to a kind | "Sent to analytics trackers in the background today: 240 KB. On the other days kept, 22 of them long enough to compare, Datapavan saw it send nothing there in the background." | the same, "From 3 November until yesterday" |
+| To a tracker kind, where smaller days came before | "Sent to analytics trackers in the background today: 900 KB. On the other days kept, 22 of them long enough to compare, at most 9 KB in a day." | "Sent to analytics trackers in the background today: 900 KB. From 3 November until yesterday, at most 9 KB in a day." |
+| Above its most, in all or to a kind | "Sent in the background today: 8 MB. On the other days kept, 22 of them long enough to compare, at most 3 MB in a day." | "Sent in the background today: 8 MB. From 3 November until yesterday, at most 3 MB in a day." |
 | Always beside it | where there were any, "While its notification could show, it sent up to 500 MB in a day." and "While you used it, up to 3 MB in a day."; for a kind, the same of that kind | "What it sends while you use it, or while its notification could show, is not in this comparison." |
 | Where Android's last update of the app is at most seven days old | "The app was updated on 21 December.", a date and never "because" | the same |
 

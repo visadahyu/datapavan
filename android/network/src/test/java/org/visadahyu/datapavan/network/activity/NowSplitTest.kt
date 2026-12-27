@@ -102,8 +102,8 @@ class NowSplitTest {
     fun whatNoPlaceHoldsIsOneLine() {
         val sent = mapOf(AppState.BACKGROUND to 100L)
         val place = place("a.counts.example", 40, background = 40)
-        val gone = "60 B to places not listed here"
-        val rest = "60 B with no place kept: it went through your tool or a tunnel, or to places that newer ones pushed out."
+        val gone = "60 B to earlier places, no longer listed here"
+        val rest = "60 B with no place to show: it went through your tool or a WireGuard tunnel, or to earlier places, no longer listed here."
         for ((app, line) in listOf(
             app(sent, place) to gone, app(sent, place, throughTool = true) to rest, app(sent, place, tunnel = 3) to rest, app(sent, place, tool = true, hidden = true) to gone,
         )) assertEquals(listOf("Of what it sent in the background:", "40 B to analytics trackers", line), said(split(app)))
@@ -139,7 +139,7 @@ class NowSplitTest {
     fun whatHasNoStatesOfItsOwn() {
         val place = place("a.counts.example", 50, background = 50)
         val unnamed = app(mapOf(AppState.NO_APP to 40L, AppState.NOT_YET to 20L), place, uid = null)
-        assertEquals(listOf("Of what was sent:", "50 B to analytics trackers", "10 B to places not listed here"), said(split(unnamed)))
+        assertEquals(listOf("Of what was sent:", "50 B to analytics trackers", "10 B to earlier places, no longer listed here"), said(split(unnamed)))
         assertEquals(emptyList<String>(), said(split(app(mapOf(AppState.BACKGROUND to 50L), place, uid = 20_123))))
         assertEquals(emptyList<String>(), said(split(app(mapOf(AppState.NO_ACCESS to 50L), place, uid = 20_123), Snapshot.NO_ACCESS)))
     }
@@ -150,14 +150,14 @@ class NowSplitTest {
         fun lines(place: Snapshot.Destination, group: String? = null) = said(split(app(mapOf(AppState.BACKGROUND to 5L), place), group = group)).drop(1)
         assertEquals(listOf("5 B to other destinations, not on the tracker list"), lines(place("own.app.example", 5, 5, dnsName = "a.counts.example")))
         assertEquals(
-            listOf("5 B to analytics trackers", "5 B of this went to places named only by a DNS answer, which another app's lookup can give."),
+For             listOf("5 B to analytics trackers", "5 B of this, the name came only from a DNS answer. That name can come from another app's lookup, so the kind may not be right."),
             lines(place("a.counts.example", 5, 5, by = dns)),
         )
         assertEquals(listOf("5 B to trackers whose kind the list leaves open"), lines(place("www.broad.example", 5, 5)))
         assertEquals(listOf("5 B to trackers of the app's own company"), lines(place("a.counts.example", 5, 5), group = "counting"))
         assertEquals("the address, with no name", listOf("5 B to location trackers"), lines(place("", 5, 5, by = unknown, address = "198.51.100.7")))
         assertEquals(
-            listOf("5 B to analytics trackers", "5 B to profiling trackers", "A tracker of several kinds counts under each, so these can add up to more than was sent."),
+            listOf("5 B to analytics trackers", "5 B to profiling trackers", "A tracker of several kinds counts under each, so the amounts can add up to more than was sent."),
             lines(place("a.two.example", 5, 5)),
         )
     }

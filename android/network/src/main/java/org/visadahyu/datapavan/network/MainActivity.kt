@@ -371,7 +371,7 @@ class MainActivity : ComponentActivity() {
                     },
                     baseline = baseline.value,
                     onBaseline = { on -> days.turn(on) { done -> showBaseline(refused = on && !done) } },
-                    onBaselineAgain = { days.startAgain { done -> showBaseline(again = done) } },
+                    onBaselineAgain = { days.startAgain { done -> showBaseline(refused = !done, again = done) } },
                     leftOut = leftOut.value,
                     leftOutNow = leftOutNow,
                     onLeftOutTurn = ::takeLeftOut,

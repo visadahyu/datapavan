@@ -263,12 +263,14 @@ says history-2 past_marked >/dev/null || fail "with seven days that count, a fir
 says_about history-2 past_today_analytics 12000
 says_this history-2 past_nothing_there 7
 says_not history-2 past_learning
+says history-2 past_not_marked >/dev/null || fail "what is not marked stands under the mark's heading, with none of its own"
 # The row's marks are read after the row shows.
 for _ in 1 2 3; do
     now_page now-2
     if says now-2 past_today_analytics >/dev/null; then break; fi
 done
 says_about now-2 past_today_analytics 12000
+says now-2 past_marked >/dev/null || fail "\"Now\" does not call the mark on the shell's row one"
 says_not now-2 past_today
 says_not now-2 past_today_off
 echo "ok: with a seventh, the first 12 kB to analytics trackers are marked, in the history and in \"Now\", and nothing else is"

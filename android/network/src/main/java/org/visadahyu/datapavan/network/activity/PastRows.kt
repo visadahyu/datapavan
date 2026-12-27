@@ -49,11 +49,12 @@ internal object MarkRows {
     data class Quiet(val uid: Int, val name: String, val index: Int)
 
     /**
-     * Under the bytes on an app's row: what is marked today, in its history's own words, and beside it that Datapavan blocked connections of the
-     * app on the days it speaks of, since a pause of that can be the cause; and that it was marked yesterday, whose words stand there.
+     * On an app's row, after all that is said of the time shown, whose split would else be read as today's: what is marked today, called so and in its
+     * history's own words, and beside it that Datapavan blocked connections of the app on the days it speaks of, since a pause of that can be the
+     * cause; and that it was marked yesterday, whose words stand there.
      */
     fun row(marked: Compared.Marked): List<PastSay> =
-        marked.today?.let { of -> of.marked.flatMap { PastRows.place(of, it, compares = true) } + listOfNotNull(PastRows.blocked(of)) }.orEmpty() +
+        marked.today?.let { of -> listOf(PastSay(R.string.past_marked)) + of.marked.flatMap { PastRows.place(of, it, compares = true) } + listOfNotNull(PastRows.blocked(of)) }.orEmpty() +
             listOfNotNull(marked.yesterday?.let { PastSay(R.string.now_marked_yesterday) })
 
     /**
@@ -92,13 +93,15 @@ internal object PastRows {
             add(PastSay(if (of.over) R.string.past_marked_day else R.string.past_marked, heading = true))
             for (at in marked) addAll(place(of, at, compares))
         }
-        // At any size, with no mark: all it sent, and each kind it sent to.
-        for (at in 0 until SendMarks.NUMBERS) {
-            if (at !in marked && (at == SendMarks.TOTAL || of.beside[at].sent > 0)) addAll(place(of, at, compares))
-        }
-        addAll(whyNot(of, compares))
+        // At any size, with no mark and said so below one: all it sent, and each kind it sent to, or may have.
+        val others = (0 until SendMarks.NUMBERS).filter { at -> at !in marked && (at == SendMarks.TOTAL || of.beside[at].let { it.sent > 0 || it.besides > 0 }) }
+        if (marked.isNotEmpty() && others.isNotEmpty()) add(PastSay(R.string.past_not_marked, heading = true))
+        for (at in others) addAll(place(of, at, compares))
+        val why = whyNot(of, compares)
+        addAll(why)
         if (compares && of.markable && !of.over) add(PastSay(R.string.past_bound, sizes = listOf(SendMarks.bound(of.beside[SendMarks.TOTAL].most, SendMarks.S1))))
-        if (of.blocked) {
+        // That no kind is marked for a tracker blocked once says both already.
+        if (of.blocked && why.none { it.words == R.string.past_kinds_blocked }) {
             add(PastSay(R.string.past_blocked))
             if (compares && !of.carries) add(PastSay(R.string.past_blocked_first))
         }

@@ -379,7 +379,7 @@ with usage access. The history comes from one of two places:
   decision 4, as amended on 2026-12-23; one number per app until 2026-12-15, at most eleven until that day). It holds no
   time of day, no date for the app, no destination and no day-by-day series; for the phone, the dates of its stretches
   and of today, and how many days it has learned. A stretch's end drops the older one. With it, flag 2 reads "From 3
-  November until today, at most 3 MB in a day", and an app with nothing yet, after the learning days, gives flag 1.
+  November until yesterday, at most 3 MB in a day", and an app with nothing yet, after the learning days, gives flag 1.
   "Start again" deletes it all. It is kept apart from the log, in Advanced's private storage, sealed with a Keystore key
   that works only while the phone is unlocked (as ADR 0037's private key does); what a locked period adds waits in
   memory and is written at the next unlock. An app's numbers are deleted when the app is removed. The baseline is wiped

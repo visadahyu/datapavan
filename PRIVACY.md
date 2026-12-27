@@ -219,8 +219,9 @@ from Google Play does not ask for the permission.
   day can show it too, by when it connected. With "Keep nothing on this phone", only this screen-on session's, in
   memory, and nothing while the screen is off.
 - **A baseline for each app, only if you turn it on** (off until you do; never with "Keep nothing on this phone"): at
-  most ten numbers for each app, the most it sent in one day in the background, in all and to each kind of destination,
-  for the last 30 days or so and as many again for the 30 before; and ten more for what it sent today. No time of day
+  most forty numbers for each app: the most it sent in one day in the background, in all and to each kind of destination,
+  for the last 30 days or so and as many again for the 30 before; and until the day ends, ten for what it sent today and
+  ten for what it may have sent. No time of day
   and no destination, only the dates those stretches began, how many days were counted, and today's counted hours; and, for
   an app that came back into the firewall, had a tracker blocked, or whose destinations were not kept, how many of the next
   seven such days are left before it is compared again. The older 30 days go when the

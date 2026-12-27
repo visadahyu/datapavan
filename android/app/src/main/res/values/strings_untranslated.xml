@@ -10,5 +10,5 @@
         Back from Android's own page of an access, opened from an app's page or from a card of the plan. "Its page": Android's page of that
         access. Never "allowed" or "turned off": what it became is not known.
     -->
-    <string name="access_heard">Android noted a change while you were on its page. It does not say what it is now.</string>
+    <string name="access_heard">Android noted a change while you were on its page. It does not say whether the app has the access now.</string>
 </resources>
