@@ -9,8 +9,11 @@ import org.visadahyu.datapavan.network.activity.SendMarks.OFF_LIST
 import org.visadahyu.datapavan.network.activity.SendMarks.Past
 import org.visadahyu.datapavan.network.activity.SendMarks.S1
 import org.visadahyu.datapavan.network.activity.SendMarks.TOTAL
+import org.visadahyu.datapavan.network.log.AppState
 import org.visadahyu.datapavan.network.log.DayRecord
 import org.visadahyu.datapavan.network.log.DayRecord.State
+import org.visadahyu.datapavan.network.log.EngineRecords
+import org.visadahyu.datapavan.network.log.LogRecord
 
 /** Which days of an app are compared, and from when on (ADR 0061, decision 4, with the build's audit of 2026-12-27: M1 to M3, M5, M8, m6 and m7). */
 class ComparedTest {
@@ -133,6 +136,48 @@ class ComparedTest {
         assertEquals(listOf(20L, 30L, 34L), listOf(apart.background, apart.noState, apart.most))
     }
 
+    /**
+     * A log from before the update to record version 9 and an app that goes through a proxy of its own, its destinations left out: the
+     * engine's record of then holds the trackers' ids, and never said which of them the app itself gave. The app sends as it always
+     * did, and from the update on its record says so. That is no first send to them.
+     */
+    @Test
+    fun aPastThatCannotSayWhetherAKindWasReachedMakesNoFirstSend() {
+        val now = EngineRecords.records[14].second
+        // The same record as version 8 wrote it: the highest bit of its last tracker's id was not there yet.
+        val then = now.copyOf().also { it[0] = 8; it[it.size - 2] = 0 }
+        // The fixture's two trackers, 49 and 312, are the made-up list's analytics and advertising ones.
+        val list = MadeUpList.trackers
+        val trackers = Kinds.Trackers(list.matching, { id -> list.byId(mapOf(49 to 2, 312 to 1)[id] ?: 0) }, list.kindsOf, list.groupOf, "")
+        fun day(at: Long, record: ByteArray, up: Long): HeldDay {
+            val sent = (LogRecord.parse(record) as LogRecord.Segment).copy(uid = app, state = AppState.BACKGROUND, up = up)
+            return HeldDay(at, DayRecord.Sums("", 24, emptySet(), DayCounter(trackers, { null }, { null }).also { it.take(listOf(sent)) }.apps()))
+        }
+        fun marks(before: ByteArray?, up: Long = 240_000) = (today - 29..today).associateWith { at ->
+            when {
+                at == today -> day(at, now, 240_000)
+                before != null && at >= ago(20) -> day(at, before, up)
+                else -> HeldDay(at, DayRecord.Sums("", 24, emptySet(), emptyMap()))
+            }
+        }.let { Compared.of(today, today, it, Compared.App(app, 0)).marks and firstTracker }
+        assertEquals("no other day", firstTracker, marks(before = null))
+        assertEquals("the days before the update may have gone there", 0, marks(then))
+        assertEquals("no day of them can have reached the amount", firstTracker, marks(then, up = 9_999))
+    }
+
+    /** What may have gone to a kind is told by itself, beside what is known to have: in one day the two together are the most. */
+    @Test
+    fun whatMayHaveGoneToAKindIsToldByItself() {
+        fun day(at: Long, sent: Long, maybe: Long) = at to HeldDay(at, DayRecord.Sums("", 24, emptySet(), mapOf(app to DayRecord.App(
+            List(DayRecord.ALL) { if (it == ANALYTICS || it == TOTAL) sent else 0L }, maybe = List(DayRecord.NUMBERS) { if (it == ANALYTICS) maybe else 0L },
+        ))))
+        val days = (1L..29).associate { day(today - it, if (it == 5L) 4 else 0, if (it == 5L) 30 else 0) } + day(ago(6), 20, 0) + day(today, 9_999_999, 7)
+        val of = Compared.of(today, today, days, Compared.App(app, 0))
+        assertEquals(listOf(20L, 30L, 34L), of.beside[ANALYTICS].let { listOf(it.background, it.maybe, it.most) })
+        assertEquals("the day itself says only what is known", 9_999_999L, of.beside[ANALYTICS].sent)
+        assertEquals("the total has every byte", 0L, of.beside[TOTAL].maybe)
+    }
+
     /** What an app sent while in use or with its notification is told, and is in no mark. */
     @Test
     fun theOtherStatesAreToldAndNotCompared() {
@@ -240,12 +285,25 @@ class ComparedTest {
         assertEquals(emptyList<Compared.Marked>(), Compared.marked(today, Days(today, hours = { if (it >= today - 1) 5 else 24 }).send(today, 200_000).held()) { error("asked") })
     }
 
+    /** The apps marked on one day by the opt-in notice's amounts: a first send from 1 MB, and a day above three times the most and 5 MB above it; none on a day that does not count. */
+    @Test
+    fun theNoticesMarksAreTheStrictestOfOneDay() {
+        val days = Days(today).send(today, 999_999, uid = 10_001).send(today, 1_000_000, uid = 10_002).send(ago(3), 3_000_000, uid = 10_003).send(today, 9_000_001, uid = 10_003)
+            .send(ago(3), 3_000_000, uid = 10_004).send(today, 9_000_000, uid = 10_004).send(ago(1), 1_000_000, uid = 10_005).send(today, 9_000_000, uid = 20_006).send(today, 9_000_000, uid = null)
+        fun on(day: Long, of: Days = days) = Compared.markedOn(day, today, of.held(), SendMarks.S3) { Compared.App(it, 0) }
+        assertEquals(setOf(10_002, 10_003), on(today))
+        assertEquals(setOf(10_005), on(ago(1)))
+        assertEquals(emptySet<Int>(), on(today, Days(today, hours = { if (it == today) 5 else 24 }).send(today, 9_000_000)))
+    }
+
     /** What is held of a day says what its sums do, every number of every state, in less room. */
     @Test
     fun aDayIsHeldWhole() {
         val sent = List(DayRecord.ALL) { if (it % 3 == 0) it * 1_000L else 0L }
-        val held = HeldDay(5, DayRecord.Sums("", 6, setOf(3), mapOf(app to DayRecord.App(sent, 7, setOf("a:b")), null to DayRecord.App(List(DayRecord.ALL) { Long.MAX_VALUE }))))
+        val maybe = List(DayRecord.NUMBERS) { if (it % 2 == 1) it * 10L else 0L }
+        val held = HeldDay(5, DayRecord.Sums("", 6, setOf(3), mapOf(app to DayRecord.App(sent, 7, setOf("a:b"), maybe), null to DayRecord.App(List(DayRecord.ALL) { Long.MAX_VALUE }))))
         assertEquals(sent, State.entries.flatMap { state -> List(DayRecord.NUMBERS) { held.apps.getValue(app).at(state, it) } })
+        assertEquals(maybe, List(DayRecord.NUMBERS) { held.apps.getValue(app).maybe(it) })
         assertEquals(List(DayRecord.ALL) { Long.MAX_VALUE }, State.entries.flatMap { state -> List(DayRecord.NUMBERS) { held.apps.getValue(null).at(state, it) } })
         assertEquals(listOf(7L, setOf("a:b"), true, true, true), listOf(held.apps.getValue(app).leftOut, held.apps.getValue(app).blocked, held.counts, held.kept, held.blocking))
         assertFalse(HeldDay(5, DayRecord.Sums("", 0, emptySet(), emptyMap())).kept)

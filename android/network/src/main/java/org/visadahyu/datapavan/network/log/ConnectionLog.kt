@@ -1,6 +1,8 @@
 package org.visadahyu.datapavan.network.log
 
+import org.visadahyu.datapavan.network.activity.BaselineStore
 import org.visadahyu.datapavan.network.activity.PastDays
+import org.visadahyu.datapavan.network.summary.NoticeMarks
 import org.visadahyu.datapavan.safety.Stores
 import org.visadahyu.datapavan.safety.Profile
 import android.annotation.SuppressLint
@@ -740,12 +742,18 @@ class ConnectionLog internal constructor(
                 .filter { pastRetention || it.day >= first }
         }
 
+        /** What was read of the days goes from memory, and where no baseline tells them, what the opt-in notice knows of their marks. */
+        private fun forgetDays(context: Context) {
+            PastDays.current.forget()
+            if (!BaselineStore.of(context).on) NoticeMarks.of(context).forget()
+        }
+
         /** The process's one log. */
         fun of(context: Context): ConnectionLog = instance ?: synchronized(this) {
             instance ?: run {
                 val app = context.applicationContext
                 val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE) // Stores: LOG_PREFS
-                ConnectionLog(app, NAME, prefs, KeystoreWrap(prefs, Stores.LOG_KEY.name, screenLockOf(app)), LogClock.Phone, { keep -> LogExpiryJob.keep(app, keep) }, { Profile.on(app) }, PastDays.current::forget)
+                ConnectionLog(app, NAME, prefs, KeystoreWrap(prefs, Stores.LOG_KEY.name, screenLockOf(app)), LogClock.Phone, { keep -> LogExpiryJob.keep(app, keep) }, { Profile.on(app) }, { forgetDays(app) })
                     .also { instance = it }
             }
         }

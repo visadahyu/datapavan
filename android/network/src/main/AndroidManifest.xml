@@ -238,6 +238,26 @@
         </service>
 
         <!--
+            The home-screen widget (ADR 0046, decision 2 (b); ADR 0034's exported components): the summary's counts and the network part's state, with no
+            app's name. Exported, as widget receivers are, so that Android and every launcher reach it: it accepts nothing from the intent and only
+            redraws Advanced's own numbers (widget/NowWidget.kt). Disabled until ADR 0047's question is answered with "No", and again under its profile,
+            so that it cannot be added there. app/build.gradle.kts lists it among Advanced's exported components.
+        -->
+        <receiver
+            android:name=".widget.NowWidget"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/tile_network_label"
+            android:process=":network">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/now_widget" />
+        </receiver>
+
+        <!--
             A long press on either tile (ADR 0046 (d); W9, part 2): SystemUI starts this app's activity for
             QS_TILE_PREFERENCES, so it is exported for that action. It has no screen and accepts nothing from its intent:
             it opens "Now", after the phone's unlock where it is locked, behind Advanced's own lock. In the build's list of

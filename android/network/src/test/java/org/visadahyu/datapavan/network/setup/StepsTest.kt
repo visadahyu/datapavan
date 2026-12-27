@@ -142,6 +142,18 @@ class StepsTest {
         }
     }
 
+    /** The marks in the same notice are a yes of their own: who agreed to the sensors' has not agreed to them, and either makes the notice. None under the profile nor before its question. */
+    @Test
+    fun the_marks_in_the_notice_need_a_yes_of_their_own() {
+        val events = SetupProgress(SetupStep.entries.toSet(), SummaryChoice.ON, sensors = true, events = true)
+        assertEquals(false to true, Steps.marksShown(events, ProfileValue.OFF) to Steps.noticeShown(events, ProfileValue.OFF))
+        val marks = events.copy(events = false, marks = true)
+        assertEquals(false to true, Steps.eventsShown(marks, ProfileValue.OFF) to Steps.noticeShown(marks, ProfileValue.OFF))
+        for (value in listOf(ProfileValue.ON, ProfileValue.UNASKED)) for (some in listOf(events, marks)) assertFalse(Steps.marksShown(some, value) || Steps.noticeShown(some, value))
+        assertFalse(Steps.noticeShown(marks.copy(marks = false), ProfileValue.OFF))
+        assertFalse("the profile takes it", marks.underProfile().marks)
+    }
+
     /**
      * W9 part 1's review K1 with onboarding: while the switch is unasked and no code is set, every network screen asks for
      * a code first, and onboarding stays outside the lock only for its first two steps, the only ones it can show then,

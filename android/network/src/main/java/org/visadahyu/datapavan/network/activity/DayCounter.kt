@@ -15,6 +15,8 @@ import org.visadahyu.datapavan.network.proxy.ProxyChoice
  * - What went through the user's tool or a tunnel with its destination left out is in the totals and in no kind, and is counted by
  *   itself ([DayRecord.App.leftOut]). A flow through a proxy of the app's own counts by the trackers the engine kept of it, and with
  *   none as not on the list: the app chooses its proxies, and must not be able to take its kinds out of every comparison by one.
+ *   Where a record does not say which of them the app itself gave, it counts so too, and what may have gone to each kind is kept
+ *   by itself ([DayRecord.App.maybe]).
  * - Records older than the app's installation are another app's, which held its UID before.
  * - A number whose states say nothing of use has all it sent under no state ([Split.hasStates]).
  */
@@ -27,6 +29,7 @@ internal class DayCounter(
 ) : DayCount {
     private class Counting {
         val sent = LongArray(DayRecord.ALL)
+        val maybe = LongArray(DayRecord.NUMBERS)
         var leftOut = 0L
         val blocked = HashSet<String>()
     }
@@ -73,9 +76,13 @@ internal class DayCounter(
         }
         val state = if (Split.hasStates(uid)) stateOf(segment.state) else DayRecord.State.NONE
         for (number in kinds.mapTo(sortedSetOf(TOTAL)) { numberOf(it) }) app.sent[state.ordinal * DayRecord.NUMBERS + number] += segment.up
+        // In the other two states it is no most that a day is judged by.
+        if (went is Split.Went.Proxied && (state == DayRecord.State.BACKGROUND || state == DayRecord.State.NONE)) {
+            for (kind in Kinds.possible(went.untold, group, trackers)) app.maybe[numberOf(kind)] += segment.up
+        }
     }
 
-    override fun apps(): Map<Int?, DayRecord.App> = apps.mapValues { (_, app) -> DayRecord.App(app.sent.toList(), app.leftOut, app.blocked) }
+    override fun apps(): Map<Int?, DayRecord.App> = apps.mapValues { (_, app) -> DayRecord.App(app.sent.toList(), app.leftOut, app.blocked, app.maybe.toList()) }
 
     companion object {
         /** The place of what was sent in all, among an app's numbers for a state. */

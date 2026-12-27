@@ -15,9 +15,11 @@ import android.os.PowerManager
 import android.provider.Settings
 import org.visadahyu.datapavan.network.NetworkVpnService
 import org.visadahyu.datapavan.network.TunnelState
+import org.visadahyu.datapavan.network.activity.BaselineStore
 import org.visadahyu.datapavan.network.chain.ToolSearch
 import org.visadahyu.datapavan.network.log.ConnectionLog
 import org.visadahyu.datapavan.network.summary.EventsNotice
+import org.visadahyu.datapavan.network.summary.NoticeMarks
 import org.visadahyu.datapavan.network.tiles.Tiles
 import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.setup.Setup
@@ -42,6 +44,9 @@ internal object PhoneFacts {
             summary = answers.summary,
             sensors = answers.sensors,
             events = answers.events,
+            marks = answers.marks,
+            marksHistory = ConnectionLog.of(context).retentionDays >= ConnectionLog.KEPT_TO_COMPARE || BaselineStore.of(context).on,
+            marksStopped = answers.marks && NoticeMarks.of(context).stopped(ConnectionLog.of(context).today()),
             eventsReach = EventsNotice.reach(context),
             notificationsAllowed = notificationsAllowed(context),
             localNetwork = localNetwork(context),

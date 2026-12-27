@@ -364,7 +364,14 @@ class MainActivity : ComponentActivity() {
                         retention.intValue = days
                         deleted.value = false
                     },
-                    onDelete = { log.wipe { gone -> runOnUiThread { deleted.value = gone } } },
+                    onDelete = {
+                        log.wipe { gone -> runOnUiThread { deleted.value = gone } }
+                        // The numbers learned of the same connections go with it, and begin anew where they are kept.
+                        days.startAgain { showBaseline() }
+                    },
+                    baseline = baseline.value,
+                    onBaseline = { on -> days.turn(on) { done -> showBaseline(refused = on && !done) } },
+                    onBaselineAgain = { days.startAgain { done -> showBaseline(again = done) } },
                     leftOut = leftOut.value,
                     leftOutNow = leftOutNow,
                     onLeftOutTurn = ::takeLeftOut,
@@ -459,6 +466,7 @@ class MainActivity : ComponentActivity() {
                 // The tool may have been started, stopped or installed while this screen was away.
                 searchTool()
                 countChosen()
+                worker.execute { showBaseline() }
                 // The setup checklist's items that need attention (W9, part 2).
                 readSetupAttention()
             }
@@ -485,6 +493,16 @@ class MainActivity : ComponentActivity() {
             )
             runOnUiThread { if (count != logSwitch.value.chosen) logSwitch.value = logSwitch.value.copy(chosen = count) }
         }
+    }
+
+    /** Each app's largest days (ADR 0061, decision 4), and how they stand on the screen. */
+    private val days by lazy { org.visadahyu.datapavan.network.activity.BaselineStore.of(this) }
+    private val baseline = mutableStateOf(org.visadahyu.datapavan.network.ui.BaselineView())
+
+    /** Shows whether they are kept, and what came of a tap. Any thread. */
+    private fun showBaseline(refused: Boolean = false, again: Boolean = false) {
+        val on = days.on
+        runOnUiThread { baseline.value = org.visadahyu.datapavan.network.ui.BaselineView(on, refused, again) }
     }
 
     /** The setup checklist's items that need attention (W9, part 2), off the main thread. */

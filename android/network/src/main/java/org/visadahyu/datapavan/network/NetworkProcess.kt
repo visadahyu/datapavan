@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import org.visadahyu.datapavan.network.activity.BaselineStore
 import org.visadahyu.datapavan.network.activity.DayMarks
 import org.visadahyu.datapavan.network.activity.PastDays
 import org.visadahyu.datapavan.network.blocking.BlockingSettings
@@ -24,7 +25,9 @@ import org.visadahyu.datapavan.network.proxy.LoggedApps
 import org.visadahyu.datapavan.network.proxy.ThroughProxy
 import org.visadahyu.datapavan.network.sensors.SensorWatch
 import org.visadahyu.datapavan.network.summary.EventsNotice
+import org.visadahyu.datapavan.network.summary.NoticeMarks
 import org.visadahyu.datapavan.network.tunnel.TunnelStore
+import org.visadahyu.datapavan.network.widget.Widget
 import org.visadahyu.datapavan.safety.PanicPin
 import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.ScreenProtection
@@ -154,11 +157,14 @@ object NetworkProcess {
             if (!on) NetworkVpnService.screenWentOff()
             // Whatever is chosen: a locked phone opens no earlier day to anyone (ADR 0037), so none that was opened stays (ADR 0061).
             if (off) PastDays.current.forget()
+            // What each app sent since the baseline was last written, while the phone can still open it.
+            if (off) BaselineStore.of(context).screenOff()
             // This screen-on's clear is raised only once it has run: "Now" waits meanwhile (review N6).
             screenFlow.value = screenFlow.value.copy(on = on, ons = ons)
             if (profile) clearScreen(context, off, on, ons) else raiseCleared(ons)
             // The summary is read again at screen-on (W9, part 2).
             org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()
+            if (on) Widget.again(context)
         }
     }
 
@@ -199,13 +205,15 @@ object NetworkProcess {
      * Forgets what this process's memory holds for "Now", all of it here, so that no clear leaves a part: the engine's live
      * view, with what Android counted of the apps outside the tunnel, which is compared with it and [goesOn] being counted while the
      * screen is on (BH4); the sensor log, of which nothing is kept across a clear (ADR 0060, decision 5); what the days' marks wait to
-     * have written, and what was read of the log's days (ADR 0061, decision 4); and the chain section's line of a stranger on the tool's port (E9), which is the session's as
+     * have written, what waits for the baseline, and what was read of the log's days (ADR 0061, decision 4); and the chain section's line of a stranger on the tool's port (E9), which is the session's as
      * the view is. Done when it returns.
      */
     internal fun forgetLive(context: Context, goesOn: Boolean) {
         org.visadahyu.datapavan.network.outside.Outside.clear(context, goesOn) { Engine.nativeClearActivity() }
         SensorWatch.current?.clear()
         DayMarks.current.forget()
+        BaselineStore.of(context).clear()
+        NoticeMarks.of(context).clear()
         PastDays.current.forget()
         NetworkVpnService.forgetStranger()
         forgetsFlow.update { it + 1 }
@@ -266,7 +274,7 @@ object NetworkProcess {
             // The log switch goes off as retention does (W9, part 3; decision 4: turning the profile off restores
             // nothing); its effective value is off under the profile whatever is stored.
             if (chain.logDestinations) chain.logDestinations = false
-            // Nor either yes on what shows of the sensors outside the app: turned off again, nothing shows that was not asked for anew.
+            // Nor any yes on what shows of the sensors and of marks outside the app: turned off again, nothing shows that was not asked for anew.
             Setup.read(context).let { if (it != it.underProfile()) Setup.update(context, SetupProgress::underProfile) }
         }
         // The running engine is handed the switch's effective value at once, the chain otherwise as it was (the audit's
@@ -279,6 +287,10 @@ object NetworkProcess {
         SensorWatch.current?.follow(on)
         // And the hours and returns that wait for the log (ADR 0061, decision 4): none of before the switch is written after it.
         DayMarks.current.forget()
+        // The days on which the opt-in notice spoke of marks, whose yes went above; made before the baseline, whose days it is told of as they end.
+        NoticeMarks.of(context).let { if (on) it.forget() }
+        // Nor is the baseline kept there, and turned off again, nothing is kept that was not asked for anew: it is on where its file is.
+        BaselineStore.of(context).let { if (on) it.wipe() else it.settle() }
         try {
             TunnelStore.of(context).setProfile(on)
         } catch (e: java.security.GeneralSecurityException) {
@@ -298,6 +310,8 @@ object NetworkProcess {
         // And so does the notice of the sensors' uses, with its channel.
         EventsNotice.follow(context)
         if (!NetworkVpnService.running.value) EventsNotice.cancel(context)
+        // Offered without the profile alone; one that is placed shows the app's mark under it.
+        Widget.follow(context)
     }
 
     /**
@@ -345,6 +359,8 @@ object NetworkProcess {
             Setup.wiped(context)
             ScreenProtection.finishTasks(context)
             wipeLog(ConnectionLog.of(context))
+            BaselineStore.of(context).wipe()
+            NoticeMarks.of(context).forget()
             // The sealed settings whole first (W9, part 3b), before key A goes with the configurations: each store's own
             // wipe below then finds its section empty, and nothing is sealed again under a key made anew. Every change
             // is refused until key A is gone, so that no write between seals under the key the wipe deletes (W9 parts 3
@@ -378,6 +394,8 @@ object NetworkProcess {
             forgetLive(context, goesOn = false)
             Stretches.forget()
             context.getSystemService(NotificationManager::class.java)?.cancelAll()
+            // Its counts were of what went.
+            Widget.draw(context)
             SensitiveCopy.forget(context)
             AppLock.lock(context)
             Wipe.done(context, Stores.WIPE_NETWORK)

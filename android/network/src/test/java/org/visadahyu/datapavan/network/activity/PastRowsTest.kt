@@ -30,9 +30,10 @@ class PastRowsTest {
 
     private fun said(of: Compared, retentionDays: Int = 30) = PastRows.says(PastView.Read(of, retentionDays)).map(::english)
 
-    private val nothing = Beside(0, 0, 0, 0, 0, 0)
+    private val nothing = Beside(0, 0, most = 0)
 
-    private fun beside(sent: Long, background: Long = 0, notification: Long = 0, inUse: Long = 0, noState: Long = 0) = Beside(sent, background, notification, inUse, noState, background + noState)
+    private fun beside(sent: Long, background: Long = 0, notification: Long = 0, inUse: Long = 0, noState: Long = 0, maybe: Long = 0) =
+        Beside(sent, background, notification, inUse, noState, maybe, background + noState + maybe)
 
     /** An app seen on 22 days that count, with the numbers of [places]; marked by the rules themselves. */
     private fun compared(
@@ -111,6 +112,19 @@ class PastRowsTest {
         for (say in PastRows.place(compared(TOTAL to beside(1)), TOTAL, true).drop(2)) error("a state with nothing is said: ${english(say)}")
     }
 
+    /** Where the records of some of the days do not say whether the app sent to a kind, "nothing" is not said of it without that. */
+    @Test
+    fun whatMayHaveGoneToAKindIsSaidBesideNothing() {
+        assertEquals(
+            listOf(
+                "Sent to analytics trackers in the background today: 240000 B.",
+                "On the other days kept, 22 of them long enough to compare, Datapavan saw it send them nothing in the background.",
+                "On some of these days, up to 300000 B in a day went through a proxy of the app's own and could have gone to them. Datapavan did not note it then.",
+            ),
+            PastRows.place(compared(TOTAL to beside(240_000, 300_000), ANALYTICS to beside(240_000, maybe = 300_000)), ANALYTICS, true).map(::english),
+        )
+    }
+
     /** M5: an earlier day is compared with those before it and said so; what is of today alone is not said of it. */
     @Test
     fun anEarlierDayIsSaidOfThatDay() {
@@ -184,7 +198,7 @@ class PastRowsTest {
         assertEquals(
             listOf(
                 "Sent in the background today: 200000 B.", "On the other days kept, Datapavan saw it send nothing in the background.",
-                "Datapavan marks days only when it keeps records for 30 days.", means, limits, lag,
+                "Datapavan marks days only when it keeps records for 30 days, or each app's largest days.", means, limits, lag,
             ),
             week,
         )
@@ -255,14 +269,89 @@ class PastRowsTest {
         assertEquals(listOf("Sent in the background today: 5 B.", "Datapavan compares after 7 days that count: 0 so far."), lines.take(2))
     }
 
+    private val notCompared = "What it sends while you use it, or while its notification could show, is not in this comparison."
+    private val unseen = strings.getValue("past_since_unseen").replace("\\'", "'")
+    private val inOneGo = "A day counts when Datapavan's VPN ran for six hours or more in one go and could tell which app was in use."
+
+    /** An app's today by the baseline, learned from [learned] days that count since day 60, a kind being learned since [kinds]. */
+    private fun kept(learned: Int = 22, installed: Long? = null, held: Baseline.Held? = null, kinds: Baseline.Kind = Baseline.Kind(0, 60, 7), sent: Long = 240_000, most: Long = 0, counts: Boolean = true, carries: Boolean = false): PastView {
+        fun ten(bytes: Long) = List(SendMarks.NUMBERS) { if (it == TOTAL || it == ANALYTICS) bytes else 0 }
+        val of = Baseline(
+            Baseline.Stretch(60, learned, if (most == 0L) emptyMap() else mapOf(1 to ten(most))), null, 100, counts, mapOf(1 to ten(sent)),
+            List(Baseline.KINDS) { if (it == ANALYTICS - 1) kinds else Baseline.Kind(0, 60, minOf(learned, 7)) }, listOfNotNull(held).associateBy { 1 },
+        )
+        return PastView.Read(of.compared(Compared.App(1, installed, updated = 97, carries = carries)), 0)
+    }
+
+    /** By the baseline, whatever the log keeps: since when, and never on how many days, or in the other states, which it does not know. */
+    @Test
+    fun theBaselineSaysSinceWhen() {
+        assertEquals(
+            listOf(
+                "Marked today",
+                "Sent in the background today: 240000 B.", "From day 60 until today, Datapavan saw it send nothing in the background.",
+                "Sent to analytics trackers in the background today: 240000 B.", "From day 60 until today, Datapavan saw it send them nothing in the background.",
+                "Marked today above 99999 B.", "The app was updated on day 97.", notCompared, unseen, means, rule, limits, lag,
+            ),
+            PastRows.says(kept()).map(::english),
+        )
+        val more = PastRows.says(kept(sent = 8_000_000, most = 3_000_000)).map(::english)
+        assertEquals("From day 60 until today, at most 3000000 B in a day.", more[2])
+        assertEquals("a kind that was learned later", "From day 80 until today, Datapavan saw it send them nothing in the background.", PastRows.says(kept(kinds = Baseline.Kind(0, 80, 7))).map(::english)[4])
+        assertFalse(more.any { "kept" in it && it != rule })
+        val row = (kept() as PastView.Read).compared
+        assertEquals(listOf("Sent in the background today: 240000 B.", "From day 60 until today, Datapavan saw it send nothing in the background."), MarkRows.row(Compared.Marked(1, row, null)).take(2).map(::english))
+    }
+
+    /** Why the baseline marks nothing, each reason by its own words, and then no date, which would tell of days that are not compared. */
+    @Test
+    fun whyTheBaselineMarksNothingIsSaid() {
+        fun said(view: PastView) = PastRows.says(view).map(::english)
+        val short = "On the days before today, Datapavan saw it send nothing in the background."
+        val learning = said(kept(learned = 3))
+        assertEquals(listOf(short, "On the days before today, Datapavan saw it send them nothing in the background."), listOf(learning[1], learning[3]))
+        assertEquals(listOf("Datapavan compares after 7 days that count: 3 so far.", inOneGo), learning.subList(4, 6))
+        val held = "This app was installed, or came back into the VPN, fewer than 7 such days ago. Nothing is marked yet."
+        for (view in listOf(kept(installed = 96), kept(held = Baseline.Held(2, 0)))) assertEquals(listOf(short, inOneGo, held), said(view).let { listOf(it[1], it[4], it[5]) })
+        assertEquals(listOf(inOneGo, "Today is not such a day yet, so nothing is marked today."), said(kept(counts = false)).subList(4, 6))
+        val kinds = said(kept(held = Baseline.Held(0, 3)))
+        assertEquals("the total is marked all the same", listOf("Marked today", "From day 60 until today, Datapavan saw it send nothing in the background."), listOf(kinds[0], kinds[2]))
+        assertTrue("On some of these days Datapavan blocked trackers in this app, or did not keep where it connected. Kinds of destination are not compared yet." in kinds)
+        val relisted = said(kept(kinds = Baseline.Kind(0, 98, 2)))
+        assertEquals(listOf(inOneGo, "On day 97 the tracker list changed. The kinds of destination that it changed are compared after 7 such days."), relisted.subList(5, 7))
+        for (all in listOf(learning, kinds, relisted)) assertEquals("$all", 1, all.count { it.startsWith("A day counts") } + if (all == kinds) 1 else 0)
+        assertEquals("On the days before today, at most 9 B in a day.", said(kept(learned = 3, most = 9))[1])
+        val tool = said(kept(carries = true))
+        assertTrue("This app carries other apps' traffic, so its days are not marked." in tool && tool.none { it.startsWith("From ") || it.startsWith("Marked") })
+    }
+
+    /**
+     * What is said before the baseline is turned on (ADR 0046, decision 4): what is kept, for how long, that no time and no destination is,
+     * and what a search of the phone then learns; and that it is off, and drawn nowhere under ADR 0047's profile.
+     */
+    @Test
+    fun whatTheBaselineKeepsIsSaidBeforeItsSwitch() {
+        val names = org.visadahyu.datapavan.network.ui.BASELINE_WORDS.map { nameOf(R.string::class.java, it)!! }
+        assertEquals(listOf("baseline_what", "baseline_kept", "baseline_not_kept", "baseline_cost", "baseline_today"), names)
+        val said = names.joinToString(" ") { strings.getValue(it) }
+        for (part in listOf("the most it sent in the background in one day", "for the last ${SendMarks.STRETCH_DAYS} days that count, and for the ${SendMarks.STRETCH_DAYS} before those", "no time of day and no destination", "Whoever can open Datapavan on this phone can then read")) assertTrue(part, part in said)
+        val screen = File("src/main/java/org/visadahyu/datapavan/network/ui/NetworkScreen.kt").readText()
+        assertTrue("if (!profile) baseline()" in screen)
+        assertFalse(org.visadahyu.datapavan.network.ui.BaselineView().on)
+        assertTrue("Start again" == strings["baseline_again"] && strings.getValue("baseline_again_what").startsWith("Start again deletes all of these numbers"))
+    }
+
     /** What is said where no day is read, each reason by its own words; under the profile whatever was chosen before. */
     @Test
     fun whyNoDayIsReadIsSaid() {
         fun why(profile: Boolean, days: Int, list: Boolean) = PastView.hindrance(profile, days, list)?.let { PastRows.says(it).map(::english).single() }
         assertEquals("With Keep nothing on this phone on, days are not compared.", why(true, 0, false))
         assertEquals("With Keep nothing on this phone on, days are not compared.", why(true, 30, true))
-        assertEquals("Datapavan keeps no records, so it cannot compare days.", why(false, 0, false))
-        assertEquals("Datapavan marks days only when it keeps records for 30 days.", why(false, 1, true))
+        assertEquals(
+            "Datapavan keeps nothing of other days, so it cannot compare them. It can keep records for 30 days, or each app's largest days: you choose it in the settings of the connection log.",
+            why(false, 0, false),
+        )
+        assertEquals("Datapavan marks days only when it keeps records for 30 days, or each app's largest days.", why(false, 1, true))
         assertEquals("The tracker list could not be read.", why(false, 30, false))
         assertNull(why(false, 7, true))
         assertNull(why(false, 30, true))
@@ -294,7 +383,7 @@ class PastRowsTest {
     /** ADR 0025's words, and what these lines never say: that a day is out of the ordinary, or why. */
     @Test
     fun noWordJudgesOrClaimsMore() {
-        val said = (strings + plurals).filterKeys { it.startsWith("past_") || it.startsWith("now_marked_") || it == "log_30_compares" || it == "cannot_see_marks" }
+        val said = (strings + plurals).filterKeys { it.startsWith("past_") || it.startsWith("now_marked_") || it == "log_30_compares" || it == "cannot_see_marks" || it.startsWith("baseline_") }
         assertTrue("${said.size} strings", said.size >= 65)
         val never = listOf(
             "suspicious", "unusual", "usual", "abnormal", "excessive", "leak", "leaks", "spy", "spying", "secret", "secretly", "malicious", "threat", "risk", "normal", "expected", "safe",

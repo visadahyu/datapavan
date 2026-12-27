@@ -110,6 +110,10 @@ internal fun NetworkScreen(
     chainTool: String? = null,
     /** Whether another app held the tool's port since the VPN started, and was sent nothing (the review's E9). */
     portStranger: Boolean = false,
+    /** Each app's largest days, kept by a choice of its own (ADR 0061, decision 4), and its two taps. */
+    baseline: BaselineView = BaselineView(),
+    onBaseline: (Boolean) -> Unit = {},
+    onBaselineAgain: () -> Unit = {},
 ) {
     val owners by org.visadahyu.datapavan.network.owner.Owners.view.collectAsState()
     val stoppedTool = org.visadahyu.datapavan.network.owner.OwnerStages.Line.STOPPED_TOOL in owners?.lines.orEmpty()
@@ -280,7 +284,10 @@ internal fun NetworkScreen(
                     onListLeft = onLeftOutListLeft,
                 )
             }
-            LogSettings(retentionDays, deleted, logLock, screenLock, onRetention, onDelete, profile = profile) {
+            LogSettings(
+                retentionDays, deleted, logLock, screenLock, onRetention, onDelete, profile = profile,
+                baseline = { BaselineSection(baseline, onBaseline, onBaselineAgain) },
+            ) {
                 if (LogSwitch.Place.ALONE in places && !settingsClosed) {
                     LogSwitchAlone(
                         chain.logDestinations, chainActions.onLogDestinations, Modifier.bringingIntoView(at(LogSwitch.Place.ALONE)),
@@ -345,7 +352,8 @@ private fun PrivateDnsNote(privateDns: PrivateDns) {
  * How long the connection log keeps its records, and its wipe, one tap away (ADR 0037). What it says
  * of earlier days is only what holds on this phone: shut while it is locked once the log's key pair is
  * tied to the lock and the phone has a screen lock; open at any time if the phone has none, or refused
- * that key pair ([screenLock] is whether it has one); nothing before the key pair exists. [logSwitch] draws the
+ * that key pair ([screenLock] is whether it has one); nothing before the key pair exists. [baseline] draws what compares
+ * an app's days without a log of 30 of them, which the log's wipe takes too. [logSwitch] draws the
  * switch "Log where apps connect ..." here where no other section does (LogSwitch).
  */
 @Composable
@@ -357,6 +365,7 @@ private fun LogSettings(
     onRetention: (Int) -> Unit,
     onDelete: () -> Unit,
     profile: Boolean = false,
+    baseline: @Composable () -> Unit = {},
     logSwitch: @Composable () -> Unit = {},
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -406,6 +415,7 @@ private fun LogSettings(
         if (retentionDays == 1) Text(stringResource(R.string.log_one_day_calls), style = MaterialTheme.typography.bodyMedium)
         // Before the choice, whatever it is now: what 30 days give and fewer do not, with what they cost.
         if (!profile) Text(stringResource(R.string.log_30_compares), style = MaterialTheme.typography.bodyMedium)
+        if (!profile) baseline()
         logSwitch()
         OutlinedButton(onClick = onDelete) { Text(stringResource(R.string.log_delete)) }
         if (deleted) {
