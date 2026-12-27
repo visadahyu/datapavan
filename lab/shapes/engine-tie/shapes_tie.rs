@@ -16,7 +16,7 @@ type Seconds = BTreeMap<u64, [u64; 4]>;
 fn add(into: &mut Seconds, marks: &std::collections::VecDeque<Mark>, last: [u64; 4]) {
     for (i, mark) in marks.iter().enumerate() {
         let next = marks.get(i + 1).map_or(last, |m| m.counts);
-        let sum = into.entry(mark.second - T / 1000).or_default();
+        let sum = into.entry(mark.second() - T / 1000).or_default();
         for k in 0..4 {
             sum[k] += next[k] - mark.counts[k];
         }
