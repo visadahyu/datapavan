@@ -142,4 +142,14 @@
     <!-- What is marked, whole: the amounts are those of the rules. The seven kinds of tracker are "a tracker", all else "elsewhere". -->
     <string name="past_rule">Datapavan marks a day that reaches 10 KB to a tracker when no other day kept did, a first send of 100 KB or more elsewhere, and a day of more than twice its most and at least 1 MB above it. Smaller changes are in the numbers, with no mark: an app that began with a small day can go up by about 1 MB a day, and so can one already marked for a tracker; and one that stays just under these amounts has none.</string>
     <string name="past_limits">What an app sends while its notification could show is not compared, so an app that runs a service all day has nothing to compare. An upload you started can go on after you leave the app, and then counts as sent in the background. Receiving over some connections takes sending too, about half a percent of what came. An app can also send later, or a little each day. No mark says nothing about the app.</string>
+    <!--
+        In "Now": what is marked, on the app's row under its bytes, in the words above; and below the rows the apps marked with nothing
+        to show in the time chosen, by name alone, with no number and no colour.
+    -->
+    <string name="now_marked_yesterday">Marked yesterday. The app\'s history says what it sent that day.</string>
+    <string name="now_marked_quiet">Marked, with nothing sent in this time</string>
+    <string name="now_marked_tap">These apps were marked today or yesterday. Tap one to see in its history what it sent.</string>
+    <string name="cannot_see_marks">With a log of 30 days, Datapavan marks an app that sent far more in the background than on its other days. No mark says nothing about the app: its history says what is compared, and what is not.</string>
+    <!-- Under the choice of how many days to keep records: what 30 days give and fewer do not, and at once what they cost. It advises nothing. -->
+    <string name="log_30_compares">With 30 days, Datapavan can also mark a day on which an app sent more in the background than on the other days. Whoever can open Datapavan on this phone can then read 30 days of where each app connected.</string>
 </resources>

@@ -11,6 +11,7 @@ import org.visadahyu.datapavan.network.activity.Compared.Beside
 import org.visadahyu.datapavan.network.activity.SendMarks.ANALYTICS
 import org.visadahyu.datapavan.network.activity.SendMarks.OFF_LIST
 import org.visadahyu.datapavan.network.activity.SendMarks.TOTAL
+import org.visadahyu.datapavan.network.log.ConnectionLog
 
 /** What an app's history says of its days compared (ADR 0061, decision 4), in the English the user reads. */
 class PastRowsTest {
@@ -194,6 +195,49 @@ class PastRowsTest {
         assertFalse(said(compared(TOTAL to beside(200_000)), retentionDays = 7).any { it.startsWith("Marked") || "22" in it })
     }
 
+    /**
+     * On an app's row in "Now": the sentences of what is marked today, those of its history, and none of what is not; and that it was
+     * marked yesterday, which would else be told nowhere on a row that sends anything today (the build's audit, M5).
+     */
+    @Test
+    fun aRowSaysWhatIsMarked() {
+        val today = compared(TOTAL to beside(240_000, 300_000), ANALYTICS to beside(240_000, 0, notification = 7))
+        val yesterday = compared(TOTAL to beside(200_000), over = true)
+        val analytics = listOf(
+            "Sent to analytics trackers in the background today: 240000 B.",
+            "On the other days kept, 22 of them long enough to compare, Datapavan saw it send them nothing in the background.",
+            "While its notification could show, it sent them up to 7 B in a day.",
+        )
+        val before = "Marked yesterday. The app's history says what it sent that day."
+        assertEquals(analytics, MarkRows.row(Compared.Marked(1, today, null)).map(::english))
+        assertEquals(listOf(before), MarkRows.row(Compared.Marked(1, null, yesterday)).map(::english))
+        assertEquals(analytics + before, MarkRows.row(Compared.Marked(1, today, yesterday)).map(::english))
+    }
+
+    /** Below the rows: the marked apps that have none, by name alone, in the order of the alphabet and never by what they sent; each opens at the day of its mark. */
+    @Test
+    fun theMarkedWithNoRowAreNamed() {
+        val (small, large) = compared(TOTAL to beside(200_000)) to compared(TOTAL to beside(900_000_000))
+        val marked = listOf(Compared.Marked(4, large, null), Compared.Marked(2, null, small), Compared.Marked(3, small, large), Compared.Marked(1, large, null), Compared.Marked(5, null, small))
+        val names = mapOf(1 to "Weather", 2 to "chat", 3 to "Browser", 4 to "Zebra", 5 to "chat")
+        val quiet = MarkRows.quiet(marked, setOf(null, 4, 9)) { names.getValue(it) }
+        assertEquals(listOf(MarkRows.Quiet(3, "Browser", 0), MarkRows.Quiet(2, "chat", 1), MarkRows.Quiet(5, "chat", 1), MarkRows.Quiet(1, "Weather", 0)), quiet)
+        assertEquals(emptyList<MarkRows.Quiet>(), MarkRows.quiet(marked, (1..5).toSet()) { names.getValue(it) })
+    }
+
+    /** What 30 days give is said at both choices of the log's days, and with it, in the same string, what they cost (m11). */
+    @Test
+    fun whatThirtyDaysGiveAndCostStandsAtTheChoice() {
+        val said = strings.getValue("log_30_compares").split(". ")
+        assertEquals(2, said.size)
+        assertTrue(said[0], "can also mark a day" in said[0])
+        assertTrue(said[1], "can then read 30 days of where each app connected" in said[1])
+        val screens = listOf("ui/NetworkScreen.kt", "setup/SetupScreens.kt").map { File("src/main/java/org/visadahyu/datapavan/network/$it").readText() }
+        for (screen in screens) assertEquals(1, Regex("R\\.string\\.log_30_compares").findAll(screen).count())
+        assertEquals(30, ConnectionLog.KEPT_TO_COMPARE)
+        assertTrue(ConnectionLog.KEPT_TO_COMPARE in ConnectionLog.RETENTION_CHOICES)
+    }
+
     /** What stands beside the numbers where it holds, and only there. */
     @Test
     fun whatHoldsBesideTheNumbersIsSaid() {
@@ -250,8 +294,8 @@ class PastRowsTest {
     /** ADR 0025's words, and what these lines never say: that a day is out of the ordinary, or why. */
     @Test
     fun noWordJudgesOrClaimsMore() {
-        val said = (strings + plurals).filterKeys { it.startsWith("past_") }
-        assertTrue("${said.size} strings", said.size >= 60)
+        val said = (strings + plurals).filterKeys { it.startsWith("past_") || it.startsWith("now_marked_") || it == "log_30_compares" || it == "cannot_see_marks" }
+        assertTrue("${said.size} strings", said.size >= 65)
         val never = listOf(
             "suspicious", "unusual", "usual", "abnormal", "excessive", "leak", "leaks", "spy", "spying", "secret", "secretly", "malicious", "threat", "risk", "normal", "expected", "safe",
             "content", "your data", "gave", "shared", "clean", "harmless", "because", "more than usual", "warning", "alert",

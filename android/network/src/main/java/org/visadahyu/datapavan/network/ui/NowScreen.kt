@@ -51,7 +51,9 @@ import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.Stretches
 import org.visadahyu.datapavan.network.activity.AppNames
 import org.visadahyu.datapavan.network.activity.Companies
+import org.visadahyu.datapavan.network.activity.Compared
 import org.visadahyu.datapavan.network.activity.KeptRows
+import org.visadahyu.datapavan.network.activity.MarkRows
 import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.ProxyFacts
 import org.visadahyu.datapavan.network.activity.PushApp
@@ -110,6 +112,8 @@ internal data class NowView(
     val sensors: SensorsView = SensorsView(),
     /** The apps that are push services, by package, told beside a connection that they kept open (BH7). */
     val push: Map<String, PushApp> = emptyMap(),
+    /** The apps marked today or yesterday, by UID, each beside its own other days (BH5; ADR 0061, decision 4). */
+    val marked: Map<Int, Compared.Marked> = emptyMap(),
     /** What is said of "Only Oblivious DoH", and when its pause ends, with the tap under it. */
     val onlyOdoh: OnlyOdoh.Says = OnlyOdoh.Says(),
     val pausedUntil: Long? = null,
@@ -219,6 +223,8 @@ internal fun NowScreen(
     toolActions: ToolChoiceActions = ToolChoiceActions(),
     /** From an app's history, "Now" for that app: by its package. */
     onOnly: (String) -> Unit = {},
+    /** The history of an app that is marked and has no row: by its UID, at the day of the mark. */
+    onMarked: (Int, Int) -> Unit = { _, _ -> },
 ) {
     // Kept here, above the history, so that coming back from it, or a rotation, finds the list where it was
     // (review c1 of W5's third part, screens, M2).
@@ -258,7 +264,7 @@ internal fun NowScreen(
             BackHandler { view.sensors.actions.onPress(Press.BACK) }
             SensorPage(view.sensors, view.sensors.asked)
         } else {
-            NowList(view, listState, onWindow, onSort, onAll, onHistory, onAllowAccess, onLogSwitch, blockingActions, onPause, onChoice, onToolChoice)
+            NowList(view, listState, onWindow, onSort, onAll, onHistory, onAllowAccess, onLogSwitch, blockingActions, onPause, onChoice, onToolChoice, onMarked)
         }
     }
     asking?.let { app ->
@@ -302,6 +308,7 @@ private fun NowList(
     onPause: () -> Unit,
     onChoice: (Int?, Choice) -> Unit,
     onToolChoice: (Int?, Choice) -> Unit,
+    onMarked: (Int, Int) -> Unit,
 ) {
     val context = LocalContext.current
     val window = view.window
@@ -359,6 +366,12 @@ private fun NowList(
         items(keys, key = { it ?: Int.MIN_VALUE }) { uid ->
             val app = byUid[uid]
             if (app != null) AppRow(context, app, window, view, onHistory, onLogSwitch, blockingActions, onChoice, onToolChoice)
+        }
+        item {
+            val marked = view.marked.values.filter { view.only == null || view.names[it.uid]?.packages?.contains(view.only) == true }
+            val rows = keys.filterTo(HashSet()) { it in byUid }
+            val names = marked.associate { it.uid to label(view.names[it.uid], it.uid) }
+            MarkedQuiet(MarkRows.quiet(marked, rows) { names.getValue(it) }, onMarked)
         }
         // Below the apps, of whom it speaks: beside the section on the microphone and the cameras, which tells of the same time with the
         // screen off, its names would read as the answer to who recorded (ADR 0060; the maintainer, 2026-12-26).
@@ -612,6 +625,7 @@ private fun AppRow(
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
+            for (say in app.uid?.let(view.marked::get)?.let(MarkRows::row).orEmpty()) PastLine(say)
             if (app.throughTool) Text(profileString(R.string.now_through_tool_off), style = MaterialTheme.typography.bodyMedium)
             if (app.throughTunnel != 0L) {
                 Text(profileString(R.string.now_through_tunnel_off, tunnelName(view, app.throughTunnel)), style = MaterialTheme.typography.bodyMedium)
@@ -1138,7 +1152,7 @@ private fun CannotSee() {
             R.string.cannot_see_sender, R.string.cannot_see_content, R.string.cannot_see_on_phone, R.string.cannot_see_sensors, R.string.cannot_see_together,
             R.string.cannot_see_gaps, R.string.cannot_see_size_counts, R.string.cannot_see_notification, R.string.cannot_see_in_use,
             R.string.cannot_see_proxy, R.string.cannot_see_installed, R.string.cannot_see_kept, R.string.cannot_see_kept_missed,
-            R.string.cannot_see_kept_time,
+            R.string.cannot_see_kept_time, R.string.cannot_see_marks,
         )) {
             Text("• " + stringResource(line), style = MaterialTheme.typography.bodyMedium)
         }

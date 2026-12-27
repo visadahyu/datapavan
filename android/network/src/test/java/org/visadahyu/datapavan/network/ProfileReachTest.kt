@@ -108,7 +108,12 @@ class ProfileReachTest {
         assertTrue("the profile, turned on", "log.retentionDays = 0" in process.substringAfter("internal fun logFollows("))
         val now = source("NowActivity.kt")
         assertTrue("PastDays.current.clears.drop(1).collect { dropPast() }" in now)
-        assertTrue("past = null" in now.substringAfter("private fun dropCopy() {").substringBefore("\n    }\n"))
+        for (drop in listOf("dropCopy", "dropPast")) {
+            val body = now.substringAfter("private fun $drop() {").substringBefore("\n    }\n")
+            assertTrue(drop, "past = null" in body && "dropMarks()" in body)
+        }
+        // A reading that comes back after either finds its days gone.
+        assertEquals(2, Regex("if \\(PastDays\\.current\\.clears\\.value != clears \\|\\| ").findAll(now).count())
         assertTrue("PastDays.current.forget()" in now.substringAfter("private fun turnDay() {").substringBefore("\n    }\n"))
         assertTrue("PastDays.current.forget()" in now.substringAfter("override fun onDestroy() {").substringBefore("\n    }\n"))
     }

@@ -3,6 +3,7 @@ package org.visadahyu.datapavan.network.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -17,6 +18,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
 import org.visadahyu.datapavan.network.R
+import org.visadahyu.datapavan.network.activity.MarkRows
 import org.visadahyu.datapavan.network.activity.PastRows
 import org.visadahyu.datapavan.network.activity.PastSay
 import org.visadahyu.datapavan.network.activity.PastView
@@ -44,6 +46,17 @@ internal fun PastLine(say: PastSay) {
         Text(text, style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
     } else {
         Text(text, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** Below the rows of "Now": the apps marked today or yesterday that have none of their own ([MarkRows.quiet]); a tap opens the history at the day. */
+@Composable
+internal fun MarkedQuiet(quiet: List<MarkRows.Quiet>, onMarked: (Int, Int) -> Unit) {
+    if (quiet.isEmpty()) return
+    Column(Modifier.testTag("now-marked-quiet"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.now_marked_quiet), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+        Text(stringResource(R.string.now_marked_tap), style = MaterialTheme.typography.bodySmall)
+        for (app in quiet) TextButton(onClick = { onMarked(app.uid, app.index) }) { Text(app.name) }
     }
 }
 

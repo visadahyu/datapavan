@@ -46,11 +46,17 @@ internal class PastReader(
         }
     }
 
-    /** The apps marked today or yesterday; none where the log does not keep its records long enough, or cannot be opened now. */
-    suspend fun marked(carries: (Int) -> Boolean, blocking: BlockingView): List<Compared.Marked> = withContext(thread) {
+    /**
+     * The apps marked today or yesterday; none where the log does not keep its records long enough, or cannot be opened now. Null
+     * where what was read went meanwhile.
+     */
+    suspend fun marked(carries: (Int) -> Boolean, blocking: BlockingView): List<Compared.Marked>? = withContext(thread) {
         if (hindrance() != null || ConnectionLog.of(context).retentionDays < ConnectionLog.KEPT_TO_COMPARE) return@withContext emptyList()
-        val read = keptDays { isActive } as? PastDays.Reading.Days ?: return@withContext emptyList()
-        Compared.marked(read.today, read.days) { app(it, carries(it), blocking) }
+        when (val read = keptDays { isActive }) {
+            PastDays.Reading.Gone -> null
+            PastDays.Reading.Closed -> emptyList()
+            is PastDays.Reading.Days -> Compared.marked(read.today, read.days) { app(it, carries(it), blocking) }
+        }
     }
 
     private fun keptDays(wanted: () -> Boolean): PastDays.Reading {

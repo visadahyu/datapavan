@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -23,6 +24,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import java.time.LocalDate
 import java.util.concurrent.Executors
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -38,6 +40,7 @@ import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.ScreenProtection
 import org.visadahyu.datapavan.network.activity.AppNames
 import org.visadahyu.datapavan.network.activity.Companies
+import org.visadahyu.datapavan.network.activity.Compared
 import org.visadahyu.datapavan.network.activity.History
 import org.visadahyu.datapavan.network.activity.Kinds
 import org.visadahyu.datapavan.network.activity.NowRows
@@ -109,6 +112,11 @@ class NowActivity : ComponentActivity() {
 
     /** Reads the log's days for their comparison, on a thread of its own ([PastReader]). */
     private val pastReader by lazy { PastReader(this, { trackerList() }, ::groupOfPackages) }
+
+    /** The apps marked today or yesterday, by UID ([refreshMarks]), when they were read, and the reading under way. */
+    private val marked = mutableStateOf<Map<Int, Compared.Marked>>(emptyMap())
+    private var markedAt: Long? = null
+    private var marking: Job? = null
 
     /** Whether the network's own proxy asked the engine for a password, read with each snapshot (S2). */
     private val beneathPassword = mutableStateOf(false)
@@ -295,6 +303,7 @@ class NowActivity : ComponentActivity() {
                         trackers = trackers,
                         companies = companies,
                         push = push,
+                        marked = marked.value,
                         only = only.value,
                         window = window.intValue,
                         order = order,
@@ -326,6 +335,7 @@ class NowActivity : ComponentActivity() {
                         sort()
                     },
                     onHistory = { uid, tool -> openHistory(uid, 0, tool) },
+                    onMarked = { uid, index -> openHistory(uid, index, tool = false) },
                     onDay = ::showDay,
                     onCloseHistory = { history.value = null },
                     onAllowAccess = { org.visadahyu.datapavan.audit.openUsageAccess(this) },
@@ -381,7 +391,10 @@ class NowActivity : ComponentActivity() {
                         org.visadahyu.datapavan.network.lock.LockGate.screenCleared(this@NowActivity, NetworkProcess.screen.value)
                     val page = sensors.view.asked != null
                     if (open) turnDay()
+                    // What was read of the other days went while the history stayed: a retention chosen beside it, on a divided screen.
+                    if (open) history.value?.let { if (it.past == null && it.day != null) readPast(it.app.uid, it.days[it.index], it.tool) }
                     if (open && history.value == null && !page && (!paused.value || snapshot.value == null)) refresh()
+                    if (open && history.value == null && !page && (!paused.value || markedAt == null)) refreshMarks()
                     if (open && history.value == null && (page || !paused.value || sensors.view.now == null)) refreshSensors() else if (open) forgetSensors()
                     // Also while the counts are stopped: it says why nothing connects.
                     if (open) readOnlyOdoh()
@@ -433,6 +446,7 @@ class NowActivity : ComponentActivity() {
         snapshot.value = null
         trackers.clear()
         history.value = history.value?.copy(day = null, split = null, past = null, reading = false, closed = false)
+        dropMarks()
         blocking.value = blocking.value.copy(tallies = emptyList())
         dropSensors()
     }
@@ -440,6 +454,37 @@ class NowActivity : ComponentActivity() {
     /** What the view holds of the comparison with the log's other days goes. */
     private fun dropPast() {
         history.value = history.value?.copy(past = null)
+        dropMarks()
+    }
+
+    private fun dropMarks() {
+        marking?.cancel()
+        marked.value = emptyMap()
+        markedAt = null
+    }
+
+    /**
+     * The apps marked today or yesterday, read every [MARKS_MS] while the rows show, since the log itself takes in what an open
+     * connection sent only every quarter of an hour. The first reading of many days can take a while, and the rows go on meanwhile.
+     */
+    private fun refreshMarks() {
+        val now = SystemClock.elapsedRealtime()
+        if (marking?.isActive == true || markedAt?.let { now - it < MARKS_MS } == true) return
+        val (choice, blocked, clears) = Triple(choices.value, blocking.value, PastDays.current.clears.value)
+        val known = names.keys.toSet()
+        marking = lifecycleScope.launch {
+            val read = pastReader.marked({ choice.isTool(it) || it == choice.pacHandler }, blocked) ?: return@launch
+            val (named, grouped) = withContext(worker) {
+                val named = read.map { it.uid }.filter { it !in known }.associateWith(appNames::of)
+                named to named.mapValues { (_, app) -> groupOf(app) }
+            }
+            // Never into a view whose days went meanwhile, or that left the screen.
+            if (PastDays.current.clears.value != clears || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
+            names.putAll(named)
+            groups.putAll(grouped)
+            marked.value = read.associateBy { it.uid }
+            markedAt = SystemClock.elapsedRealtime()
+        }
     }
 
     /** The day it was as the view was last looked at. */
@@ -920,13 +965,15 @@ class NowActivity : ComponentActivity() {
      */
     private fun readPast(uid: Int?, day: Long, tool: Boolean) {
         if (uid == null || !Split.hasStates(uid)) return
+        val clears = PastDays.current.clears.value
         lifecycleScope.launch {
             fun shows() = history.value?.takeIf { it.app.uid == uid && it.days.getOrNull(it.index) == day }
             val before = withContext(worker) { pastReader.before() }
             history.value = shows()?.copy(past = before) ?: return@launch
             val read = pastReader.compared(uid, day, tool || uid == choices.value.pacHandler, blocking.value) ?: return@launch
-            // Never into a view that left the screen meanwhile, and dropped what it held.
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) history.value = shows()?.copy(past = read) ?: return@launch
+            // Never into a view whose days went meanwhile, or that left the screen, and dropped what it held.
+            if (PastDays.current.clears.value != clears || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
+            history.value = shows()?.copy(past = read) ?: return@launch
         }
     }
 
@@ -964,6 +1011,7 @@ class NowActivity : ComponentActivity() {
         const val EXTRA_SCREENSHOTS = "screenshots_for_tests"
 
         private const val REFRESH_MS = 1_000L
+        private const val MARKS_MS = 5 * 60_000L
 
         /** At most this many hosts' trackers are kept for the view; past it they are looked up anew. */
         private const val TRACKERS_KEPT = 4_096

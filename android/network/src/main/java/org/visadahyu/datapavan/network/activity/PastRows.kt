@@ -43,6 +43,26 @@ internal data class PastSay(
     val heading: Boolean = false,
 )
 
+/** What "Now" says of the apps marked today or yesterday, as pure functions that the JVM tests hold: no number of marks, and no order by them. */
+internal object MarkRows {
+    /** An app marked that has no row in the time shown: its name, and the day of its history that opens, today's or the one before. */
+    data class Quiet(val uid: Int, val name: String, val index: Int)
+
+    /** Under the bytes on an app's row: what is marked today, in its history's own words, and that it was marked yesterday, whose words stand there. */
+    fun row(marked: Compared.Marked): List<PastSay> =
+        marked.today?.let { of -> of.marked.flatMap { PastRows.place(of, it, compares = true) } }.orEmpty() +
+            listOfNotNull(marked.yesterday?.let { PastSay(R.string.now_marked_yesterday) })
+
+    /**
+     * Those of [marked] with no row among [rows], by [name] in the order of the alphabet: without them an app that sent in the night and
+     * was quiet since would have its mark where nobody looks.
+     */
+    fun quiet(marked: Collection<Compared.Marked>, rows: Set<Int?>, name: (Int) -> String): List<Quiet> = marked
+        .filter { it.uid !in rows }
+        .map { Quiet(it.uid, name(it.uid), if (it.today != null) 0 else 1) }
+        .sortedWith(compareBy<Quiet, String>(java.text.Collator.getInstance()) { it.name }.thenBy { it.uid })
+}
+
 /** The comparison's lines, as pure functions that the JVM tests hold: amounts, each with its state and its days; and why nothing is marked. */
 internal object PastRows {
     /** The words of what was sent to each place of the ten, by [SendMarks]' order: today, and on an earlier day. */
