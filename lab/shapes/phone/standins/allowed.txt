@@ -1,0 +1,36 @@
+# What the runner may ever say to the phone, each line one whole call of adb as an extended regular expression; test-run.sh holds every call of every case against it.
+# P is one of the study's three apps, R one of its two recorders, V Advanced's lab build. A call that fits none fails the test: a new one is added here, by a person who has read it.
+get-state|get-serialno|reconnect
+# Reading.
+shell getprop ro\.(boot\.qemu|kernel\.qemu|product\.model|serialno|boot\.serialno|build\.version\.sdk|build\.display\.id|build\.version\.security_patch)
+shell echo @audio; dumpsys audio [|] grep .*; echo @policy; dumpsys media\.audio_policy [|] grep 'Phone state:'; echo @telephony; dumpsys telephony\.registry [|] grep mCallState
+shell dumpsys (battery|power|connectivity|audio|wifi|window|window policy|activity activities|deviceidle get (deep|light)|appops --op RECORD_AUDIO)
+shell ip -o (addr|link|-4 addr show wlan0)
+shell pm list packages( -U( P)?| P)?
+shell pm path P
+shell sha256sum /data/app/[^ ]*/P-[^ ]*/base\.apk
+shell cmd appops query-op --user 0 ACTIVATE_VPN allow
+shell cmd package resolve-activity --brief -a android\.intent\.action\.MAIN -c android\.intent\.category\.HOME
+shell settings get (secure|global|system) [a-z_]+
+shell date \+%s
+shell dumpsys activity service V/org\.visadahyu\.datapavan\.network\.NetworkVpnService( lab-packets (start [0-9,]+ [0-9]+|status|stop|drain)| sensor-(start ops|stop|dump))?
+logcat -d -v epoch -T [0-9]{10}\.000 -s ShapesLab:I
+exec-out run-as V cat no_backup/lab/packets-[0-9]+\.bin
+shell run-as V (ls no_backup/lab|stat -c %s no_backup/lab/packets-[0-9]+\.bin)
+# A word from it to each of the peer's ports.
+shell for p in [0-9 ]+; do nc -w 3 192\.168\.7\.5 \$p </dev/null >/dev/null 2>&1 & done; for p in [0-9 ]+; do \(echo x [|] nc -u -q 1 -w 1 192\.168\.7\.5 \$p >/dev/null 2>&1\) & done; wait
+# Whether one of those is there still: a number and no name.
+shell ps -A -o ARGS [|] grep -c '\^nc -\[uw\] '; true
+# Waiting until Android has told the apps of the installs.
+shell am wait-for-broadcast-idle
+# Changing: the three grants, RECORD_AUDIO, one setting, and the study's own apps with their own files.
+shell pm grant --user 0 V android\.permission\.GET_APP_OPS_STATS
+shell appops (set --user 0 V (GET_USAGE_STATS|ACTIVATE_VPN) allow|get --user 0 V ACTIVATE_VPN)
+shell pm (grant|revoke) --user 0 R android\.permission\.RECORD_AUDIO
+shell settings (put global stay_on_while_plugged_in [0-9]+|delete global stay_on_while_plugged_in)
+shell run-as V (rm -f no_backup/lab/packets-[0-9]+\.bin|sh -c 'rm -f no_backup/lab/packets-\*\.bin')
+shell run-as V sh -c 'mkdir -p /data/data/V/no_backup && printf off >/data/data/V/no_backup/profile && echo seen=what,profile,retention,tool,start >/data/data/V/no_backup/setup && echo summary=off >>/data/data/V/no_backup/setup'
+shell am start -n V/org\.visadahyu\.datapavan\.network\.MainActivity --ez start true
+shell am start -n R/org\.visadahyu\.lab\.shapesapp\.ShapesRecorderPhoneActivity --es peer 192\.168\.7\.5:188(50|55) --es session c[0-9]{2}-a30-[0-9]+\.[AB]( --ez records true)?
+shell am force-stop P
+shell pm uninstall P
