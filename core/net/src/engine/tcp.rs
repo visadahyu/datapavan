@@ -188,10 +188,12 @@ impl Loop {
         let lookup = {
             let mut nat = lock(&self.nat);
             let lookup = nat.lookup(parsed.source, parsed.destination, first, now);
-            if let Lookup::Open { port, .. } = lookup
-                && flags & (ACK | RST) == ACK
-            {
-                nat.acknowledged(port, packet::tcp_acknowledgement(packet, parsed));
+            if let Lookup::Open { port, .. } = lookup {
+                if flags & RST != 0 {
+                    nat.app_reset(port);
+                } else if flags & ACK != 0 {
+                    nat.acknowledged(port, packet::tcp_acknowledgement(packet, parsed));
+                }
             }
             lookup
         };
