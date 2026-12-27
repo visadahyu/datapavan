@@ -119,20 +119,23 @@ class ProfileReachTest {
     }
 
     /**
-     * What an app sent by kind is the engine's live memory and nothing else (ADR 0061, decision 6): "Now" drops its copy at each
-     * screen-off and screen-on, and takes none that was read across one, which can be of before the clear.
+     * What an app sent by kind, and that it kept sending, are the engine's live memory and nothing else (ADR 0061, decision 6): "Now"
+     * and an app's page drop their copies at each screen-off and screen-on, and take none that was read across one, which can be of
+     * before the clear.
      */
     @Test
-    fun theSplitGoesWithTheScreen() {
+    fun theSplitAndWhatKeptSendingGoWithTheScreen() {
         val now = File("src/main/java/org/visadahyu/datapavan/network/NowActivity.kt").readText()
         fun body(function: String) = now.substringAfter(" fun $function").substringBefore("\n    }\n")
         assertTrue("if (screen.ons > 0 || !screen.on) dropCopy()" in now.substringAfter("NetworkProcess.screen.collect"))
-        assertTrue(body("dropCopy()"), listOf("snapshot.value = null", "splits.value = emptyMap()").all { it in body("dropCopy()") })
-        for ((reading, taken) in listOf("refresh()" to "snapshot.value = read.snapshot")) {
+        assertTrue(body("dropCopy()"), listOf("snapshot.value = null", "splits.value = emptyMap()", "sending = null").all { it in body("dropCopy()") })
+        for ((reading, taken) in listOf("refresh()" to "snapshot.value = read.snapshot", "refreshSending()" to "copy(sending = ")) {
             val at = listOf("val screen = NetworkProcess.screen.value", "Engine.nativeActivity()", "if (cleared(screen)) return", taken).map { body(reading).indexOf(it) }
             assertTrue("$reading $at", at.all { it >= 0 } && at == at.sorted())
         }
         assertTrue(body("cleared("), "it.on != before.on || it.ons != before.ons" in now.substringAfter("private fun cleared(").substringBefore("\n\n"))
+        // Read only once this screen-on's clear has run (review N6).
+        assertTrue("if (open && history.value?.let { !paused.value || it.sending == null } == true) refreshSending()" in now)
     }
 
     /**

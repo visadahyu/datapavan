@@ -196,6 +196,6 @@ class NowSplitTest {
         val screen = File("src/main/java/org/visadahyu/datapavan/network/ui/NowScreen.kt").readText()
         assertEquals(1, Regex("if \\(view\\.splits == null\\) Text\\(stringResource\\(R\\.string\\.split_no_list\\)").findAll(screen).count())
         val end = screen.substringAfter("private fun CannotSee() {")
-        for (line in listOf("cannot_see_split,", "cannot_see_split_places,")) assertTrue(line, "R.string.$line" in end)
+        for (line in listOf("cannot_see_split,", "cannot_see_split_places,", "cannot_see_sending,")) assertTrue(line, "R.string.$line" in end)
     }
 }

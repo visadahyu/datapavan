@@ -34,6 +34,8 @@ import org.visadahyu.datapavan.network.activity.AppNames
 import org.visadahyu.datapavan.network.activity.Companies
 import org.visadahyu.datapavan.network.activity.History
 import org.visadahyu.datapavan.network.activity.PastView
+import org.visadahyu.datapavan.network.activity.SendingRows
+import org.visadahyu.datapavan.network.activity.SendingSay
 import org.visadahyu.datapavan.network.activity.Split
 import org.visadahyu.datapavan.network.activity.TrackerMarks
 import org.visadahyu.datapavan.network.log.ConnectionLog
@@ -78,6 +80,11 @@ internal data class HistoryView(
     val split: Split? = null,
     /** The day shown beside the days before it; null for what has no days of its own ([Split.hasStates]). */
     val past: PastView? = null,
+    /**
+     * Whether the app kept sending in the time that "Now" shows, as it is said ([SendingRows.page]): from the engine's memory, read
+     * again while the page is open, whatever day it shows, and never of the log. Null while it was not read.
+     */
+    val sending: List<SendingSay>? = null,
 )
 
 /**
@@ -88,7 +95,8 @@ internal data class HistoryView(
  * removed, and are counted apart. A segment the switch "Log where apps connect ..." left out says why, by its
  * recorded route and proxy ([History.leftOut]), and links to the switch ([onLogSwitch]). Above the entries stands what the
  * day adds up to, by the app's state and the kinds of its destinations ([SplitLines]; ADR 0061), and above that the day beside
- * the days before it, with what is marked first ([PastLines]; the same, decision 4). Tracker blocking (W8, part 3a)
+ * the days before it, with what is marked first ([PastLines]; the same, decision 4). Above all days, that the app kept sending in
+ * the time that "Now" shows, if it did ([SendingLines]; the same, decision 3). Tracker blocking (W8, part 3a)
  * says at the top what it blocked in the app, with the app's undo and each tracker's ([blocking], [blockingActions]),
  * and under each segment whether it was blocked, or why a host it reached is not. The user's choice for the app, "Log
  * where APP connects through a proxy" (the proxy record's unit C, C8), is a switch at the top where it can cover the app
@@ -152,6 +160,8 @@ internal fun HistoryScreen(
                     OutlinedButton(onClick = { onOnly(packageName) }, modifier = Modifier.testTag("history-see-now")) { Text(stringResource(R.string.history_see_now)) }
                     SensorSection(sensors, view.app.packages.toSet())
                 }
+                // Of now, and so above the days.
+                SendingLines(view.sending.orEmpty(), "history-sending")
                 // Android's PAC proxy connects for other apps, the apps left out included (B5): said once, on its page.
                 pacHandlerLine(proxies.pacHandler, view.app.uid)?.let { Text(lineText(it), style = MaterialTheme.typography.bodyMedium) }
                 // The user's choice for this app (unit C, C8): its switch where the choice can cover it, else only why it

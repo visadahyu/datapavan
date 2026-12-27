@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    For 0.3.0: what an app sent, by the kind of its destinations (BH6; ADR 0061, decision 2), and its days compared (BH5; the same,
-    decision 4). In English only until ADR 0030's next round translates them into the seven other languages; the words then move into strings.xml. Until then the plain-language gate
+    For 0.3.0: what an app sent, by the kind of its destinations (BH6; ADR 0061, decision 2), that it kept sending (the same,
+    decision 3), and its days compared (BH5; the same, decision 4). In English only until ADR 0030's next round translates them into the seven other languages; the words then move into strings.xml. Until then the plain-language gate
     holds this file (scripts/check.sh), and lint's check for missing translations is lifted for it alone. A release needs it gone
     (docs/RELEASE.md, "Strings").
 -->
@@ -48,6 +48,31 @@
     <string name="cannot_see_split">Kinds of destination come from the εxodus list and the name Datapavan saw. A tracker reached under another name, or through the app\'s own servers, counts as another destination.</string>
     <!-- After the sentence above, in "What this view cannot see" of "Now". "This list": the places on an app's row. -->
     <string name="cannot_see_split_places">An app that reaches many places in an hour pushes its own earlier ones out of this list. Where you keep records, its history has them.</string>
+
+    <!--
+        That an app kept sending, on its row in "Now" and on its history, above the days (BH6; ADR 0061, decision 3). It says how the
+        app sent and never what: no word for what an upload may carry (never "voice", "audio", "sound", "video", "like a call") in any
+        language, never "secretly", "constantly" or "suspicious". The word "calls" stands in sending_limits alone, by the maintainer's
+        decision of 2026-12-23, and sending_limits stands directly below these sentences wherever one of them shows.
+    -->
+    <!-- %1$s: a length of time, such as 45 seconds or 6 min; %2$s: a number of packets, such as 8; %3$s: a number, such as 24. -->
+    <string name="sending_kept">It kept sending for %1$s, mostly in small packets: about %2$s a second, %3$s kbit/s.</string>
+    <!-- %1$s in both: a length of time, a part of the one before or all of it. -->
+    <string name="sending_background">For %1$s of that time it was in the background.</string>
+    <string name="sending_notification">For %1$s of that time its notification could show.</string>
+    <plurals name="sending_more">
+        <item quantity="one">It did so %1$d time. This is the longest.</item>
+        <item quantity="other">It did so %1$d times. This is the longest.</item>
+    </plurals>
+    <!-- In "Now", where the app also kept sending at a time when it was in use throughout, which the row does not tell of. -->
+    <plurals name="sending_more_away">
+        <item quantity="one">It did so %1$d time while you were not using it, all of the time or part of it. This is the longest of those.</item>
+        <item quantity="other">It did so %1$d times while you were not using it, all of the time or part of it. This is the longest of those.</item>
+    </plurals>
+    <!-- On a circumvention tool, whose traffic holds that of the apps sent through it. -->
+    <string name="sending_tool">This includes the apps sent through it.</string>
+    <string name="sending_limits">This tells how the app sent, not what. Calls send this way too, and so do some live connections.</string>
+    <string name="cannot_see_sending">An upload\'s rate and size do not say what it carries. An app can send the same data later, more slowly or in larger pieces, and then no line comes. A missing line says nothing about the app.</string>
 
     <!-- 
         The app's days compared, on its history, for the day shown (BH5; ADR 0061, decision 4). ADR 0025's list of words holds here too:

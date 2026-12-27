@@ -48,6 +48,8 @@ import org.visadahyu.datapavan.network.activity.PastDays
 import org.visadahyu.datapavan.network.activity.PastReader
 import org.visadahyu.datapavan.network.activity.PushApp
 import org.visadahyu.datapavan.network.activity.PushApps
+import org.visadahyu.datapavan.network.activity.SendingRows
+import org.visadahyu.datapavan.network.activity.SendingSay
 import org.visadahyu.datapavan.network.activity.SensorFacts
 import org.visadahyu.datapavan.network.activity.SensorUses
 import org.visadahyu.datapavan.network.activity.Snapshot
@@ -71,6 +73,7 @@ import org.visadahyu.datapavan.network.ui.Press
 import org.visadahyu.datapavan.network.ui.SensorActions
 import org.visadahyu.datapavan.network.ui.SensorsAsked
 import org.visadahyu.datapavan.network.ui.SensorsHeld
+import org.visadahyu.datapavan.network.ui.opensAsTool
 import org.visadahyu.datapavan.network.ui.rowOf
 import org.visadahyu.datapavan.network.proxy.LoggedApps
 import org.visadahyu.datapavan.network.proxy.ProxyChoice
@@ -85,8 +88,8 @@ import org.visadahyu.datapavan.setup.Setup
  * app, with [EXTRA_PACKAGE], a package name and nothing else, to show that app. The summary and the tile
  * (W9) open it the same way. It goes behind the network part's own lock when W9 brings it (ADR 0040).
  *
- * The engine's snapshot is read once a second while "Now" is on screen, and not at all otherwise, nor while
- * an app's history shows (the call costs about a millisecond); names, the tables of trackers and companies,
+ * The engine's snapshot is read once a second while "Now" is on screen, and not at all otherwise (the call costs about a
+ * millisecond); while an app's history shows, only for whether that app kept sending; names, the tables of trackers and companies,
  * and the log are read off the main thread. The window, the rows' order and the history shown are kept
  * across the history and a rotation (review c1 of W5's third part, screens, M2); what the view holds of the
  * engine's memory and of the log is dropped when it leaves the screen, and read again when it comes back
@@ -399,6 +402,7 @@ class NowActivity : ComponentActivity() {
                     if (open) history.value?.let { if (it.past == null && it.day != null) readPast(it.app.uid, it.days[it.index], it.tool) }
                     if (open && history.value == null && !page && (!paused.value || snapshot.value == null)) refresh()
                     if (open && history.value == null && !page && (!paused.value || markedAt == null)) refreshMarks()
+                    if (open && history.value?.let { !paused.value || it.sending == null } == true) refreshSending()
                     if (open && history.value == null && (page || !paused.value || sensors.view.now == null)) refreshSensors() else if (open) forgetSensors()
                     // Also while the counts are stopped: it says why nothing connects.
                     if (open) readOnlyOdoh()
@@ -450,7 +454,7 @@ class NowActivity : ComponentActivity() {
         snapshot.value = null
         splits.value = emptyMap()
         trackers.clear()
-        history.value = history.value?.copy(day = null, split = null, past = null, reading = false, closed = false)
+        history.value = history.value?.copy(day = null, split = null, past = null, sending = null, reading = false, closed = false)
         dropMarks()
         blocking.value = blocking.value.copy(tallies = emptyList())
         dropSensors()
@@ -728,6 +732,22 @@ class NowActivity : ComponentActivity() {
     private fun cleared(before: NetworkProcess.Screen): Boolean = NetworkProcess.screen.value.let { it.on != before.on || it.ons != before.ons }
 
     /**
+     * Whether the app whose history is open kept sending (ADR 0061, decision 3), read from the engine each second as the rows are,
+     * for the window they show.
+     */
+    private suspend fun refreshSending() {
+        val uid = (history.value ?: return).app.uid
+        val screen = NetworkProcess.screen.value
+        val app = withContext(worker) { Snapshot.parse(Engine.nativeActivity())?.apps?.find { it.uid == uid } }
+        if (cleared(screen)) return
+        history.value = history.value?.takeIf { it.app.uid == uid }?.copy(sending = sendingOf(app)) ?: return
+    }
+
+    /** What the page of [app] says of it, if it kept sending; empty for an app that is not in "Now". */
+    private fun sendingOf(app: Snapshot.App?): List<SendingSay> =
+        app?.let { SendingRows.page(it, window.intValue, opensAsTool(it, choices.value)) }.orEmpty()
+
+    /**
      * The user's choice for one app as it stands, off the main thread (unit C): the app UIDs the hand-over gives the
      * engine now, by the same rule ([LoggedApps.chosen]), why any ended in this run, the switch of every app, and the
      * circumvention tools whose own connections follow R10 and Android's PAC handler, as the service published them or,
@@ -948,7 +968,9 @@ class NowActivity : ComponentActivity() {
                 choices.value = chosen
                 view
             }
-            history.value = shown
+            // What the page says already, or what the rows did: the same app opened again at midnight, and a view whose updates are paused.
+            val sending = history.value?.takeIf { it.app.uid == uid }?.sending ?: snapshot.value?.let { now -> sendingOf(now.apps.find { it.uid == uid }) }
+            history.value = shown.copy(sending = sending)
             if (shown.days.isNotEmpty()) showDay(index.coerceIn(0, shown.days.size - 1))
         }
     }

@@ -57,6 +57,7 @@ import org.visadahyu.datapavan.network.activity.MarkRows
 import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.ProxyFacts
 import org.visadahyu.datapavan.network.activity.PushApp
+import org.visadahyu.datapavan.network.activity.SendingRows
 import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.activity.Split
 import org.visadahyu.datapavan.network.activity.TrackerMarks
@@ -635,6 +636,7 @@ private fun AppRow(
             }
             for (say in app.uid?.let(view.marked::get)?.let(MarkRows::row).orEmpty()) PastLine(say)
             NowSplitLines(view.splits?.get(app.uid)?.getOrNull(window))
+            SendingLines(SendingRows.now(app, window, tool), "now-sending")
             if (app.throughTool) Text(profileString(R.string.now_through_tool_off), style = MaterialTheme.typography.bodyMedium)
             if (app.throughTunnel != 0L) {
                 Text(profileString(R.string.now_through_tunnel_off, tunnelName(view, app.throughTunnel)), style = MaterialTheme.typography.bodyMedium)
@@ -1161,7 +1163,7 @@ private fun CannotSee() {
             R.string.cannot_see_sender, R.string.cannot_see_content, R.string.cannot_see_on_phone, R.string.cannot_see_sensors, R.string.cannot_see_together,
             R.string.cannot_see_gaps, R.string.cannot_see_size_counts, R.string.cannot_see_notification, R.string.cannot_see_in_use,
             R.string.cannot_see_proxy, R.string.cannot_see_installed, R.string.cannot_see_kept, R.string.cannot_see_kept_missed,
-            R.string.cannot_see_kept_time, R.string.cannot_see_split, R.string.cannot_see_split_places, R.string.cannot_see_marks,
+            R.string.cannot_see_kept_time, R.string.cannot_see_split, R.string.cannot_see_split_places, R.string.cannot_see_sending, R.string.cannot_see_marks,
         )) {
             Text("• " + stringResource(line), style = MaterialTheme.typography.bodyMedium)
         }
