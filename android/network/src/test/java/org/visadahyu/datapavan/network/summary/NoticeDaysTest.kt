@@ -109,6 +109,17 @@ class NoticeDaysTest {
         assertEquals(setOf("marked", "counted", "until", "learned"), NoticeDays::class.java.declaredFields.map { it.name }.filterNot { it.startsWith("$") || it == "Companion" || it[0].isUpperCase() }.toSet())
     }
 
+    /** Without the days before one: nothing is left once none of them is of it or after it, the last day looked at among them. */
+    @Test
+    fun oldDaysGoByThemselves() {
+        val of = NoticeDays(mapOf(app to listOf(70L, 80), 10_200 to listOf(70L)), listOf(70L, 80), until = 81, learned = 30)
+        assertEquals(of, of.since(70))
+        assertEquals(NoticeDays(mapOf(app to listOf(80L)), listOf(80L), 81, 30), of.since(71))
+        assertEquals("how many days were learned stays while it looks on", NoticeDays(until = 81, learned = 30), of.since(81))
+        assertNull(of.since(82))
+        assertEquals("the day after the last that was looked at", listOf(82L), of.copy(marked = mapOf(app to listOf(82L))).since(82)?.marked?.get(app))
+    }
+
     /** Read as it was written, and nothing else is read. */
     @Test
     fun itIsReadAsItWasWritten() {

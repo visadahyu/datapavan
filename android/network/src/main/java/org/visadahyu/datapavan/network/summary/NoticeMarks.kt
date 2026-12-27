@@ -13,6 +13,7 @@ import org.visadahyu.datapavan.network.activity.Baseline
 import org.visadahyu.datapavan.network.activity.BaselineStore
 import org.visadahyu.datapavan.network.activity.PastDays
 import org.visadahyu.datapavan.network.activity.PastReader
+import org.visadahyu.datapavan.network.log.LogClock
 import org.visadahyu.datapavan.network.proxy.ProxyChoice
 import org.visadahyu.datapavan.network.setup.Steps
 import org.visadahyu.datapavan.network.tunnel.KeystoreWrap
@@ -30,7 +31,8 @@ import org.visadahyu.datapavan.setup.Setup
  * What is told is what "Now" can show then: the marks of today, and with the log those of yesterday, each once. What waits to be looked at is in
  * memory alone. The days that the bound needs are in a file of their own, sealed under a key that works only on an unlocked phone; neither the log
  * nor the baseline holds them: a mark of 28 days ago was told by the 29 days before it, which the log has no more, and the baseline knows no day.
- * They go with the yes, with what the days were told by, at a wipe, and under ADR 0047's profile.
+ * They go with the yes, with what the days were told by, at a wipe, and under ADR 0047's profile; and each once it is older than the bound looks,
+ * also while the VPN does not run ([expire]).
  */
 internal class NoticeMarks(
     private val file: SealedFile,
@@ -38,6 +40,7 @@ internal class NoticeMarks(
     private val history: (after: Long) -> Look,
     private val wanted: () -> Boolean,
     private val elapsed: () -> Long,
+    private val clock: LogClock,
     /** Whether the app that held a UID was removed: its days go with it. */
     private val gone: (Int) -> Boolean = { false },
     private val worker: ExecutorService = Executors.newSingleThreadExecutor { Thread(it, "network-marks") },
@@ -90,9 +93,52 @@ internal class NoticeMarks(
     fun looked() = synchronized(lock) { waiting = emptySet() }
 
     /** A day of the baseline ended, with all it had and the apps [marked] on it ([BaselineStore.ends]). */
-    fun ended(day: Baseline, marked: Set<Int>) = later { take(listOf(Day(day.today, day.counts, marked, day.learned)), null, now()) }
+    fun ended(day: Baseline, marked: Set<Int>) {
+        // As it is told, not as its turn comes: what went between is not brought back.
+        val began = now()
+        later { take(listOf(Day(day.today, day.counts, marked, day.learned)), null, began) }
+    }
+
+    /**
+     * Whether this phone keeps what the bound needs, asked as the user says yes: a file written and opened again at once, which goes then. Where
+     * it does not, no mark would ever be told, and nothing would say so.
+     */
+    fun keeps(done: (Boolean) -> Unit) = later {
+        val probe = NoticeDays(until = today())
+        done(
+            if (file.exists) {
+                kept() != null
+            } else {
+                (file.write(probe.bytes()) && (file.read() as? Opened.Plain)?.let { NoticeDays.parse(it.bytes) } == probe).also { file.delete() }
+            },
+        )
+    }
+
+    /**
+     * What is older than the bound looks goes, at the process's start and by the log's job every six hours or so, since no look comes while the
+     * VPN does not run; then [done]. On a locked phone the file is not opened: it goes whole once it was last written longer ago than that.
+     */
+    fun expire(done: () -> Unit = {}) = later {
+        try {
+            val first = today() - NoticeDays.DAYS
+            val began = now()
+            when (file.read()) {
+                is Opened.Plain, Opened.Lost -> {
+                    val was = kept()
+                    val left = was?.since(first)
+                    if (left == null) file.delete() else if (left != was && file.write(left.bytes()) && now() != began) file.delete()
+                }
+                Opened.Locked, Opened.Unavailable -> if (clock.dayOf(file.changed) < first) file.delete()
+                null -> Unit
+            }
+        } finally {
+            done()
+        }
+    }
 
     private fun now(): Int = synchronized(lock) { epoch }
+
+    private fun today(): Long = clock.dayOf(clock.now())
 
     /** Whether a mark came that was not told yet: not by their number, which can stay as it is while an older one goes. */
     private fun look(): Boolean {
@@ -133,9 +179,12 @@ internal class NoticeMarks(
         return stands && told.isNotEmpty()
     }
 
-    /** The file's days, or null where there are none, or they cannot be opened now; one that can never be opened again begins anew. */
+    /**
+     * The file's days, or null where there are none, or they cannot be opened now; one that can never be opened again begins anew, and so does
+     * one that looked at a day after today, as by a clock that was ahead: each day until then would be looked at already.
+     */
     private fun kept(): NoticeDays? = when (val opened = file.read()) {
-        is Opened.Plain -> NoticeDays.parse(opened.bytes) ?: null.also { file.delete() }
+        is Opened.Plain -> NoticeDays.parse(opened.bytes)?.takeIf { it.until <= today() } ?: null.also { file.delete() }
         Opened.Lost -> null.also { file.delete() }
         null, Opened.Locked, Opened.Unavailable -> null
     }
@@ -184,7 +233,7 @@ internal class NoticeMarks(
                 val reader = PastReader(app, { NowActivity.trackerList() }, { NowActivity.groupOf(app.packageManager, it) }, PastDays(SystemClock::elapsedRealtime))
                 val wanted = { Steps.marksShown(Setup.read(app), Profile.value(app)) }
                 val gone = { uid: Int -> ProxyChoice.application(uid) && app.packageManager.getPackagesForUid(uid) == null }
-                NoticeMarks(file, reader::forNotice, wanted, SystemClock::elapsedRealtime, gone).also { marks ->
+                NoticeMarks(file, reader::forNotice, wanted, SystemClock::elapsedRealtime, LogClock.Phone, gone).also { marks ->
                     BaselineStore.of(app).ends = { day -> if (wanted()) marks.ended(day, reader.markedForNotice(day)) }
                     instance = marks
                 }

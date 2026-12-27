@@ -150,12 +150,15 @@ class ProfileReachTest {
     fun theNoticesDaysGoWithEverythingTheyAreOf() {
         fun source(name: String) = File("src/main/java/org/visadahyu/datapavan/network/$name").readText()
         val process = source("NetworkProcess.kt")
-        assertTrue("NoticeMarks.of(context).let { if (on) it.forget() }" in process.substringAfter("fun apply(").substringBefore("\n    }\n"))
+        assertTrue("NoticeMarks.of(context).let { if (on) it.forget() else it.expire() }" in process.substringAfter("fun apply(").substringBefore("\n    }\n"))
         assertTrue("NoticeMarks.of(context).forget()" in process.substringAfter("fun wipeIfPending(").substringBefore("Wipe.done(context, Stores.WIPE_NETWORK)"))
         assertTrue("NoticeMarks.of(context).clear()" in process.substringAfter("fun forgetLive(").substringBefore("\n    }\n"))
         assertTrue("if (!BaselineStore.of(context).on) NoticeMarks.of(context).forget()" in source("log/ConnectionLog.kt").substringAfter("private fun forgetDays(").substringBefore("\n        }\n"))
         assertTrue("NoticeMarks.of(context).forget()" in source("activity/BaselineStore.kt").substringAfter("override fun forgetShown() {").substringBefore("\n        }\n"))
-        assertTrue("if (!on) org.visadahyu.datapavan.network.summary.NoticeMarks.of(this).forget()" in source("setup/SetupActivity.kt").substringAfter("onMarks = { on ->").substringBefore("readFacts()"))
+        assertTrue("if (!yes) marks.forget()" in source("setup/SetupActivity.kt").substringAfter("onMarks = { on ->").substringBefore("readFacts()"))
+        // The yes is taken only where the phone keeps what it needs; and the days grow old by the job that the log has, with no VPN (the review's minor 8 and major 4).
+        assertTrue("if (on) marks.keeps { kept -> runOnUiThread { take(kept) } } else take(false)" in source("setup/SetupActivity.kt"))
+        assertTrue("NoticeMarks.of(this).expire { ConnectionLog.of(this).expireAndWrite { jobFinished(params, false) } }" in source("log/LogExpiryJob.kt"))
         assertTrue("KeystoreWrap(Stores.NOTICE_DAYS_KEY.name, unlockedOnly = true)" in source("summary/NoticeMarks.kt"))
     }
 

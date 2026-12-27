@@ -251,6 +251,7 @@
     <string name="setup_marks_switch">Count these marks in the notice</string>
     <!-- "Each app's largest days": the name of a setting, baseline_switch. -->
     <string name="setup_marks_needs">There are no marks without records for 30 days, or each app\'s largest days kept. You choose either in the settings of the connection log.</string>
+    <string name="setup_marks_refused">Datapavan could not keep on this phone what this needs, so it stays off.</string>
     <string name="setup_marks_stopped">The notice counts no marks now, since they came on more than 4 of the last 28 days. Marks still show in \"Now\" and in each app\'s history. The notice counts them again by itself once enough days have passed.</string>
 
     <!--

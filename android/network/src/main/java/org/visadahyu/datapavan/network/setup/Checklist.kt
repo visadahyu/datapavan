@@ -105,6 +105,8 @@ object Checklist {
         val marks: Boolean = false,
         val marksHistory: Boolean = false,
         val marksStopped: Boolean = false,
+        /** Whether the last yes to it was not taken, this phone not keeping what it needs. */
+        val marksRefused: Boolean = false,
     )
 
     data class Item(val kind: Kind, val state: State)
@@ -198,11 +200,13 @@ object Checklist {
     }
 
     /**
-     * What stands under the switch of the marks in the notice: that there are none without a history of the days; or that too many came, and the
-     * notice counts none for now, while the app shows them all the same. Null where there is nothing to say.
+     * What stands under the switch of the marks in the notice: that this phone could not take the yes; that there are none without a history of
+     * the days; or that too many came, and the notice counts none for now, while the app shows them all the same. Null where there is nothing
+     * to say.
      */
     fun marksWords(facts: Facts): Int? = when {
         facts.profile -> null
+        facts.marksRefused && !facts.marks -> R.string.setup_marks_refused
         !facts.marksHistory -> R.string.setup_marks_needs
         facts.marks && facts.marksStopped -> R.string.setup_marks_stopped
         else -> null

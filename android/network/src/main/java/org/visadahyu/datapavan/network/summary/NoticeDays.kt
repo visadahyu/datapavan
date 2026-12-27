@@ -46,6 +46,11 @@ internal data class NoticeDays(
         return next to if (stopped(day)) emptySet() else still
     }
 
+    /** Without the days before [first], which no bound looks at any more; null where that leaves no day. */
+    fun since(first: Long): NoticeDays? =
+        copy(marked = marked.mapValues { (_, days) -> days.filter { it >= first } }.filterValues { it.isNotEmpty() }, counted = counted.filter { it >= first })
+            .takeIf { until >= first || it.marked.isNotEmpty() || it.counted.isNotEmpty() }
+
     /** Without the apps that are [gone]. */
     fun without(gone: (Int) -> Boolean): NoticeDays = copy(marked = marked.filterKeys { !gone(it) })
 

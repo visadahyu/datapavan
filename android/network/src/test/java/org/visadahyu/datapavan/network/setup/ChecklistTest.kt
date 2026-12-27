@@ -89,6 +89,9 @@ class ChecklistTest {
         assertEquals(null, words(marks = true, history = true, stopped = false))
         assertEquals("off, it stopped nothing", null, words(marks = false, history = true, stopped = true))
         assertEquals(null, words(marks = true, history = false, stopped = true, profile = true))
+        val refused = facts().copy(marksRefused = true, marksHistory = false)
+        assertEquals("the review's minor 8", "Datapavan could not keep on this phone what this needs, so it stays off.", Checklist.marksWords(refused)?.let(strings::getValue))
+        assertEquals("on, it was not refused", R.string.setup_marks_needs, Checklist.marksWords(refused.copy(marks = true)))
         val stopped = words(marks = true, history = true, stopped = true)!!
         assertTrue(stopped, "since they came on more than ${NoticeDays.MOST_DAYS} of the last ${NoticeDays.DAYS} days" in stopped)
         assertTrue(stopped, "Marks still show in \\\"Now\\\" and in each app\\'s history." in stopped && "again by itself" in stopped)

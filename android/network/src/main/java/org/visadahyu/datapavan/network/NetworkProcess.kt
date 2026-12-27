@@ -287,8 +287,8 @@ object NetworkProcess {
         SensorWatch.current?.follow(on)
         // And the hours and returns that wait for the log (ADR 0061, decision 4): none of before the switch is written after it.
         DayMarks.current.forget()
-        // The days on which the opt-in notice spoke of marks, whose yes went above; made before the baseline, whose days it is told of as they end.
-        NoticeMarks.of(context).let { if (on) it.forget() }
+        // The days on which the opt-in notice spoke of marks, whose yes went above, and else those too old for it; made before the baseline, whose days it is told of as they end.
+        NoticeMarks.of(context).let { if (on) it.forget() else it.expire() }
         // Nor is the baseline kept there, and turned off again, nothing is kept that was not asked for anew: it is on where its file is.
         BaselineStore.of(context).let { if (on) it.wipe() else it.settle() }
         try {
