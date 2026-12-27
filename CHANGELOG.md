@@ -31,6 +31,21 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 - Advanced: **which apps keep a connection open while you are not using them:** for how long, with whom, how often a little data
   passed and how much. It is a fact and no warning: messengers, players and push services do it. An app can easily avoid the line,
   and one that uses QUIC never has it (ADR 0046).
+- Advanced: **what kind of place an app sends to** (ADR 0061). "Now" says how much of what an app sent while you were not using it
+  went to analytics, advertising, location and other trackers, to trackers of the app's own company, and to places on no list. An
+  app's history says the same for each day kept, for what it sent while you used it too. A tracker reached under another name, or
+  through the app's own servers, counts as another destination.
+- Advanced: **an app's days compared,** if you keep the connection log for 30 days. An app's history says how much it sent in the
+  background on that day, and at most on the other days, in all and to each kind of tracker. It marks a day on which the app first
+  sent to a kind, or sent far more than before. "Now" says which apps are marked. Datapavan compares after seven days, and the page
+  says from what amount on a day is marked and what never is.
+  - Without such a log, Datapavan can keep each app's largest days instead: a few numbers, no time of day and no destination. Off
+    until you turn it on.
+  - The quiet notice can count the largest of these marks, by a switch of its own. It names no app. Where marks come too often on
+    your phone, it leaves out the app they come from, or stops counting them, and says so.
+- Advanced: **a widget for the home screen,** with the summary's counts and no app's name. Whoever sees your home screen can read it.
+- Advanced: **that an app kept sending,** mostly in small packets: for how long, how many a second and how fast. It tells how the
+  app sent and never what: calls send this way too. The numbers behind it are not checked on real calls yet, so it can miss some.
 - **Android's record of last use,** in Basic and Advanced, but not in Basic on Google Play (ADR 0060, decision 4). Android keeps a
   record of when each app last used the microphone or a camera, and last read the clipboard. Datapavan can show it on each app's page
   after one step with a computer and a cable, which a guide in the settings explains, and a yes in the app. In Advanced it also names,

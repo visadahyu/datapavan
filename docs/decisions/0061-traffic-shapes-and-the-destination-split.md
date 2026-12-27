@@ -490,6 +490,39 @@ margin and the update's date. Not found anywhere: saying how many days a compari
 what it cannot see. **Not called best in class while its error on real phones is unknown. Frontier research is needed
 for that alone,** and is with the research lane.
 
+## As built in 0.3.0 (2026-12-27)
+
+Where the build says a thing more exactly than the decisions above, or found that their words would not hold. Nothing here
+widens what is shown, kept or marked.
+
+- **Decision 1.** The bytes are kept by place and state, not by kind, since a kind is told only when a view is read, by the
+  tracker list of that moment: 1.1 MB at the most, 1.7 with decision 3's counts. Received packets are not counted, since no
+  statement uses them.
+- **Decision 2.** "Now" splits the two states in which the app was not used; what it sent while it was used is split in the
+  history, by day. What no place holds any more is one line, "to places not listed here". Where nothing that was sent has a
+  state, all of it is split together. **A flow through a proxy of the app's own, with its destination left out, counts by the
+  trackers that the app itself gave, and by those alone:** the names matched otherwise can come from a DNS answer for the
+  proxy's own address, which any app can bring about for another's. The log's record says which they are from version 9 on.
+  A record from before cannot say so.
+- **Decision 3.** `MEAN` begins at 57 bytes in place of 50: a game of the lab's was stated by less than three bytes, and no
+  calling app that was read lies between. The length is told from the first packet to the last; packets sent with no answer
+  count too; a second with 4,095 packets or more is in no window. The statement stands on the app's history, above the days,
+  for the time chosen in "Now", since the app has no other page of its own there. An upload of small packets above
+  `MOST_BITS` is still stated for up to 29 seconds at each of its edges, where a window holds part of it alone.
+- **Decision 4.** The marked day must itself count, with its six hours; until then the page says so. A day that is over is
+  judged by the days kept before it, not by those after it. The six hours are whole hours, added up.
+- **The baseline** keeps ten numbers an app for each stretch and ten for today, and, while a hold lasts, the counted days left of
+  it alone. What had no state joins the most as its day ends. It marks today only. A tracker that is still blocked in an app
+  holds that app's kinds, not its total, since what blocking kept back would read as a first send later.
+- **The notice** counts marks since the maintainer's decision of 2026-12-27, the largest alone and within a bound that each phone
+  holds for itself (ADR 0046, decision 4). Decision 4's "only once their rate was measured on a phone in daily use" is no longer so.
+- **Records from before version 9** keep, by kind, what may have gone there: that silences a "first send" and makes none.
+- **Decision 5.** Counted for each app over 15 minutes, by the rule that the lab registered before its first session, with no
+  threshold: nothing is called anything by these numbers, and nothing in a release reads them.
+- **Decision 6.** The hours and returns that wait for the log are forgotten at the profile's switch as well.
+- **Not measured yet:** a count's cost on a phone, the rate of the marks and of "kept up" in daily use, and `MEAN`, `RATE` and
+  the rest on real calls.
+
 ## Sources
 
 ADR 0046 and its "How it is built"; `data/exodus/trackers.tsv` (εxodus, ODbL), counted on 2026-12-15; RFC 6716 (Opus);
