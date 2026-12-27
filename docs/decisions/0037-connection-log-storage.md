@@ -113,9 +113,15 @@ Option 3.
      held and the live flows' open segments, as any record not yet handed to the log is. When the network part
      stops, it reads once more, and what is still not told is written as "not told". A clock set back by a second
      or more writes what waits at once. ADR 0046's "How it is built" gives the rules.
-   - **A mark for each day that counts** (added 2026-12-23, ADR 0061, decision 4): that the network part ran six hours
-     or more of the day with usage access, and nothing else. It is the flags' own, apart from decision 7's record of the
-     day, sealed as a record is, and goes with its day, at a wipe and at retention "none". Not built yet.
+   - **A third kind of row,** first byte 0x44 (ADR 0061, decision 4; built 2026-12-27 in place of the "mark for each day
+     that counts" added here on 2026-12-23), of three sorts: a whole hour in which the network part ran and could tell the
+     apps' states, which hour not said, six of them in a day making the day count; the apps that came back into the VPN on
+     that day; and, for a day that is over and was looked back at, **its sums** by app, state and kind of destination, with
+     the trackers blocked in it. The sums say less than the rows they are made from, stand under the day's last key, and
+     are the one row that is ever replaced, where the tracker list changed since. Hours and returns are written with a log
+     of 30 days alone, sums with one of 7 days too. Each is sealed as a record is, and goes with its day, at a wipe, at
+     retention "none" and under ADR 0047's profile. What was read of earlier days stays in memory only while the screen is
+     on and "Now" is open.
 2. **Keys.** At the first record of a day the network part draws a 256-bit day key, keeps it in memory for that
    day, and stores it only wrapped with the Keystore public key (RSA-OAEP). At midnight the old day key is cleared
    from memory (best effort: the JVM may hold copies); a process that sleeps through midnight clears it at its
