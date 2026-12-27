@@ -48,6 +48,12 @@ internal object AndroidLabels {
         "vpn" to listOf(0 to R.string.android_label_vpn),
         "unused_app_setting" to listOf(0 to R.string.android_label_unused_app_setting),
         "restricted_settings" to listOf(0 to R.string.android_label_restricted_settings),
+        // The guide to Android's record of last use (ADR 0060): the line that opens the developer options, the one that takes every
+        // computer's right away, and the box and the button of the question whether a computer may control the phone.
+        "build_number" to listOf(0 to R.string.android_label_build_number),
+        "revoke_usb" to listOf(37 to R.string.android_label_revoke_usb_api37, 0 to R.string.android_label_revoke_usb),
+        "usb_always" to listOf(37 to R.string.android_label_usb_always_api37, 0 to R.string.android_label_usb_always),
+        "usb_allow" to listOf(0 to R.string.android_label_usb_allow),
     )
 
     val keys: Set<String> get() = FALLBACKS.keys

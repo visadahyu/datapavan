@@ -150,19 +150,27 @@ fn sort_indices(order: &mut [usize], by: &mut dyn Compare) {
 }
 
 /// The value that stands at `n` once `values` are in order, the largest where there are no more than `n`; `None` of none. As
-/// `select_nth_unstable` has it, whose code is 2.7 KB: here the values from the least to the largest are halved until one is left,
-/// each time counting those at or under the middle. So the cost is that of the values times the bits of what lies between the
-/// two, whatever their order, and nothing is moved.
+/// `select_nth_unstable` has it, whose code is 2.7 KB: here the values are counted in 256 steps between the least and the largest,
+/// and those of the step that holds the place again, until a step is one value. So values within 256 of each other are read three
+/// times and any others at most ten, whatever their order, and nothing is moved.
 #[inline(never)]
 pub(crate) fn nth(values: &[u64], n: usize) -> Option<u64> {
     let (mut low, mut high) = (*values.iter().min()?, *values.iter().max()?);
+    let mut before = n.min(values.len() - 1);
     while low < high {
-        let middle = low + (high - low) / 2;
-        if values.iter().filter(|&&value| value <= middle).count() > n {
-            high = middle;
-        } else {
-            low = middle + 1;
+        let step = (high - low).checked_ilog2().unwrap_or(0).saturating_sub(7);
+        let mut held = [0usize; 256];
+        for value in values.iter().filter(|value| (low..=high).contains(value)) {
+            held[usize::from(((value - low) >> step).to_le_bytes()[0])] += 1;
         }
+        for held in held {
+            if before < held {
+                break;
+            }
+            before -= held;
+            low += 1 << step;
+        }
+        high = high.min(low.saturating_add((1 << step) - 1));
     }
     Some(low)
 }

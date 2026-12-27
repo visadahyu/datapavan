@@ -214,6 +214,9 @@ data_gates() {
     # The steps of "Only Oblivious DoH" that the review of 2026-12-26 found no phone had seen fail on a phone that says nothing, or
     # too much, or that cannot be read: with a phone made up for the test and a fault of its own each time. Half a minute.
     "$ROOT/scripts/only-odoh-test.sh" || red "$LINENO"
+    # An element is tapped once it is whole on the screen (adb-ui.sh's tap_whole_id), one that the dump has with an empty place
+    # below the foot among them (CI run 52101487227).
+    "$ROOT/scripts/tap-whole-test.sh" || red "$LINENO"
     # The proxies check makes a request again only where the emulator's Wi-Fi itself stood still while it ran, and never
     # hides the engine's own failure (CI run 51799159416): with an adb and a fixture made up for the test.
     "$ROOT/scripts/over-wifi-test.sh" || red "$LINENO"

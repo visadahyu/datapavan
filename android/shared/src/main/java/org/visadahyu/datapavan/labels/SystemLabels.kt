@@ -184,11 +184,14 @@ class SystemLabels(
          */
         val AOSP_MAKERS = setOf("google")
 
-        /** The packages an AOSP row may read: Settings, with SettingsLib's strings, and the permission controller. */
-        val AOSP_PACKAGES = setOf("com.android.settings", "com.google.android.permissioncontroller", "com.android.permissioncontroller")
+        /**
+         * The packages an AOSP row may read: Settings, with SettingsLib's strings, SystemUI, which asks whether a computer may control
+         * the phone, and the permission controller.
+         */
+        val AOSP_PACKAGES = setOf("com.android.settings", "com.android.systemui", "com.google.android.permissioncontroller", "com.android.permissioncontroller")
 
         /** The most packages one screen's labels are read from, so that no pack can load many apps' resources. */
-        const val MAX_PACKAGES = 3
+        const val MAX_PACKAGES = 4
 
         /** Datapavan's languages (ADR 0030), whose copies of AOSP's texts it carries: Chinese in its simplified script. */
         val LANGUAGES = setOf("en", "fa", "ar", "fr", "de", "es", "ru", "zh")

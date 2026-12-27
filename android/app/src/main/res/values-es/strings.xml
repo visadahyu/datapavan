@@ -920,56 +920,6 @@
     <string name="number_signs_airplane">El modo avión desconecta el teléfono de la red móvil mientras está activado. Si el Wi-Fi está activado, las llamadas por Wi-Fi aún pueden pasar por tu operador: desactiva también el Wi-Fi.</string>
     <string name="number_signs_limits">Ninguna app común puede ver qué hay en tu SIM, qué hace la SIM ni que tu número se ha trasladado. Datapavan tampoco puede.</string>
     <string name="number_sources">Las fuentes de cada parte están en la copia de esta página en la web: %1$s</string>
-    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
-    <string name="android_label_usage_access">Acceso al uso</string>
-    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
-    <string name="android_label_usage_access_api36">Datos de uso de aplicaciones</string>
-    <!-- Android's own label: Settings' permit_usage_access at android-15.0.0_r36. -->
-    <string name="android_label_permit_usage_access">Permitir acceso al uso</string>
-    <!-- Android's own label: Settings' permit_usage_access at android-16.0.0_r4. -->
-    <string name="android_label_permit_usage_access_api36">Dar acceso a datos de uso de apps</string>
-    <!-- Android's own label: SettingsLib's install_other_apps at android-15.0.0_r36. -->
-    <string name="android_label_install_unknown_apps">Instalar aplicaciones desconocidas</string>
-    <!-- Android's own label: SettingsLib's install_other_apps at android-17.0.0_r1. -->
-    <string name="android_label_install_unknown_apps_api37">Instalar aplicaciones desconocidas</string>
-    <!-- Android's own label: Settings' manage_device_admin at android-15.0.0_r36. -->
-    <string name="android_label_device_admin">Aplicaciones del administrador de dispositivos</string>
-    <!-- Android's own label: Settings' manage_device_admin at android-16.0.0_r4. -->
-    <string name="android_label_device_admin_api36">Administrador de dispositivos</string>
-    <!-- Android's own label: Settings' manage_device_admin at android-17.0.0_r1. -->
-    <string name="android_label_device_admin_api37">Administrador de dispositivos</string>
-    <!-- Android's own label: Settings' accessibility_settings at android-15.0.0_r36. -->
-    <string name="android_label_accessibility">Accesibilidad</string>
-    <!-- Android's own label: Settings' accessibility_settings at android-16.0.0_r4. -->
-    <string name="android_label_accessibility_api36">Accesibilidad</string>
-    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
-    <string name="android_label_battery_optimisation">Optimización de batería</string>
-    <!-- Android's own label: SettingsLib's development_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_developer_options">Opciones para desarrolladores</string>
-    <!-- Android's own label: SettingsLib's enable_adb at android-15.0.0_r36. -->
-    <string name="android_label_usb_debugging">Depuración por USB</string>
-    <!-- Android's own label: SettingsLib's enable_adb_wireless at android-15.0.0_r36. -->
-    <string name="android_label_wireless_debugging">Depuración inalámbrica</string>
-    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_encryption_credentials">Cifrado y credenciales</string>
-    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-17.0.0_r1. -->
-    <string name="android_label_encryption_credentials_api37">Cifrado y credenciales</string>
-    <!-- Android's own label: Settings' disable_text at android-15.0.0_r36. -->
-    <string name="android_label_disable">Inhabilitar</string>
-    <!-- Android's own label: Settings' system_alert_window_settings at android-15.0.0_r36. -->
-    <string name="android_label_overlay">Mostrar sobre otras aplicaciones</string>
-    <!-- Android's own label: Settings' system_alert_window_settings at android-16.0.0_r4. -->
-    <string name="android_label_overlay_api36">Mostrar sobre otras aplicaciones</string>
-    <!-- Android's own label: Settings' manage_external_storage_title at android-15.0.0_r36. -->
-    <string name="android_label_all_files_access">Acceso a todos los archivos</string>
-    <!-- Android's own label: Settings' manage_notification_access_title at android-15.0.0_r36. -->
-    <string name="android_label_notification_access">Lectura, respuesta y control de notificaciones</string>
-    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_vpn">VPN</string>
-    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
-    <string name="android_label_unused_app_setting">Pausar actividad de la aplicación si no se usa</string>
-    <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
-    <string name="android_label_restricted_settings">Permitir ajustes restringidos</string>
 
     <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-27; the comments on each stand in values/strings.xml. -->
     <string name="push_title">Mensajes push y batería</string>
@@ -1079,7 +1029,7 @@
     <string name="record_show_steps">Mostrar los pasos</string>
     <string name="record_if_you_stop">Si paras antes del final, haz de todos modos los últimos pasos: vuelven a desactivar lo que activaste.</string>
     <string name="record_phone_title">En el teléfono</string>
-    <string name="record_phone_1">En el teléfono, abre los ajustes de Android y luego la página de información del teléfono. Toca «Número de compilación» siete veces. Introduce el código del teléfono si lo pide.</string>
+    <string name="record_phone_1">En el teléfono, abre los ajustes de Android y luego la página de información del teléfono. Toca «%1$s» siete veces. Introduce el código del teléfono si lo pide.</string>
     <string name="record_phone_1_other">En algunos teléfonos es otra línea la que hace esto, como la que indica la versión del sistema propio del fabricante.</string>
     <string name="record_phone_2">Abre «%1$s» y activa «%2$s».</string>
     <string name="record_samsung">En un teléfono Samsung, «%1$s» puede aparecer en gris. En ese caso, desactiva primero Auto Blocker, en los ajustes de seguridad. Los últimos pasos lo vuelven a activar.</string>
@@ -1096,7 +1046,7 @@
     <string name="record_linux">Linux: abre una terminal en la carpeta. Con el paquete de tu sistema, omite «./» al principio de la línea.</string>
     <string name="record_type_windows">En Windows, escribe esta línea:</string>
     <string name="record_type_other">En Mac o en Linux, escribe esta línea:</string>
-    <string name="record_asks">La primera vez, el teléfono pregunta si quieres permitir la depuración por USB. Deja sin marcar «Permitir siempre desde esta computadora» y toca «Permitir». Luego escribe la línea otra vez.</string>
+    <string name="record_asks">La primera vez, el teléfono pregunta si quieres permitir la depuración por USB. Deja sin marcar «%1$s» y toca «%2$s». Luego escribe la línea otra vez.</string>
     <string name="record_silent">Si la computadora no responde nada, es que funcionó. Puede que antes aparezcan líneas con la palabra «daemon». No son un error. Luego vuelve aquí.</string>
     <string name="record_check">Comprobar ahora</string>
     <string name="record_trouble">Si la computadora muestra un error</string>
@@ -1109,7 +1059,7 @@
     <string name="record_no_devices">«no devices»: prueba con otro cable, porque algunos solo cargan. En Windows, puede que el teléfono necesite un controlador USB de su fabricante.</string>
     <string name="record_more_devices">«more than one device»: desconecta los otros teléfonos y cierra cualquier programa de la computadora que simule un teléfono.</string>
     <string name="record_undo_title">Ahora vuelve a desactivar la depuración por USB</string>
-    <string name="record_undo_1">En «%1$s», toca «Revocar autorizaciones de depuración por USB». Así ninguna computadora conserva el derecho a controlar el teléfono.</string>
+    <string name="record_undo_1">En «%1$s», toca «%2$s». Así ninguna computadora conserva el derecho a controlar el teléfono.</string>
     <string name="record_undo_2">Vuelve a activar Auto Blocker.</string>
     <string name="record_undo_2_maker">Deja el interruptor del fabricante como estaba.</string>
     <string name="record_undo_3">Desactiva «%1$s» en la parte superior de su página. Eso también desactiva «%2$s». Luego desconecta el teléfono.</string>
@@ -1175,4 +1125,66 @@
     <string name="now_microphone">El micrófono está en uso ahora.</string>
     <string name="now_camera">Una cámara está en uso ahora.</string>
     <string name="now_not_by_whom">Esto no muestra qué app lo está usando.</string>
+    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
+    <string name="android_label_usage_access">Acceso al uso</string>
+    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
+    <string name="android_label_usage_access_api36">Datos de uso de aplicaciones</string>
+    <!-- Android's own label: Settings' permit_usage_access at android-15.0.0_r36. -->
+    <string name="android_label_permit_usage_access">Permitir acceso al uso</string>
+    <!-- Android's own label: Settings' permit_usage_access at android-16.0.0_r4. -->
+    <string name="android_label_permit_usage_access_api36">Dar acceso a datos de uso de apps</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-15.0.0_r36. -->
+    <string name="android_label_install_unknown_apps">Instalar aplicaciones desconocidas</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-17.0.0_r1. -->
+    <string name="android_label_install_unknown_apps_api37">Instalar aplicaciones desconocidas</string>
+    <!-- Android's own label: Settings' manage_device_admin at android-15.0.0_r36. -->
+    <string name="android_label_device_admin">Aplicaciones del administrador de dispositivos</string>
+    <!-- Android's own label: Settings' manage_device_admin at android-16.0.0_r4. -->
+    <string name="android_label_device_admin_api36">Administrador de dispositivos</string>
+    <!-- Android's own label: Settings' manage_device_admin at android-17.0.0_r1. -->
+    <string name="android_label_device_admin_api37">Administrador de dispositivos</string>
+    <!-- Android's own label: Settings' accessibility_settings at android-15.0.0_r36. -->
+    <string name="android_label_accessibility">Accesibilidad</string>
+    <!-- Android's own label: Settings' accessibility_settings at android-16.0.0_r4. -->
+    <string name="android_label_accessibility_api36">Accesibilidad</string>
+    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
+    <string name="android_label_battery_optimisation">Optimización de batería</string>
+    <!-- Android's own label: SettingsLib's development_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_developer_options">Opciones para desarrolladores</string>
+    <!-- Android's own label: SettingsLib's enable_adb at android-15.0.0_r36. -->
+    <string name="android_label_usb_debugging">Depuración por USB</string>
+    <!-- Android's own label: SettingsLib's enable_adb_wireless at android-15.0.0_r36. -->
+    <string name="android_label_wireless_debugging">Depuración inalámbrica</string>
+    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_encryption_credentials">Cifrado y credenciales</string>
+    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-17.0.0_r1. -->
+    <string name="android_label_encryption_credentials_api37">Cifrado y credenciales</string>
+    <!-- Android's own label: Settings' disable_text at android-15.0.0_r36. -->
+    <string name="android_label_disable">Inhabilitar</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-15.0.0_r36. -->
+    <string name="android_label_overlay">Mostrar sobre otras aplicaciones</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-16.0.0_r4. -->
+    <string name="android_label_overlay_api36">Mostrar sobre otras aplicaciones</string>
+    <!-- Android's own label: Settings' manage_external_storage_title at android-15.0.0_r36. -->
+    <string name="android_label_all_files_access">Acceso a todos los archivos</string>
+    <!-- Android's own label: Settings' manage_notification_access_title at android-15.0.0_r36. -->
+    <string name="android_label_notification_access">Lectura, respuesta y control de notificaciones</string>
+    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_vpn">VPN</string>
+    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
+    <string name="android_label_unused_app_setting">Pausar actividad de la aplicación si no se usa</string>
+    <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
+    <string name="android_label_restricted_settings">Permitir ajustes restringidos</string>
+    <!-- Android's own label: Settings' build_number at android-15.0.0_r36. -->
+    <string name="android_label_build_number">Número de compilación</string>
+    <!-- Android's own label: SettingsLib's clear_adb_keys at android-15.0.0_r36. -->
+    <string name="android_label_revoke_usb">Revocar autorizaciones de depuración por USB</string>
+    <!-- Android's own label: SettingsLib's clear_adb_keys at android-17.0.0_r1. -->
+    <string name="android_label_revoke_usb_api37">Revocar autorizaciones de depuración adb</string>
+    <!-- Android's own label: SystemUI's usb_debugging_always at android-15.0.0_r36. -->
+    <string name="android_label_usb_always">Permitir siempre desde este ordenador</string>
+    <!-- Android's own label: SystemUI's usb_debugging_always at android-17.0.0_r1. -->
+    <string name="android_label_usb_always_api37">Permitir siempre desde este ordenador</string>
+    <!-- Android's own label: SystemUI's usb_debugging_allow at android-15.0.0_r36. -->
+    <string name="android_label_usb_allow">Permitir</string>
 </resources>

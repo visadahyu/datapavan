@@ -1438,7 +1438,9 @@ tap_whole_id() {
             grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
         [ -n "$bounds" ] || return 1
         set -- "$1" $bounds
-        if [ "$5" -lt $((height * 9 / 10)) ]; then
+        # An element just below the foot is in the dump with an empty place: it is moved up as one that is cut there (CI run
+        # 52101487227; scripts/tap-whole-test.sh).
+        if [ "$5" -gt "$3" ] && [ "$5" -lt $((height * 9 / 10)) ]; then
             tap_dumped_id "$1"
             return
         fi

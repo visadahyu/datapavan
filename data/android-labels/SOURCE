@@ -20,3 +20,7 @@ added: 2026-11-30, lockdown_vpn (W9 part 2's setup checklist), by reading: the n
   text in the eight languages at each tag above was read from the same ?format=TEXT pages, only that string kept, no
   file saved, and written into scripts/testdata/android-labels-aosp.tsv through the script's own unquoting and
   cleaning. English is "Block connections without VPN" at every tag; Arabic's text changes at Android 15.
+added: 2026-12-27, build_number, revoke_usb, usb_always and usb_allow (the guide to Android's record of last use, ADR 0060),
+  by scripts/android-labels.py --fetch over every row's files. The last two stand on the question whether a computer may
+  control the phone, which SystemUI asks: systemui = platform/frameworks/base, packages/SystemUI/res/values*/strings.xml
+  (com.android.systemui). Not seen on a maker's phone yet.

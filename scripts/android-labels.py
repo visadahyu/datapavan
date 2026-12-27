@@ -76,6 +76,8 @@ def repository(name, tag):
         return "platform/packages/apps/Settings", "res"
     if name == "settingslib":
         return "platform/frameworks/base", "packages/SettingsLib/res"
+    if name == "systemui":
+        return "platform/frameworks/base", "packages/SystemUI/res"
     if name == "permissioncontroller":
         if API_OF[tag] <= 30:
             return "platform/packages/apps/PackageInstaller", "res"
@@ -88,15 +90,17 @@ KEY = re.compile(r"^[a-z][a-z0-9_]*$")
 MAKER = re.compile(r"^(aosp|[a-z0-9][a-z0-9 _-]*)$")
 API = re.compile(r"^(\d+)-(\d*)$")
 PACKAGE = re.compile(r"^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$")
-# The packages an aosp row may read, by its repository: SettingsLib's strings are merged into Settings' package, and the
-# permission controller is Google's on phones with its services, AOSP's on others. As SystemLabels.AOSP_PACKAGES.
+# The packages an aosp row may read, by its repository: SettingsLib's strings are merged into Settings' package, SystemUI
+# asks whether a computer may control the phone, and the permission controller is Google's on phones with its services,
+# AOSP's on others. As SystemLabels.AOSP_PACKAGES.
 PACKAGES_OF = {
     "settings": {"com.android.settings"},
     "settingslib": {"com.android.settings"},
+    "systemui": {"com.android.systemui"},
     "permissioncontroller": {"com.google.android.permissioncontroller", "com.android.permissioncontroller"},
 }
 NAME = re.compile(r"^[a-z][a-z0-9_]*$")
-SOURCE = re.compile(r"^(aosp:(settings|settingslib|permissioncontroller)@(android-[0-9.]+_r\d+)\.\.(android-[0-9.]+_r\d+)|device)$")
+SOURCE = re.compile(r"^(aosp:(settings|settingslib|systemui|permissioncontroller)@(android-[0-9.]+_r\d+)\.\.(android-[0-9.]+_r\d+)|device)$")
 VARIANT = re.compile(r"^android_label_([a-z0-9_]+?)(?:_api(\d+))?$")
 # As OtherAppResources.clean: no direction characters, soft hyphen or zero-width space; a control character turns into
 # a space; one line. Only ASCII whitespace collapses, as Java's \s, so a no-break space (French, before a colon) stays.
@@ -430,7 +434,7 @@ def android_escape(text):
     return "\\" + out if out[:1] in ("@", "?") else out
 
 
-REPOSITORY_NAMES = {"settings": "Settings'", "settingslib": "SettingsLib's", "permissioncontroller": "the permission controller's"}
+REPOSITORY_NAMES = {"settings": "Settings'", "settingslib": "SettingsLib's", "systemui": "SystemUI's", "permissioncontroller": "the permission controller's"}
 
 
 def write_fallbacks(module_name, keys, rows, recorded, modules=None):

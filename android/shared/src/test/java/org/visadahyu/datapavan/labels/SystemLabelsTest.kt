@@ -153,12 +153,12 @@ class SystemLabelsTest {
         // A read that throws is no label.
         val failing = Phone(settings.strings, failing = setOf(SETTINGS))
         assertEquals(LabelSource.FALLBACK, labels(listOf(row("usage_access", name = "usage_access")), from = failing).label("usage_access").source)
-        // A maker's rows that send the screen to many system apps: only the first three are read.
+        // A maker's rows that send the screen to many system apps: only the first four are read.
         val many = (1..5).map { row("usage_access", maker = "google", pkg = "com.example.app$it", name = "usage_access", verified = "x") } +
             row("usage_access", maker = "google", name = "usage_access", verified = "x")
         val phone = Phone(settings.strings)
         labels(many, from = phone).label("usage_access")
-        assertEquals(3, phone.reads)
+        assertEquals(4, phone.reads)
     }
 
     @Test
@@ -260,6 +260,7 @@ class SystemLabelsTest {
             usage_access	aosp	29-	com.android.settings	string	usage_access	-	aosp:settings@android-10.0.0_r47..android-17.0.0_r1
             unused_app_setting	aosp	30-30	com.google.android.permissioncontroller	string	auto_revoke_label	-	aosp:permissioncontroller@android-11.0.0_r48..android-11.0.0_r48
             usage_access	samsung	30-35	com.android.settings	string	samsung_usage	SM-A405FN A405FNXXU4CWC3	device
+            usb_allow	aosp	29-	com.android.systemui	string	usb_debugging_allow	-	aosp:systemui@android-10.0.0_r47..android-17.0.0_r1
             broken	aosp	29	com.android.settings	string	x	-	device
             broken	aosp	29-	com.android.settings	array	x	-	device
             broken	aosp	99999999999-	com.android.settings	string	x	-	device
@@ -270,7 +271,8 @@ class SystemLabelsTest {
             short	aosp	29-
         """.trimIndent()
         val rows = LabelRow.parse(text)
-        assertEquals(3, rows.size)
+        assertEquals(4, rows.size)
+        assertEquals("com.android.systemui", rows[3].packageName)
         assertEquals(29..Int.MAX_VALUE, rows[0].apis)
         assertEquals("com.google.android.permissioncontroller", rows[1].packageName)
         assertEquals(30..35, rows[2].apis)

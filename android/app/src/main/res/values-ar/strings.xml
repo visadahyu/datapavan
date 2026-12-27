@@ -983,56 +983,6 @@
     <string name="number_signs_airplane">يوقف وضع الطيران اتصال الهاتف بشبكة الجوّال ما دام مفعّلًا. وإذا كانت شبكة Wi-Fi مشغّلة، فقد تظل المكالمات عبر Wi-Fi تمرّ عبر شركة الاتصالات: أوقف Wi-Fi أيضًا.</string>
     <string name="number_signs_limits">لا يستطيع أي تطبيق عادي رؤية ما على شريحة SIM الخاصة بك، ولا ما تفعله الشريحة، ولا أن رقمك قد نُقل. ولا يستطيع Datapavan ذلك أيضًا.</string>
     <string name="number_sources">مصادر كل جزء موجودة في نسخة هذه الصفحة على الويب: %1$s</string>
-    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
-    <string name="android_label_usage_access">الوصول إلى بيانات الاستخدام</string>
-    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
-    <string name="android_label_usage_access_api36">بيانات استخدام التطبيق</string>
-    <!-- Android's own label: Settings' permit_usage_access at android-15.0.0_r36. -->
-    <string name="android_label_permit_usage_access">السماح بالوصول إلى بيانات الاستخدام</string>
-    <!-- Android's own label: Settings' permit_usage_access at android-16.0.0_r4. -->
-    <string name="android_label_permit_usage_access_api36">السماح بالوصول إلى بيانات استخدام التطبيق</string>
-    <!-- Android's own label: SettingsLib's install_other_apps at android-15.0.0_r36. -->
-    <string name="android_label_install_unknown_apps">تثبيت التطبيقات غير المعروفة</string>
-    <!-- Android's own label: SettingsLib's install_other_apps at android-17.0.0_r1. -->
-    <string name="android_label_install_unknown_apps_api37">تثبيت التطبيقات غير المعروفة</string>
-    <!-- Android's own label: Settings' manage_device_admin at android-15.0.0_r36. -->
-    <string name="android_label_device_admin">تطبيقات مشرف الجهاز</string>
-    <!-- Android's own label: Settings' manage_device_admin at android-16.0.0_r4. -->
-    <string name="android_label_device_admin_api36">مشرف الجهاز</string>
-    <!-- Android's own label: Settings' manage_device_admin at android-17.0.0_r1. -->
-    <string name="android_label_device_admin_api37">مشرف الجهاز</string>
-    <!-- Android's own label: Settings' accessibility_settings at android-15.0.0_r36. -->
-    <string name="android_label_accessibility">تسهيل الاستخدام</string>
-    <!-- Android's own label: Settings' accessibility_settings at android-16.0.0_r4. -->
-    <string name="android_label_accessibility_api36">أدوات تسهيل الاستخدام</string>
-    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
-    <string name="android_label_battery_optimisation">تحسين البطارية</string>
-    <!-- Android's own label: SettingsLib's development_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_developer_options">خيارات المطورين</string>
-    <!-- Android's own label: SettingsLib's enable_adb at android-15.0.0_r36. -->
-    <string name="android_label_usb_debugging">تصحيح أخطاء USB</string>
-    <!-- Android's own label: SettingsLib's enable_adb_wireless at android-15.0.0_r36. -->
-    <string name="android_label_wireless_debugging">تصحيح الأخطاء اللاسلكي</string>
-    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_encryption_credentials">التشفير وبيانات الاعتماد</string>
-    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-17.0.0_r1. -->
-    <string name="android_label_encryption_credentials_api37">التشفير وبيانات الاعتماد</string>
-    <!-- Android's own label: Settings' disable_text at android-15.0.0_r36. -->
-    <string name="android_label_disable">إيقاف</string>
-    <!-- Android's own label: Settings' system_alert_window_settings at android-15.0.0_r36. -->
-    <string name="android_label_overlay">إظهار فوق التطبيقات الأخرى</string>
-    <!-- Android's own label: Settings' system_alert_window_settings at android-16.0.0_r4. -->
-    <string name="android_label_overlay_api36">الظهور فوق التطبيقات الأخرى</string>
-    <!-- Android's own label: Settings' manage_external_storage_title at android-15.0.0_r36. -->
-    <string name="android_label_all_files_access">الوصول إلى كل الملفات</string>
-    <!-- Android's own label: Settings' manage_notification_access_title at android-15.0.0_r36. -->
-    <string name="android_label_notification_access">قراءة الإشعارات والردّ عليها والتحكّم فيها</string>
-    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_vpn">شبكة VPN</string>
-    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
-    <string name="android_label_unused_app_setting">إيقاف نشاط التطبيق مؤقتًا عند عدم استخدامه</string>
-    <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
-    <string name="android_label_restricted_settings">السماح بالإعدادات المحظورة</string>
 
     <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-27; the comments on each stand in values/strings.xml. -->
     <string name="push_title">الإشعارات الفورية والبطارية</string>
@@ -1160,7 +1110,7 @@
     <string name="record_show_steps">عرض الخطوات</string>
     <string name="record_if_you_stop">إذا توقفت قبل النهاية، فنفّذ الخطوات الأخيرة رغم ذلك: فهي توقف من جديد ما شغّلته.</string>
     <string name="record_phone_title">على الهاتف</string>
-    <string name="record_phone_1">على الهاتف، افتح إعدادات Android ثم الصفحة الخاصة بمعلومات الهاتف. انقر على «رقم الإصدار» سبع مرات. وأدخل رمز الهاتف إذا طلبه.</string>
+    <string name="record_phone_1">على الهاتف، افتح إعدادات Android ثم الصفحة الخاصة بمعلومات الهاتف. انقر على «%1$s» سبع مرات. وأدخل رمز الهاتف إذا طلبه.</string>
     <string name="record_phone_1_other">في بعض الهواتف يفعل ذلك سطر آخر، مثل السطر الذي فيه إصدار النظام الخاص بالشركة المصنّعة.</string>
     <string name="record_phone_2">افتح «%1$s» وفعّل «%2$s».</string>
     <string name="record_samsung">على هاتف من Samsung، قد يكون «%1$s» باللون الرمادي. في هذه الحالة أوقف أولًا Auto Blocker، في الإعدادات ضمن قسم الأمان. وتعيد الخطوات الأخيرة تشغيله.</string>
@@ -1177,7 +1127,7 @@
     <string name="record_linux">في Linux: افتح نافذة طرفية في المجلد. وإذا كنت تستخدم حزمة نظامك، فاحذف «./» من بداية السطر.</string>
     <string name="record_type_windows">على Windows، اكتب هذا السطر:</string>
     <string name="record_type_other">على Mac أو Linux، اكتب هذا السطر:</string>
-    <string name="record_asks">في المرة الأولى، يسأل الهاتف عمّا إذا كنت تريد السماح بتصحيح أخطاء USB. اترك «السماح دائمًا من هذا الكمبيوتر» دون تحديد وانقر على «السماح». ثم اكتب السطر مرة أخرى.</string>
+    <string name="record_asks">في المرة الأولى، يسأل الهاتف عمّا إذا كنت تريد %2$s بتصحيح أخطاء USB. اترك «%1$s» دون تحديد وانقر على «السماح». ثم اكتب السطر مرة أخرى.</string>
     <string name="record_silent">عدم ظهور رد على جهاز الكمبيوتر يعني أن الأمر نجح. وقد تظهر أولًا أسطر فيها كلمة «daemon». وهي ليست خطأ. ثم عُد إلى هنا.</string>
     <string name="record_check">التحقق الآن</string>
     <string name="record_trouble">إذا أظهر جهاز الكمبيوتر خطأً</string>
@@ -1190,7 +1140,7 @@
     <string name="record_no_devices">«no devices»: جرّب كابلًا آخر، فبعض الكابلات للشحن فقط. وعلى Windows، قد يحتاج الهاتف إلى برنامج تشغيل USB من شركته المصنّعة.</string>
     <string name="record_more_devices">«more than one device»: افصل الهواتف الأخرى، وأغلق أي برنامج على جهاز الكمبيوتر يحاكي هاتفًا.</string>
     <string name="record_undo_title">الآن أوقف تصحيح أخطاء USB من جديد</string>
-    <string name="record_undo_1">في «%1$s»، انقر على «إلغاء عمليات تفويض تصحيح أخطاء USB». وعندها لا يحتفظ أي جهاز كمبيوتر بحق التحكم في الهاتف.</string>
+    <string name="record_undo_1">في «%1$s»، انقر على «%2$s». وعندها لا يحتفظ أي جهاز كمبيوتر بحق التحكم في الهاتف.</string>
     <string name="record_undo_2">شغّل Auto Blocker من جديد.</string>
     <string name="record_undo_2_maker">أعد مفتاح التبديل الخاص بالشركة المصنّعة إلى ما كان عليه.</string>
     <string name="record_undo_3">أوقف «%1$s» في أعلى صفحتها. وهذا يوقف «%2$s» أيضًا. ثم افصل الهاتف.</string>
@@ -1256,4 +1206,66 @@
     <string name="now_microphone">الميكروفون قيد الاستخدام الآن.</string>
     <string name="now_camera">كاميرا قيد الاستخدام الآن.</string>
     <string name="now_not_by_whom">هذا لا يُظهر أي تطبيق يفعل ذلك.</string>
+    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
+    <string name="android_label_usage_access">الوصول إلى بيانات الاستخدام</string>
+    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
+    <string name="android_label_usage_access_api36">بيانات استخدام التطبيق</string>
+    <!-- Android's own label: Settings' permit_usage_access at android-15.0.0_r36. -->
+    <string name="android_label_permit_usage_access">السماح بالوصول إلى بيانات الاستخدام</string>
+    <!-- Android's own label: Settings' permit_usage_access at android-16.0.0_r4. -->
+    <string name="android_label_permit_usage_access_api36">السماح بالوصول إلى بيانات استخدام التطبيق</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-15.0.0_r36. -->
+    <string name="android_label_install_unknown_apps">تثبيت التطبيقات غير المعروفة</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-17.0.0_r1. -->
+    <string name="android_label_install_unknown_apps_api37">تثبيت التطبيقات غير المعروفة</string>
+    <!-- Android's own label: Settings' manage_device_admin at android-15.0.0_r36. -->
+    <string name="android_label_device_admin">تطبيقات مشرف الجهاز</string>
+    <!-- Android's own label: Settings' manage_device_admin at android-16.0.0_r4. -->
+    <string name="android_label_device_admin_api36">مشرف الجهاز</string>
+    <!-- Android's own label: Settings' manage_device_admin at android-17.0.0_r1. -->
+    <string name="android_label_device_admin_api37">مشرف الجهاز</string>
+    <!-- Android's own label: Settings' accessibility_settings at android-15.0.0_r36. -->
+    <string name="android_label_accessibility">تسهيل الاستخدام</string>
+    <!-- Android's own label: Settings' accessibility_settings at android-16.0.0_r4. -->
+    <string name="android_label_accessibility_api36">أدوات تسهيل الاستخدام</string>
+    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
+    <string name="android_label_battery_optimisation">تحسين البطارية</string>
+    <!-- Android's own label: SettingsLib's development_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_developer_options">خيارات المطورين</string>
+    <!-- Android's own label: SettingsLib's enable_adb at android-15.0.0_r36. -->
+    <string name="android_label_usb_debugging">تصحيح أخطاء USB</string>
+    <!-- Android's own label: SettingsLib's enable_adb_wireless at android-15.0.0_r36. -->
+    <string name="android_label_wireless_debugging">تصحيح الأخطاء اللاسلكي</string>
+    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_encryption_credentials">التشفير وبيانات الاعتماد</string>
+    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-17.0.0_r1. -->
+    <string name="android_label_encryption_credentials_api37">التشفير وبيانات الاعتماد</string>
+    <!-- Android's own label: Settings' disable_text at android-15.0.0_r36. -->
+    <string name="android_label_disable">إيقاف</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-15.0.0_r36. -->
+    <string name="android_label_overlay">إظهار فوق التطبيقات الأخرى</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-16.0.0_r4. -->
+    <string name="android_label_overlay_api36">الظهور فوق التطبيقات الأخرى</string>
+    <!-- Android's own label: Settings' manage_external_storage_title at android-15.0.0_r36. -->
+    <string name="android_label_all_files_access">الوصول إلى كل الملفات</string>
+    <!-- Android's own label: Settings' manage_notification_access_title at android-15.0.0_r36. -->
+    <string name="android_label_notification_access">قراءة الإشعارات والردّ عليها والتحكّم فيها</string>
+    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_vpn">شبكة VPN</string>
+    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
+    <string name="android_label_unused_app_setting">إيقاف نشاط التطبيق مؤقتًا عند عدم استخدامه</string>
+    <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
+    <string name="android_label_restricted_settings">السماح بالإعدادات المحظورة</string>
+    <!-- Android's own label: Settings' build_number at android-15.0.0_r36. -->
+    <string name="android_label_build_number">رقم الإصدار</string>
+    <!-- Android's own label: SettingsLib's clear_adb_keys at android-15.0.0_r36. -->
+    <string name="android_label_revoke_usb">إلغاء عمليات تفويض تصحيح أخطاء USB</string>
+    <!-- Android's own label: SettingsLib's clear_adb_keys at android-17.0.0_r1. -->
+    <string name="android_label_revoke_usb_api37">إبطال أذونات تصحيح الأخطاء عبر Adb</string>
+    <!-- Android's own label: SystemUI's usb_debugging_always at android-15.0.0_r36. -->
+    <string name="android_label_usb_always">السماح دائمًا من هذا الكمبيوتر</string>
+    <!-- Android's own label: SystemUI's usb_debugging_always at android-17.0.0_r1. -->
+    <string name="android_label_usb_always_api37">السماح دائمًا من هذا الكمبيوتر</string>
+    <!-- Android's own label: SystemUI's usb_debugging_allow at android-15.0.0_r36. -->
+    <string name="android_label_usb_allow">سماح</string>
 </resources>

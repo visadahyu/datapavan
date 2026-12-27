@@ -162,21 +162,18 @@ impl Line {
         }
     }
 
-    /// Counts `bytes` one way at `now`, in milliseconds by the wall clock. What it changed that its app is told, seldom anything.
-    /// Most counts come in the same millisecond as the one before, in a burst that has its [`LEAST`] bytes: they change nothing, and
-    /// cost one load and two comparisons.
+    /// Whether a count one way at `now` changes nothing, so that none need be made: in the same millisecond as the one before, in a
+    /// burst that has its [`LEAST`] bytes. So are most of a busy connection, at one load and two comparisons.
     #[inline]
-    pub(super) fn count(&self, now: u64, bytes: usize, way: Way) -> Option<Turn> {
+    pub(super) fn has(&self, now: u64, way: Way) -> bool {
         let held = self.burst(way).load(Ordering::Relaxed);
-        if held >> 32 == now & u64::from(u32::MAX) && held & u64::from(MOST) >= u64::from(LEAST) {
-            return None;
-        }
-        self.changes(low(now), bytes, way)
+        held >> 32 == now & u64::from(u32::MAX) && held & u64::from(MOST) >= u64::from(LEAST)
     }
 
-    /// A count that is not of those: one load and one store, since every count is made on the engine's thread.
-    #[inline(never)]
-    fn changes(&self, now: u32, bytes: usize, way: Way) -> Option<Turn> {
+    /// Counts `bytes` one way at `now`, in milliseconds by the wall clock: one load, a few comparisons and one store, since
+    /// every count is made on the engine's thread. What it changed that its app is told, seldom anything.
+    pub(super) fn count(&self, now: u64, bytes: usize, way: Way) -> Option<Turn> {
+        let now = low(now);
         let at = self.burst(way);
         let was = Burst::read(at.load(Ordering::Relaxed));
         let is = was.and(now, bytes);
@@ -862,7 +859,7 @@ mod tests {
         // With no connection left, the app and its key go.
         drop((app, one, two, same, since));
         counted.clear();
-        assert!(!counted.of(Some(UID)).follows());
+        assert!(!counted.of(Some(UID)).followed());
     }
 
     /// What no minute of the window has any more goes at the next look; the key only once the app has no connection either.
@@ -875,7 +872,7 @@ mod tests {
         assert_eq!(app.held().0, 1);
         counted.look(T + 15 * 60_000);
         assert_eq!(app.held().0, 0, "with nobody asking for the numbers");
-        assert!(app.follows(), "a connection of the app's is open");
+        assert!(app.followed(), "a connection of the app's is open");
         // One that ends is of the minute it ended in, whenever something was told before.
         let line = app.begins(NAME, at("192.0.2.1"));
         app.greets(&line, 7);
@@ -884,7 +881,7 @@ mod tests {
         assert_eq!(app.passed(T + 40 * 60_000), Through::default());
         drop((app, line));
         counted.look(T + 40 * 60_000);
-        assert!(!counted.of(Some(UID)).follows());
+        assert!(!counted.of(Some(UID)).followed());
         // While a burst waits, or a minute has a number, they stay, though its place was reached long before.
         let app = counted.of(Some(UID));
         let line = app.begins(NAME, at("192.0.2.1"));
@@ -1154,7 +1151,7 @@ mod tests {
         if let Some(bytes) = nobody {
             bytes.down(&shared, 1_500, 1_540);
         }
-        assert!(!shared.counted.of(None).follows());
+        assert!(!shared.counted.of(None).followed());
         let tool = UID + 1;
         let mut setting = lock(&shared.proxies).setting().clone();
         setting.tools = vec![tool];
@@ -1163,6 +1160,6 @@ mod tests {
         if let Some(bytes) = own {
             bytes.down(&shared, 1_500, 1_540);
         }
-        assert!(!shared.counted.of(Some(tool)).follows());
+        assert!(!shared.counted.of(Some(tool)).followed());
     }
 }
