@@ -45,6 +45,7 @@ class NoticeDaysTest {
         val five = through(each(1, 2, 3, 4, 5, 6))
         assertEquals(setOf(1L, 2L, 3L, 4L, 5L), five.second.keys)
         assertEquals(listOf(false, true), listOf(through(each(1, 2, 3, 4)).first.stopped(5), through(each(1, 2, 3, 4, 5)).first.stopped(6)))
+        assertEquals("the fifth day, looked at again", false, through(each(1, 2, 3, 4, 5)).first.stopped(5))
         assertEquals("the first is 28 days ago", false, 29L in through(each(1, 2, 3, 4, 5, 29)).second)
         assertEquals("29 days", true, 30L in through(each(1, 2, 3, 4, 5, 30)).second)
         // A mark that came while it was stopped counts for how long it stays so.

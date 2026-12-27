@@ -95,6 +95,8 @@ class DayCounterTest {
         assertEquals(mapOf(total to 100L) to (1..9).associateWith { 100L }, day(LogRecord.VIA_TUNNEL).let { it.numbers(State.BACKGROUND) to it.maybe() })
         assertEquals(mapOf(total to 100L) to emptyMap<Int, Long>(), day(LogRecord.VIA_TUNNEL, state = AppState.IN_USE).let { it.numbers(State.IN_USE) to it.maybe() })
         assertEquals("its address is on the list", mapOf(total to 100L, 5 to 100L) to emptyMap<Int, Long>(), day(LogRecord.VIA_TUNNEL, "198.51.100.7").let { it.numbers(State.BACKGROUND) to it.maybe() })
+        val named = counted(listOf(MadeUpList.segment("own.app.example", dns, 100, via = LogRecord.VIA_TUNNEL, tunnel = 5)))
+        assertEquals("a name that is none of a tracker's", mapOf(total to 100L, offList to 100L) to emptyMap<Int, Long>(), named.let { it.numbers(State.BACKGROUND) to it.maybe() })
         assertEquals(mapOf(total to 100L, offList to 100L) to emptyMap<Int, Long>(), day(LogRecord.VIA_DIRECT).let { it.numbers(State.BACKGROUND) to it.maybe() })
     }
 
