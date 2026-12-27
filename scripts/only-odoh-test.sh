@@ -21,6 +21,8 @@ PKG=org.example.net
 NETWORK_SCREEN=org.example.Main
 LAB=lab
 FAULT=""
+# Whether Android's log says nothing of its asks, as Android 15's.
+QUIET=""
 KNOWN_FAULTS=" "
 
 # The phone's state, a file each in WORK, a folder of the case's own, since a lookup is asked in a subshell.
@@ -47,7 +49,7 @@ fails_now() {
     [ -n "$(get since)" ] || put since "$(get clock)"
     put way failing
 }
-android_says() { printf '    %s.123  2323  5798 D NetworkMonitor/%s: Strict mode hostname %s\n' "$(get next)" "$1" "$2" >>"$WORK/provider-asks.txt"; }
+android_says() { [ -n "$QUIET" ] || printf '    %s.123  2323  5798 D NetworkMonitor/%s: Strict mode hostname %s\n' "$(get next)" "$1" "$2" >>"$WORK/provider-asks.txt"; }
 moves() {
     local now
     now=$(get clock)
@@ -339,6 +341,7 @@ names_are_out() {
     asks_begin
     until been provider-asks.txt; do :; done
     put next "$(get clock)"
+    NETWORK_CAME=$(get clock)
     sleep 40
 }
 
@@ -408,6 +411,12 @@ itself asks-often 'times in [0-9]+ s, more than once a minute'
 itself answer-untold 'nobody asks it: names did not come back within 75 s'
 itself by-android 'names came back within [0-9]+ s, and not by the engine'
 itself restless "Android's own wait did not grow past 90 s"
+QUIET=1
+itself "" "the engine asked it itself, and apps have names within [0-9]+ s \(Android's log does not say when it asks; the relay answered (15[5-9]|16[0-5]|3[0-9]{2}) s after"
+itself asks-nobody 'the screen on again, .* did not ask a relay itself'
+itself answer-untold 'nobody asks it: names did not come back within 75 s'
+itself by-android "names came back within [0-9]+ s, and not by the engine: .* Android's log does not say"
+QUIET=""
 airplane() { try only_odoh_without_a_network "$@"; }
 airplane words-stay 'airplane mode: the names. section says that names have no answer'
 airplane strict-words 'airplane mode: the names. section says that names have no answer'
@@ -436,7 +445,7 @@ tool screen-unread 'does not say that it holds for the tool.s names: \(not read'
 # Every case has ended, and ran.
 wait
 tried=$(find "$T" -mindepth 1 -maxdepth 1 -name 'case.*' | wc -l)
-[ "$tried" = "$(($(wc -w <<<"$KNOWN_FAULTS") + 8))" ] || { echo "only-odoh-test.sh: $tried cases ran, not every one" >&2; failed=1; }
+[ "$tried" = "$(($(wc -w <<<"$KNOWN_FAULTS") + 9))" ] || { echo "only-odoh-test.sh: $tried cases ran, not every one" >&2; failed=1; }
 for one in "$T"/case.*/wrong; do
     [ -e "$one" ] || continue
     cat "$one" >&2

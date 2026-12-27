@@ -204,12 +204,23 @@ android_waits() {
     asks_on "$1" | awk -v until=$((now + $2)) '{ gap = $1 - last; last = $1 } END { exit !(NR > 1 && last + 2 * gap >= until) }'
 }
 
+# The same where Android's log does not say when it asks (Android 15's: CI run 52122610837), by its rule: it asks as the network comes and
+# then after a wait that begins at a second and doubles with each failure, so 127, 255 and 511 s after the network came, and later by what
+# its tries took. True where the time from now on for $1 s lies between two of them, with half a minute left for the tries before.
+NETWORK_CAME=""
+android_waits_by_rule() {
+    local now age
+    now=$(device_now) || return 2
+    age=$((now - NETWORK_CAME))
+    { [ "$age" -ge 155 ] && [ $((age + $1)) -le 255 ]; } || { [ "$age" -ge 300 ] && [ $((age + $1)) -le 511 ]; }
+}
+
 # The relays answer again on the same network, and nobody but Android would ask: by then its own wait is two minutes and more. The
 # engine asks a relay itself, once a minute at the most while the screen is on, and at the answer has Android look: names are back
 # within 75 s. First with the screen off, where nothing is asked for longer than a minute; and as it comes on again, one at once. Names
 # are out as this begins, the relay reset.
 asks_a_relay_itself() {
-    local began first before freed vpn asked spent most=75 deadline
+    local began first before freed vpn asked spent most=75 deadline android
     vpn=$(vpn_network)
     switch_is_on && [[ "$(way)" == failing* ]] || fail "asking a relay itself: names are not out as this begins: the way is '$(way)', the switch $(only_odoh)"
     began=$(device_now) || fail "the device's clock could not be read"
@@ -224,9 +235,13 @@ asks_a_relay_itself() {
     adb shell input keyevent KEYCODE_WAKEUP </dev/null
     adb shell wm dismiss-keyguard </dev/null >/dev/null 2>&1 || true
     within 10 asked_more_than "$before" || fail "the screen on again, names out for more than a minute: the engine did not ask a relay itself within 10 s ($(asked_itself))"
-    [ -n "$(asks_on "$vpn")" ] || { echo "NOT RUN: names back by the engine's own question: Android's log holds no line of when it asks itself"; return 0; }
-    within 260 android_waits "$vpn" $((most + 15)) ||
-        fail "asking a relay itself: Android's own wait did not grow past $((most + 15)) s, so that nothing could be told from it: it asked, from here on: $(asks_after "$vpn" "$began")"
+    if [ -n "$(asks_on "$vpn")" ]; then
+        within 260 android_waits "$vpn" $((most + 15)) ||
+            fail "asking a relay itself: Android's own wait did not grow past $((most + 15)) s, so that nothing could be told from it: it asked, from here on: $(asks_after "$vpn" "$began")"
+    else
+        within 260 android_waits_by_rule $((most + 15)) ||
+            fail "asking a relay itself: Android's log does not say when it asks, and its rule left no $((most + 15)) s without it, $(($(device_now) - NETWORK_CAME)) s after the VPN's network came"
+    fi
     before=$(asked_itself)
     freed=$(device_now) || fail "the device's clock could not be read"
     "$LAB" censor relay pass >/dev/null
@@ -237,10 +252,12 @@ asks_a_relay_itself() {
     done
     spent=$(($(device_now) - freed))
     asked=$(asked_itself)
-    [ "$asked" -gt "$before" ] || fail "names came back within $spent s, and not by the engine: it asked no relay itself ($asked); Android asked since: $(asks_after "$vpn" "$freed")"
+    android="Android asked since: $(asks_after "$vpn" "$freed")"
+    [ -n "$(asks_on "$vpn")" ] || android="Android's log does not say when it asks; the relay answered $((freed - NETWORK_CAME)) s after the VPN's network came"
+    [ "$asked" -gt "$before" ] || fail "names came back within $spent s, and not by the engine: it asked no relay itself ($asked); $android"
     [ $((asked - first)) -le $((($(device_now) - began) / 60 + 1)) ] || fail "the engine asked a relay itself $((asked - first)) times in $(($(device_now) - began)) s, more than once a minute"
     within 10 notice_gone "$NOTICE_NO_ANSWER" || fail "names are back, and the notification that they have no answer stayed, or Android's list was not read"
-    ok "under a provider, the relay answers again and nobody asks it: the engine asked it itself, and apps have names within $spent s (Android asked since: $(asks_after "$vpn" "$freed")); none while the screen was off, and $((asked - first)) in $(($(device_now) - began)) s in all"
+    ok "under a provider, the relay answers again and nobody asks it: the engine asked it itself, and apps have names within $spent s ($android); none while the screen was off, and $((asked - first)) in $(($(device_now) - began)) s in all"
 }
 
 # Android looks the provider's name up through the tunnel once the VPN is up, so by the pairs alone with the switch on. With the relay
@@ -314,6 +331,7 @@ only_odoh_under_a_provider() {
     [ -n "$vpn" ] || fail "under a provider, the pause ended: Android's list has no VPN ($(networks))"
     dump left-out-set "$app" on >/dev/null
     within 40 on_another_network "$vpn" || fail "under a provider, the pause ended: with $app left out, the VPN is on the network it was on ($(networks))"
+    NETWORK_CAME=$(device_now) || fail "the device's clock could not be read"
     within 60 no_name || fail "under a provider, the pause ended and Android asking anew: $ASKED got '$GOT'"
     within 60 names_line "$SAYS_PROVIDER" || fail "under a provider, the pause ended: the screen does not say again that names have no answer: $(told)"
     within 25 notice_shown "$NOTICE_NO_ANSWER" || fail "under a provider, the pause ended: the notification that names have no answer did not come back"
