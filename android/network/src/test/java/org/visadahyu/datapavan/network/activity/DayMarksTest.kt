@@ -159,6 +159,14 @@ class DayMarksTest {
         assertTrue(marks.due().isEmpty())
         marks.known(clock.now + 59 * MINUTE, clock.now + HOUR)
         assertEquals(1, marks.due().size)
+        // A reading after the wipe tells of a sleep that began before it: only what came after counts.
+        marks.written()
+        clock.now += HOUR + 30 * MINUTE
+        marks.forget()
+        marks.known(clock.now - 30 * MINUTE, clock.now + 59 * MINUTE)
+        assertTrue(marks.due().isEmpty())
+        marks.known(clock.now + 59 * MINUTE, clock.now + HOUR)
+        assertEquals(1, marks.due().size)
     }
 
     /** Each of them serves the comparison alone, for which the log must keep its days long enough. */
