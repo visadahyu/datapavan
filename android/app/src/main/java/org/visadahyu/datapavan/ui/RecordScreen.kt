@@ -120,7 +120,10 @@ internal fun RecordScreen(insets: PaddingValues, onBack: () -> Unit) {
             Text(stringResource(R.string.record_page_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         }
         val shown = reading ?: return@LazyColumn
-        items(RecordGuide.page(shown.state, shown.phone, RecordGuide.Asked(steps, trouble, leftOn, looked, takingBack))) { Item(it, act) }
+        val page = RecordGuide.page(shown.state, shown.phone, RecordGuide.Asked(steps, trouble, leftOn, looked, takingBack))
+        items(page) { Item(it, act) }
+        // On a phone whose maker has not been seen to show these names, they are Android's (ADR 0054).
+        item { AndroidLabelsNote(page.filterIsInstance<GuideItem.Line>().flatMap { it.labels }.distinct()) }
     }
 }
 

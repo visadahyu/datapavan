@@ -260,6 +260,7 @@ class SystemLabelsTest {
             usage_access	aosp	29-	com.android.settings	string	usage_access	-	aosp:settings@android-10.0.0_r47..android-17.0.0_r1
             unused_app_setting	aosp	30-30	com.google.android.permissioncontroller	string	auto_revoke_label	-	aosp:permissioncontroller@android-11.0.0_r48..android-11.0.0_r48
             usage_access	samsung	30-35	com.android.settings	string	samsung_usage	SM-A405FN A405FNXXU4CWC3	device
+            usb_allow	aosp	29-	com.android.systemui	string	usb_debugging_allow	-	aosp:systemui@android-10.0.0_r47..android-17.0.0_r1
             broken	aosp	29	com.android.settings	string	x	-	device
             broken	aosp	29-	com.android.settings	array	x	-	device
             broken	aosp	99999999999-	com.android.settings	string	x	-	device
@@ -270,7 +271,8 @@ class SystemLabelsTest {
             short	aosp	29-
         """.trimIndent()
         val rows = LabelRow.parse(text)
-        assertEquals(3, rows.size)
+        assertEquals(4, rows.size)
+        assertEquals("com.android.systemui", rows[3].packageName)
         assertEquals(29..Int.MAX_VALUE, rows[0].apis)
         assertEquals("com.google.android.permissioncontroller", rows[1].packageName)
         assertEquals(30..35, rows[2].apis)
