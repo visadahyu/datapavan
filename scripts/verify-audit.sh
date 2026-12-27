@@ -85,6 +85,8 @@ fail() {
 # True when the fixture's own page shows, not another app's: its name above the plain-language card
 # (ADR 0027).
 fixture_page() { screen_has "In plain words" && screen_has "Datapavan test fixture"; }
+# The window with the focus, as "package/class", and whether it is one of Android's settings.
+focused() { resumed_and_focused | sed -n 2p; }
 settings_in_front() { case $(focused) in com.android.settings/*) ;; *) return 1 ;; esac; }
 
 # Looks below the current position first, then once more from the top: on a tall screen an item can
