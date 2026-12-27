@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The watcher of the ops, as an ordinary app with no permission at all (ADR 0059, "Considered and not taken": "A watcher of
+    the ops"; lab/ops-watch/run.sh drives it). It has no service: its process lives as long as Android keeps an app the user
+    left, which is all that Datapavan Basic has. build.sh fails if this manifest asks for any permission.
+    The queries let Android 11 show it the other lab apps, whose ops it reads there; Android 10 does not know the element.
+    Never shipped.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.opswatch">
+
+    <queries>
+        <package android:name="org.visadahyu.lab.opwatch.peer" />
+        <package android:name="org.visadahyu.lab.installsource.store" />
+    </queries>
+
+    <application
+        android:name="org.visadahyu.lab.opswatch.OpsWatchApp"
+        android:label="Ops watch (lab)">
+        <activity
+            android:name="org.visadahyu.lab.opswatch.OpsWatchAct"
+            android:exported="true" />
+    </application>
+</manifest>

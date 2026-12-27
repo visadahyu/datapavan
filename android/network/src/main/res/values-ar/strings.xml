@@ -1294,32 +1294,6 @@
     <string name="blocking_unnamed">تشمل التغطية أيضًا حركة البيانات التي لا يسمّي Android لها أي تطبيق. ويمكن أن تأتي من أي تطبيق: من متصفح أيضًا، أو من أداة لتجاوز الحجب، أو من تطبيق سمحت فيه بأدوات التتبّع. والإيقاف المؤقت يتيح مرورها. وما دام أي تطبيق يمرّ عبر تكوين WireGuard، تمرّ هذه الحركة عبره كذلك. وما يمرّ عبر تكوين يُحظر عند البحث عن اسم أداة تتبّع. ولا يقرأ Datapavan هناك الخادم الذي يقصده الاتصال، لذا يستطيع تطبيق الوصول إلى أداة تتبّع دون عملية البحث تلك.</string>
     <string name="blocking_tool_dns_note">متوقف ما لم تشغّله. عندها يردّ Datapavan على عمليات البحث التي تجريها أداتك نفسها عن خوادم أدوات التتبّع دون أي عنوان. ولا يحظر أبدًا اتصالًا يقول Android إنه يخصّ أداتك: فالأسماء التي يعرضها قد تكون لأي موقع ويب شائع. وحيث لا يسمّي Android أي تطبيق، لا يستطيع Datapavan معرفة أداتك إلا من الخادم الذي بحثت عنه. ولا يستطيع ذلك إذا كانت أداتك تجد خادمها دون مساعدة Android، ولا على Android 10. وعندئذٍ يُرفض الاتصال الذي يعرض اسم أداة تتبّع، إلى أن توقف الحظر مؤقتًا.</string>
     <string name="blocking_kept_unnamed">غير محظور: قد يخدم هذا الخادم تسجيل الدخول أو المشاركة أيضًا، ولم يقل Android أي تطبيق كان.</string>
-    <!-- Android's own label: SettingsLib's select_private_dns_configuration_title at android-15.0.0_r36. -->
-    <string name="android_label_private_dns">نظام أسماء النطاقات الخاص</string>
-    <!-- Android's own label: SettingsLib's private_dns_mode_off at android-15.0.0_r36. -->
-    <string name="android_label_private_dns_off">غير مفعّل</string>
-    <!-- Android's own label: SettingsLib's private_dns_mode_opportunistic at android-15.0.0_r36. -->
-    <string name="android_label_private_dns_automatic">تلقائي</string>
-    <!-- Android's own label: Settings' vpn_menu_lockdown at android-15.0.0_r36. -->
-    <string name="android_label_always_on_vpn">شبكة VPN قيد التشغيل دائمًا</string>
-    <!-- Android's own label: Settings' vpn_require_connection at android-15.0.0_r36. -->
-    <string name="android_label_lockdown_vpn">حظر أي اتصالات بدون شبكة VPN</string>
-    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-15.0.0_r36. -->
-    <string name="android_label_screen_lock">قفل الشاشة</string>
-    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-16.0.0_r4. -->
-    <string name="android_label_screen_lock_api36">قفل الشاشة</string>
-    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-17.0.0_r1. -->
-    <string name="android_label_screen_lock_api37">قفل الشاشة</string>
-    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
-    <string name="android_label_usage_access">الوصول إلى بيانات الاستخدام</string>
-    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
-    <string name="android_label_usage_access_api36">بيانات استخدام التطبيق</string>
-    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_vpn">شبكة VPN</string>
-    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
-    <string name="android_label_battery_optimisation">تحسين البطارية</string>
-    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
-    <string name="android_label_unused_app_setting">إيقاف نشاط التطبيق مؤقتًا عند عدم استخدامه</string>
     <!-- ADR 0058, decision 8: the network screen's line under the routes where Android does not say which app a lookup
          is for, while a tunnel or the tool carries some apps (UnnamedLookups). -->
     <string name="unnamed_lookups_tunnel_android_10">لا يسمّي Android 10 التطبيق الذي تخصّه عملية البحث، لذا تمرّ عمليات البحث التي يجريها كل تطبيق عبر النفق %1$s، وعبر الطريقة المشفّرة الخاصة بـ Datapavan ما دام النفق لا يستجيب. الأسماء على هذه الشبكة، مثل اسم طابعة، تظل تذهب إلى الشبكة.</string>
@@ -1737,4 +1711,38 @@
     <string name="unnamed_lookups_only_odoh_this_phone">لا يسمّي Android على هذا الهاتف التطبيق الذي تخصّه عملية البحث، لذا تذهب عمليات البحث التي يجريها كل تطبيق عبر Oblivious DoH أو لا تتلقى إجابة. الأسماء على هذه الشبكة، مثل اسم طابعة، تظل تذهب إلى الشبكة.</string>
     <string name="unnamed_lookups_only_odoh_paused">ما دام «Only Oblivious DoH» متوقفًا مؤقتًا، قد تذهب عمليات البحث عبر طرق مشفّرة أخرى أيضًا.</string>
     <string name="unnamed_lookups_only_odoh_tunnel">ينطبق «Only Oblivious DoH» على التطبيقات في نفقك أيضًا. والاسم الذي لا يعرفه إلا خادم النفق نفسه لا يُعثر عليه. وحيث تكون المرحِّلات محظورة، لا تستطيع التطبيقات في نفقك البحث عن الأسماء أيضًا، مع أن النفق يعمل.</string>
+    <!-- Android's own label: SettingsLib's select_private_dns_configuration_title at android-15.0.0_r36. -->
+    <string name="android_label_private_dns">نظام أسماء النطاقات الخاص</string>
+    <!-- Android's own label: SettingsLib's private_dns_mode_off at android-15.0.0_r36. -->
+    <string name="android_label_private_dns_off">غير مفعّل</string>
+    <!-- Android's own label: SettingsLib's private_dns_mode_opportunistic at android-15.0.0_r36. -->
+    <string name="android_label_private_dns_automatic">تلقائي</string>
+    <!-- Android's own label: Settings' vpn_menu_lockdown at android-15.0.0_r36. -->
+    <string name="android_label_always_on_vpn">شبكة VPN قيد التشغيل دائمًا</string>
+    <!-- Android's own label: Settings' vpn_require_connection at android-15.0.0_r36. -->
+    <string name="android_label_lockdown_vpn">حظر أي اتصالات بدون شبكة VPN</string>
+    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-15.0.0_r36. -->
+    <string name="android_label_screen_lock">قفل الشاشة</string>
+    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-16.0.0_r4. -->
+    <string name="android_label_screen_lock_api36">قفل الشاشة</string>
+    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-17.0.0_r1. -->
+    <string name="android_label_screen_lock_api37">قفل الشاشة</string>
+    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
+    <string name="android_label_usage_access">الوصول إلى بيانات الاستخدام</string>
+    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
+    <string name="android_label_usage_access_api36">بيانات استخدام التطبيق</string>
+    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_vpn">شبكة VPN</string>
+    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
+    <string name="android_label_battery_optimisation">تحسين البطارية</string>
+    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
+    <string name="android_label_unused_app_setting">إيقاف نشاط التطبيق مؤقتًا عند عدم استخدامه</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-15.0.0_r36. -->
+    <string name="android_label_overlay">إظهار فوق التطبيقات الأخرى</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-16.0.0_r4. -->
+    <string name="android_label_overlay_api36">الظهور فوق التطبيقات الأخرى</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-15.0.0_r36. -->
+    <string name="android_label_install_unknown_apps">تثبيت التطبيقات غير المعروفة</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-17.0.0_r1. -->
+    <string name="android_label_install_unknown_apps_api37">تثبيت التطبيقات غير المعروفة</string>
 </resources>

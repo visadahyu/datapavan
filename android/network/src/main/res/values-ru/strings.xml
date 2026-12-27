@@ -1236,32 +1236,6 @@
     <string name="blocking_unnamed">Трафик, для которого Android не указал приложение, тоже охвачен. Он может идти от любого приложения: в том числе от браузера, от инструмента обхода блокировок или от приложения, в котором вы разрешили трекеры. Приостановка блокировки пропускает его. Пока хотя бы одно приложение идёт через конфигурацию WireGuard, этот трафик тоже идёт через неё. То, что идёт через конфигурацию, блокируется при запросе имени трекера. Datapavan не читает там, для какого хоста предназначено подключение, поэтому приложение может обратиться к трекеру и без такого запроса.</string>
     <string name="blocking_tool_dns_note">Выключено, пока вы это не включите. Тогда Datapavan отвечает без адреса, когда ваш инструмент сам запрашивает имена хостов трекеров. Он никогда не блокирует подключение, которое, по данным Android, принадлежит вашему инструменту: имена, которые оно показывает, могут быть именами любого популярного сайта. Если Android не указал приложение, Datapavan может узнать ваш инструмент только по серверу, имя которого тот запросил. Это невозможно, если инструмент находит свой сервер без помощи Android, а также на Android 10. Тогда подключение, которое показывает имя трекера, отклоняется, пока вы не приостановите блокировку.</string>
     <string name="blocking_kept_unnamed">Не блокируется: этот хост, возможно, также обслуживает вход в аккаунт или возможность поделиться, а Android не сообщил, какое это было приложение.</string>
-    <!-- Android's own label: SettingsLib's select_private_dns_configuration_title at android-15.0.0_r36. -->
-    <string name="android_label_private_dns">Частный DNS-сервер</string>
-    <!-- Android's own label: SettingsLib's private_dns_mode_off at android-15.0.0_r36. -->
-    <string name="android_label_private_dns_off">Отключен</string>
-    <!-- Android's own label: SettingsLib's private_dns_mode_opportunistic at android-15.0.0_r36. -->
-    <string name="android_label_private_dns_automatic">Автоматически</string>
-    <!-- Android's own label: Settings' vpn_menu_lockdown at android-15.0.0_r36. -->
-    <string name="android_label_always_on_vpn">Постоянная VPN</string>
-    <!-- Android's own label: Settings' vpn_require_connection at android-15.0.0_r36. -->
-    <string name="android_label_lockdown_vpn">Блокировать соединения без VPN</string>
-    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-15.0.0_r36. -->
-    <string name="android_label_screen_lock">Блокировка экрана</string>
-    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-16.0.0_r4. -->
-    <string name="android_label_screen_lock_api36">Блокировка экрана</string>
-    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-17.0.0_r1. -->
-    <string name="android_label_screen_lock_api37">Способ разблокировки экрана</string>
-    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
-    <string name="android_label_usage_access">Доступ к данным об использовании</string>
-    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
-    <string name="android_label_usage_access_api36">Данные об использовании приложений</string>
-    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_vpn">VPN</string>
-    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
-    <string name="android_label_battery_optimisation">Экономия заряда батареи</string>
-    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
-    <string name="android_label_unused_app_setting">Приостановить работу в неактивный период</string>
     <!-- ADR 0058, decision 8: the network screen's line under the routes where Android does not say which app a lookup
          is for, while a tunnel or the tool carries some apps (UnnamedLookups). -->
     <string name="unnamed_lookups_tunnel_android_10">Android 10 не указывает, для какого приложения запрос имени, поэтому запросы имён всех приложений отправляются через туннель %1$s, а пока туннель не отвечает — зашифрованным способом Datapavan. Имена в этой сети, например имя принтера, по-прежнему отправляются в сеть.</string>
@@ -1647,4 +1621,38 @@
     <string name="unnamed_lookups_only_odoh_this_phone">Android на этом телефоне не указывает, для какого приложения запрос имени, поэтому запросы имён всех приложений идут по Oblivious DoH или остаются без ответа. Имена в этой сети, например имя принтера, по-прежнему отправляются в сеть.</string>
     <string name="unnamed_lookups_only_odoh_paused">Пока «Only Oblivious DoH» приостановлено, запросы имён могут идти и другими зашифрованными способами.</string>
     <string name="unnamed_lookups_only_odoh_tunnel">«Only Oblivious DoH» действует и для приложений в вашем туннеле. Имя, которое знает только собственный сервер туннеля, не будет найдено. Там, где ретрансляторы заблокированы, приложения в вашем туннеле тоже не могут искать имена, хотя сам туннель работает.</string>
+    <!-- Android's own label: SettingsLib's select_private_dns_configuration_title at android-15.0.0_r36. -->
+    <string name="android_label_private_dns">Частный DNS-сервер</string>
+    <!-- Android's own label: SettingsLib's private_dns_mode_off at android-15.0.0_r36. -->
+    <string name="android_label_private_dns_off">Отключен</string>
+    <!-- Android's own label: SettingsLib's private_dns_mode_opportunistic at android-15.0.0_r36. -->
+    <string name="android_label_private_dns_automatic">Автоматически</string>
+    <!-- Android's own label: Settings' vpn_menu_lockdown at android-15.0.0_r36. -->
+    <string name="android_label_always_on_vpn">Постоянная VPN</string>
+    <!-- Android's own label: Settings' vpn_require_connection at android-15.0.0_r36. -->
+    <string name="android_label_lockdown_vpn">Блокировать соединения без VPN</string>
+    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-15.0.0_r36. -->
+    <string name="android_label_screen_lock">Блокировка экрана</string>
+    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-16.0.0_r4. -->
+    <string name="android_label_screen_lock_api36">Блокировка экрана</string>
+    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-17.0.0_r1. -->
+    <string name="android_label_screen_lock_api37">Способ разблокировки экрана</string>
+    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
+    <string name="android_label_usage_access">Доступ к данным об использовании</string>
+    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
+    <string name="android_label_usage_access_api36">Данные об использовании приложений</string>
+    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_vpn">VPN</string>
+    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
+    <string name="android_label_battery_optimisation">Экономия заряда батареи</string>
+    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
+    <string name="android_label_unused_app_setting">Приостановить работу в неактивный период</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-15.0.0_r36. -->
+    <string name="android_label_overlay">Поверх других приложений</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-16.0.0_r4. -->
+    <string name="android_label_overlay_api36">Поверх других приложений</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-15.0.0_r36. -->
+    <string name="android_label_install_unknown_apps">Установка неизвестных приложений</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-17.0.0_r1. -->
+    <string name="android_label_install_unknown_apps_api37">Установка неизвестных приложений</string>
 </resources>

@@ -170,6 +170,10 @@ class AccessLinesTest {
         assertEquals(R.string.plan_nothing_yet, outcomeText(unchanged = true, item = card.copy(app = read)))
         // The phone's own cards.
         assertEquals(R.string.plan_nothing_yet, outcomeText(unchanged = true, item = PlanItem(PlanReason.USB_DEBUGGING, null, listOf(Screen.DEVELOPER_OPTIONS))))
+        // Where Android noted a change on the page, that is said in its place, and never over what was read.
+        assertEquals(R.string.access_heard, outcomeText(unchanged = true, item = card, heard = true))
+        assertEquals(R.string.plan_changed, outcomeText(unchanged = false, item = card, heard = true))
+        assertEquals(R.string.plan_nothing_yet, outcomeText(unchanged = true, item = card.copy(app = read), heard = true))
     }
 
     @Test

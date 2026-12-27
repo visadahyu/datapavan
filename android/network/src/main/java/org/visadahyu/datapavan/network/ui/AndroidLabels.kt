@@ -40,6 +40,9 @@ internal object AndroidLabels {
         "battery_optimisation" to listOf(0 to R.string.android_label_battery_optimisation),
         "unused_app_setting" to listOf(0 to R.string.android_label_unused_app_setting),
         "usage_access" to listOf(36 to R.string.android_label_usage_access_api36, 0 to R.string.android_label_usage_access),
+        // The accesses that Android 10 lets no app read, on an app's history (ADR 0059): usage access and VPN stand above.
+        "overlay" to listOf(36 to R.string.android_label_overlay_api36, 0 to R.string.android_label_overlay),
+        "install_unknown_apps" to listOf(37 to R.string.android_label_install_unknown_apps_api37, 0 to R.string.android_label_install_unknown_apps),
         "screen_lock" to listOf(
             37 to R.string.android_label_screen_lock_api37,
             36 to R.string.android_label_screen_lock_api36,

@@ -185,4 +185,15 @@
     <string name="cannot_see_marks">With a log of 30 days, Datapavan marks an app that sent far more in the background than on its other days. No mark says nothing about the app: its history says what is compared, and what is not.</string>
     <!-- Under the choice of how many days to keep records: what 30 days give and fewer do not, and at once what they cost. It advises nothing. -->
     <string name="log_30_compares">With 30 days, Datapavan can also mark a day on which an app sent more in the background than on the other days. Whoever can open Datapavan on this phone can then read 30 days of where each app connected.</string>
+    <!--
+        On an app's history, on Android 10 alone (ADR 0059, amended on 2026-12-27): Android there lets no app read another app's special
+        access, and tells only that it changed. Never "allowed", "gained" or "turned on": what it became is not known, and a switch turned
+        off comes the same way.
+    -->
+    <!-- %1$s: Android's name of the access, such as "Usage access"; %2$s: a time, or a date and a time. -->
+    <string name="access_changed">Android noted a change to \"%1$s\" for this app: %2$s. It does not say what it is now.</string>
+    <!-- Below it, where the access is "Install unknown apps". -->
+    <string name="access_changed_install">An app that only asks to install something can cause this too.</string>
+    <!-- Once, below them all. -->
+    <string name="access_changed_heard">Datapavan hears of such changes only while its VPN is on, and forgets them when it stops.</string>
 </resources>

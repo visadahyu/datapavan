@@ -48,13 +48,15 @@ internal fun UnreadKinds(counts: UnreadCounts) {
 /**
  * The Access section's kinds that Android on this phone refused to show (ADR 0059, point 3): each beside Android's label
  * as "cannot be read on this phone", a VPN app's permission as one that may still be allowed, each with a button to
- * Android's page for this app and that kind (the plan's per-app pages), and for the VPN permission Android's VPN settings.
+ * Android's page for this app and that kind (the plan's per-app pages), and for the VPN permission Android's VPN settings. Back from
+ * there, a row says that Android noted a change meanwhile, where it did ([AccessPage]).
  */
 @Composable
 internal fun UnreadRows(app: AppFacts) {
     val context = LocalContext.current
     val screens = Plan.unreadScreens(app).filter { screenAvailable(it) }
     if (screens.isEmpty()) return
+    val page = rememberAccessPage()
     Column {
         for (screen in screens) {
             val key = screenLabel(screen) ?: continue
@@ -62,7 +64,8 @@ internal fun UnreadRows(app: AppFacts) {
                 if (screen == Screen.VPN) stringResource(R.string.access_vpn_unread) else stringResource(R.string.access_unread_line, labelInList(key)),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            TextButton(onClick = { openScreen(context, screen, app.packageName) }) { Text(labelAlone(key)) }
+            TextButton(onClick = { page.left(app, screen); openScreen(context, screen, app.packageName) }) { Text(labelAlone(key)) }
+            if (page.heard(app.packageName, screen)) Text(stringResource(R.string.access_heard), style = MaterialTheme.typography.bodyMedium)
         }
         Note(stringResource(R.string.access_unread_note))
         AndroidLabelsNote(screens.mapNotNull(::screenLabel))
@@ -78,10 +81,14 @@ internal fun UnreadButtons(app: AppFacts, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val screens = Plan.unreadScreens(app).filter { screenAvailable(it) && screenLabel(it) != null }
     if (screens.isEmpty()) return
-    FlowRow(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        for (screen in screens) {
-            val key = screenLabel(screen) ?: continue
-            TextButton(onClick = { openScreen(context, screen, app.packageName) }) { Text(labelAlone(key)) }
+    val page = rememberAccessPage()
+    Column(modifier = modifier) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (screen in screens) {
+                val key = screenLabel(screen) ?: continue
+                TextButton(onClick = { page.left(app, screen); openScreen(context, screen, app.packageName) }) { Text(labelAlone(key)) }
+            }
         }
+        if (screens.any { page.heard(app.packageName, it) }) Text(stringResource(R.string.access_heard), style = MaterialTheme.typography.bodyMedium)
     }
 }

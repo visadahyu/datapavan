@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import org.visadahyu.datapavan.network.activity.AccessChanges
 import org.visadahyu.datapavan.network.activity.DayMarks
 import org.visadahyu.datapavan.network.activity.PastDays
 import org.visadahyu.datapavan.network.blocking.BlockingSettings
@@ -199,7 +200,7 @@ object NetworkProcess {
      * Forgets what this process's memory holds for "Now", all of it here, so that no clear leaves a part: the engine's live
      * view, with what Android counted of the apps outside the tunnel, which is compared with it and [goesOn] being counted while the
      * screen is on (BH4); the sensor log, of which nothing is kept across a clear (ADR 0060, decision 5); what the days' marks wait to
-     * have written, and what was read of the log's days (ADR 0061, decision 4); and the chain section's line of a stranger on the tool's port (E9), which is the session's as
+     * have written, and what was read of the log's days (ADR 0061, decision 4); what Android 10 told of changed access (ADR 0059); and the chain section's line of a stranger on the tool's port (E9), which is the session's as
      * the view is. Done when it returns.
      */
     internal fun forgetLive(context: Context, goesOn: Boolean) {
@@ -207,6 +208,7 @@ object NetworkProcess {
         SensorWatch.current?.clear()
         DayMarks.current.forget()
         PastDays.current.forget()
+        AccessChanges.current.clear()
         NetworkVpnService.forgetStranger()
         forgetsFlow.update { it + 1 }
     }
@@ -279,6 +281,8 @@ object NetworkProcess {
         SensorWatch.current?.follow(on)
         // And the hours and returns that wait for the log (ADR 0061, decision 4): none of before the switch is written after it.
         DayMarks.current.forget()
+        // And when an access changed, which only this process's memory has (ADR 0059).
+        AccessChanges.current.clear()
         try {
             TunnelStore.of(context).setProfile(on)
         } catch (e: java.security.GeneralSecurityException) {

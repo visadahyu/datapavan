@@ -1178,32 +1178,6 @@
     <string name="blocking_unnamed">ترافیکی که اندروید نمی‌گوید از کدام برنامه است هم در بر گرفته می‌شود. این ترافیک می‌تواند از هر برنامه‌ای باشد: از یک مرورگر، از یک فیلترشکن، یا از برنامه‌ای که ردیاب‌ها را در آن مجاز کرده‌اید هم. توقف مسدودسازی راه آن را باز می‌کند. تا وقتی برنامه‌ای از یک پیکربندی WireGuard می‌گذرد، این ترافیک هم از آن راه می‌رود. آنچه از یک پیکربندی می‌گذرد، هنگام جست‌وجوی نام یک ردیاب مسدود می‌شود. Datapavan آنجا نمی‌خواند که یک اتصال برای کدام میزبان است، پس یک برنامه می‌تواند بدون آن جست‌وجو به یک ردیاب برسد.</string>
     <string name="blocking_tool_dns_note">تا آن را روشن نکنید، خاموش می‌ماند. Datapavan آن وقت به جست‌وجوهای خود فیلترشکن شما برای میزبان‌های ردیاب، پاسخی بدون نشانی می‌دهد. اتصالی را که اندروید می‌گوید مال فیلترشکن شماست هرگز مسدود نمی‌کند: نام‌هایی که این اتصال نشان می‌دهد می‌توانند نام هر وب‌سایت پرطرفداری باشند. جایی که اندروید نام هیچ برنامه‌ای را نمی‌گوید، Datapavan فیلترشکن شما را فقط از سروری می‌تواند بشناسد که فیلترشکن نامش را جست‌وجو کرده است. وقتی فیلترشکن سرورش را بدون کمک اندروید پیدا می‌کند، و در اندروید ۱۰، این هم ممکن نیست. آن وقت اتصالی که نام یک ردیاب را نشان می‌دهد مسدود می‌شود، تا وقتی مسدودسازی را متوقف کنید.</string>
     <string name="blocking_kept_unnamed">مسدود نشده: این میزبان ممکن است به ورود به حساب یا اشتراک‌گذاری هم سرویس بدهد، و اندروید نگفت که کدام برنامه بود.</string>
-    <!-- Android's own label: SettingsLib's select_private_dns_configuration_title at android-15.0.0_r36. -->
-    <string name="android_label_private_dns">DNS خصوصی</string>
-    <!-- Android's own label: SettingsLib's private_dns_mode_off at android-15.0.0_r36. -->
-    <string name="android_label_private_dns_off">خاموش</string>
-    <!-- Android's own label: SettingsLib's private_dns_mode_opportunistic at android-15.0.0_r36. -->
-    <string name="android_label_private_dns_automatic">خودکار</string>
-    <!-- Android's own label: Settings' vpn_menu_lockdown at android-15.0.0_r36. -->
-    <string name="android_label_always_on_vpn">VPN همیشه روشن</string>
-    <!-- Android's own label: Settings' vpn_require_connection at android-15.0.0_r36. -->
-    <string name="android_label_lockdown_vpn">اتصالات مسدود‌شده بدون VPN</string>
-    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-15.0.0_r36. -->
-    <string name="android_label_screen_lock">قفل صفحه</string>
-    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-16.0.0_r4. -->
-    <string name="android_label_screen_lock_api36">قفل صفحه</string>
-    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-17.0.0_r1. -->
-    <string name="android_label_screen_lock_api37">قفل صفحه</string>
-    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
-    <string name="android_label_usage_access">دسترسی به داده‌های مصرف</string>
-    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
-    <string name="android_label_usage_access_api36">داده‌های مصرف برنامه</string>
-    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_vpn">VPN</string>
-    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
-    <string name="android_label_battery_optimisation">بهینه‌سازی مصرف باتری</string>
-    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
-    <string name="android_label_unused_app_setting">مکث فعالیت‌ها در برنامه درصورت عدم‌استفاده</string>
     <!-- ADR 0058, decision 8: the network screen's line under the routes where Android does not say which app a lookup
          is for, while a tunnel or the tool carries some apps (UnnamedLookups). -->
     <string name="unnamed_lookups_tunnel_android_10">اندروید ۱۰ نمی‌گوید هر جست‌وجو برای کدام برنامه است، پس جست‌وجوهای همهٔ برنامه‌ها از تونل %1$s می‌گذرند، و تا وقتی این تونل پاسخ نمی‌دهد، از راه رمزگذاری‌شدهٔ Datapavan می‌روند. نام‌های این شبکه، مثل نام یک چاپگر، همچنان به شبکه می‌روند.</string>
@@ -1557,4 +1531,38 @@
     <string name="unnamed_lookups_only_odoh_this_phone">اندروید این گوشی نمی‌گوید هر جست‌وجو برای کدام برنامه است، پس جست‌وجوهای همهٔ برنامه‌ها با Oblivious DoH می‌روند یا پاسخی نمی‌گیرند. نام‌های این شبکه، مثل نام یک چاپگر، همچنان به شبکه می‌روند.</string>
     <string name="unnamed_lookups_only_odoh_paused">تا وقتی «Only Oblivious DoH» موقتاً متوقف است، جست‌وجوها ممکن است از راه‌های رمزگذاری‌شدهٔ دیگر هم بروند.</string>
     <string name="unnamed_lookups_only_odoh_tunnel">«Only Oblivious DoH» برای برنامه‌های تونل شما هم برقرار است. نامی که فقط سرور خود تونل می‌شناسد پیدا نمی‌شود. جایی که واسطه‌ها مسدود باشند، برنامه‌های تونل شما هم نمی‌توانند نامی جست‌وجو کنند، با اینکه تونل کار می‌کند.</string>
+    <!-- Android's own label: SettingsLib's select_private_dns_configuration_title at android-15.0.0_r36. -->
+    <string name="android_label_private_dns">DNS خصوصی</string>
+    <!-- Android's own label: SettingsLib's private_dns_mode_off at android-15.0.0_r36. -->
+    <string name="android_label_private_dns_off">خاموش</string>
+    <!-- Android's own label: SettingsLib's private_dns_mode_opportunistic at android-15.0.0_r36. -->
+    <string name="android_label_private_dns_automatic">خودکار</string>
+    <!-- Android's own label: Settings' vpn_menu_lockdown at android-15.0.0_r36. -->
+    <string name="android_label_always_on_vpn">VPN همیشه روشن</string>
+    <!-- Android's own label: Settings' vpn_require_connection at android-15.0.0_r36. -->
+    <string name="android_label_lockdown_vpn">اتصالات مسدود‌شده بدون VPN</string>
+    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-15.0.0_r36. -->
+    <string name="android_label_screen_lock">قفل صفحه</string>
+    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-16.0.0_r4. -->
+    <string name="android_label_screen_lock_api36">قفل صفحه</string>
+    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-17.0.0_r1. -->
+    <string name="android_label_screen_lock_api37">قفل صفحه</string>
+    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
+    <string name="android_label_usage_access">دسترسی به داده‌های مصرف</string>
+    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
+    <string name="android_label_usage_access_api36">داده‌های مصرف برنامه</string>
+    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_vpn">VPN</string>
+    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
+    <string name="android_label_battery_optimisation">بهینه‌سازی مصرف باتری</string>
+    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
+    <string name="android_label_unused_app_setting">مکث فعالیت‌ها در برنامه درصورت عدم‌استفاده</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-15.0.0_r36. -->
+    <string name="android_label_overlay">نمایش روی سایر برنامه‌ها</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-16.0.0_r4. -->
+    <string name="android_label_overlay_api36">نمایش روی سایر برنامه‌ها</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-15.0.0_r36. -->
+    <string name="android_label_install_unknown_apps">نصب برنامه‌های ناشناس</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-17.0.0_r1. -->
+    <string name="android_label_install_unknown_apps_api37">نصب کردن برنامه‌های ناشناس</string>
 </resources>

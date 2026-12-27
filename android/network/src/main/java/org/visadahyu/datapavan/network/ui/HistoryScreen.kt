@@ -153,6 +153,7 @@ internal fun HistoryScreen(
                     modifier = Modifier.semantics { heading() },
                 )
                 HistoryMarkLines(view.app)
+                AccessLines(view.app.packages)
                 Text(stringResource(R.string.history_intro), style = MaterialTheme.typography.bodyLarge)
                 // Else "No connections on this day." would clear an app whose connections Datapavan does not see.
                 if (view.leftOut) Text(stringResource(R.string.history_left_out), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("history-left-out"))
