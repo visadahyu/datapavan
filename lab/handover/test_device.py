@@ -8,7 +8,8 @@ by default; the fixtures say that they began as many new flows as the real ones 
                                                                breaks (the lab's VPN comes up the first time alone),
                                                                heedless (routes in halves are made whole while an app
                                                                sends, and not at the end of their time; and the network
-                                                               part's own test of Android's filter always says no)
+                                                               part's own test of Android's filter always says no; and some of a
+                                                               download leaves as the tunnel is set up again)
     lab/handover/test_device.py adb ARGS...                    one adb command, to the device at $TEST_DEVICE
 """
 import json
@@ -79,7 +80,7 @@ class Device:
         self.turn = "none"
         # When the tunnel came up; a crash that Android writes down, with a second process of the same name.
         self.since, self.dying = 0, 0.0
-        self.stretches, self.taken, self.quiet, self.netd = [], {}, None, []
+        self.stretches, self.taken, self.quiet, self.netd, self.holds = [], {}, None, [], []
         # A wipe: whether it ran, whether the running tunnel has its copy, whether every app is held, and Android's job.
         self.wiped, self.frozen, self.held, self.job = False, False, False, False
 
@@ -172,7 +173,9 @@ class Device:
     def set_up(self, how, seconds, why):
         self.gone_until = time.time() + seconds
         self.setups[how] += 1
-        for name in list(self.downloads):
+        self.holds.append(f"{time.time():.3f}  1  2 I Network : Downloads held after 4 ms, nothing on its way")
+        # The heedless one hands the apps their downloads all along.
+        for name in list(self.downloads) if self.fault == "heedless" else ():
             for _ in range(2):
                 self.wire.piece(name, self.marks)
                 self.marks += 22
@@ -334,6 +337,7 @@ class Device:
         self.listens = self.led = False
         self.log.clear()
         self.netd.clear()
+        self.holds.clear()
         self.always_on = self.settings.get("always_on_vpn_app") == ADVANCED
         self.locked = self.settings.get("always_on_vpn_lockdown") == "1"
         # Android's own start of its always-on VPN begins no row of returns, and asks no service of the network part's.
@@ -435,6 +439,7 @@ class Device:
         for pattern, reply in (
                 (r"install ", lambda: self.install(words[-1])),
                 (r"logcat .*-s Netd:I", lambda: "\n".join(self.netd)),
+                (r"logcat .*-s Network:I", lambda: "\n".join(self.holds)),
                 (r"logcat .*-s ", lambda: "\n".join(self.log)),
                 (r"shell getprop ", lambda: properties.get(words[-1], "test")),
                 (r"shell service check", lambda: "Service package: found"),

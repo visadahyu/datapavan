@@ -304,6 +304,7 @@ end() {
     note "said $1$(said_since)"
     destroyed=$(destroyed_since "$BEGAN") || die "Android's log could not be read for the connections it destroyed"
     note "destroyed $1 $destroyed"
+    ! downloads "$1" || note "held $1$(held_since "$BEGAN")"
     note "end $1"
     TOOK=$((TOOK + $(flows "$1")))
 }
@@ -322,6 +323,13 @@ destroyed_since() {
     ad logcat -d -v epoch -s Netd:I 2>/dev/null | tr -d '\r' |
         awk -v since="${1# @}" '$1 * 1000 >= since + 0 && /Destroyed [1-9][0-9]* sockets on [0-9]+\./ { four++ }
             $1 * 1000 >= since + 0 && /Destroyed [1-9][0-9]* sockets on [0-9a-f]*:/ { six++ } END { print four + 0, six + 0 }'
+}
+# Each time since " @$1", the phone's time in ms, that the network part held the downloads for a new tunnel: after how many ms the hold
+# stood, and whether something was on its way to an app still.
+held_since() {
+    ad logcat -d -v epoch -s Network:I 2>/dev/null | tr -d '\r' |
+        awk -v since="${1# @}" '$1 * 1000 >= since + 0 && match($0, /Downloads held after [0-9]+ ms, (nothing|something still)/) {
+            split(substr($0, RSTART, RLENGTH), said, " "); printf " %s:%s", said[4], said[6] == "nothing" ? "none" : "still" }'
 }
 # What the network part itself says of the stretches without the tunnel in the case, for "Now": each one's cause, length and begin by
 # the phone's clock, the newest first, and last whether it still looks at a setup, whose stretch it has not told yet; all it holds where its process is another since the case began. Nothing where it was not there to ask.
