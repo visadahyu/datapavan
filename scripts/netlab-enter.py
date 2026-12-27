@@ -97,6 +97,7 @@ import socket
 import struct
 import subprocess
 import sys
+import time
 
 TUNSETIFF = 0x400454CA
 IFF_TUN = 0x0001
@@ -214,6 +215,60 @@ def move(old, new):
     ip("link", "set", old, "down")
 
 
+# The network beneath the tunnel, as the phone's Wi-Fi: the way of what no other route takes. Its router answers each segment
+# from the tunnel's address with a reset, as the emulators' does (docs/ci-flakes.md, run 51343215397).
+def beneath():
+    if shutil.which("iptables") is None:
+        sys.exit("netlab: iptables is missing here, so no router can answer beneath: this test did not run")
+    ip("link", "add", "beneath", "type", "dummy")
+    ip("link", "set", "beneath", "up")
+    ip("route", "add", "default", "dev", "beneath")
+    iptables("-A", "OUTPUT", "-o", "beneath", "-s", TUN4, "-p", "tcp", "-j", "REJECT", "--reject-with", "tcp-reset")
+
+
+# As --move, but with the moment Android's own update has: the old interface goes down, and its routes with it, GAP
+# milliseconds before the new one has the network's. What is sent from the tunnel's address meanwhile leaves beneath. The old
+# interface keeps its IPv4 address until its last descriptor closes, as Android's does.
+def move_apart(old, new, gap):
+    ip("addr", "add", TUN4 + "/32", "dev", new)
+    ip("link", "set", old, "down")
+    time.sleep(int(gap) / 1000)
+    for address in (FAKE4, DNS4):
+        ip("route", "replace", address + "/32", "dev", new)
+    ip("route", "replace", "default", "dev", new, "table", APPS_TABLE)
+
+
+# From now on what the engine's own sockets send toward the apps meets HOW: "reset", each segment is answered with a reset, so
+# that the engine's end is gone and the app's is not; "lost", their resets are lost on the way.
+def engines_end(how):
+    if shutil.which("iptables") is None:
+        sys.exit("netlab: iptables is missing here, so the engine's end cannot be cut: this test did not run")
+    ends = ("-A", "OUTPUT", "-s", TUN4, "-d", FAKE4, "-p", "tcp")
+    if how == "reset":
+        iptables(*ends, "-j", "REJECT", "--reject-with", "tcp-reset")
+    elif how == "lost":
+        iptables(*ends, "--tcp-flags", "RST", "RST", "-j", "DROP")
+    else:
+        sys.exit(f"netlab: no such end: {how}")
+
+
+# What the apps' sockets send to the "internet" is lost before it reaches the tunnel ("lost"), or passes again ("pass").
+def apps_end(how):
+    if shutil.which("iptables") is None:
+        sys.exit("netlab: iptables is missing here, so no app's segment can be lost: this test did not run")
+    iptables({"lost": "-A", "pass": "-D"}[how], "OUTPUT", "-s", TUN4, "-d", SERVER4, "-p", "tcp", "-j", "DROP")
+
+
+# The engine's own SYNs to the second server are lost beneath, as while the phone's radio is away ("lost"), or pass ("pass").
+def syns_beneath(how):
+    if shutil.which("iptables") is None:
+        sys.exit("netlab: iptables is missing here, so no SYN can be lost beneath: this test did not run")
+    # A SYN is sent again after 1, 3 and 7 s, as by Android's kernels: Linux since 6.5 sends the first four a second apart.
+    if os.path.exists("/proc/sys/net/ipv4/tcp_syn_linear_timeouts"):
+        sysctl("net.ipv4.tcp_syn_linear_timeouts", "0")
+    iptables({"lost": "-A", "pass": "-D"}[how], "OUTPUT", "!", "-s", TUN4, "-d", OTHER4, "-p", "tcp", "--syn", "-j", "DROP")
+
+
 # netd's mark bits beside the netId (Fwmark in netd's Fwmark.h).
 EXPLICITLY_SELECTED = 0x10000
 PROTECTED_FROM_VPN = 0x20000
@@ -329,6 +384,16 @@ def main():
         return second_tunnel(sys.argv[2])
     if len(sys.argv) == 4 and sys.argv[1] == "--move":
         return move(sys.argv[2], sys.argv[3])
+    if len(sys.argv) == 3 and sys.argv[1] == "--engines-end":
+        return engines_end(sys.argv[2])
+    if len(sys.argv) == 3 and sys.argv[1] == "--apps-end":
+        return apps_end(sys.argv[2])
+    if len(sys.argv) == 3 and sys.argv[1] == "--syns-beneath":
+        return syns_beneath(sys.argv[2])
+    if len(sys.argv) == 2 and sys.argv[1] == "--beneath":
+        return beneath()
+    if len(sys.argv) == 5 and sys.argv[1] == "--move-apart":
+        return move_apart(*sys.argv[2:])
     if len(sys.argv) == 4 and sys.argv[1] == "--marks":
         return marks(sys.argv[2], sys.argv[3])
     if len(sys.argv) == 5 and sys.argv[1] == "--marks-move":
@@ -339,6 +404,7 @@ def main():
         return require_proxy(sys.argv[2])
     if len(sys.argv) < 3 or sys.argv[1] != "--":
         sys.exit("usage: netlab-enter.py -- PROGRAM [ARGUMENTS...] | --tunnel NAME | --move FROM TO | "
+                 "--engines-end reset|lost | --apps-end lost|pass | --syns-beneath lost|pass | --beneath | --move-apart FROM TO GAP_MS | "
                  "--marks NETID DEVICE | --marks-move NETID FROM TO | --marks-new-network OLD NEW FROM TO | "
                  "--interloper PID ADDRESS PORT RULE | --require-proxy PROXY")
     program = sys.argv[2:]
