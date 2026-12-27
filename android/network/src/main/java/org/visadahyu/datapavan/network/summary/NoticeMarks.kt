@@ -124,9 +124,15 @@ internal class NoticeMarks(
             val began = now()
             when (file.read()) {
                 is Opened.Plain, Opened.Lost -> {
+                    val changed = file.changed
                     val was = kept()
                     val left = was?.since(first)
-                    if (left == null) file.delete() else if (left != was && file.write(left.bytes()) && now() != began) file.delete()
+                    if (left == null) {
+                        file.delete()
+                    } else if (left != was && file.write(left.bytes())) {
+                        // By that time a locked phone tells how old its days are, and none came with this writing.
+                        if (now() == began) file.changed = changed else file.delete()
+                    }
                 }
                 Opened.Locked, Opened.Unavailable -> if (clock.dayOf(file.changed) < first) file.delete()
                 null -> Unit

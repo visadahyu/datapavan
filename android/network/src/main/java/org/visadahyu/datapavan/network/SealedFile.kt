@@ -22,7 +22,11 @@ internal class SealedFile(private val file: File, private val wrap: Wrap, privat
     val exists: Boolean get() = file.isFile
 
     /** When it was last written, in milliseconds since 1970, which can be asked of a locked phone too; 0 where there is none. */
-    val changed: Long get() = file.lastModified()
+    var changed: Long
+        get() = file.lastModified()
+        set(at) {
+            file.setLastModified(at)
+        }
 
     /** What it holds, or why it cannot be opened now or ever; null where there is none. */
     fun read(): Opened? {
