@@ -5,7 +5,7 @@ emulator would, with the fixtures' packets in it while the tunnel is up, being r
 by default; the fixtures say that they began as many new flows as the real ones do in the time that the real run takes.
 
     lab/handover/test_device.py serve SOCKET CAPTURE [FAULT]   the device; FAULT: leaks (a lookup leaves while nothing is done),
-                                                               breaks (the lab's VPN comes up the first time alone),
+                                                               breaks (the lab's VPN comes up the first two times alone),
                                                                heedless (routes in halves are made whole while an app
                                                                sends, and not at the end of their time; and the network
                                                                part's own test of Android's filter always says no; and some of a
@@ -311,7 +311,7 @@ class Device:
 
     def observe(self):
         self.observed += 1
-        if self.fault == "breaks" and self.observed > 1:
+        if self.fault == "breaks" and self.observed > 2:
             return
         # Android ends the tunnel that has the slot, not a process that has none.
         up, self.observer, self.meant = self.tunnel, True, False

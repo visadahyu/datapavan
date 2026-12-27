@@ -33,6 +33,7 @@
 # of new sockets. The tool is there for these: the project's test tool (scripts/test-tool). It takes the address that the app asks for
 # as the emulator's own, where adb leads on to the lab's server, so that what it carries crosses no network of the emulator's. It is gone
 # again before the next case of another kind.
+# One of them comes after "other-vpn", since each case that updates Advanced holds up those that need its routes whole for good.
 # In "cut-off", the last of the second phase, Android's own fault is brought on purpose, which cuts Advanced off from every answer
 # (docs/ci-flakes.md, "Known failures of Android"): the network part's own test must say no before and yes after, and its notice
 # must show. After each update that test is set beside Android's own map. Only a start of the emulator ends the fault.

@@ -51,7 +51,8 @@ again let out 64 kB of a download as a rule, one block of the lab's server, on A
 app its download by a socket of its own on the tunnel's address, whose segments left beneath while the tunnel's routes were away. Now it
 is told before, and holds them (ADR 0044). A piece of less than two marks may go uncounted. With the bytes stands how many of the times
 without the VPN found a download under way: a run in which none did is not whole. How long each hold took to begin, and whether
-something was still on its way then, the network part's log says.
+something was still on its way then, the network part's log says. Where another VPN takes the slot the engine cannot be told before: what
+leaves then is a fact, with no verdict.
 
 In the case cut-off the lab brings Android's own fault on purpose, which holds Advanced itself under that filter. The network part's
 own test (OwnFilter.kt) must say no before it and yes after it, and its notice must show; after each update, and wherever the straight
@@ -106,6 +107,7 @@ CASES = OrderedDict((
     ("forced-launcher", ("plain", "launched", 1)),
     ("busy", ("plain", "busy", 1)),
     ("other-vpn", ("plain", "other", 1)),
+    ("download-other", ("plain", "other", 1)),
     ("real-time", ("plain", "itself", 1)),
     ("crash-loop", ("plain", "loop", 1)),
     ("other-dead", ("plain", "dead", 1)),
@@ -130,7 +132,9 @@ LOCKED = ("nothing",)
 # The cases in which nothing may leave outside the tunnel. A setup again that is said to have no gap is added here.
 HOLDS = ("still", "same", "stranger", "address-back", "mtu", "download", "cut-off", "still-locked")
 # The cases in which the routed app downloads through a tool that is there, and the straight app alone says the way of its new sockets.
-DOWNLOADS = ("download", "download-kept", "download-list", "download-address", "download-death")
+DOWNLOADS = ("download-other", "download", "download-kept", "download-list", "download-address", "download-death")
+# Of those, the ones in which what leaves is told alone: another VPN takes the slot with no word to the network part before.
+MEASURED = ("download-other",)
 # When the straight app asks whether it is answered: "first" is after the first install, its tunnel started at once.
 ASKS = ("first", "still", "update", "whole", "update-on")
 SAID = {"nothing": "nothing done", "same": "the same list of apps asked for again", "list": "another app left out or taken back",
@@ -727,8 +731,9 @@ def check(run):
             rows += [(name, "download-segments", str(len(run.pieces[name]))), (name, "download-bytes", str(sum(by_moment)))]
             rows += [(name, "download-moment-bytes", str(size)) for size in by_moment]
             lines.append(f"fact: {name}: {downloaded(run, name)}{holds(run, name)}")
-            failed |= bool(by_moment)
-            lines.append(f"{'FAIL' if by_moment else 'ok  '} {name}: nothing of a download leaves beneath")
+            if name not in MEASURED:
+                failed |= bool(by_moment)
+                lines.append(f"{'FAIL' if by_moment else 'ok  '} {name}: nothing of a download leaves beneath")
         if phase != "before":
             if name not in run.said:
                 missing.append(f"missing: {name}: the network part was not asked what it says of the stretches without the VPN")
@@ -1160,7 +1165,7 @@ class MadeUp:
         if done in SETUPS and fault != "not-counted":
             silent = self.fault == "netd-silent" or done not in ENDS
             events.append(f"destroyed {name} {int(fault == 'ended')} {int(fault == 'ended-6') if silent else times}")
-        if name in DOWNLOADS and times and done != "death":
+        if name in DOWNLOADS and done in SETUPS:
             events.append(f"held {name}" + "".join(f" {3 + i}:{'still' if fault == 'still' and not i else 'none'}" for i in range(times)))
         if name in DOWNLOADS:
             # One that stood still before the first setup was not under way at any.
@@ -1275,8 +1280,8 @@ def self_test():
                  "by itself, 9 s after; outside",
                  "fact: 2 new connections left between the cases, which none of them counts\n",
                  "fact: first: 5 of 5 connections and 5 of 5 lookups answered (rcodes 3,3,3,3,3); Android's ingress filter does not hold",
-                 # Two of others' at each of the twenty times in which the made-up run has a download's.
-                 "of them the run's; 40 more have bytes from the tunnel's address to one of its net, and are no download's of the run\n",
+                 # Two of others' at each of the twenty-one times in which the made-up run has a download's.
+                 "of them the run's; 42 more have bytes from the tunnel's address to one of its net, and are no download's of the run\n",
                  "ok   download: nothing leaves outside the tunnel",
                  "fact: download: 0 segments of a download left beneath, 0 bytes; the app read 9000000 bytes by 1 connections; it held none\n"
                  "ok   download: nothing of a download leaves beneath\n",
@@ -1291,7 +1296,7 @@ def self_test():
     # A piece of a download fails its case, and is told: also by IPv6 (download-list), and from the spare addresses (download-address).
     for name in DOWNLOADS:
         code, text, _ = judged(f"left:{name}")
-        assert code == 1 and f"FAIL {name}: nothing of a download leaves beneath" in text, (name, text)
+        assert (code, f"FAIL {name}: nothing of a download leaves beneath" in text) == ((0, False) if name in MEASURED else (1, True)), (name, text)
         times = max(CASES[name][2], 1)
         assert f"fact: {name}: {3 * times} segments of a download left beneath, {4224 * times} bytes, " in text and f", in {times} moments, 4224 bytes the most in one; " in text, text
     assert "2688 of them once each" in judged("left:download-death")[1]
@@ -1321,8 +1326,8 @@ def self_test():
     # Android 10's pace: told there alone, and a run without it, or without the fresh starts, is not judged.
     assert "Android 10's pace" not in text, text
     code, text, _ = judged("ten")
-    assert code == 0 and "fact: Android 10's pace: at the most 1600 new flows of the fixtures between two starts of the emulator, 39 starts" in text, text
-    for fault, flows in (("ten-fast", 10_000), ("ten-once", 51_600)):
+    assert code == 0 and "fact: Android 10's pace: at the most 1600 new flows of the fixtures between two starts of the emulator, 40 starts" in text, text
+    for fault, flows in (("ten-fast", 10_000), ("ten-once", 52_000)):
         code, text, _ = judged(fault)
         assert code == 2 and f"missing: Android 10 had taken {flows} new flows since its start, more than 5000" in text, (fault, text)
     for name in ASKS:

@@ -90,10 +90,11 @@ print(*[port for port in random.sample(range(first, first + 2_000), 200) if free
     for fact in "fact: download: 0 segments of a download left beneath, 0 bytes; the app read [1-9].*; it held none" "ok   download: nothing of a download" \
         "fact: download-kept: $left.*; held 6 times, after 4 to 4 ms" "fact: download-list: $left" "fact: download-address: $left" \
         "$word download-kept: nothing of a download" "$word download-list: nothing of a download" "$word download-address: nothing of a download" \
+        "fact: download-other: 0 segments of a download left beneath, 0 bytes; " \
         "fact: download-death: 0 segments of a download left beneath, 0 bytes; .* under way at 1 of the 1 times without the VPN"; do
         grep -qE "^$fact" "$out/run/summary.txt" || fail "'$fact' was not told"
     done
-    [ "$(grep "the lab's tool is" "$out/run/run.log" | cut -d' ' -f6 | paste -sd' ')" = "there gone" ] || fail "the lab's tool did not come once and go once"
+    [ "$(grep "the lab's tool is" "$out/run/run.log" | cut -d' ' -f6 | paste -sd' ')" = "there gone there gone" ] || fail "the lab's tool did not come and go twice"
     [ "$(grep -cF "Android lost the consent of the lab's VPN" "$out/run/run.log")" = 1 ] || fail "a lost consent of the lab's VPN was not given again once"
     dead="ok   other-dead: the tunnel stays off"
     [ "$fault" != breaks ] || dead="FAIL other-dead: it broke off: the lab's VPN did not come up"
