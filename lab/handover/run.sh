@@ -2,12 +2,12 @@
 # What leaves outside Advanced's tunnel while it is replaced or gone: runs the cases of lab/handover/check.py on one
 # emulator, with apps of the project's own that go on connecting, sending and looking names up without pause.
 #
-#   lab/handover/run.sh --serial emulator-NNNN --out DIR [--advanced APK] [--ports ROUTED,STRAIGHT] [--cases LIST]
+#   lab/handover/run.sh --serial emulator-NNNN --out DIR [--advanced APK] [--ports ROUTED,STRAIGHT,DOWNLOADS] [--cases LIST]
 #
 #   --serial     the emulator, which must have been started with -tcpdump: its capture is what tells what left
 #   --out        where the run's files go (made; an existing run there is refused)
 #   --advanced   Advanced's debug APK; build/handover/advanced.apk by default (lab/handover/build.sh)
-#   --ports      the ports of the lab's server on this computer, which the run starts and stops; 8811,8812 by default
+#   --ports      the ports of the lab's server on this computer, which the run starts and stops; 8811,8812,8813 by default
 #   --cases      some of the cases, comma-separated (check.py --cases lists them); by default all
 #
 # The verdict is the check's, once the emulator has stopped and its capture is whole:
@@ -29,6 +29,10 @@
 # whole after an update must spare it while it sends, and come at the end of its time all the same. "list-quiet": so must a changed
 # list of apps left out, which has an end where it takes an app back. "real-time": the network part's own five minutes, with none of
 # the lab's words, while the app's connection lies idle.
+# In the cases whose name begins with "download" the routed app does nothing but download, all along, and the straight app says the way
+# of new sockets. The tool is there for these: the project's test tool (scripts/test-tool). It takes the address that the app asks for
+# as the emulator's own, where adb leads on to the lab's server, so that what it carries crosses no network of the emulator's. It is gone
+# again before the next case of another kind.
 # In "cut-off", the last of the second phase, Android's own fault is brought on purpose, which cuts Advanced off from every answer
 # (docs/ci-flakes.md, "Known failures of Android"): the network part's own test must say no before and yes after, and its notice
 # must show. After each update that test is set beside Android's own map. Only a start of the emulator ends the fault.
@@ -61,7 +65,7 @@ BACK_PLAIN=30 BACK_ALWAYS_ON=60
 # How long a tunnel that must stay off is watched.
 OFF=20
 
-SERIAL="" OUT="" PORTS=8811,8812 CASES="" APK="$ROOT/build/handover/advanced.apk"
+SERIAL="" OUT="" PORTS=8811,8812,8813 CASES="" APK="$ROOT/build/handover/advanced.apk"
 usage() { sed -n '5,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case $1 in
@@ -73,7 +77,8 @@ while [ $# -gt 0 ]; do
         *) usage ;;
     esac
 done
-[[ $SERIAL =~ ^emulator-[0-9]+$ ]] && [ -n "$OUT" ] && [[ $PORTS =~ ^[0-9]+,[0-9]+$ ]] || usage
+[[ $SERIAL =~ ^emulator-[0-9]+$ ]] && [ -n "$OUT" ] && [[ $PORTS =~ ^[0-9]+,[0-9]+,[0-9]+$ ]] || usage
+IFS=, read -r TO_ROUTED TO_STRAIGHT TO_DOWNLOADS <<<"$PORTS"
 export ANDROID_SERIAL=$SERIAL
 # The emulator's networks, and with it the checks' helpers (scripts/adb-ui.sh).
 # shellcheck source=scripts/emulator-networks.sh
@@ -133,16 +138,18 @@ RUN=h$(date -u +%Y%m%d%H%M%S)
     echo "sdk $SDK_INT"
     echo "release $(ad shell getprop ro.build.version.release | tr -d '\r')"
     echo "build $(ad shell getprop ro.build.fingerprint | tr -d '\r')"
-    echo "server ${PORTS/,/ }"
+    echo "server $TO_ROUTED $TO_STRAIGHT"
+    echo "downloads $TO_DOWNLOADS"
     echo "cases $CASES"
 } >"$OUT/run.txt"
 say "the handover check: run $RUN, API $SDK_INT"
 
-SERVER_PID="" FOLLOW_PID="" ALWAYS_ON_SET=0
+SERVER_PID="" FOLLOW_PID="" ALWAYS_ON_SET=0 TOOL=""
 cleanup() {
     [ -z "$SERVER_PID" ] || kill "$SERVER_PID" 2>/dev/null || true
     [ -z "$FOLLOW_PID" ] || { pkill -P "$FOLLOW_PID" || true; kill "$FOLLOW_PID" 2>/dev/null || true; }
     keep_logs || true
+    [ -z "$TOOL" ] || { ad uninstall "$TOOL_APP"; ad reverse --remove "tcp:$TO_ROUTED"; } >/dev/null 2>&1 || true
     if [ "$ALWAYS_ON_SET" = 1 ]; then
         ad shell settings delete secure always_on_vpn_app >/dev/null 2>&1 || true
         ad shell settings put secure always_on_vpn_lockdown 0 >/dev/null 2>&1 || true
@@ -164,7 +171,7 @@ FOLLOW_PID=$!
 # The whole log, for a reader of what Android did.
 keep_logs() { ad logcat -d -v epoch 2>/dev/null >>"$OUT/logcat.txt" || true; }
 
-python3 -I "$HERE/server.py" "${PORTS%,*}" "${PORTS#*,}" >>"$OUT/run.log" 2>&1 &
+python3 -I "$HERE/server.py" "$TO_ROUTED" "$TO_STRAIGHT" "$TO_DOWNLOADS" >>"$OUT/run.log" 2>&1 &
 SERVER_PID=$!
 sleep 1
 kill -0 "$SERVER_PID" 2>/dev/null || die "the lab's server did not start on the ports $PORTS"
@@ -267,15 +274,19 @@ fixture_said() { # whether the fixtures' log holds $2 lines or more of the case 
 begin() {
     note "begin $1"
     SAID=$(stretches_said) SAID_BY=$(network_pid) BEGAN=$(phone_time)
-    if alone "$1"; then
-        fixture "$STRAIGHT" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS#*,}" --es do udp-new,tcp-open,udp-open --ei gap 150
+    if alone "$1" || downloads "$1"; then
+        fixture "$STRAIGHT" --es run "$RUN" --es case "$1" --es server "10.0.2.2:$TO_STRAIGHT" --es do udp-new,tcp-open,udp-open --ei gap 150
         within 90 fixture_said "$1" 3 'kind=(turn|opened)' || die "the fixture did not begin"
+        if downloads "$1"; then
+            fixture "$ROUTED" --es run "$RUN" --es case "$1" --es server "10.0.2.2:$TO_ROUTED" --es do down
+            within 60 fixture_said "$1" 1 'kind=opened .*of=down' || die "the download did not begin; the tool's last words: $(ad logcat -d -v brief -s DatapavanTestTool:I 2>/dev/null | tail -3 | paste -sd';' || true)"
+        fi
         pause 2
         return
     fi
     # The straight app begins first and ends last: its open socket's datagrams tell the check the case's time.
-    fixture "$STRAIGHT" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS#*,}" --es do tcp-open,udp-open
-    fixture "$ROUTED" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS%,*}" --es do tcp-new,udp-new,name-c,name-api --ei gap "$GAP"
+    fixture "$STRAIGHT" --es run "$RUN" --es case "$1" --es server "10.0.2.2:$TO_STRAIGHT" --es do tcp-open,udp-open
+    fixture "$ROUTED" --es run "$RUN" --es case "$1" --es server "10.0.2.2:$TO_ROUTED" --es do tcp-new,udp-new,name-c,name-api --ei gap "$GAP"
     # One that begins after the case was halted would never be halted: after a start of the emulator one took 31 s (run 51171190050).
     within 90 fixture_said "$1" 3 'kind=(turn|opened)' || die "the fixtures did not begin"
     pause 2
@@ -297,9 +308,11 @@ end() {
     TOOK=$((TOOK + $(flows "$1")))
 }
 halt() { local pkg; for pkg in "$ROUTED" "$STRAIGHT"; do fixture "$pkg" --es halt "$1"; done; }
-all_said() { fixture_said "$1" "$(if alone "$1"; then echo 3; else echo 6; fi)" ' total '; }
+all_said() { fixture_said "$1" "$(if alone "$1"; then echo 3; elif downloads "$1"; then echo 4; else echo 6; fi)" ' total '; }
 # Whether the straight app alone sends in the case $1, no app going through a tool.
 alone() { case ${DOES[$1]} in spared | busy | quietly | itself) ;; *) return 1 ;; esac; }
+# Whether the routed app downloads in the case $1, and does nothing else (check.py, DOWNLOADS).
+downloads() { [[ $1 == download* ]]; }
 # How often Android's netd destroyed the TCP sockets on an IPv4 address and on an IPv6 one since " @$1", the phone's time in ms: at
 # a setup again it does so where it hears that the old interface lost the tunnel's address before it has the new one in the VPN's
 # network. The IPv4 one goes as the engine closes the old tunnel, the IPv6 one as Android takes the old interface down. From
@@ -905,7 +918,7 @@ do_update() {
 ask() {
     install_told 60 2>>"$OUT/run.log"
     ad shell dumpsys activity service "$NETWORK_SERVICE" dns-strict off dns-only off >/dev/null
-    fixture "$STRAIGHT" --es run "$RUN" --es ask "$1" --es server "10.0.2.2:${PORTS#*,}"
+    fixture "$STRAIGHT" --es run "$RUN" --es ask "$1" --es server "10.0.2.2:$TO_STRAIGHT"
     within 40 fixture_said "$1" 1 'kind=answers' || say "$1: the fixture did not say whether it was answered"
     ad shell dumpsys activity service "$NETWORK_SERVICE" dns-strict on dns-only on >/dev/null
     note "filter $1 $(filter_of)"
@@ -991,6 +1004,34 @@ install_settled() {
     pause $((SETTLES - age))
 }
 
+# The tool that the downloads go through, up and found by the network part: asked before each of them, since a start of the emulator
+# ends it and adb's way to this computer.
+TOOL_APP=org.visadahyu.datapavan.testtool TOOL_PORT=10870
+tool_found() { grep -qx "chain-tool $TOOL_PORT" <<<"$(net chain-tool)"; }
+tool_there() {
+    if [ -z "$TOOL" ]; then
+        TOOL=1
+        say "the lab's tool is there from now on, for the downloads"
+        install_apk "$ROOT/build/test-tool/test-tool.apk" || die "the lab's tool did not install (lab/handover/build.sh)"
+    fi
+    ad reverse "tcp:$TO_ROUTED" "tcp:$TO_DOWNLOADS" >>"$OUT/run.log" 2>&1 || die "adb leads no port of the emulator's to this computer"
+    ad shell am start-foreground-service -n "$TOOL_APP/.ToolService" --ei port "$TOOL_PORT" --es map 10.0.2.2=127.0.0.1 >/dev/null
+    tool_found || chained
+    within 90 tool_found || die "the network part did not find the lab's tool"
+}
+# No tool again, as before the first of them. A tunnel started anew has the routed app wait for one until a search finds it.
+tool_gone() {
+    ad uninstall "$TOOL_APP" >/dev/null 2>&1 || true
+    ad reverse --remove "tcp:$TO_ROUTED" >/dev/null 2>&1 || true
+    TOOL=""
+    say "the lab's tool is gone"
+    timeout -k 5 60 adb -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez stop true </dev/null >/dev/null || true
+    within 20 tunnel_down || die "the tunnel did not stop"
+    start_tunnel
+    in_sight
+    ! tool_found || die "the lab's tool is still found once it is gone"
+}
+
 # What a case needs before it begins, with the tunnel as a user or Android starts it: the tunnel up, and its routes whole, which an
 # install of the case before left in halves; the cases that make them whole need them so.
 ready() {
@@ -999,6 +1040,7 @@ ready() {
         start_tunnel
         in_sight
     fi
+    if downloads "$1"; then tool_there; elif [ -n "$TOOL" ]; then tool_gone; fi
     case ${DOES[$1]} in death | offon | loop | unkept | early | wiped | held) [ "$1" = death-again ] || install_settled "$1" ;; esac
     case ${DOES[$1]} in whole | spared | busy | itself) ;; *) routes_are whole || make_whole ;; esac
 }
@@ -1012,7 +1054,7 @@ the_case() {
     ! declare -F "after_${DOES[$1]}" >/dev/null || "after_${DOES[$1]}"
 }
 # What a case leaves to the next ones; a case runs in a shell of its own, and hands them back by a file.
-HANDED=(TOOK AFTER_SPARE NARROWEST)
+HANDED=(TOOK AFTER_SPARE NARROWEST TOOL)
 hand_back() { local name; for name in "${HANDED[@]}"; do printf '%s=%q\n' "$name" "${!name}"; done >"$OUT/.handed"; }
 one() {
     local code
