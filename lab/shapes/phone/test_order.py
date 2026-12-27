@@ -9,6 +9,7 @@ from unittest import mock
 
 import order
 import scoring
+import sets
 import situations
 
 
@@ -53,11 +54,13 @@ class AsItWas(unittest.TestCase):
 
     def test_this_worktree(self):
         self.assertEqual(order.changed(order.LAB), [])
-        # The whole of what the plan of the study names, and the sum that study 1's registration has.
+        # The whole of what the plan of the study names, and the sums that study 1's registration has.
         self.assertEqual({os.path.basename(name) for name in order.table()["file"]}, {"kept.py", "rules.py", "counters.py", "tracefile.py", "applog.py", "plans.py", "shapes.py", "scoring.py",
                                                                                      "peer.py", "check.py", "check_ops.py"})
         with open(os.path.join(order.SHAPES, "REGISTRATION.md"), encoding="utf-8") as f:
-            self.assertIn(f"`{order.table()['sums']}`", f.read())
+            text = f.read()
+        for one in ("sums", "list"):
+            self.assertIn(f"`{order.table()[one]}`", text)
 
     def test_a_byte_of_a_file(self):
         for name in order.table()["file"]:
@@ -96,6 +99,9 @@ class Freeze(unittest.TestCase):
         self.at = folder.name
         self.study = os.path.join(self.at, "study1")
         frozen = os.path.join(self.study, "frozen")
+        # Its list: one that nobody speaks in, then the first conversation, of another version of Android.
+        rows = [sets.Row(i, 0, 0, s, s[:3], 1, 200, sets.whole({"android": s[5:7]})) for i, s in enumerate(("c03-a34-1", "c10-a34-1", "c10-a30-1", "c01-a30-1"))]
+        sets.write(self.study, "study", rows, {"sessions": len(rows)})
         shutil.copytree(order.SHAPES, os.path.join(frozen, "shapes"), ignore=shutil.ignore_patterns("test*", "standins*", "__pycache__", "engine-tie", "phone"))
         shutil.copytree(os.path.join(order.LAB, "sensor-log"), os.path.join(frozen, "sensor-log"), ignore=shutil.ignore_patterns("__pycache__", "*.sh", "*.tsv", "*.gradle", "peer.py"))
         for s in ("c01-a30-1", "c03-a30-1", "c05-a30-1", "c10-a30-1", "c10-a34-1"):
@@ -103,9 +109,10 @@ class Freeze(unittest.TestCase):
         order.put(frozen, "SUMS", "".join(f"{value}  {name}\n" for name, value in order.sums(frozen).items()))
         # Of its sum and of the builds other tests ask; the encoder's place is taken by the kept minute.
         table, make = order.table(), order.make
-        self.patch("table", lambda: {**table, "sums": order.digest_of(os.path.join(frozen, "SUMS"))})
+        self.patch("table", lambda: {**table, "sums": order.digest_of(os.path.join(frozen, "SUMS")), "list": order.digest_of(os.path.join(self.study, sets.LIST))})
         self.patch("builds", lambda *_: ["sender=s", "engine=e"])
-        self.patch("make", lambda python, folder, names: make(python, folder, names, "--kept"))
+        self.asked = []
+        self.patch("make", lambda python, folder, names: self.asked.append(names) or make(python, folder, names, "--kept"))
         self.frozen = frozen
 
     def patch(self, name, other):
@@ -146,16 +153,20 @@ class Freeze(unittest.TestCase):
         self.assertEqual({name.split(".")[0] for name in os.listdir(os.path.join(folder, "frozen", "sessions"))}, {"c10-a30-1", "c10-a30-4", "c10-a30-12"})
         want = situations.make("c10-a30-4")
         self.assertEqual(situations.read(os.path.join(folder, "frozen", "sessions", "c10-a30-4.cell")).text(), want.text())
-        # An encoder that makes another first session makes another nine: refused, and nothing is left.
+        self.assertEqual(self.asked, [["c10-a34-1"], ["c10-a30-12"], ["c10-a30-4"]])
+        # An encoder that makes study 1's first conversation otherwise makes another nine: refused, and nothing is left. It is in no list of the phone's, and is asked for this alone.
+        with open(os.path.join(self.frozen, "sessions", "c10-a34-1.A.plan"), "a", encoding="ascii") as f:
+            f.write("\n")
+        order.put(self.frozen, "SUMS", "".join(f"{value}  {name}\n" for name, value in order.sums(self.frozen).items()))
+        with mock.patch.object(order.subprocess, "run", self.clean), self.assertRaisesRegex(order.SetError, "c10-a34-1.A.plan does not come out as study 1 had it"):
+            self.freeze(trial=False)
+        self.assertFalse(os.path.exists(os.path.join(self.at, "set")))
+
+    def test_a_file_that_was_changed(self):
         with open(os.path.join(self.frozen, "sessions", "c10-a30-1.A.plan"), "a", encoding="ascii") as f:
             f.write("\n")
         with self.assertRaisesRegex(order.SetError, "c10-a30-1.A.plan of study 1's set is not the one its SUMS name"):
             self.freeze()
-        order.put(self.frozen, "SUMS", "".join(f"{value}  {name}\n" for name, value in order.sums(self.frozen).items()))
-        self.patch("table", lambda sums=order.digest_of(os.path.join(self.frozen, "SUMS")), was=order.table(): {**was, "sums": sums})
-        with mock.patch.object(order.subprocess, "run", self.clean), self.assertRaisesRegex(order.SetError, "this computer's encoder is another"):
-            self.freeze(trial=False)
-        self.assertFalse(os.path.exists(os.path.join(self.at, "set")))
 
     @staticmethod
     def clean(words, *args, run=order.subprocess.run, **more):
@@ -169,9 +180,10 @@ class Freeze(unittest.TestCase):
         return bool(order.subprocess.run(["git", "-C", order.ROOT, "status", "--porcelain", "--", "lab/shapes"], capture_output=True, text=True).stdout)
 
     def test_what_it_refuses(self):
-        self.patch("table", lambda was=order.table(): {**was, "sums": "0" * 64})
-        with self.assertRaisesRegex(order.SetError, "not study 1's registered set"):
-            self.freeze()
+        was = order.table()
+        for one in ("sums", "list"):
+            with mock.patch.object(order, "table", lambda one=one: {**was, one: "0" * 64}), self.assertRaisesRegex(order.SetError, "not study 1's registered set"):
+                self.freeze()
 
     def test_a_session_that_study_1_has_not(self):
         self.patch("TRIAL", ("c01-a30-1", "c02-a30-1"))

@@ -13,7 +13,11 @@
 
 **The sessions.** Situations 1 to 12 and 25, three each: 39, which are study 1's own for Android 11, `c01-a30-1` and on. Their files are copied from its frozen set, byte for
 byte, and held against its SUMS; that file's own sum is in study1.tsv, and in study 1's registration. So beside each stands the emulator's session of the same plan. And
-situation 10 nine times more, `c10-a30-4` to `-12`, made by study 1's copy of situations.py, once that has made `c10-a30-1` again as it was: 12 in all.
+situation 10 nine times more, `c10-a30-4` to `-12`, made by study 1's copy of situations.py: 12 in all.
+
+**Each of the nine is made in a process of its own.** The program that speaks keeps something from one conversation to the next: made alone, `c10-a30-1` comes out otherwise than in study 1's set, where 94
+sessions were made before it. So only the first that a process speaks is the same whenever it is made. Study 1's own first is made again before the nine, and must come out as it was: else this
+computer's encoder is another, and the nine would be of another make.
 
 **The order** is three rounds. Each has every situation once and three more sessions of 10, one of the four in each quarter of the round, at a place drawn by lot.
 
@@ -48,6 +52,7 @@ LAB = os.path.dirname(SHAPES)
 ROOT = os.path.dirname(LAB)
 sys.path.insert(0, SHAPES)
 import scoring  # noqa: E402
+import sets  # noqa: E402
 import situations  # noqa: E402
 
 MODEL, API = "SM-A405FN", "30"
@@ -58,6 +63,7 @@ INTERRUPTED, NOT_BEGUN = "interrupted", "not begun"  # how the ledger's words on
 ENGINE = "e37c18d6b7034c67e3caeecb8730c092891557d3"  # study 1's Advanced
 SAME = os.path.join(HERE, "study1.tsv")
 LIST = "list.tsv"
+SPEAK = ("voice-20", "signal")  # what is sent as a conversation has it (situations.py, `make`)
 SHARED = ("lab/phone-lib.sh", "lab/phone-checks.py", "scripts/real-apps/device.py", "scripts/check-lab-privacy.py")
 
 
@@ -143,15 +149,15 @@ def text_of(path, names):
 
 
 def table():
-    """study1.tsv: {"sums": the sum of its SUMS, "file": {name: sum}, "text": {name: (sum, the names)}}."""
-    out = {"sums": "", "file": {}, "text": {}}
+    """study1.tsv: {"sums": the sum of its SUMS, "list": of its list, "file": {name: sum}, "text": {name: (sum, the names)}}."""
+    out = {"sums": "", "list": "", "file": {}, "text": {}}
     with open(SAME, encoding="ascii") as f:
         for line in f:
             if line.startswith("#"):
                 continue
             kind, value, *rest = line.rstrip("\n").split("\t")
-            if kind == "sums":
-                out["sums"] = value
+            if kind in ("sums", "list"):
+                out[kind] = value
             elif kind == "file":
                 out["file"][rest[0]] = value
             else:
@@ -197,6 +203,11 @@ def make(python, folder, names, *words):
     if said.returncode:
         raise SetError(f"no sessions made: {said.stderr.strip()[-200:]}")
     return out
+
+
+def first_spoken(study):
+    """The first session of study 1's list in which somebody speaks."""
+    return next(r.session for r in sets.read(study)[1] if any(does.sends in SPEAK for does in situations.SITUATIONS[int(r.name[1:])][1]))
 
 
 def take(study, want, made):
@@ -251,8 +262,8 @@ def builds(root, made, trial):
 def freeze(folder, study, trial=False, root=ROOT):
     if os.path.exists(folder):
         raise SetError(f"{folder} is there already: one set, one make")
-    if digest_of(os.path.join(study, "frozen", "SUMS")) != table()["sums"]:
-        raise SetError("not study 1's registered set: its SUMS is another")
+    if digest_of(os.path.join(study, "frozen", "SUMS")) != table()["sums"] or digest_of(os.path.join(study, sets.LIST)) != table()["list"]:
+        raise SetError("not study 1's registered set: its SUMS or its list is another")
     git = lambda *words: subprocess.run(["git", "-C", root, *words], capture_output=True, text=True, check=True).stdout.strip()
     if not trial and git("status", "--porcelain", "--", "lab/shapes", "lab/shapes-app", "lab/shapes-recorder", "lab/sensor-log", *SHARED):
         raise SetError("lab/shapes, the recorder or what the lab's phone runners share has changes that no commit holds")
@@ -266,15 +277,15 @@ def freeze(folder, study, trial=False, root=ROOT):
             raise SetError("; ".join(wrong))
         more = sorted({s for _, s in rows} - have)
         if more:
-            # One of study 1's again first: another encoder on this computer would make other conversations, and the nine would be of another make.
-            again = situations.name(TEN, API, 1)
-            out = make(python, os.path.join(new, "shapes"), [again, *more])
-            for name in sorted(os.listdir(out)):
-                if not name.startswith(again + "."):
-                    shutil.copy(os.path.join(out, name), os.path.join(new, "sessions"))
-                elif digest_of(os.path.join(out, name)) != digest_of(os.path.join(new, "sessions", name)):
-                    raise SetError(f"{name} does not come out as study 1 had it: this computer's encoder is another")
-            shutil.rmtree(out)
+            listed = read_sums(os.path.join(study, "frozen", "SUMS"))
+            for session in (first_spoken(study), *more):
+                out = make(python, os.path.join(new, "shapes"), [session])
+                for name in sorted(os.listdir(out)):
+                    if session in more:
+                        shutil.copy(os.path.join(out, name), os.path.join(new, "sessions"))
+                    elif digest_of(os.path.join(out, name)) != listed.get(f"sessions/{name}"):
+                        raise SetError(f"{name} does not come out as study 1 had it: this computer's encoder is another")
+                shutil.rmtree(out)
         shutil.copytree(HERE, os.path.join(new, "shapes", "phone"), ignore=shutil.ignore_patterns("test*", "standins*", "__pycache__"))
         for name in SHARED:
             shutil.copy(os.path.join(root, name), new)

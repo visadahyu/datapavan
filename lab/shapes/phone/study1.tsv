@@ -1,6 +1,7 @@
-# What the study on the phone keeps of study 1 as it was: the sum of its frozen/SUMS, as REGISTRATION.md has it; whole files; and, of files that may change elsewhere, the text of
+# What the study on the phone keeps of study 1 as it was: the sums of its frozen/SUMS and of its list, as REGISTRATION.md has them; whole files; and, of files that may change elsewhere, the text of
 # the functions named and of all in the file that they call (order.py, `same`).
 sums	0de55f423f8d65b1ff95990f76413c745cde524b591d74c0c74bf655f884ed68
+list	e9ac4b2fdba2caf7ba1ba6a05c36086d34dc0489a9c3a410bf1018329a8e1175
 file	0686618a91ef5fe8ac42b3783a86c1135c64f4233ea9fdf5947652e462b4c883	shapes/kept.py
 file	bffab03c2425f6fae8bea1547fa2239b19c74f854cb7ca87a24b016969c0c0d9	shapes/rules.py
 file	aa7170ff1c5bad3958b33de4c737ee8f1f16de2680c0ee5e39dc2347dd7c6d1c	shapes/counters.py
