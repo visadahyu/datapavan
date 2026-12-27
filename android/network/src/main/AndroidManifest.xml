@@ -50,7 +50,8 @@
         </intent>
     </queries>
 
-    <application>
+    <!-- As the apps have it: the widget's layout, the only one that is not Compose, is laid out by the language's direction. -->
+    <application android:supportsRtl="true">
 
         <!--
             EmojiCompat would look up a downloadable emoji font through the Google Play services font
