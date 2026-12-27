@@ -800,8 +800,9 @@ class SensorPageTest {
     /** ADR 0025's words over the whole block of strings, and those that would claim an order or a rate that nobody measured. */
     @Test
     fun theWordsAreFacts() {
-        val block = Regex("<(?:string|item)[^>]*?(?:name=\"([a-z_]+)\"|quantity=\"[a-z]+\")[^>]*>(.*?)</(?:string|item)>")
-            .findAll(File("src/main/res/values/strings_untranslated.xml").takeIf(File::isFile)?.readText() ?: texts).map { it.groupValues[1] to clean(it.groupValues[2]) }.toList()
+        val block = Regex("<(string|plurals) name=\"([a-z_0-9]+)\"[^>]*>(.*?)</\\1>", RegexOption.DOT_MATCHES_ALL).findAll(texts)
+            .map { it.groupValues[2] to clean(it.groupValues[3]) }
+            .filter { (name, _) -> listOf("sensor", "setup_sensors", "setup_events", "summary_sensors", "events_", "cannot_see_sensors", "now_sensors", "profile_limit_sensors").any(name::startsWith) }.toList()
         assertTrue("${block.size} strings", block.size > 150)
         val judging = listOf(
             "suspicious", "unusual", "abnormal", "excessive", "leak", "spying", "spy", "spyware", "stalkerware", "secretly", "malicious", "threat", "risk", "normal", "expected", "safe",

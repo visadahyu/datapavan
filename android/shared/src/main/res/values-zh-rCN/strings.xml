@@ -75,4 +75,8 @@
     <string name="screen_screenshot_lifted">Android 表示，在您允许截图期间截取了一张截图。截图中有 Datapavan 当时显示的内容，因此请将它保存在只有您能看到的地方。</string>
     <string name="screen_recording_noticed">Android 表示此屏幕正在被录制。只要 Datapavan 的界面受到保护，它们就不会出现在录制内容中。</string>
     <string name="text_language">zh-CN</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-27; the comments on each stand in values/strings.xml. -->
+    <string name="profile_limit_sensors">Datapavan 不会显示屏幕关闭期间是什么使用了麦克风或相机。Android 自己的隐私信息中心会显示过去 24 小时的情况。</string>
+    <string name="profile_limit_sensors_no_list">Datapavan 不会显示屏幕关闭期间是什么使用了麦克风或相机。Android %1$s 本身也不会显示。您的手机厂商可能添加了自己的列表。</string>
 </resources>

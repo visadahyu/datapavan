@@ -105,7 +105,7 @@ DUMP = {"rec-ungranted": "ungranted.txt", "rec-granted": "granted.txt", "rec-rev
 UNREAD = {"rec-ungranted", "rec-granted", "rec-revoked"}
 NOT_RUN = {"17"}
 
-# How a card's sentence on the record begins, by the log's answer (network/src/main/res/values/strings_untranslated.xml), and what follows it.
+# How a card's sentence on the record begins, by the log's answer (network/src/main/res/values/strings.xml), and what follows it.
 SAID = {
     "ONE": "As Android recorded it, this app ", "PART": "As Android recorded it, this app was the one for a part of this use.",
     "SEVERAL": "Android's record does not settle which app it was. It has these apps using ", "BESIDE": "Android's record has this app using ",

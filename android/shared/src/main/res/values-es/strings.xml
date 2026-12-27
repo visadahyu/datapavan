@@ -75,4 +75,8 @@
     <string name="screen_screenshot_lifted">Android indica que se hizo una captura de pantalla mientras las permitías. Muestra lo que mostraba Datapavan, así que guárdala donde solo tú puedas verla.</string>
     <string name="screen_recording_noticed">Android indica que se está grabando esta pantalla. Mientras las pantallas de Datapavan estén protegidas, no aparecen en la grabación.</string>
     <string name="text_language">es</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-27; the comments on each stand in values/strings.xml. -->
+    <string name="profile_limit_sensors">Datapavan no muestra qué usó el micrófono o una cámara mientras la pantalla estaba apagada. El propio panel de privacidad de Android sí lo muestra, para las últimas 24 horas.</string>
+    <string name="profile_limit_sensors_no_list">Datapavan no muestra qué usó el micrófono o una cámara mientras la pantalla estaba apagada. El propio Android %1$s tampoco lo muestra. Puede que el fabricante de tu teléfono haya añadido una lista propia.</string>
 </resources>

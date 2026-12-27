@@ -75,4 +75,8 @@
     <string name="screen_screenshot_lifted">Android indique qu\'une capture d\'écran a été prise pendant que vous autorisiez les captures d\'écran. Elle montre ce qu\'affichait Datapavan : gardez-la donc là où personne d\'autre que vous ne peut la voir.</string>
     <string name="screen_recording_noticed">Android indique que cet écran est en cours d\'enregistrement. Tant que les écrans de Datapavan sont protégés, ils n\'apparaissent pas dans l\'enregistrement.</string>
     <string name="text_language">fr</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-27; the comments on each stand in values/strings.xml. -->
+    <string name="profile_limit_sensors">Datapavan ne montre pas ce qui a utilisé le micro ou un appareil photo pendant que l\'écran était éteint. Le tableau de bord Confidentialité d\'Android lui-même le montre, pour les dernières 24 heures.</string>
+    <string name="profile_limit_sensors_no_list">Datapavan ne montre pas ce qui a utilisé le micro ou un appareil photo pendant que l\'écran était éteint. Android %1$s lui-même ne le montre pas non plus. Le fabricant de votre téléphone a peut-être ajouté sa propre liste.</string>
 </resources>

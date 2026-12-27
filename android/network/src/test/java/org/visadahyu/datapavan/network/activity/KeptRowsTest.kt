@@ -39,7 +39,7 @@ class KeptRowsTest {
         taken, Snapshot.STATES, taken - 2_000, Snapshot.SCREEN_ON, on?.let(::at) ?: 0, at("2026-12-24T23:00:00"), on?.let(::at) ?: 0, apps.toList(), keptOff,
     )
 
-    private val texts = listOf("strings.xml", "strings_untranslated.xml").joinToString("") { File("src/main/res/values/$it").readText() }
+    private val texts = listOf("strings.xml", "strings_untranslated.xml").map { File("src/main/res/values/$it") }.filter(File::isFile).joinToString("") { it.readText() }
 
     private fun name(id: Int, of: Class<*>) = of.fields.first { it.type == Int::class.javaPrimitiveType && it.getInt(null) == id }.name
 

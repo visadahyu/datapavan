@@ -75,4 +75,8 @@
     <string name="screen_screenshot_lifted">Android сообщает, что сделан скриншот, пока вы разрешали скриншоты. На нём видно то, что показывал Datapavan, поэтому храните его там, где его можете видеть только вы.</string>
     <string name="screen_recording_noticed">Android сообщает, что этот экран записывается. Пока экраны Datapavan защищены, на записи их не видно.</string>
     <string name="text_language">ru</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-27; the comments on each stand in values/strings.xml. -->
+    <string name="profile_limit_sensors">Datapavan не показывает, что использовало микрофон или камеру, пока экран был выключен. Собственная панель управления разрешениями Android показывает это за последние 24 часа.</string>
+    <string name="profile_limit_sensors_no_list">Datapavan не показывает, что использовало микрофон или камеру, пока экран был выключен. Сам Android %1$s этого тоже не показывает. Возможно, производитель вашего телефона добавил собственный список.</string>
 </resources>

@@ -75,4 +75,8 @@
     <string name="screen_screenshot_lifted">Android می‌گوید در مدتی که نماگرفت را مجاز کرده بودید، نماگرفتی گرفته شد. در آن همان چیزی دیده می‌شود که Datapavan نشان می‌داد، پس آن را جایی نگه دارید که فقط خودتان ببینید.</string>
     <string name="screen_recording_noticed">Android می‌گوید این صفحه در حال ضبط است. تا وقتی صفحه‌های Datapavan محافظت‌شده‌اند، در ضبط دیده نمی‌شوند.</string>
     <string name="text_language">fa</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-27; the comments on each stand in values/strings.xml. -->
+    <string name="profile_limit_sensors">Datapavan نشان نمی‌دهد که وقتی صفحه خاموش بود چه چیزی از میکروفون یا دوربین استفاده کرد. داشبورد حریم خصوصی خود اندروید این را برای ۲۴ ساعت گذشته نشان می‌دهد.</string>
+    <string name="profile_limit_sensors_no_list">Datapavan نشان نمی‌دهد که وقتی صفحه خاموش بود چه چیزی از میکروفون یا دوربین استفاده کرد. خود اندروید %1$s هم آن را نشان نمی‌دهد. شاید سازندهٔ گوشی شما فهرستی از خودش اضافه کرده باشد.</string>
 </resources>

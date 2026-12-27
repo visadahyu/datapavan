@@ -167,11 +167,13 @@ class ProfileReachTest {
         // Every `_profile` string of the choice is in the table, but the switch's note and the count's, which the note
         // picks, and the lock's, onboarding's and the list's own, which are no choice's; and guide_note_remote_profile, a
         // tool guide's note on a tool's remote profile, whose name only ends the same way (translated earlier, so this
-        // test saw it once every string lived in strings.xml).
+        // test saw it once every string lived in strings.xml). Nor are 0.3.0's four in it, each a line of its own that stands
+        // under the profile: the set-up's on the sensors and on its notice, the sensors' pages', and "Only Oblivious DoH"'s.
         val declared = Regex("name=\"([a-z_]+)_profile\"").findAll(strings).map { it.groupValues[1] }.toSet()
         val mapped = ProfileWords.FORMS.keys.mapNotNull(names::get).toSet()
         assertEquals(
-            setOf("log_switch_note", "log_switch_note_chosen", "lock_forgot_body", "setup_summary", "chosen_list", "guide_note_remote"),
+            setOf("log_switch_note", "log_switch_note_chosen", "lock_forgot_body", "setup_summary", "chosen_list", "guide_note_remote",
+                "setup_sensors", "setup_events", "sensor", "dns_only_odoh_pause"),
             declared - mapped,
         )
     }

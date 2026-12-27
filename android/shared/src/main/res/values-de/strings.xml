@@ -75,4 +75,8 @@
     <string name="screen_screenshot_lifted">Android meldet, dass ein Screenshot aufgenommen wurde, während Sie Screenshots erlaubt hatten. Er zeigt, was Datapavan angezeigt hat, bewahren Sie ihn also dort auf, wo nur Sie ihn sehen können.</string>
     <string name="screen_recording_noticed">Android meldet, dass dieser Bildschirm gerade aufgezeichnet wird. Solange die Bildschirme von Datapavan geschützt sind, erscheinen sie nicht in der Aufzeichnung.</string>
     <string name="text_language">de</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-27; the comments on each stand in values/strings.xml. -->
+    <string name="profile_limit_sensors">Datapavan zeigt nicht, was das Mikrofon oder eine Kamera genutzt hat, während der Bildschirm aus war. Androids eigenes Privatsphäredashboard zeigt es für die letzten 24 Stunden.</string>
+    <string name="profile_limit_sensors_no_list">Datapavan zeigt nicht, was das Mikrofon oder eine Kamera genutzt hat, während der Bildschirm aus war. Auch Android %1$s selbst zeigt es nicht. Der Hersteller Ihres Telefons hat vielleicht eine eigene Liste hinzugefügt.</string>
 </resources>
