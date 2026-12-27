@@ -8,7 +8,7 @@ In the Kotlin and Java sources of android/ (tests, comments and build outputs as
 - the permission GET_APP_OPS_STATS and the two calls that it opens, getPackagesForOps and getOpsForPackage, stand in
   AndroidRecord.kt alone, each call once; so does every reflection on AppOpsManager;
 - no other method of AppOpsManager is called than those the audit needs (CALLED), and those by which Android 10 tells that one of
-  four accesses changed (WATCHES; ADR 0059, amended on 2026-12-27): each once, in OpWatch.kt alone, and of those four alone;
+  four accesses changed (WATCHES; ADR 0059, amended on 2026-12-27): each once, in AccessWatch.kt alone, and of those four alone;
 - the operations are the three of UseRecord.kt, each named there alone: the microphone's, the cameras' and the
   clipboard's; the calls' and the wake word's nowhere;
 - the clipboard's operation is asked for in android/app alone, never in the network part;
@@ -45,7 +45,7 @@ SPIKE = {
 PERMISSION = "android.permission.GET_APP_OPS_STATS"
 CALLS = ("getPackagesForOps", "getOpsForPackage")
 CALLED = {"unsafeCheckOpNoThrow"}
-WATCHER = SHARED + "audit/OpWatch.kt"
+WATCHER = SHARED + "audit/AccessWatch.kt"
 WATCHES = ("startWatchingMode", "stopWatchingMode")
 WATCHED = {"system_alert_window", "get_usage_stats", "request_install_packages", "activate_vpn"}
 OPERATIONS = ("android:record_audio", "android:camera", "android:read_clipboard")
@@ -232,7 +232,7 @@ def self_test():
         planted("the wake word's operation", app, 'val h = "android:record_audio_hotword"\n')
         planted("another app's use reported", app, "fun i(o: AppOpsManager) = o.noteProxyOp(a, b)\n")
         planted("a watcher of other apps", app, "fun i(o: AppOpsManager) = o.startWatchingActive(a, b, c)\n")
-        planted("a watch outside OpWatch", app, "fun i(o: AppOpsManager) = o.startWatchingMode(a, b, c)\n")
+        planted("a watch outside AccessWatch", app, "fun i(o: AppOpsManager) = o.startWatchingMode(a, b, c)\n")
         planted("a second watch within it", WATCHER, "private fun i(o: AppOpsManager) = o.startWatchingMode(a, b, c)\n")
         planted("another operation watched", WATCHER, 'private const val MORE = "android:fine_location"\n')
         planted("reflection on AppOpsManager", app, 'val j = AppOpsManager::class.java.getDeclaredMethod("x")\n')

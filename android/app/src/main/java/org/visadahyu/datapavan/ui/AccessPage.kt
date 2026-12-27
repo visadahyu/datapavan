@@ -14,7 +14,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import org.visadahyu.datapavan.audit.AppFacts
-import org.visadahyu.datapavan.audit.OpWatch
+import org.visadahyu.datapavan.audit.AccessWatch
 import org.visadahyu.datapavan.audit.Plan
 import org.visadahyu.datapavan.audit.Screen
 import org.visadahyu.datapavan.audit.UnreadOp
@@ -78,7 +78,7 @@ internal class AccessPage(
             val main = Handler(Looper.getMainLooper())
             AccessPage(
                 watch = { access, packageName, heard ->
-                    val watching = OpWatch(app) { _, _ -> main.post(heard) }
+                    val watching = AccessWatch(app) { _, _ -> main.post(heard) }
                     watching.begin(listOf(access), packageName)
                     watching::end
                 },

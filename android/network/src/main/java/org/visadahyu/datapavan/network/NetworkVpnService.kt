@@ -1380,12 +1380,12 @@ class NetworkVpnService : VpnService() {
      */
     private fun followAccess() {
         if (accessWatch != null || !org.visadahyu.datapavan.network.activity.AccessChanges.toldAt(android.os.Build.VERSION.SDK_INT)) return
-        accessWatch = org.visadahyu.datapavan.audit.OpWatch(this) { access, packageName -> accessChanges.heard(access, packageName, System.currentTimeMillis()) }
+        accessWatch = org.visadahyu.datapavan.audit.AccessWatch(this) { access, packageName -> accessChanges.heard(access, packageName, System.currentTimeMillis()) }
             .also { it.begin(org.visadahyu.datapavan.audit.UnreadOp.entries) }
     }
 
     /** What [followAccess] hears by, while the tunnel runs, and what it heard. */
-    private var accessWatch: org.visadahyu.datapavan.audit.OpWatch? = null
+    private var accessWatch: org.visadahyu.datapavan.audit.AccessWatch? = null
     private val accessChanges = org.visadahyu.datapavan.network.activity.AccessChanges.current
 
     /** The receiver of [followPackages], while the tunnel runs. */

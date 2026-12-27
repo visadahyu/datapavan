@@ -30,7 +30,7 @@ enum class UnreadOp(val op: String) {
  * reset, and an app that only asked to install something come the same way. And silence says nothing: what happens at an uninstall,
  * a new install, or with no process is never told.
  */
-class OpWatch(context: Context, private val told: (UnreadOp, packageName: String) -> Unit) {
+class AccessWatch(context: Context, private val told: (UnreadOp, packageName: String) -> Unit) {
     private val app = context.applicationContext
     private val ops: AppOpsManager? = app.getSystemService(AppOpsManager::class.java)
 
@@ -64,6 +64,6 @@ class OpWatch(context: Context, private val told: (UnreadOp, packageName: String
     }
 
     private companion object {
-        const val TAG = "OpWatch"
+        const val TAG = "AccessWatch"
     }
 }
