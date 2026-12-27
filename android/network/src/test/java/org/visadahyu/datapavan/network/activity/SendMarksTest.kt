@@ -44,7 +44,7 @@ class SendMarksTest {
     /** The amounts, the days and the hours that the page and the ADR name. */
     @Test
     fun theNumbersAreTheAdrs() {
-        assertEquals(listOf(10_000L, 100_000L, 100_000L, 100_000L), listOf(SendMarks.ANALYTICS, SendMarks.TOTAL, SendMarks.SAME_COMPANY, SendMarks.OFF_LIST).map(S1::first))
+        assertEquals(listOf(10_000L, 100_000L, 100_000L, 100_000L), listOf(SendMarks.ANALYTICS, SendMarks.TOTAL, SendMarks.SAME_COMPANY, SendMarks.OFF_LIST).map { S1.first(it) })
         assertEquals(2 to 1_000_000L, S1.margin to S1.aboveLeast)
         assertEquals(listOf(7, 7, 30, 6), listOf(SendMarks.DAYS_TO_COMPARE, SendMarks.DAYS_HELD, SendMarks.LOG_DAYS, SendMarks.HOURS_TO_COUNT))
     }
@@ -59,7 +59,7 @@ class SendMarksTest {
             Kind.IDENTIFICATION to SendMarks.IDENTIFICATION, Kind.LOCATION to SendMarks.LOCATION, Kind.CRASH_REPORTING to SendMarks.CRASH_REPORTING,
             Kind.LEFT_OPEN to SendMarks.NO_STATED_KIND, Kind.SAME_COMPANY to SendMarks.SAME_COMPANY, Kind.OTHER to SendMarks.OFF_LIST, Kind.NO_NAME to SendMarks.OFF_LIST,
         )
-        assertEquals(places, Kind.entries.associateWith(DayCounter::numberOf))
+        assertEquals(places, Kind.entries.associateWith { DayCounter.numberOf(it) })
         val trackers = Kind.entries.filter { SendMarks.tracker(DayCounter.numberOf(it)) }
         assertEquals("the least amount of a tracker is for the seven kinds of one", Kind.entries - Kind.SAME_COMPANY - Kind.OTHER - Kind.NO_NAME, trackers)
     }
@@ -67,7 +67,7 @@ class SendMarksTest {
     /** The app's own bound: that amount has no mark in all, and a byte more has. */
     @Test
     fun theBoundIsTheLargestAmountWithNoMark() {
-        for (v in MadeUpDays.SETS) for (most in listOf(0L, 1, 99_999, 999_999, 1_000_000, 1_000_001, 21_500_000, 5_000_000_000)) {
+        for (v in MadeUpDays.SETS) for (most in longArrayOf(0, 1, 99_999, 999_999, 1_000_000, 1_000_001, 21_500_000, 5_000_000_000)) {
             val bound = SendMarks.bound(most, v)
             assertEquals("${v.name}, $most", 0, judged(SendMarks.TOTAL, bound, most, v))
             assertTrue("${v.name}, $most", judged(SendMarks.TOTAL, bound + 1, most, v) != 0)
@@ -90,7 +90,7 @@ class SendMarksTest {
         val kb = 1_000L
         for ((marked, sent) in listOf(
             listOf(41) to listOf(9 * kb, 900 * kb),
-            listOf(41) to listOf(2 * kb, 38 * kb, 0),
+            listOf(41) to listOf(2 * kb, 38 * kb, 0L),
             listOf(41) to listOf(6 * kb, 11 * kb, 900 * kb),
             listOf(48) to List(8) { kb } + (900 * kb),
             listOf(40) to listOf(11 * kb, 900 * kb),
@@ -102,7 +102,7 @@ class SendMarksTest {
                     if (at >= 40) it[SendMarks.ANALYTICS] = sent[minOf(at - 40, sent.size - 1)]
                 }
             }
-            for (past in Past.entries) assertEquals("$sent, $past", marked, MadeUpDays.marked(SendMarks.overDays(days, BooleanArray(84) { true }, -1, past, S1)))
+            for (past in Past.values()) assertEquals("$sent, $past", marked, MadeUpDays.marked(SendMarks.overDays(days, BooleanArray(84) { true }, -1, past, S1)))
         }
     }
 

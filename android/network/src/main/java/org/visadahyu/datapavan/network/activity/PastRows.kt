@@ -87,11 +87,11 @@ internal object PastRows {
         val marked = if (compares) of.marked else emptyList()
         if (marked.isNotEmpty()) {
             add(PastSay(if (of.over) R.string.past_marked_day else R.string.past_marked, heading = true))
-            for (place in marked) addAll(place(of, place, compares))
+            for (at in marked) addAll(place(of, at, compares))
         }
         // At any size, with no mark: all it sent, and each kind it sent to.
-        for (place in 0 until SendMarks.NUMBERS) {
-            if (place !in marked && (place == SendMarks.TOTAL || of.beside[place].sent > 0)) addAll(place(of, place, compares))
+        for (at in 0 until SendMarks.NUMBERS) {
+            if (at !in marked && (at == SendMarks.TOTAL || of.beside[at].sent > 0)) addAll(place(of, at, compares))
         }
         addAll(whyNot(of, compares))
         if (compares && of.markable && !of.over) add(PastSay(R.string.past_bound, sizes = listOf(SendMarks.bound(of.beside[SendMarks.TOTAL].most, SendMarks.S1))))

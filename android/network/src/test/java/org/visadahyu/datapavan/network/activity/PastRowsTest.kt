@@ -241,11 +241,11 @@ class PastRowsTest {
     /** What stands beside the numbers where it holds, and only there. */
     @Test
     fun whatHoldsBesideTheNumbersIsSaid() {
-        val beside = listOf(
+        val lines = listOf(
             "On some of these days Datapavan blocked connections of this app.", "Some connections of those days had no app's name, and could be this app's.", "The app was updated on day 97.",
         )
-        assertTrue(said(compared(TOTAL to beside(5), blocked = true, unnamed = true, updated = 97)).containsAll(beside))
-        assertFalse(said(compared(TOTAL to beside(5))).any { it in beside })
+        assertTrue(said(compared(TOTAL to beside(5), blocked = true, unnamed = true, updated = 97)).containsAll(lines))
+        assertFalse(said(compared(TOTAL to beside(5))).any { it in lines })
     }
 
     /** With no other day kept, nothing is said beside today: "nothing" would be of no day at all. */
