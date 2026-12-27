@@ -260,8 +260,8 @@
   "sha256": "ee662d001e0055980bce1a4e55077b56e4c2ae6398a81ac649f95f68794fd8a2"
  },
  "/ar/privacy/": {
-  "date": "2026-12-25",
-  "sha256": "bff2169e4d036fdffa78130ae3fe23a34f880c5685ef52a3948f510d2059481e"
+  "date": "2026-12-27",
+  "sha256": "deb6e38362ece87ec6d956f73c0e4a02179b3b097c212ab47bc9ce019279afbc"
  },
  "/ar/what-apps-send/": {
   "date": "2026-12-23",
@@ -532,8 +532,8 @@
   "sha256": "e822a82f78ec219596d8041848dbc49d637e7243a3b9f75b7ad76dc0cdfdb9b3"
  },
  "/de/privacy/": {
-  "date": "2026-12-25",
-  "sha256": "1f30d228d9e34d4ec22bb945c698d32c166a17146093c4503a9db10f613989cf"
+  "date": "2026-12-27",
+  "sha256": "441367f638f31151d085e68775317d1a8fdb1c4a5a1ee3a9c59626ed8a22c47b"
  },
  "/de/what-apps-send/": {
   "date": "2026-12-23",
@@ -796,8 +796,8 @@
   "sha256": "cebbba599c5b0034bb3ad1511acfd46ca5ddfeb0165fc0af7d29a5a12677a109"
  },
  "/es/privacy/": {
-  "date": "2026-12-25",
-  "sha256": "f05de267eae544790a1c8d459213cffad491ec9524a9d9de6180d8b27eb9cbcc"
+  "date": "2026-12-27",
+  "sha256": "0d3ae66cb1f64fc5c6be6ce3fd24dfb87293eddf9dc082f1305f389632a199b8"
  },
  "/es/what-apps-send/": {
   "date": "2026-12-23",
@@ -1060,8 +1060,8 @@
   "sha256": "326811f3381bb0b65a753f6b9a3a5e208e1251cbb199933846515452bbd23b5d"
  },
  "/fa/privacy/": {
-  "date": "2026-12-25",
-  "sha256": "eb8700627db2ff27440add51885791a5ef3f556185b0341062824c17be9c8193"
+  "date": "2026-12-27",
+  "sha256": "86e3e46583edb80f257950e1773a0fceadab6389a9e59df1f1aa0b0185c34d46"
  },
  "/fa/what-apps-send/": {
   "date": "2026-12-23",
@@ -1324,8 +1324,8 @@
   "sha256": "5fc630b2eb9fad49bb4228a2147c9b9ed33516372e6e04716eca8980d87c5f8f"
  },
  "/fr/privacy/": {
-  "date": "2026-12-25",
-  "sha256": "1aeb3184d01195b68b4a16e2d1284aacc4601b5ed5d5fd7bb1e163ae73585400"
+  "date": "2026-12-27",
+  "sha256": "47858cad02039157602bcecc5e15ddac1403d30bb8d8f65e7cabe0a85865b993"
  },
  "/fr/what-apps-send/": {
   "date": "2026-12-23",
@@ -1772,8 +1772,8 @@
   "sha256": "3576f868bd1793b2e3d38c5e0efdc7c8991dd9b217749afc67af73b7a545a9d2"
  },
  "/privacy/": {
-  "date": "2026-12-26",
-  "sha256": "574b7e31e7d588f7a7d8d4d203d9de3b5af16e612ad5d9adec969cfe54eb9eff"
+  "date": "2026-12-27",
+  "sha256": "4e96c39c5f81e08a548443d57da2572f67f498b78b78fc974ecff64e75c640d6"
  },
  "/ru/": {
   "date": "2026-12-24",
@@ -2028,8 +2028,8 @@
   "sha256": "1228c96dd10426ad1a3d60be52641cb54900ac6a62c2cdb54680018ac260a21e"
  },
  "/ru/privacy/": {
-  "date": "2026-12-25",
-  "sha256": "0a52bcc2e2ea809702a93474e8ccc8522fe2613fd100d9f153ae5fac8d2dde3b"
+  "date": "2026-12-27",
+  "sha256": "db3a32fcab25a05fc190d546b5879adcf84df49f09b0145c4e6eb93f2c7cf58c"
  },
  "/ru/what-apps-send/": {
   "date": "2026-12-23",
@@ -2300,8 +2300,8 @@
   "sha256": "4ac78e1da62c17e61bfeebd1310f0b2cef89599eef03f14dd5a03dd1b989e0fd"
  },
  "/zh/privacy/": {
-  "date": "2026-12-25",
-  "sha256": "e6b23621ed968553c147d3a2edca4b2fffc40c5d5dcf56a2b8599d65ac057033"
+  "date": "2026-12-27",
+  "sha256": "e75b8c73e0d3a6fb6eb9da675152c7c41a3c4407b5983a8db31a3164ffebe698"
  },
  "/zh/what-apps-send/": {
   "date": "2026-12-23",
