@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    For 0.3.0: what an app sent, by the kind of its destinations (BH6; ADR 0061, decision 2). In English only until ADR 0030's next
+    round translates them into the seven other languages; the words then move into strings.xml. Until then the plain-language gate
+    holds this file (scripts/check.sh), and lint's check for missing translations is lifted for it alone. A release needs it gone
+    (docs/RELEASE.md, "Strings").
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!--
+        The split, on an app's history, for the day shown. ADR 0025's list of words holds for all of it: "to", never "gave" or
+        "shared"; never "content" or "your data". Each kind is a whole line of its own, under one of the five headings. A tracker is
+        one of the εxodus list.
+    -->
+    <!-- The headings. "It" is the app. Before each stands how much was sent and received in that state (now_bytes_background and the others). -->
+    <string name="split_background">Of what it sent in the background:</string>
+    <string name="split_notification">Of what it sent while its notification could show:</string>
+    <string name="split_in_use">Of what it sent while you were using it:</string>
+    <string name="split_no_state">Of what it sent while Datapavan could not tell whether you were using it:</string>
+    <!-- For connections Android named no app for, and for an app's separate part for advertising code (the SDK Runtime), whose use is not told. -->
+    <string name="split_all">Of what was sent:</string>
+    <!-- %1$s in each: a size, such as 1.4 MB. -->
+    <string name="split_analytics">%1$s to analytics trackers</string>
+    <string name="split_advertising">%1$s to advertising trackers</string>
+    <string name="split_profiling">%1$s to profiling trackers</string>
+    <string name="split_identification">%1$s to identification trackers</string>
+    <string name="split_location">%1$s to location trackers</string>
+    <string name="split_crash">%1$s to crash reporting trackers</string>
+    <!-- The list gives the tracker no kind, or several trackers of different kinds share the name that was seen. -->
+    <string name="split_no_kind">%1$s to trackers whose kind the list leaves open</string>
+    <string name="split_same_company">%1$s to trackers of the app\'s own company</string>
+    <string name="split_other">%1$s to other destinations, not on the tracker list</string>
+    <string name="split_no_name">%1$s to addresses with no name seen</string>
+    <!-- "Your tool": the user's circumvention tool, as in history_through_tool_off. -->
+    <string name="split_tool">%1$s through your tool; where it went is not kept</string>
+    <!-- %2$s: the name of a WireGuard configuration. -->
+    <string name="split_tunnel">%1$s through %2$s; where it went is not kept</string>
+    <string name="split_left_out">%1$s to destinations that are not kept</string>
+    <!-- "This": all that stands under the heading above it. -->
+    <string name="split_by_dns">%1$s of this went to places named only by a DNS answer, which another app\'s lookup can give.</string>
+    <string name="split_several">A tracker of several kinds counts under each, so these can add up to more than was sent.</string>
+    <string name="split_no_list">The tracker list could not be read.</string>
+    <string name="cannot_see_split">Kinds of destination come from the εxodus list and the name Datapavan saw. A tracker reached under another name, or through the app\'s own servers, counts as another destination.</string>
+</resources>

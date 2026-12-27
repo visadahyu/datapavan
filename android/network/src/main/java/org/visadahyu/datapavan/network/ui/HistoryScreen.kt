@@ -33,6 +33,7 @@ import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.activity.AppNames
 import org.visadahyu.datapavan.network.activity.Companies
 import org.visadahyu.datapavan.network.activity.History
+import org.visadahyu.datapavan.network.activity.Split
 import org.visadahyu.datapavan.network.activity.TrackerMarks
 import org.visadahyu.datapavan.network.log.ConnectionLog
 import org.visadahyu.datapavan.network.proxy.ProxyContext
@@ -72,6 +73,8 @@ internal data class HistoryView(
     val proxiesSeen: Boolean = false,
     /** Whether the app is outside Datapavan's VPN now, by the user's choice or, on Android 10, for the stop (ADRs 0041 and 0066). */
     val leftOut: Boolean = false,
+    /** What the app sent on the day shown, by its state and the kinds of its destinations; null while no list of trackers was read. */
+    val split: Split? = null,
 )
 
 /**
@@ -80,7 +83,8 @@ internal data class HistoryView(
  * phone (ADR 0037): each of its lock states is said plainly. With retention "none" there is no history, and
  * the screen says how to keep one. Records older than the app now holding the UID belong to an app since
  * removed, and are counted apart. A segment the switch "Log where apps connect ..." left out says why, by its
- * recorded route and proxy ([History.leftOut]), and links to the switch ([onLogSwitch]). Tracker blocking (W8, part 3a)
+ * recorded route and proxy ([History.leftOut]), and links to the switch ([onLogSwitch]). Above the entries stands what the
+ * day adds up to, by the app's state and the kinds of its destinations ([SplitLines]; ADR 0061). Tracker blocking (W8, part 3a)
  * says at the top what it blocked in the app, with the app's undo and each tracker's ([blocking], [blockingActions]),
  * and under each segment whether it was blocked, or why a host it reached is not. The user's choice for the app, "Log
  * where APP connects through a proxy" (the proxy record's unit C, C8), is a switch at the top where it can cover the app
@@ -201,6 +205,7 @@ internal fun HistoryScreen(
                         Text(stringResource(R.string.history_empty), style = MaterialTheme.typography.bodyMedium)
                 }
                 val read = view.day
+                if (read != null && read.entries.isNotEmpty()) SplitLines(view.split, tunnelNames)
                 if (read != null && read.lookups > 0) {
                     Text(
                         pluralStringResource(R.plurals.history_lookups, read.lookups.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), read.lookups),

@@ -39,12 +39,14 @@ import org.visadahyu.datapavan.safety.ScreenProtection
 import org.visadahyu.datapavan.network.activity.AppNames
 import org.visadahyu.datapavan.network.activity.Companies
 import org.visadahyu.datapavan.network.activity.History
+import org.visadahyu.datapavan.network.activity.Kinds
 import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.PushApp
 import org.visadahyu.datapavan.network.activity.PushApps
 import org.visadahyu.datapavan.network.activity.SensorFacts
 import org.visadahyu.datapavan.network.activity.SensorUses
 import org.visadahyu.datapavan.network.activity.Snapshot
+import org.visadahyu.datapavan.network.activity.Split
 import org.visadahyu.datapavan.network.activity.TrackerMarks
 import org.visadahyu.datapavan.network.blocking.BlockingFacts
 import org.visadahyu.datapavan.network.blocking.BlockingSettings
@@ -420,7 +422,7 @@ class NowActivity : ComponentActivity() {
     private fun dropCopy() {
         snapshot.value = null
         trackers.clear()
-        history.value = history.value?.copy(day = null, reading = false, closed = false)
+        history.value = history.value?.copy(day = null, split = null, reading = false, closed = false)
         blocking.value = blocking.value.copy(tallies = emptyList())
         dropSensors()
     }
@@ -778,6 +780,16 @@ class NowActivity : ComponentActivity() {
         )
     }
 
+    /**
+     * The company group for the kinds of an app's destinations: for an SDK Runtime's number, whose package is Android's own, that
+     * of the app whose code it runs (worker).
+     */
+    private fun groupOfRunning(app: AppNames.Named): String? {
+        val uid = app.uid ?: return null
+        val runs = ProxyChoice.appOf(uid)
+        return groupOf(if (runs == uid) app else appNames.of(runs))
+    }
+
     /** Keeps the trackers found, at most [TRACKERS_KEPT] hosts' at a time. */
     private fun keep(found: Map<String, List<TrackerMarks.Match>>) {
         if (trackers.size + found.size > TRACKERS_KEPT) trackers.clear()
@@ -829,12 +841,13 @@ class NowActivity : ComponentActivity() {
     private fun showDay(index: Int) {
         val shown = history.value ?: return
         val day = shown.days.getOrNull(index) ?: return
-        history.value = shown.copy(index = index, day = null, reading = true, closed = false)
+        history.value = shown.copy(index = index, day = null, split = null, reading = true, closed = false)
         val seen = trackers.keys.toSet()
         lifecycleScope.launch {
-            val read = withContext(worker) {
+            val (read, split) = withContext(worker) {
                 val records = ConnectionLog.of(this@NowActivity).read(day)
-                records?.let { History.day(day, it, shown.app.uid, shown.app.installedAt) }
+                val read = records?.let { History.day(day, it, shown.app.uid, shown.app.installedAt) }
+                read to read?.let { of -> trackerList()?.let { Split.of(of.entries, shown.app.uid, shown.tool, groupOfRunning(shown.app), it) } }
             }
             val tunnels = read?.entries.orEmpty().map { it.tunnel }.filter { it != 0L }
             tunnelNames.putAll(withContext(worker) { namesOf(tunnels) })
@@ -857,7 +870,7 @@ class NowActivity : ComponentActivity() {
             if (now != null && now.index == index && now.app.uid == shown.app.uid) {
                 // Once any day read holds a proxy record of the app, its switch for the choice stays (audit-C 25).
                 val seen = now.proxiesSeen || read?.entries.orEmpty().any { it.proxy != null }
-                history.value = now.copy(day = read, reading = false, closed = read == null, proxiesSeen = seen)
+                history.value = now.copy(day = read, split = split, reading = false, closed = read == null, proxiesSeen = seen)
             }
         }
     }
@@ -953,13 +966,40 @@ class NowActivity : ComponentActivity() {
                 emptyMap()
             }
             val table = store.file(TRACKERS) ?: return IntArray(0)
-            trackersById = TrackerMarks.byId(String(table, Charsets.UTF_8))
+            val list = String(table, Charsets.UTF_8)
+            trackersById = TrackerMarks.byId(list)
+            kindsById = Kinds.byId(list)
+            listsNow = Kinds.lists(listOf(table) + listOf(Owners.ENTITIES_PATH, Owners.PUBLISHERS_PATH, PUBLISHER_SOURCES).map { text(it).orEmpty().toByteArray() })
             return Engine.nativeTrackers(table).also { trackersLoaded = it.isNotEmpty() }
         }
 
         /** Each tracker of the same table by its εxodus id, for the marks the engine kept of a proxied flow (ADR 0052). */
         @Volatile
         private var trackersById: Map<Int, TrackerMarks.Match> = emptyMap()
+
+        /** The kinds the same table states of each tracker (ADR 0061, decision 2). */
+        @Volatile
+        private var kindsById: Map<Int, Set<Kinds.Kind>> = emptyMap()
+
+        /** Which tables were read last: the trackers' and those that tell a company's ([Kinds.lists]). */
+        @Volatile
+        private var listsNow = ""
+
+        /**
+         * The list by which destinations are told apart by kind ([Kinds]), or null while none was read: then nothing is said of
+         * kinds, since every destination would look as if it were not on the list. It answers for any number of hosts.
+         */
+        internal fun trackerList(): Kinds.Trackers? {
+            if (!trackersLoaded) return null
+            val (byId, kinds, owners) = Triple(trackersById, kindsById, companies)
+            return Kinds.Trackers(
+                matching = { hosts -> hosts.chunked(TRACKERS_KEPT).fold(emptyMap()) { all, part -> all + matchTrackers(part) } },
+                byId = byId::get,
+                kindsOf = { kinds[it].orEmpty() },
+                groupOf = { owners?.groupOfWebsite(it.website) },
+                lists = listsNow,
+            )
+        }
 
         /** The trackers the engine matched on a proxied flow's names before it left them out, by their ids ([LogRecord.Proxy.trackers]). */
         internal fun trackersOf(ids: List<Int>): List<TrackerMarks.Match> = ids.mapNotNull { trackersById[it] }
