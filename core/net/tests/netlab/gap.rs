@@ -295,6 +295,15 @@ async fn across(
     Ok(each)
 }
 
+/// The engine's limits, with a wait that a busy computer does not run out of: the apps' acknowledgements took 102 ms at the most in 72
+/// setups on one with twice as much to do as it has threads.
+fn patient() -> Limits {
+    Limits {
+        hold_wait: Duration::from_secs(1),
+        ..Limits::default()
+    }
+}
+
 /// The lab sees what leaves: without the word, some of a download leaves in the gap, as on Android (the handover lab's run
 /// 52122124736). This is the case that the two below are set against.
 #[test]
@@ -316,7 +325,7 @@ fn a_download_leaves_beneath_where_the_engine_is_not_told() -> Outcome {
 fn nothing_of_a_download_leaves_beneath_as_the_tunnel_is_set_up_again() -> Outcome {
     lab(
         "gap::nothing_of_a_download_leaves_beneath_as_the_tunnel_is_set_up_again",
-        &Limits::default(),
+        &patient(),
         |engine| async move {
             let each = across(&engine, true, true).await?;
             assert!(each.iter().all(|&bytes| bytes == 0), "{each:?} bytes left");
@@ -330,7 +339,7 @@ fn nothing_of_a_download_leaves_beneath_as_the_tunnel_is_set_up_again() -> Outco
 fn nothing_of_an_ipv6_download_leaves_beneath_as_the_tunnel_is_set_up_again() -> Outcome {
     lab(
         "gap::nothing_of_an_ipv6_download_leaves_beneath_as_the_tunnel_is_set_up_again",
-        &Limits::default(),
+        &patient(),
         |engine| async move {
             let each = across(&engine, false, true).await?;
             assert!(each.iter().all(|&bytes| bytes == 0), "{each:?} bytes left");
@@ -393,8 +402,8 @@ fn a_hold_ends_at_a_word_and_by_itself() -> Outcome {
     lab(
         "gap::a_hold_ends_at_a_word_and_by_itself",
         &Limits {
-            hold_longest: Duration::from_millis(600),
-            ..Limits::default()
+            hold_longest: Duration::from_secs(3),
+            ..patient()
         },
         |engine| async move {
             let seen = downloads(true, pours(SERVER_IP).await?);
@@ -410,8 +419,9 @@ fn a_hold_ends_at_a_word_and_by_itself() -> Outcome {
                 if word {
                     engine.let_go();
                 }
+                // At the word within half of what is left of its own time, and else at the end of that.
                 let took = goes_on(&seen, 1_000_000).await?;
-                assert!(took < Duration::from_secs(2), "{took:?}, word {word}");
+                assert_eq!(took < Duration::from_millis(1_300), word, "after {took:?}");
             }
             assert_eq!(seen.broken.load(Ordering::Relaxed), 0, "it broke off");
             Ok(())
@@ -426,7 +436,7 @@ fn a_hold_ends_at_a_word_and_by_itself() -> Outcome {
 fn a_hold_leaves_calls_and_what_apps_send_alone() -> Outcome {
     lab(
         "gap::a_hold_leaves_calls_and_what_apps_send_alone",
-        &Limits::default(),
+        &patient(),
         |engine| async move {
             let (server, mut handed) = handing_server(SERVER_IP).await?;
             let (mut app, mut server_end) =
