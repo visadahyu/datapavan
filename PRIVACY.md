@@ -352,6 +352,10 @@ off. Some lookups never pass Datapavan, with this switch or without it: those of
 server of their own, and Android's own check of the network; and with Android's Private DNS set to a provider, every app's
 names go to that provider, whose own name Android looks up through Datapavan.
 
+With that switch on and Private DNS set to a provider, while names get no answer, Datapavan asks through a relay once a
+minute for the list of the internet's root servers, as told above, as long as the screen is on, so that names come back
+soon after the relays do. If the resolver's key is missing, it fetches that first.
+
 When you send apps through your circumvention tool, their lookups go to the tool, and their other DNS questions go
 through the tool by the same encrypted ways, so the resolver sees the tool's address, not yours. Android 10 does not
 say which app a lookup is for, so every app's lookups go by Datapavan's encrypted way, and through your tool when it

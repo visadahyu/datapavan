@@ -75,6 +75,8 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
   three quiet minutes there was none. Datapavan now asks the server, and again for up to a minute and a half, until it answers.
 - Advanced: with Private DNS set to a provider whose own name had no answer on one network, as without any, apps could go without
   names for up to ten minutes on the next. Android now looks that name up again at once.
+- Advanced: with "Only Oblivious DoH" and Private DNS set to a provider, names come back within a minute or two of the relays
+  answering again, and not after up to ten.
 
 ## [0.2.2] - 2026-12-26
 
