@@ -2144,6 +2144,9 @@ pub(crate) mod tests {
         assert_eq!(initial.code(), None);
         initial.push_frames(&crypto(half, &hello[half..]));
         assert_eq!(initial.code(), None);
+        // Its first bytes too, with the middle still to come.
+        initial.push_frames(&crypto(0, &hello[..half / 2]));
+        assert_eq!(initial.code(), None);
         initial.push_frames(&crypto(0, &hello[..half]));
         assert!(initial.code().is_some());
         assert_eq!(initial.code(), tls::code_of_handshake(&hello));

@@ -2132,6 +2132,31 @@ mod tests {
         assert_eq!(snapshot.session, Some(T + 61 * MINUTE));
     }
 
+    /// Once no window reaches what an app kept sending, nothing of the rule's is held of it, though the app is still in "Now".
+    #[test]
+    fn what_is_known_of_an_apps_sending_leaves_with_its_hour() {
+        let (shared, clock, _) = telling_at(T);
+        let bytes = open(&shared, 1);
+        let holds = || {
+            let activity = lock(&shared.activity);
+            let app = activity.counts.apps.get(&Some(UID));
+            app.map(|app| app.sending.is_some())
+        };
+        up_at(&shared, &clock, &bytes, 0, 100);
+        clock.set(T + 10_000);
+        shared.tell(&told(T, T + 10_000, &[]));
+        assert_eq!(holds(), Some(true), "its seconds may still make a window");
+        up_at(&shared, &clock, &bytes, 30 * MINUTE, 100);
+        clock.set(T + 32 * MINUTE);
+        shared.tell(&told(T + 10_000, T + 32 * MINUTE, &[]));
+        let view = shared.now_view(T + 32 * MINUTE);
+        assert_eq!(
+            app_of(&view, Some(UID)).map(|app| app.sending[1]),
+            Some([None; 2])
+        );
+        assert_eq!(holds(), Some(false));
+    }
+
     /// A flow of [`UID`] to `name`.
     fn to(id: u64, name: &str) -> Flow {
         Flow {

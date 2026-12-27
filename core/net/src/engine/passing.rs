@@ -70,9 +70,9 @@ pub(super) enum Way {
     Arrived,
 }
 
-/// The latest burst one way: when it began, by the wall clock's milliseconds in 32 bits, how long it has gone on, in 20 bits, and
-/// its bytes, in 12, held at their end; none where it has none. In one number, so that a count reads one and writes one. A burst
-/// longer than its 20 bits, 17 minutes, ends there.
+/// The latest burst one way: when it began, by the wall clock's milliseconds in 32 bits, how long it has gone on, and its bytes; none
+/// where it has none. Held in one number, so that a count reads one and writes one at the most: its latest moment in the high 32 bits,
+/// then its length in 20 and its bytes in 12, held at their end. One longer than its 20 bits, 17 minutes, ends there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Burst {
     start: u32,
@@ -86,15 +86,16 @@ const MOST: u32 = 0xfff;
 impl Burst {
     fn read(held: u64) -> Self {
         let rest = low(held);
+        let length = rest >> 12;
         Self {
-            start: low(held >> 32),
-            length: rest >> 12,
+            start: low(held >> 32).wrapping_sub(length),
+            length,
             bytes: rest & MOST,
         }
     }
 
     fn held(self) -> u64 {
-        u64::from(self.start) << 32 | u64::from(self.length << 12 | self.bytes)
+        u64::from(self.last()) << 32 | u64::from(self.length << 12 | self.bytes)
     }
 
     /// The burst after `bytes` more at `now`: this one, or a new one after a gap, or after a clock set back.
@@ -103,7 +104,7 @@ impl Burst {
         if self.goes_on(now) {
             Self {
                 start: self.start,
-                length: now.wrapping_sub(self.start).min(LONGEST),
+                length: now.wrapping_sub(self.start),
                 bytes: self.bytes.saturating_add(more).min(MOST),
             }
         } else {
@@ -121,7 +122,9 @@ impl Burst {
 
     /// Whether what comes at `now` is still of it.
     fn goes_on(self, now: u32) -> bool {
-        self.bytes > 0 && now.wrapping_sub(self.last()) <= GAP
+        self.bytes > 0
+            && now.wrapping_sub(self.last()) <= GAP
+            && now.wrapping_sub(self.start) <= LONGEST
     }
 
     fn counts(self) -> bool {
@@ -159,10 +162,21 @@ impl Line {
         }
     }
 
-    /// Counts `bytes` one way at `now`, in milliseconds by the wall clock: one load, a few comparisons and one store, since
-    /// every count is made on the engine's thread. What it changed that its app is told, seldom anything.
+    /// Counts `bytes` one way at `now`, in milliseconds by the wall clock. What it changed that its app is told, seldom anything.
+    /// Most counts come in the same millisecond as the one before, in a burst that has its [`LEAST`] bytes: they change nothing, and
+    /// cost one load and two comparisons.
+    #[inline]
     pub(super) fn count(&self, now: u64, bytes: usize, way: Way) -> Option<Turn> {
-        let now = low(now);
+        let held = self.burst(way).load(Ordering::Relaxed);
+        if held >> 32 == now & u64::from(u32::MAX) && held & u64::from(MOST) >= u64::from(LEAST) {
+            return None;
+        }
+        self.changes(low(now), bytes, way)
+    }
+
+    /// A count that is not of those: one load and one store, since every count is made on the engine's thread.
+    #[inline(never)]
+    fn changes(&self, now: u32, bytes: usize, way: Way) -> Option<Turn> {
         let at = self.burst(way);
         let was = Burst::read(at.load(Ordering::Relaxed));
         let is = was.and(now, bytes);
@@ -213,8 +227,8 @@ struct Waiting {
 }
 
 impl Waiting {
-    /// When it ended, or up to when it goes on: that is less than [`GAP`] ms ago, so that nothing looked at, [`DELAY`] ms old,
-    /// began after it.
+    /// When it ended, or up to when it goes on: that is at most [`GAP`] ms ago, so that nothing looked at, [`DELAY`] ms old, began
+    /// after it.
     fn ended(&self) -> Option<u32> {
         self.end.or_else(|| {
             let is = Burst::read(self.line.burst(self.way).load(Ordering::Relaxed));
@@ -472,7 +486,8 @@ impl Passing {
         }
     }
 
-    /// Its connection `line` sent a first hello whose code is `code`; what it sends later is none.
+    /// Its connection `line` sent a first hello whose code is `code`; what it sends later is none. It needs no time: the next thing told
+    /// of the app, that connection's end at the latest, notes the kinds open in its own minute first.
     pub(super) fn greets(&mut self, line: &Line, code: u64) {
         if line.hello.load(Ordering::Relaxed) != 0 {
             return;
@@ -668,7 +683,7 @@ mod tests {
             let now = T + u64::from(i) * 1_000;
             app.tried(Some(&format!("site{i}.example")), at("192.0.2.1"), now);
             let line = app.begins(Some(&format!("other{i}.example")), at("192.0.2.1"));
-            app.greets(&line, u64::from(i), now);
+            app.greets(&line, u64::from(i));
             last.push(line);
         }
         let now = T + 300_000;
@@ -705,10 +720,17 @@ mod tests {
     #[test]
     fn the_place_reached_the_longest_ago_gives_way() {
         let mut app = Passing::default();
-        let name = |i: usize| format!("site{i}.example");
+        // Two of so many are alike in 24 bits once in 500 runs: only names that are not.
+        let mut hashes = std::collections::HashSet::new();
+        let names: Vec<String> = (0..)
+            .map(|i| format!("site{i}.example"))
+            .filter(|name| hashes.insert(app.place(Some(name), at("192.0.2.1")) >> 40))
+            .take(PLACES + 1)
+            .collect();
+        let name = |i: usize| names[i].as_str();
         let reach = |app: &mut Passing, i: usize, minute: u64| {
             app.moves_on(T + minute * 60_000);
-            app.tried(Some(&name(i)), at("192.0.2.1"));
+            app.tried(Some(name(i)), at("192.0.2.1"));
         };
         for i in 0..PLACES {
             reach(&mut app, i, u64::from(i >= 2));
@@ -716,7 +738,7 @@ mod tests {
         reach(&mut app, 0, 2);
         reach(&mut app, PLACES, 2);
         let knows = |i: usize| {
-            let place = low(app.place(Some(&name(i)), at("192.0.2.1")) >> 32);
+            let place = low(app.place(Some(name(i)), at("192.0.2.1")) >> 32);
             app.places.iter().any(|known| *known >> 8 == place >> 8)
         };
         assert_eq!((knows(0), knows(1), knows(PLACES)), (true, false, true));
@@ -778,20 +800,20 @@ mod tests {
         ]);
         let hellos = |now| app.passed(now).hellos;
         assert_eq!(hellos(T), 0);
-        app.greets(&lines[0], 7, T);
-        app.greets(&lines[1], 7, T);
-        app.greets(&lines[0], 8, T);
+        app.greets(&lines[0], 7);
+        app.greets(&lines[1], 7);
+        app.greets(&lines[0], 8);
         assert_eq!(hellos(T), 1);
         app.ends(&lines[0], T);
         assert_eq!(app.held().1, 1, "the other has it still");
         app.ends(&lines[1], T);
         assert_eq!(app.held().1, 0, "a code goes with its last connection");
-        app.greets(&lines[2], 9, T);
+        app.greets(&lines[2], 9);
         assert_eq!(hellos(T), 1, "one after another is one at a time");
-        app.greets(&lines[3], 7, T);
+        app.greets(&lines[3], 7);
         assert_eq!(hellos(T), 2);
         app.ends(&lines[3], T);
-        app.greets(&lines[4], 9, T);
+        app.greets(&lines[4], 9);
         app.ends(&lines[4], T);
         assert_eq!(hellos(T), 2, "the most of the minute, not its latest");
         let minute = |m: u64| T + m * 60_000;
@@ -813,7 +835,7 @@ mod tests {
             ("cdn.one.example", 3),
         ]
         .map(|(name, network)| app.begins(Some(name), IpAddr::from([192, 0, network, 1])));
-        app.greets(&one, 7, T);
+        app.greets(&one, 7);
         app.passes(&one, (T, 1_500), Way::Arrived);
         app.passes(&two, (T + 5, 1_500), Way::Left);
         app.passes(&one, (T + 500, 1_500), Way::Arrived);
@@ -831,8 +853,14 @@ mod tests {
         app.passes(&two, (T + 3_005, 1_500), Way::Left);
         let said = app.passed(T + 5_000);
         assert_eq!((said.arrived, said.passed), (2, 1), "not to its own site");
+        // Nor to it on a connection that began since: the key is the one by which the first knows its place.
+        let since = app.begins(Some("api.one.example"), at("192.0.9.1"));
+        app.passes(&one, (T + 6_000, 1_500), Way::Arrived);
+        app.passes(&since, (T + 6_005, 1_500), Way::Left);
+        let said = app.passed(T + 7_000);
+        assert_eq!((said.arrived, said.passed), (3, 1));
         // With no connection left, the app and its key go.
-        drop((app, one, two, same));
+        drop((app, one, two, same, since));
         counted.clear();
         assert!(!counted.of(Some(UID)).follows());
     }
@@ -848,8 +876,14 @@ mod tests {
         counted.look(T + 15 * 60_000);
         assert_eq!(app.held().0, 0, "with nobody asking for the numbers");
         assert!(app.follows(), "a connection of the app's is open");
-        drop(app);
-        counted.look(T + 15 * 60_000);
+        // One that ends is of the minute it ended in, whenever something was told before.
+        let line = app.begins(NAME, at("192.0.2.1"));
+        app.greets(&line, 7);
+        app.ends(&line, T + 25 * 60_000);
+        assert_eq!(app.passed(T + 39 * 60_000), through(1, 0, 0, 1));
+        assert_eq!(app.passed(T + 40 * 60_000), Through::default());
+        drop((app, line));
+        counted.look(T + 40 * 60_000);
         assert!(!counted.of(Some(UID)).follows());
         // While a burst waits, or a minute has a number, they stay, though its place was reached long before.
         let app = counted.of(Some(UID));
@@ -938,8 +972,8 @@ mod tests {
     #[test]
     fn a_clock_set_back_empties_the_numbers() {
         let (app, lines) = app_to(&["www.one.example", "www.two.example"]);
-        app.greets(&lines[0], 7, T);
-        app.greets(&lines[1], 8, T);
+        app.greets(&lines[0], 7);
+        app.greets(&lines[1], 8);
         app.passes(&lines[0], (T, 1_500), Way::Arrived);
         app.passes(&lines[1], (T + 5, 1_500), Way::Left);
         assert_eq!(app.passed(T + 1_000), through(1, 1, 1, 2));
@@ -962,7 +996,9 @@ mod tests {
                 ends.extend(turn.ended.map(Burst::last));
             }
         }
-        assert_eq!((begun, ends), (2, vec![low(T).wrapping_add(LONGEST)]));
+        // Its last moment is the last of these that its 20 bits hold.
+        let last = LONGEST - LONGEST % 20;
+        assert_eq!((begun, ends), (2, vec![low(T).wrapping_add(last)]));
         // As many bytes at once as its number holds, and more, are a burst; a few after a few tell the app nothing.
         let line = Line::default();
         for (i, bytes) in (0u64..).zip([4_095, 4_096, 8_192, 65_536]) {
@@ -1076,11 +1112,14 @@ mod tests {
         let Some(site) = shared.record(to(2, "www.two.example", 101)) else {
             unreachable!("open")
         };
-        gate.down(&shared, 1_500, 1_540);
-        clock.pass(10);
-        // The tunnel's packets alone are no bytes of the app's.
-        site.up(&shared, 0, 1_540);
-        site.up(&shared, 1_500, 0);
+        for app in [0, 1_500] {
+            clock.pass(1_000);
+            gate.down(&shared, 1_500, 1_540);
+            clock.pass(10);
+            // The tunnel's packets alone are no bytes of the app's.
+            site.up(&shared, 0, 1_540);
+            site.up(&shared, app, 0);
+        }
         for (id, outcome) in [(3, Outcome::Refused), (4, Outcome::Blocked)] {
             let shut = Flow {
                 outcome,
@@ -1088,9 +1127,9 @@ mod tests {
             };
             assert!(shared.record(shut).is_none());
         }
-        assert_eq!(passed(&shared, T + 1_000), through(3, 1, 1, 0));
+        assert_eq!(passed(&shared, T + 3_000), through(3, 2, 1, 0));
         shared.finish(2);
-        assert_eq!(passed(&shared, T + 1_000).places, 4, "it had no answer");
+        assert_eq!(passed(&shared, T + 3_000).places, 4, "it had no answer");
         // Named by its network's organisation alone, a flow has no name.
         let unnamed = |id| Flow {
             named_by: NamedBy::Organisation,
@@ -1102,7 +1141,7 @@ mod tests {
             name: Some("Another Host Ltd".into()),
             ..unnamed(6)
         });
-        assert_eq!(passed(&shared, T + 1_000).places, 5);
+        assert_eq!(passed(&shared, T + 3_000).places, 5);
         // A reading looks at what waits.
         clock.pass(100);
         gate.down(&shared, 1_500, 1_540);
