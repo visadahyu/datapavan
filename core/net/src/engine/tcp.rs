@@ -189,11 +189,7 @@ impl Loop {
             let mut nat = lock(&self.nat);
             let lookup = nat.lookup(parsed.source, parsed.destination, first, now);
             if let Lookup::Open { port, .. } = lookup {
-                if flags & RST != 0 {
-                    nat.app_reset(port);
-                } else if flags & ACK != 0 {
-                    nat.acknowledged(port, packet::tcp_acknowledgement(packet, parsed));
-                }
+                spoke(&mut nat, port, packet, parsed);
             }
             lookup
         };
@@ -1211,6 +1207,17 @@ pub(super) async fn accept(
             lock(&nat).remove_if(ticket, Instant::now());
             shared.finish_closed(id);
         });
+    }
+}
+
+/// Notes what a segment of the app's says of its end of the connection behind the fake port `port`, for [`tell`]: what it has, or
+/// that the app reset it.
+fn spoke(nat: &mut Nat, port: u16, packet: &[u8], parsed: &Packet) {
+    let flags = packet::tcp_flags(packet, parsed);
+    if flags & RST != 0 {
+        nat.app_reset(port);
+    } else if flags & ACK != 0 {
+        nat.acknowledged(port, packet::tcp_acknowledgement(packet, parsed));
     }
 }
 
