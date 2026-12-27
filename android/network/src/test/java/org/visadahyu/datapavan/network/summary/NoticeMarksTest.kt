@@ -26,7 +26,8 @@ class NoticeMarksTest {
     val folder = TemporaryFolder()
     private val key = MadeUpKey()
     private val path get() = File(folder.root, "notice-days")
-    private val file get() = SealedFile(path, key, Wrap.Part.NOTICE_DAYS, TunnelStore.Disk { file, bytes -> file.writeBytes(bytes) })
+    private val file get() = SealedFile(path, key, Wrap.Part.NOTICE_DAYS, TunnelStore.Disk { file, bytes -> file.writeBytes(bytes).also { writes++ } })
+    private var writes = 0
     private var elapsed = 0L
     private var yes = true
     private var today = 100L
@@ -125,7 +126,7 @@ class NoticeMarksTest {
         baseline(101, 30, setOf(1), 100L to setOf(1, 2))
         assertEquals(true to 1, unlock() to marks.new)
         assertEquals(mapOf(1 to listOf(100L, 101L), 2 to listOf(100L)), kept()?.marked)
-        val day = Baseline.begin(101, List(Baseline.KINDS) { 0 })
+        val day = Baseline.begin(101, List(Baseline.KINDS) { 0 }).copy(before = Baseline.Stretch(60, 30, emptyMap()))
         today = 102
         marks.ended(day, setOf(1, 3))
         marks.ended(day, setOf(4))
@@ -134,6 +135,8 @@ class NoticeMarksTest {
         assertEquals("the day that ended is told by nobody", 1, marks.new)
         baseline(102, 31, emptySet())
         assertEquals("yesterday's is not shown any more", 0, unlock().let { marks.new })
+        baseline(103, 33, emptySet(), 102L to setOf(7))
+        assertEquals("nor one of a day that ended since", false to 0, unlock() to marks.new)
     }
 
     /** The days are looked at once an hour at most, and again at once after what was there went. */
@@ -232,9 +235,14 @@ class NoticeMarksTest {
         begin()
         process()
         val before = path.readBytes()
+        val times = writes
         assertEquals(mapOf(1 to listOf(99L), 2 to listOf(100L)), expired(127))
         assertTrue("nothing to write", before.contentEquals(path.readBytes()))
+        val written = path.lastModified()
+        assertEquals(100L to 0, clock.dayOf(written) to writes - times)
         assertEquals(mapOf(2 to listOf(100L)), expired(128))
+        assertEquals(1, writes - times)
+        assertEquals("a locked phone goes by the days, not by when the older ones went", written, path.lastModified())
         assertEquals(null, expired(129))
         assertEquals(false to false, path.exists() to key.there)
         assertEquals("none there", null, expired(400))

@@ -241,7 +241,7 @@ class ComparedTest {
         // Every kind: what a pause lets through can bring others with it.
         val quiet = Days(today).send(ago(29), 50_000_000, ANALYTICS).also { days -> for (day in 0..29) days.block(ago(day), sdk) }
         assertEquals(0, quiet.now(OFF_LIST))
-        assertEquals("a day above a most", SendMarks.above(ANALYTICS), phone(0..29).send(ago(3), 20_000, ANALYTICS).now(ANALYTICS, bytes = 1_100_000))
+        for (blocked in listOf(0..29, 1..29)) assertEquals("a day above a most, by a tracker still blocked", SendMarks.above(ANALYTICS), phone(blocked).send(ago(3), 20_000, ANALYTICS).now(ANALYTICS, bytes = 1_100_000))
         assertEquals("a first send in all", SendMarks.first(TOTAL), Days(today).block(ago(3), sdk).now(ANALYTICS))
         // Yesterday's pause, as its history says it today; and what the notice would count.
         val yesterday = Days(today).send(ago(29), 50_000_000).also { days -> for (day in 0..29) days.block(ago(day), sdk) }.send(ago(1), 2_000_000, ANALYTICS)
@@ -294,6 +294,8 @@ class ComparedTest {
         assertEquals("a day with nothing of it", listOf(true, 0), of(days, ago(2)).let { listOf(it.out, it.own) })
         assertEquals(listOf(false, 27), of(days, ago(2), out = false).let { listOf(it.out, it.own) })
         assertTrue(of(days, today, out = false).own == 29)
+        val held = Days(today).send(ago(29), 5_000).leftOut(ago(10), 50_000).block(ago(12), "org.example:counts")
+        assertEquals("nor the kinds", listOf(0, 9), listOf(true, false).map { of(held, today, it).ownKinds })
     }
 
     /** The review's minor 2: what had no state on the day itself, and what no name says for certain, is told beside what was sent in the background. */
