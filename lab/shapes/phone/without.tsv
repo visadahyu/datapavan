@@ -18,6 +18,13 @@ a loss on the air is told	study_phone.py	    lost = [(session, letter, n, n - m)
 as on the emulators: every session kept, and the same	study_phone.py	    if len(here) < due:	    if False:	test_study_phone.py test_as_on_the_emulators
 each try is told	study_phone.py	    for session, what in void:	    for session, what in ():	test_study_phone.py test_every_try_is_told
 no table while a session is missing	study_phone.py	            if missing and facts["trial"] != "yes":	            if False:	test_study_phone.py test_refused_while_one_is_missing
+a recording open when the observer began is read	reads.py	"at_observer_start": "true", 		test_study_phone.py test_what_is_void_whole_is_void_filtered
+a line that nobody can read voids	study_phone.py	    if n := withheld(folder):	    if n := 0:	test_study_phone.py test_what_is_void_whole_is_void_filtered
+the openings of a void try of 10	study_phone.py	    for at in (at for session in sorted(aside) if int(session[1:3]) == order.TEN for at in aside[session]):	    for at in ():	test_study_phone.py test_a_void_try_in_which_both_had_sound
+who ran in the record at A's open	study_phone.py	    ran = ops.fit(record.at(naming.OP, read), lambda e: e["running"])	    ran = []	test_study_phone.py test_beside_the_emulators
+counts beside sends for each app	study_phone.py	            say(f"| {p.cell.session} | {letter} | {n} |	            str(f"| {p.cell.session} | {letter} | {n} |	test_study_phone.py test_beside_the_emulators
+a situation not shown to repeat is named	study_phone.py	    if few:	    if False:	test_study_phone.py test_every_try_is_told
+the hours, and a run without its facts	study_phone.py	.splitlines() if os.path.exists(path) else []	.splitlines()	test_study_phone.py test_the_hours_and_a_run_without_its_facts
 an empty room, by the maintainer's word	run.sh	    [ "${ROOM:-}" = empty ] || refuse	    true || refuse	what_it_refuses
 # What a session needs.
 Android 11	run.sh	"$([ "$value" = "$API" ] || echo "another version")"	""	check_the_phone
@@ -30,6 +37,8 @@ Wi-Fi	run.sh	"$(has '^wifi [0-9]' <<<"$reads_" || echo "not its default network,
 no VPN always-on	run.sh	"$([[ $value = null || -z $value ]] || echo "one is: a person switches it off")"	""	check_its_networks
 no VPN up	run.sh	"$(has '^vpns 0$' <<<"$reads_" || echo "one is, or unread: a person switches it off")"	""	check_its_networks
 the ports reached	run.sh	"$(ports_missed)"	""	check_its_networks
+the front of the screen	run.sh	ours | home) ;; another) echo "another's is: press Home on the phone" ;;	*) ;; another) ;;	check_its_networks
+no process of the check's own is left	run.sh	    [ "$left" = 0 ] || line=	    true || line=	check_its_networks
 nothing records	run.sh	"$([ "$value" = "recording 0 running 0" ] || echo "${value:-unread}")"	""	check_the_rest
 the disk	run.sh	"$([ "$(free_disk)" -gt "$FLOOR" ] || echo "$(free_disk) GB")"	""	check_the_rest
 the phone's one lock	run.sh	    lock_phone || exit 2	    mkdir -p "$(state_of "$DEVICE")"; STATE=$(state_of "$DEVICE")	check_the_rest
@@ -57,6 +66,17 @@ one engine from end to end	run.sh	    [ "$epoch" = "$EPOCH" ] || {	    true || {
 straight on, and no other way	run.sh	        [ "$ways" != direct ] || continue	        continue	the_state
 nothing is begun over somebody's screen	run.sh	    case $(front) in ours | home) ;; *)	    case ours in ours | home) ;; *)	never_free
 stopped at a word	run.sh	    if [ -e "$SET/stop" ]; then HALT=	    if false; then HALT=	stop
+# What lasts is not paid for with the list.
+three running that did not begin for one reason end the run	run.sh	    if [ "$RUNNING" -ge 3 ]; then	    if false; then	broken_off_five_times
+the addresses and the ports are looked at again	run.sh	; else look_again || true; fi	; fi	a_port_that_closed
+the grants stand before a session is spent	run.sh	    watch_microphones || refuse "$REST: run.sh prepare"	    true	what_it_refuses
+a situation ends as in study 1	order.py	if unlisted[situation(session)] >= UNLISTED else	if False else	test_order.py test_a_situation_ends
+# Beside somebody's call or screen.
+the recorders are stopped first when a session breaks off	run.sh	    hush || true    if [ -z "$good" ]	    if [ -z "$good" ]	a_long_call
+and when a run ends, in a call too	run.sh	    hush || { device_wait && hush; }	    true	a_long_call
+no recorder is started over somebody's screen	run.sh	        quiet && nobody_there || return 1	        quiet || return 1	over_somebodys_screen
+nor Advanced	run.sh	        quiet && nobody_there && networks	        quiet && networks	over_somebodys_screen
+no list of windows while packets are counted	run.sh	    a shell dumpsys activity activities | tr -d '\r' | awk '	    a shell dumpsys window >/dev/null; a shell dumpsys activity activities | tr -d '\r' | awk '	whole
 # What ends the study.
 three running counted otherwise than sent	run.sh	    [ "$n" -lt 3 ] || stop_study	    true || stop_study	counted_otherwise
 a whole one begins the count anew	run.sh	    [ "$1" = no ] || n=	    n=	counted_otherwise
@@ -64,12 +84,16 @@ a find of the private check	run.sh	    stop_study "the private check found somet
 the private check reads every kept file	run.sh	    [ $# -gt 0 ] || mapfile -t paths < <(find "$SET" -mindepth 1 -maxdepth 1 ! -name frozen;	    [ $# -gt 0 ] || mapfile -t paths < <(	a_find
 # After a crash.
 the peer that was left is ended	run.sh	        end_peer "$run"	        true	recover
-and its session is told	run.sh	            study tell "$run/sessions" "$name" "interrupted: the runner ended within it"	            true	recover
+and its session is told	run.sh	        study tell "$W/sessions" "$1" "$2"	        true	recover
+a session that was told whole stays	run.sh	    if [ -f "$W/sessions/$1/session.json" ] && grep	    if false && grep	whole_stays
+one told whole that is not there is played again	order.py	                if os.path.exists(os.path.join(run, "sessions", session, "session.json")):	                if True:	test_order.py test_tries_and_what_is_none
+a cut trace is not kept	run.sh	|| rm -f "$trace"	|| true	whole_stays
 # Nothing of anybody's.
 the peer's words without addresses	reads.py	    line = ADDRESS4.sub("ADDRESS", line)	    pass	whole
 other apps without names	reads.py	        return self.given.setdefault(app, f"other-{len(self.given) + 1}")	        return app	whole
 and without numbers	reads.py	            value = value if ours and value.isdigit() else "-"	            pass	whole
-only lines of a known shape	reads.py	    if shapes is None:        return None	    if shapes is None:        return line	whole
+only lines of a known shape	reads.py	    if shapes is None:        return None	    if shapes is None:        return line	test_reads.py test_the_observer
+that there was a call is not kept	run.sh	        *"is in a call"*) echo "the phone was not free" ;;	        *"is in a call"*) echo "$1" ;;	a_long_call
 of a failure the kind alone	reads.py	re.findall(r"^error=[A-Za-z-]+", m[4] or "")	[m[4] or ""]	broken_off_five_times
 other apps' flows as a number	reads.py	            if way[1] in uids:	            if True:	whole
 # Nothing that it never does.

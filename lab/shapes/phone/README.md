@@ -41,7 +41,7 @@ Then:
 
 ```
 lab/shapes-recorder/build-phone.sh                                               the recorders for this phone; Advanced's build is there already (build/shapes-phone)
-python3 -I lab/shapes/phone/order.py freeze SET --study STUDY [--trial]          the set: its list, its sessions, its tools and its three apps, made once. --trial: four sessions, no part of the study
+python3 -I lab/shapes/phone/order.py freeze SET --study STUDY [--trial]          the set: its list, its sessions, its tools and its three apps, made once. --trial: six sessions, no part of the study
 lab/shapes/phone/run.sh check SET                                                whether the phone is as a session needs it; changes nothing
 lab/shapes/phone/run.sh prepare SET                                              what the phone is, as digests; the three grants; the tunnel up; whether Android's record can be read
 ROOM=empty lab/shapes/phone/run.sh run SET 4                                     the next four sessions; without a number all that are missing
@@ -52,14 +52,20 @@ lab/shapes/phone/run.sh recover SET                                             
 python3 -I SET/frozen/shapes/phone/study_phone.py table SET --study STUDY        what each way named here beside study 1's Android 11; refused while a session is missing
 ```
 
+`check` and `prepare` want the phone's home screen, or one of the study's own apps, in front: after Android's settings press Home. Where Android asks at `prepare` whether the VPN may be set up, the maintainer
+answers it and runs `prepare` again.
+
 The freeze comes before the installs, which are of its files. A session of the study itself, not of a trial, waits for its registration: `run` is then given `REGISTRATION=FILE`, and FILE holds the sum that
 `order.py registered SET` prints. All commands but `freeze` go by the set's own copies.
+
+**What a list of this computer's processes shows meanwhile.** adb is given the phone's serial as a word, and the recorders' start and the ports' check the address of this computer; and peer.py, which is study 1's and stays as it
+is, the address it listens at. Anybody with an account on this computer can read that while a run goes on; no file holds it. The programs of this folder are given addresses on their standard input.
 
 [run.sh](run.sh)'s head says what is changed on the phone, what never is, what a try and an interruption are, and what ends the study. What departs from the plan while it goes on is written by hand into
 `deviations.txt` in the set's folder; the table prints it.
 
 ## Tests
 
-`lab/shapes/phone/test.sh`, about a minute: no phone, no emulator, no adb. [standins/adb.py](standins/adb.py) stands in for the phone and gives away all that a phone knows in every answer, so that a test
+`lab/shapes/phone/test.sh`, one to two minutes: no phone, no emulator, no adb. [standins/adb.py](standins/adb.py) stands in for the phone and gives away all that a phone knows in every answer, so that a test
 can find it where it was kept or said; every call it gets is held against [standins/allowed.txt](standins/allowed.txt). `test.sh without` takes each rule of [without.tsv](without.tsv) out of a copy and shows that its test
 fails then.
