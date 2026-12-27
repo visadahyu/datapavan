@@ -106,6 +106,8 @@ pub struct Entry {
     pub expects: Option<u32>,
     /// Whether it broke off, and its app is yet to be told ([`Nat::broken`]).
     pub broken: bool,
+    /// Whether its app reset it: that one knows already.
+    pub reset: bool,
 }
 
 /// How a packet from an app fits the table.
@@ -315,6 +317,7 @@ impl Nat {
                 owned: None,
                 expects: None,
                 broken: false,
+                reset: false,
             },
         );
         self.by_app.insert((app, destination), port);
@@ -472,11 +475,21 @@ impl Nat {
         }
     }
 
+    /// The app reset the connection behind the fake port `port`: however it ends, there is nothing to tell its app.
+    pub fn app_reset(&mut self, port: u16) {
+        if let Some(entry) = self.by_fake.get_mut(&port) {
+            entry.reset = true;
+        }
+    }
+
     /// The connection of `ticket` broke off: the next segment of the app's on it is of a connection the engine does not know.
     /// Gives the app's end, its server's, and the number just before the one the app was last seen to expect; `None` once
-    /// that segment came, or the app never acknowledged anything.
+    /// that segment came, where the app reset the connection itself, or it never acknowledged anything.
     pub fn broken(&mut self, ticket: Ticket) -> Option<(SocketAddr, SocketAddr, u32)> {
         let entry = self.held(ticket)?;
+        if entry.reset {
+            return None;
+        }
         entry.broken = true;
         Some((entry.app, entry.destination, entry.expects?.wrapping_sub(1)))
     }
@@ -638,6 +651,18 @@ mod tests {
         assert_eq!(nat.broken(ticket), Some((app, server, 5)), "not yet told");
         assert_eq!(nat.lookup(app, server, None, now), Lookup::Unknown);
         assert_eq!(nat.broken(ticket), None, "told");
+        // One that its app reset is not asked about, and what comes of it late is of the connection still.
+        let (other, server) = ends(40_001);
+        let Lookup::New(ticket) = nat.lookup(other, server, Some(FIRST), now) else {
+            unreachable!("no port")
+        };
+        nat.acknowledged(ticket.port, 5);
+        nat.app_reset(ticket.port);
+        assert_eq!(nat.broken(ticket), None, "its app knows");
+        assert!(!matches!(
+            nat.lookup(other, server, None, now),
+            Lookup::Unknown
+        ));
         assert!(matches!(
             nat.lookup(app, server, Some(OTHER), now),
             Lookup::New(_)
