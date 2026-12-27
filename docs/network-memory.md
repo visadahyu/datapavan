@@ -633,3 +633,17 @@ outside CI; its return after the load is left open here, as an item for a later 
   98.6, 53.7 and 48.5. Against 2026-12-03 (703e9aca's code): `alone` 26.7 to 24.6 MB. The run first stopped at
   onboarding's first step, whose Next the A40's shorter screen leaves below the text; the harness now scrolls to it
   (f3fa986c).
+
+**2026-12-27, release 0.2.2, RELEASE.md step 7, on the signed files of the tag v0.2.2 (c0669f2c).**
+- **`dp-api35-ci`, `verify-signed-release.sh advanced`** on the signed APK (aa298572…): footprint `open` 25.5 MB, `alone`
+  16.1, `load` 26.3 and `after` 17.8; against the baseline -2.7 MB at `open`, -9.7 at `alone`, -4.8 at `load` and -9.5 at
+  `after`. The last three sit clearly below it: a lower baseline waits for ten runs of its own. The relative gate, the
+  signed APK (B) against the tag's unsigned one (A), A B B A, five cycles a block, in 70 minutes: `open` 25.3 against 26.5 MB
+  (-4.6 %), `alone` 16.2 against 17.1 (-5.3 %), `after` 18.1 against 18.6 (-2.5 %), Holm's 1.0; `load` 26.7 against 28.9
+  (-7.7 %, reported). Passed (`build/network-memory/20261227T071128Z-compare/`). B lower again, as in both earlier trials.
+- **`dp-api37-16k`**, the release check on the signed APK itself, not on the tag's unsigned one under a throwaway key as for
+  0.2.1: footprint `open` 30.3 MB (30.1 to 31.0), `alone` 24.4 (24.1 to 24.9), `load` 33.3, `after`
+  25.8, `trim` 20.2; within the budget at `open` and `alone`, and 60 s after the load 1.7 MB over its value before it
+  (allowed 3.7). The baseline is not compared (another image).
+- **The A40** was not measured. The maintainer updated the published 0.2.1 on it to 0.2.2 instead: the VPN came back by itself
+  within 11 seconds of the update, and the log's 30 days stayed.
