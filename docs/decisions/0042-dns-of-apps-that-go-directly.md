@@ -545,7 +545,7 @@ looks up. Who asks whom, with the switch on:
 | The tool's own names; a configuration's server's | pairs; the tool's never through the tool | relay · target |
 | The name of a provider that Android's Private DNS is set to, which Android looks up through the tunnel | pairs, as an app's | relay · target |
 | A target's key | through the tool, else directly; no name in it | target · nobody. The accepted limit of point 5 stays: it could guess that names the relay brings moments later are the phone's, and the switch's own words say so |
-| The engine's own question (`.` NS) | by a pair that a name has just been asked by | relay · nothing to see |
+| The engine's own question (`.` NS) | by a pair that a name has just been asked by or, while names are out under a provider, by the pair whose turn it is | relay · nothing to see |
 | A local name; one under the network's domain that the internet does not know; the name of the network's own proxy | the network's resolver | the network: both |
 | Android's global proxy, given by a name | not looked up: it counts as none while the switch is on ("Android's proxy", point 6). Given by an address it stays | nobody |
 | A connection that a network's own proxy carries because the address was refused ([ADR 0052](0052-apps-built-in-proxies.md), decision 11) | the proxy, by the one name that the app's own lookup had for that address, never one with ECH | the network: the name. A connection with TLS or plain HTTP shows it that name itself; of one with neither, as for mail or SSH, it would not learn it otherwise. Nothing is looked up by Datapavan |
@@ -597,7 +597,12 @@ configuration's server's and for the provider's own; apps of another user or a w
    Android asks for that name again only after a wait that doubles, up to ten minutes, and no change of the network beneath ends
    it; so once names may have a way again, by the pause, on another network, or as Android validates this one, Datapavan tells
    Android that the VPN works (`reportNetworkConnectivity`), and it looks at once, or does nothing where it holds so already.
-   Where the relays answer again on the same network, hardly anyone but Android asks, and its own wait goes on until it does.
+   Where the relays answer again on the same network, hardly anyone but Android asks. **So the engine asks a relay itself** (the
+   maintainer, 2026-12-27): while names are out under a provider, one pair its own question, at most once a minute for the phone, the
+   first a minute after names went out; only with the screen on and on a network that is no captive portal, never under the profile or
+   after a wipe. An answer frees the pair and has Android look; it is no name's answer, and ends no pause. Silence changes nothing. The
+   pairs take turns, so that names are back within a minute or two of the relays, and up to four with a tool on. Android is told of an
+   answer once a minute at most.
    Without a network beneath, as in airplane mode, nothing is said: apps ask for names there too, and the relays are not why none
    has an answer.
 8. **The notifications** name no setting, and there is none under the profile or after a wipe: one that names get no answer, after

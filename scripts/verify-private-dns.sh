@@ -24,7 +24,9 @@
 # After it, "Only Oblivious DoH" under a provider (ADR 0042; scripts/only-odoh.sh, since 2026-12-26): with the switch on and the relay
 # reset as the VPN is turned on, Android learns no address of the provider's and no app has a name. The screen says so and the
 # notification comes, the screen's button gives names back, and after the pause's end they are gone once Android asks anew. How long
-# Android takes to ask for the provider's name again is measured and said. Not with PRIVATE_DNS_DOH=1, whose names are not the lab's.
+# Android takes to ask for the provider's name again is measured and said. Then, on Android 12 and 15, the relay answers again and nobody
+# but the engine asks it: names are back within 75 s, and with the screen off it asked nothing. Not with PRIVATE_DNS_DOH=1, whose names
+# are not the lab's.
 #
 #   scripts/verify-private-dns.sh [path/to/Datapavan-Advanced-debug.apk]
 #

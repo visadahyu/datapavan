@@ -78,6 +78,40 @@ internal object OnlyOdoh {
     /** Whether no name has a way by the engine's [status]: "Only Oblivious DoH" is on, has no answer, and is not paused. */
     fun out(status: DnsStatus?): Boolean = status != null && status.onlyOdoh && status.failingSeconds != null && status.pausedSeconds == null
 
+    /** The least time between two questions that the engine puts to a relay of its own accord, and between two words to Android that one answers. */
+    const val ASK_EVERY_MS = 60_000L
+
+    /**
+     * In how many milliseconds the engine is to ask a relay itself (`Engine.nativeAskRelay`): 0 for now, null for not at all. The one
+     * place of every condition, but for whether a pair is left to ask, which is the engine's.
+     *
+     * Under Private DNS set to a provider ([privateDnsStrict]) hardly anyone but Android asks for a name here, and Android waits up to
+     * ten minutes between its tries: where the relays answer again on the same network, apps would stay without names until then. So
+     * while no name has a way ([out]) a relay is asked, once in [ASK_EVERY_MS] at the most, by a question that names nothing. Not as
+     * names go out, when a lookup has just asked, but that long after. Only with a network beneath ([network]) that is no captive portal
+     * ([portal]), and with the screen on ([screenOn]): nobody waits for a name otherwise. Not under ADR 0047's profile ([profile]), nor
+     * after a wipe ([wiped]).
+     *
+     * [sinceAskedMs] is how long ago it last asked, by a clock that nobody sets.
+     */
+    fun askInMs(
+        status: DnsStatus?, privateDnsStrict: Boolean, network: Boolean, portal: Boolean, screenOn: Boolean, profile: Boolean, wiped: Boolean,
+        sinceAskedMs: Long,
+    ): Long? {
+        val outS = status?.failingSeconds ?: return null
+        if (!out(status) || !privateDnsStrict || !network || portal || !screenOn || profile || wiped) return null
+        val outMs = outS.coerceAtMost(ASK_EVERY_MS / 1_000) * 1_000
+        return (ASK_EVERY_MS - minOf(outMs, sinceAskedMs)).coerceAtMost(ASK_EVERY_MS)
+    }
+
+    /**
+     * Whether Android is told at once that names have a way again, having been told of it [sinceToldMs] ago: always where the user
+     * gave it to them, by the pause or by turning the switch off; where a relay answered, once in [ASK_EVERY_MS] at the most. Each word
+     * has Android's own wait begin at a second again, and a relay that answers the engine's question late, and no name, would have
+     * it look every few seconds. Told less than a minute ago, Android looks by itself within about half a minute.
+     */
+    fun tells(status: DnsStatus, sinceToldMs: Long): Boolean = !status.onlyOdoh || status.pausedSeconds != null || sinceToldMs >= ASK_EVERY_MS
+
     /** In how many milliseconds the notification of names without an answer is to be looked at again; null where not at all. */
     fun lookAgainMs(status: DnsStatus?): Long? = status?.failingSeconds
         ?.takeIf { status.onlyOdoh && status.pausedSeconds == null && it < NOTICE_AFTER_S }
@@ -91,5 +125,22 @@ internal object OnlyOdoh {
     fun until(now: Long, left: Long?, before: Long?): Long? {
         val at = now + (left ?: return null) * 1_000
         return before?.takeIf { kotlin.math.abs(it - at) <= 2_000 } ?: at
+    }
+}
+
+/**
+ * Keeps the minute between the questions that the engine puts to a relay of its own accord ([OnlyOdoh.askInMs]): one for the service,
+ * so that it goes on over each new engine. [now] is a clock that nobody sets and that runs on in a sleep; [ask] has the engine ask.
+ */
+internal class RelayAsks(private val now: () -> Long, private val ask: () -> Unit) {
+    private var askedAt = now() - OnlyOdoh.ASK_EVERY_MS
+
+    /** Asks if it is time: [askIn] is [OnlyOdoh.askInMs] of how long ago it last asked. In how many milliseconds to look again; null for not at all. */
+    fun look(askIn: (sinceAskedMs: Long) -> Long?): Long? {
+        val wait = askIn(now() - askedAt) ?: return null
+        if (wait > 0) return wait
+        askedAt = now()
+        ask()
+        return OnlyOdoh.ASK_EVERY_MS
     }
 }

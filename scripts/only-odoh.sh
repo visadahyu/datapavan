@@ -4,7 +4,8 @@
 #   only_odoh_under_a_provider NAME APP
 #                                     Private DNS set to the provider NAME, by the check, whose own name Android looks up through the tunnel: with the
 #                                     relay blocked as the VPN is turned on (scripts/verify-private-dns.sh); APP, installed and of no
-#                                     other use in it, is left out of the VPN near its end;
+#                                     other use in it, is left out of the VPN near its end. On Android 12 and 15 it goes on for some four
+#                                     minutes more: the relay answers again, and nobody but the engine asks it (asks_a_relay_itself);
 #   only_odoh_without_a_network       airplane mode (scripts/verify-dns.sh);
 #   only_odoh_with_the_tool_out       Android 10, once the user's tool is left out of the VPN and before the questions to Android stop
 #                                     (ADR 0066; scripts/verify-owner-stages.sh).
@@ -187,6 +188,61 @@ beneath_settled() {
     return 1
 }
 
+# How often the engine has asked a relay of its own accord since it started.
+asked_itself() { sed -n 's/^ *dns-asked-itself \([0-9][0-9]*\)$/\1/p' <<<"$(dump)"; }
+asked_more_than() {
+    local now
+    now=$(asked_itself)
+    [ -n "$now" ] && [ "$now" -gt "$1" ]
+}
+screen_is_off() { grep -qE 'mWakefulness=(Asleep|Dozing)' <<<"$(adb shell dumpsys power </dev/null 2>/dev/null)"; }
+# Whether Android by itself looks the provider's name up on its network $1 no sooner than $2 s from now: twice as long after its last
+# time as that was after the one before.
+android_waits() {
+    local now
+    now=$(device_now) || return 2
+    asks_on "$1" | awk -v until=$((now + $2)) '{ gap = $1 - last; last = $1 } END { exit !(NR > 1 && last + 2 * gap >= until) }'
+}
+
+# The relays answer again on the same network, and nobody but Android would ask: by then its own wait is two minutes and more. The
+# engine asks a relay itself, once a minute at the most while the screen is on, and at the answer has Android look: names are back
+# within 75 s. First with the screen off, where nothing is asked for longer than a minute; and as it comes on again, one at once. Names
+# are out as this begins, the relay reset.
+asks_a_relay_itself() {
+    local began first before freed vpn asked spent most=75 deadline
+    vpn=$(vpn_network)
+    switch_is_on && [[ "$(way)" == failing* ]] || fail "asking a relay itself: names are not out as this begins: the way is '$(way)', the switch $(only_odoh)"
+    began=$(device_now) || fail "the device's clock could not be read"
+    first=$(asked_itself)
+    [ -n "$first" ] || fail "asking a relay itself: the network part's dump does not say how often it did"
+    adb shell input keyevent KEYCODE_SLEEP </dev/null
+    within 10 screen_is_off || fail "asking a relay itself: the screen did not go off"
+    before=$(asked_itself)
+    sleep 75
+    screen_is_off || fail "asking a relay itself: the screen did not stay off"
+    [ "$(asked_itself)" = "$before" ] || fail "the screen off for 75 s, names out: the engine asked a relay itself ($before times before it, now $(asked_itself))"
+    adb shell input keyevent KEYCODE_WAKEUP </dev/null
+    adb shell wm dismiss-keyguard </dev/null >/dev/null 2>&1 || true
+    within 10 asked_more_than "$before" || fail "the screen on again, names out for more than a minute: the engine did not ask a relay itself within 10 s ($(asked_itself))"
+    [ -n "$(asks_on "$vpn")" ] || { echo "NOT RUN: names back by the engine's own question: Android's log holds no line of when it asks itself"; return 0; }
+    within 260 android_waits "$vpn" $((most + 15)) ||
+        fail "asking a relay itself: Android's own wait did not grow past $((most + 15)) s, so that nothing could be told from it: it asked, from here on: $(asks_after "$vpn" "$began")"
+    before=$(asked_itself)
+    freed=$(device_now) || fail "the device's clock could not be read"
+    "$LAB" censor relay pass >/dev/null
+    deadline=$((SECONDS + most))
+    until name_by_provider; do
+        [ "$SECONDS" -lt "$deadline" ] ||
+            fail "the relay answers again and nobody asks it: names did not come back within $most s: $ASKED got '$GOT'; the way '$(way)'; the engine asked a relay itself $before times before, now $(asked_itself); Android asked since: $(asks_after "$vpn" "$freed")"
+    done
+    spent=$(($(device_now) - freed))
+    asked=$(asked_itself)
+    [ "$asked" -gt "$before" ] || fail "names came back within $spent s, and not by the engine: it asked no relay itself ($asked); Android asked since: $(asks_after "$vpn" "$freed")"
+    [ $((asked - first)) -le $((($(device_now) - began) / 60 + 1)) ] || fail "the engine asked a relay itself $((asked - first)) times in $(($(device_now) - began)) s, more than once a minute"
+    within 10 notice_gone "$NOTICE_NO_ANSWER" || fail "names are back, and the notification that they have no answer stayed, or Android's list was not read"
+    ok "under a provider, the relay answers again and nobody asks it: the engine asked it itself, and apps have names within $spent s (Android asked since: $(asks_after "$vpn" "$freed")); none while the screen was off, and $((asked - first)) in $(($(device_now) - began)) s in all"
+}
+
 # Android looks the provider's name up through the tunnel once the VPN is up, so by the pairs alone with the switch on. With the relay
 # blocked there no app has a name: the section says so in the provider's words, the notification comes, and the button gives names back.
 # Android by itself asks for the provider's name again only when its own wait is over, which begins at a second and doubles with each
@@ -261,8 +317,9 @@ only_odoh_under_a_provider() {
     within 60 no_name || fail "under a provider, the pause ended and Android asking anew: $ASKED got '$GOT'"
     within 60 names_line "$SAYS_PROVIDER" || fail "under a provider, the pause ended: the screen does not say again that names have no answer: $(told)"
     within 25 notice_shown "$NOTICE_NO_ANSWER" || fail "under a provider, the pause ended: the notification that names have no answer did not come back"
-    asks_end
     ok "under a provider, the pause ended: once Android asks for the provider's name again no app has a name, and the screen and the notification say so"
+    if { ! sdk_below 31 && sdk_below 33; } || { ! sdk_below 35 && sdk_below 36; }; then asks_a_relay_itself; fi
+    asks_end
 }
 
 # ---- Airplane mode ----

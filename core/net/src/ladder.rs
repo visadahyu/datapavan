@@ -436,7 +436,7 @@ impl Ladder {
     /// lookup went on, or to another one. Names are no longer said to have no answer, unless several in a row had none though
     /// that question had ([`Ladder::missed`]).
     pub fn heard(&mut self, step: Step, now: Duration) {
-        if matches!(self.now, Now::Failing(_)) && self.missed.len() < MISSES {
+        if matches!(self.now, Now::Failing(_)) && !self.answers_no_name() {
             self.now = Now::Unknown;
         }
         self.release(step);
@@ -463,6 +463,13 @@ impl Ladder {
         if self.missed.len() < MISSES && !self.missed.contains(&domain) {
             self.missed.push(domain);
         }
+        self.answers_no_name()
+    }
+
+    /// Whether the last names of [`MISSES`] domains had no answer though a way was left ([`Ladder::missed`]): then that names
+    /// have none is not taken back by the engine's own question ([`Ladder::heard`]).
+    #[must_use]
+    pub fn answers_no_name(&self) -> bool {
         self.missed.len() >= MISSES
     }
 

@@ -413,7 +413,7 @@ class NetworkVpnService : VpnService() {
         override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
             val was = dnsState.value
             dnsState.value = PrivateDns.of(properties)
-            if ((was is PrivateDns.Strict) != (dnsState.value is PrivateDns.Strict)) main.post { if (active) applyProxies() }
+            if ((was is PrivateDns.Strict) != (dnsState.value is PrivateDns.Strict)) main.post { if (active) applyProxies().also { askRelay() } }
             // The tunnel is this process's default network now: Android's own setting, for "Now", and the global proxy
             // for the resolver, which reads none before.
             main.post { publishProxyContext() }
@@ -2862,6 +2862,7 @@ class NetworkVpnService : VpnService() {
         Notices.show(this, Notices.Kind.LOST, false)
         Notices.show(this, Notices.Kind.DNS_FALLBACK, false)
         main.removeCallbacksAndMessages(dnsNoticeAgain)
+        main.removeCallbacksAndMessages(relayAsk)
         Notices.show(this, Notices.Kind.DNS_NO_ANSWER, false)
         Notices.show(this, Notices.Kind.DNS_PAUSED, false)
         // What the user chose is no longer known to run, and nothing is asked: the notice of Android 10's restart goes with
@@ -3067,7 +3068,8 @@ class NetworkVpnService : VpnService() {
         main.removeCallbacksAndMessages(dnsNoticeAgain)
         if (!active) return
         val status = org.visadahyu.datapavan.network.dns.DnsStatus.parse(Engine.nativeDnsStatus())
-        namesOut(org.visadahyu.datapavan.network.dns.OnlyOdoh.out(status))
+        namesOut(status)
+        askRelay()
         val notify = org.visadahyu.datapavan.network.dns.DnsSettings.of(this).notify
         Notices.show(this, Notices.Kind.DNS_FALLBACK, notify && status.fallbackSeconds != null)
         val notice = org.visadahyu.datapavan.network.dns.OnlyOdoh.says(
@@ -3090,11 +3092,38 @@ class NetworkVpnService : VpnService() {
     /** Whether no name had a way when the names' state was last looked at ([org.visadahyu.datapavan.network.dns.OnlyOdoh.out]). */
     private var namesWereOut = false
 
-    /** Names had no way and have one again, by the user's pause or because one was answered: [providerAgain]. Main thread only. */
-    private fun namesOut(out: Boolean) {
+    /** When Android was last told by [providerAgain], by [SystemClock.elapsedRealtime]. */
+    private var toldAndroidAt = -org.visadahyu.datapavan.network.dns.OnlyOdoh.ASK_EVERY_MS
+
+    /** Names had no way and have one again, by the user's pause or because a relay answered: [providerAgain]. Main thread only. */
+    private fun namesOut(status: org.visadahyu.datapavan.network.dns.DnsStatus) {
+        val out = org.visadahyu.datapavan.network.dns.OnlyOdoh.out(status)
         val back = namesWereOut && !out
         namesWereOut = out
-        if (back) providerAgain()
+        if (back && org.visadahyu.datapavan.network.dns.OnlyOdoh.tells(status, SystemClock.elapsedRealtime() - toldAndroidAt)) providerAgain()
+    }
+
+    /** The minute between two questions that the engine asks itself while names are out, and the token of the next look at it. */
+    private val relayAsks = org.visadahyu.datapavan.network.dns.RelayAsks(SystemClock::elapsedRealtime) { Engine.nativeAskRelay() }
+    private val relayAsk = Any()
+
+    /**
+     * While names are out under a provider the engine asks a relay itself, once a minute at the most and only with the screen on
+     * ([org.visadahyu.datapavan.network.dns.OnlyOdoh.askInMs]); an answer comes back by [dnsChanged], and Android is told ([namesOut]).
+     * Called at each change of what that goes by, and once its wait is over, which wakes no phone. Main thread only.
+     */
+    private fun askRelay() {
+        main.removeCallbacksAndMessages(relayAsk)
+        if (!active) return
+        val status = org.visadahyu.datapavan.network.dns.DnsStatus.parse(Engine.nativeDnsStatus())
+        val again = relayAsks.look { since ->
+            org.visadahyu.datapavan.network.dns.OnlyOdoh.askInMs(
+                status, dnsState.value is PrivateDns.Strict, beneathState.value, toldDnsNetwork?.portal == true,
+                getSystemService(android.os.PowerManager::class.java).isInteractive,
+                org.visadahyu.datapavan.safety.Profile.on(this), Frozen.on, since,
+            )
+        }
+        again?.let { main.postDelayed(::askRelay, relayAsk, it) }
     }
 
     /**
@@ -3107,6 +3136,7 @@ class NetworkVpnService : VpnService() {
      */
     private fun providerAgain() {
         if (current == null || dnsState.value !is PrivateDns.Strict || !insideOwnTunnel()) return
+        toldAndroidAt = SystemClock.elapsedRealtime()
         connectivity.activeNetwork?.let { connectivity.reportNetworkConnectivity(it, true) }
     }
 
@@ -3127,6 +3157,7 @@ class NetworkVpnService : VpnService() {
         if (now == toldDnsNetwork) return
         toldDnsNetwork = now
         Engine.nativeDnsNetwork(now.portal, now.validated, now.domains)
+        if (now.portal != before.portal) askRelay()
     }
 
     /** Debug builds: tells the engine what Android says now of the network beneath, past the overrides still set. */
@@ -4786,6 +4817,11 @@ class NetworkVpnService : VpnService() {
         /** The screen went off: what waits for the least felt moment ([wholeRoutesLater]). Main thread only. */
         internal fun screenWentOff() {
             instance?.wholeRoutesLater()
+        }
+
+        /** The screen went on or off: whether the engine asks a relay itself goes by it ([askRelay]). Main thread only. */
+        internal fun screenTurned() {
+            instance?.askRelay()
         }
 
         /** The user changed the list again ([leftOutChangedAgain]). Main thread only. */

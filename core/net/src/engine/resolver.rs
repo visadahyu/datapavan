@@ -38,7 +38,7 @@ use std::fmt::Write as _;
 use std::hash::BuildHasher as _;
 use std::net::{IpAddr, SocketAddr};
 use std::os::fd::AsFd;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::net::UdpSocket;
@@ -499,6 +499,31 @@ pub(super) struct Resolver {
     hasher: std::hash::RandomState,
     /// The user's pause of "Only Oblivious `DoH`".
     pub(super) pause: Arc<Pause>,
+    /// The pairs being asked now, by a name or by the engine's own question, one entry for each ([`Asking`]).
+    asking: Mutex<Vec<Step>>,
+    /// Raised where a pair is to be asked while names are out ([`ask_while_out`]), on the engine's own thread.
+    pub(super) ask_wanted: tokio::sync::Notify,
+    /// How many were asked so: whose turn is next, and for the checks.
+    asked_itself: AtomicUsize,
+}
+
+/// A pair is being asked, until this goes.
+struct Asking<'a>(&'a Resolver, Step);
+
+impl<'a> Asking<'a> {
+    fn begin(resolver: &'a Resolver, step: Step) -> Self {
+        lock(&resolver.asking).push(step);
+        Self(resolver, step)
+    }
+}
+
+impl Drop for Asking<'_> {
+    fn drop(&mut self) {
+        let mut asking = lock(&self.0.asking);
+        if let Some(at) = asking.iter().position(|step| *step == self.1) {
+            asking.swap_remove(at);
+        }
+    }
 }
 
 /// One of the engine's own questions, and what it and the names beside it came to ([`ask_own`]).
@@ -557,6 +582,9 @@ impl Resolver {
             own: Mutex::default(),
             hasher: crate::keys(),
             pause: Arc::default(),
+            asking: Mutex::default(),
+            ask_wanted: tokio::sync::Notify::new(),
+            asked_itself: AtomicUsize::new(0),
         }
     }
 
@@ -892,8 +920,8 @@ impl Resolver {
         }
         format!(
             "way {way}\nstrict {}\nonly-odoh {}\nvalidated {}\nportal {}\nheld {}\nholds {}\nanswers odoh {} doh {} dot {} network {} failed {} \
-             local {} stale {} cached {}\nunnamed encrypted {} tool {} plain {} failed {}\nunnamed-tunnel {}\nsearch {}\n\
-             {latency}",
+             local {} stale {} cached {}\nunnamed encrypted {} tool {} plain {} failed {}\nunnamed-tunnel {}\n\
+             asked-itself {}\nsearch {}\n{latency}",
             u8::from(config.as_ref().is_some_and(|c| c.strict)),
             only_odoh,
             u8::from(validated),
@@ -913,6 +941,7 @@ impl Resolver {
             n(&c.unnamed_plain),
             n(&c.unnamed_failed),
             n(&c.unnamed_tunnel),
+            self.asked_itself.load(Ordering::Relaxed),
             lock(&self.search).join(" "),
         )
     }
@@ -1751,7 +1780,7 @@ async fn take_turn(
             biased;
             got = &mut asking => got,
             () = silent(shared, config, step, turn.on_trial) => {
-                ask_own(shared, config, step, epoch, false);
+                ask_own(shared, config, step, epoch, Why::Name { silent: false });
                 asking.await
             }
         }
@@ -1767,7 +1796,7 @@ async fn take_turn(
         false
     });
     if unsettled == Some(true) {
-        ask_own(shared, config, step, epoch, true);
+        ask_own(shared, config, step, epoch, Why::Name { silent: true });
     }
     got
 }
@@ -1823,25 +1852,41 @@ const OWN_QUESTION: [u8; 28] = [
     0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 2, 0, 1, 0, 0, 41, 0x04, 0xd0, 0, 0, 0, 0, 0, 0,
 ];
 
+/// Why the engine asks its own question ([`ask_own`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Why {
+    /// A name has no answer by the way: none yet, or none to its end either (`silent`).
+    Name { silent: bool },
+    /// Names are out ([`ask_while_out`]). Where it was said since names of several domains had none though a way was left
+    /// ([`Ladder::answers_no_name`]), that is `of_before`: none is left since.
+    Out { of_before: bool },
+}
+
 /// Asks the engine's own question by `step`, where a name has no answer there, once at a time: whether it is the name that
 /// nobody answers, or the way. Its answer frees the step, a late one too. That it has none, or an error for one, holds the step
 /// once a name beside it had none to its end either (`silent`: one has already), unless the step has answered something since the
 /// question began; so nothing is held for silence that was not held for the name's alone until 2026-12-25. A connection refused
 /// or reset holds at once, as a name's does. Apart from any lookup, which does not wait for it. Nothing for a pair without its
 /// target's key, which no name was asked by, nor for a lookup through the tool alone, which has no `epoch` and records nothing.
+///
+/// Asked while names are out ([`Why::Out`]) it has no name beside it: its answer frees the pair as any does, and however it
+/// fails nothing is held for it, unless a name asked by the same pair meanwhile had none to its end either. The key of the
+/// pair's target is then fetched for it, as for a name.
 fn ask_own(
     shared: &Arc<Shared>,
     config: &Arc<DnsConfig>,
     step: Step,
     epoch: Option<u64>,
-    silent: bool,
+    why: Why,
 ) {
     let (Some(epoch), Some(question)) = (epoch, hygiene::read(&OWN_QUESTION)) else {
         return;
     };
-    if !has_key(shared, config, step) {
+    let of_a_name = matches!(why, Why::Name { .. });
+    if of_a_name && !has_key(shared, config, step) {
         return;
     }
+    let silent = why == Why::Name { silent: true };
     let of_this = move |own: &Own| own.step == step && own.epoch == epoch;
     {
         let mut own = lock(&shared.resolver.own);
@@ -1864,8 +1909,15 @@ fn ask_own(
         let began = r.now();
         let says = |got: Result<Vec<u8>, Failure>| {
             learn(&shared, &config, Some(epoch), |ladder| match got {
-                Ok(_) => heard(&shared, ladder, step),
-                Err(failure @ (Failure::Timeout | Failure::Answerless)) => {
+                Ok(_) => {
+                    if why == (Why::Out { of_before: true }) {
+                        ladder.forget_missed();
+                    }
+                    heard(&shared, ladder, step);
+                }
+                Err(failure)
+                    if !of_a_name || matches!(failure, Failure::Timeout | Failure::Answerless) =>
+                {
                     if ladder.heard_since(step, began) {
                         return;
                     }
@@ -1894,6 +1946,42 @@ fn ask_own(
             own.under_way = false;
         }
     });
+}
+
+/// Asks a pair the engine's own question while names are out ("Only Oblivious `DoH`" is on, not paused, and names have no
+/// answer): under Android's Private DNS set to a provider hardly anyone but Android asks for a name here, and Android waits up
+/// to ten minutes between its tries, so that apps would stay without names for as long after the relays answer again. How
+/// often, and on what phone, is the network part's to say (`OnlyOdoh.askInMs`): each call asks once at the most.
+///
+/// By the pairs in turn, directly and through the user's tool, held or not, but none that is being asked by a lookup already,
+/// which says as much, nor one whose target's key is missing and not to be fetched yet. Its answer frees the pair, and that
+/// names have no answer is then said no more, which the network part has Android look at. It is no name's answer: the way now
+/// is unknown, and a pause goes on. Where names are said to have none though a way is left that answers this question
+/// ([`Ladder::answers_no_name`]), nothing is asked: its answer would say nothing new.
+pub(super) fn ask_while_out(shared: &Arc<Shared>) {
+    let r = &shared.resolver;
+    let Some(config) = r.config().filter(|now| !r.below(now)) else {
+        return;
+    };
+    let left = way_left(shared, &config);
+    let (epoch, of_before) = {
+        let ladder = lock(&r.ladder);
+        let answers_no_name = ladder.answers_no_name();
+        if !matches!(ladder.now(), Now::Failing(_)) || (left && answers_no_name) {
+            return;
+        }
+        (ladder.epoch(), answers_no_name)
+    };
+    let steps = config.setup(shared.chain().is_some(), false).steps();
+    let turn = r.asked_itself.load(Ordering::Relaxed) % steps.len().max(1);
+    let mut in_turn = steps.iter().cycle().skip(turn).take(steps.len());
+    let asking = lock(&r.asking).clone();
+    let may = |step: &&Step| !asking.contains(step) && key_may_come(shared, &config, **step);
+    let Some(&step) = in_turn.find(may) else {
+        return;
+    };
+    r.asked_itself.fetch_add(1, Ordering::Relaxed);
+    ask_own(shared, &config, step, Some(epoch), Why::Out { of_before });
 }
 
 /// The pairs through the tool that said nothing in their time ([`Attempts::silent_tool`]) are held now, not when they fail,
@@ -2201,6 +2289,7 @@ async fn attempt(
         };
         return checked(asked, ask(shared, &request).await);
     };
+    let _asking = Asking::begin(&shared.resolver, step);
     let &(r, t) = config.pairs.get(pair).ok_or(Failure::Refused)?;
     let (relay, target) = (&config.catalogue.relays[r], &config.catalogue.targets[t]);
     let mut request = Exchange {
@@ -2289,6 +2378,19 @@ fn has_key(shared: &Shared, config: &DnsConfig, step: Step) -> bool {
     };
     let target = config.pairs.get(i).map(|pair| pair.1);
     target.is_some_and(|target| lock(&shared.resolver.keys).has(target))
+}
+
+/// Whether the key of the target of `step`'s pair is here, or may be fetched now: not where a fetch that failed, or a key that
+/// the target refused, has the next one wait.
+fn key_may_come(shared: &Shared, config: &DnsConfig, step: Step) -> bool {
+    let (Step::Pair(i) | Step::PairThroughTool(i)) = step else {
+        return false;
+    };
+    let now = shared.resolver.now();
+    config.pairs.get(i).is_some_and(|&(_, target)| {
+        let missing = lock(&shared.resolver.keys).missing(target, now);
+        missing.is_none_or(|left| left.is_zero())
+    })
 }
 
 /// Whether another pair than `pair`, of another target, carries the names: its target's key is here, and nothing holds it
@@ -7449,5 +7551,392 @@ mod tests {
             assert!(below(&fake) > 0, "{off}");
             connecting.abort();
         }
+    }
+
+    const RELAYS: [&str; 2] = ["relay-a.test", "relay-b.test"];
+
+    /// Names are out: the relays refuse every connection, and a name has just asked both.
+    async fn out(setting: &str) -> (Arc<Shared>, Arc<Fake>) {
+        let (shared, fake) = resolving(setting);
+        *lock(&fake.refused) = RELAYS.to_vec();
+        assert!(!found(&shared, "first.example.com").await);
+        assert!(way(&shared).starts_with("failing"));
+        (shared, fake)
+    }
+
+    /// How often the engine asked a pair of its own accord, by the status.
+    fn asked_itself(shared: &Shared) -> usize {
+        let status = shared.resolver.status();
+        let line = status.lines().find_map(|l| l.strip_prefix("asked-itself "));
+        line.and_then(|n| n.parse().ok()).unwrap_or(usize::MAX)
+    }
+
+    /// Whom the engine asked its own question, in order, each with whether it was through the tool.
+    fn own_asked(fake: &Fake) -> Vec<(String, bool)> {
+        let own = fake.seen(Carry::Odoh).into_iter().filter(|e| e.own);
+        own.map(|e| (e.host, e.through.is_some())).collect()
+    }
+
+    /// The minute is over: the engine is told to ask, and the question has its time.
+    async fn asks_itself(shared: &Arc<Shared>) {
+        ask_while_out(shared);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+
+    /// Under Android's Private DNS set to a provider hardly anyone asks for a name: the relays answer again and nobody would notice.
+    /// The engine asks a pair itself, held or not. While it has no answer nothing changes; its answer frees that pair alone, ends
+    /// what is said of the names and is told, and is taken for no name's: the way is not known yet, and no lookup is counted.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn while_names_are_out_a_pair_is_asked_and_its_answer_is_no_names() {
+        let (shared, fake) = out(ONLY).await;
+        assert_eq!(own_asked(&fake), []);
+        let told = fake.changed.load(Ordering::Relaxed);
+        lock(&fake.refused).clear();
+        let counted = |shared: &Shared| {
+            let status = shared.resolver.status();
+            let line = status.lines().find(|l| l.starts_with("answers "));
+            line.unwrap_or_default().to_owned()
+        };
+        let before = counted(&shared);
+        assert!(holds(&shared).contains("odoh ra ta failed 5 of 5;"));
+        asks_itself(&shared).await;
+        assert_eq!(own_asked(&fake), fetched(&[("relay-a.test", false)]));
+        assert_eq!(asked_itself(&shared), 1);
+        assert_eq!(way(&shared), "none");
+        assert_eq!(fake.changed.load(Ordering::Relaxed), told + 1);
+        assert_eq!(holds(&shared), "odoh rb tb failed 5 of 5;");
+        assert_eq!(counted(&shared), before);
+        assert_eq!(lock(&shared.resolver.times)[0].len(), 0);
+        // Names have a way again: nothing more is asked, and the next name goes by it.
+        asks_itself(&shared).await;
+        assert_eq!(asked_itself(&shared), 1);
+        assert_eq!(look_up(&shared, "next").await.1, "odoh ra ta");
+    }
+
+    /// Only while names are out: each other state asks nothing.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn the_engine_asks_nothing_of_its_own_accord_while_names_are_not_out() {
+        for (what, asks) in [
+            ("out", 1),
+            ("out, the holds gone with the network's validation", 1),
+            ("nothing asked yet", 0),
+            ("answered", 0),
+            ("paused", 0),
+            ("strict alone", 0),
+            ("the switch turned off", 0),
+            ("no resolver", 0),
+            ("another network", 0),
+        ] {
+            let (shared, _fake) = match what {
+                "nothing asked yet" => resolving(ONLY),
+                "answered" => {
+                    let (shared, fake) = resolving(ONLY);
+                    assert!(found(&shared, "good.example.com").await);
+                    (shared, fake)
+                }
+                "strict alone" => {
+                    let (shared, fake) = resolving("strict 1");
+                    ways_blocked(&fake);
+                    assert!(!found(&shared, "first.example.com").await);
+                    assert!(way(&shared).starts_with("failing"));
+                    (shared, fake)
+                }
+                _ => out(ONLY).await,
+            };
+            match what {
+                "paused" => {
+                    assert!(shared.pause_only_odoh(true));
+                    assert!(!found(&shared, "dead.example.com").await);
+                    lock(&shared.resolver.ladder).failing(shared.resolver.now());
+                }
+                "the switch turned off" => {
+                    sets(&shared, "strict 1");
+                    lock(&shared.resolver.ladder).failing(shared.resolver.now());
+                }
+                "no resolver" => _ = shared.resolver.set(None),
+                "another network" => shared.resolver.network_moved(),
+                "out, the holds gone with the network's validation" => {
+                    shared.resolver.network(false, false, "");
+                    shared.resolver.network(false, true, "");
+                    assert_eq!(holds(&shared), "");
+                    assert!(way(&shared).starts_with("failing"));
+                }
+                _ => {}
+            }
+            asks_itself(&shared).await;
+            assert_eq!(asked_itself(&shared), asks, "{what}");
+        }
+    }
+
+    /// Each pair has its turn, through the user's tool too while one is on, held or not and whatever holds it; one that a lookup
+    /// asks at that moment, or the engine's own question beside it, is passed over, and where that is every one nothing is asked.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn the_pairs_are_asked_in_turn_and_never_beside_a_lookup() {
+        let (a, b) = (("relay-a.test", false), ("relay-b.test", false));
+        let (ta, tb) = (("relay-a.test", true), ("relay-b.test", true));
+        for tool in [false, true] {
+            let (shared, fake) = resolving(ONLY);
+            *lock(&fake.refused) = RELAYS.to_vec();
+            if tool {
+                *lock(&shared.chain) = Some(tool_chain());
+                *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
+            }
+            assert!(!found(&shared, "first.example.com").await);
+            for _ in 0..5 {
+                asks_itself(&shared).await;
+            }
+            let turns: &[_] = if tool {
+                &[a, b, ta, tb, a]
+            } else {
+                &[a, b, a, b, a]
+            };
+            assert_eq!(own_asked(&fake), fetched(turns), "{tool}");
+        }
+        // The holds are over, and a name asks the first pair, then the second beside it.
+        let (shared, fake) = out(ONLY).await;
+        lock(&fake.refused).clear();
+        *lock(&fake.dropped) = RELAYS.to_vec();
+        tokio::time::sleep(Duration::from_secs(20)).await;
+        let _page = page(&shared, "name", &[0]);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        let asked = |fake: &Fake| {
+            fake.seen(Carry::Odoh)
+                .last()
+                .map(|e| (e.host.clone(), e.own))
+        };
+        assert_eq!(asked(&fake), Some(("relay-a.test".into(), true)), "its own");
+        ask_while_out(&shared);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(asked(&fake), Some(("relay-b.test".into(), true)));
+        assert_eq!(asked_itself(&shared), 1);
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        ask_while_out(&shared);
+        assert_eq!(asked_itself(&shared), 1, "both are asked by the name");
+        tokio::time::sleep(Duration::from_secs(10)).await;
+        ask_while_out(&shared);
+        assert_eq!(asked_itself(&shared), 2, "none is any more");
+    }
+
+    /// Both pairs are held, one for a reset that grew and one for silence: the one whose turn it is is asked in the middle of its hold,
+    /// and only its own goes.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_long_hold_does_not_keep_a_pair_from_its_turn() {
+        let (shared, _fake) = resolving(ONLY);
+        let now = shared.resolver.now();
+        {
+            let mut ladder = lock(&shared.resolver.ladder);
+            for ago in [300, 200, 150, 100, 0] {
+                let at = now.saturating_sub(Duration::from_secs(ago));
+                ladder.failed(Step::Pair(0), Failure::Tampered, at);
+            }
+            ladder.failed(Step::Pair(1), Failure::Timeout, now);
+            ladder.failing(now);
+        }
+        assert_eq!(
+            holds(&shared),
+            "odoh ra ta failed 80 of 80;odoh rb tb failed 5 of 5;"
+        );
+        asks_itself(&shared).await;
+        assert_eq!(holds(&shared), "odoh rb tb failed 5 of 5;");
+        assert_eq!(look_up(&shared, "next").await.1, "odoh ra ta");
+    }
+
+    /// However the question fails, nothing changes by it: how long names have had no answer, what is told, the holds as they
+    /// stand, and how long the next name's failure holds the pairs.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn the_engines_question_while_names_are_out_changes_nothing_by_its_silence() {
+        for how in ["silent", "refused", "reset", "an error"] {
+            let mut seen = Vec::new();
+            for asks in [false, true] {
+                let (shared, fake) = out("only-odoh 1\npairs ra>ta").await;
+                // The hold is over: another failure now would make the next twice as long.
+                tokio::time::sleep(Duration::from_secs(10)).await;
+                if how != "refused" {
+                    lock(&fake.refused).clear();
+                }
+                match how {
+                    "silent" => *lock(&fake.dropped) = RELAYS.to_vec(),
+                    "reset" => fake.does(Carry::Odoh, Does::Fail(Failure::Tampered)),
+                    "an error" => fake.own_silent.store(true, Ordering::Relaxed),
+                    _ => {}
+                }
+                if asks {
+                    ask_while_out(&shared);
+                    assert_eq!(asked_itself(&shared), 1, "{how}");
+                }
+                tokio::time::sleep(Duration::from_secs(4)).await;
+                let said = lock(&shared.resolver.ladder).now();
+                let told = fake.changed.load(Ordering::Relaxed);
+                let after = holds(&shared);
+                fake.does(Carry::Odoh, Does::Fail(Failure::Refused));
+                assert!(!found(&shared, "next.example.com").await);
+                let since = matches!(said, Now::Failing(at) if at < shared.resolver.now());
+                seen.push((since, told, after, holds(&shared)));
+            }
+            assert_eq!(seen[0], seen[1], "{how}");
+            assert_eq!(seen[1].2, "odoh ra ta failed 0 of 5;", "{how}");
+            assert_eq!(seen[1].3, "odoh ra ta failed 10 of 10;", "{how}");
+        }
+    }
+
+    /// A name that is asked by the same pair while the question is under way, and has no answer to its end, holds the pair as it
+    /// would without the question, at the same moment and for as long.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_name_beside_the_engines_question_holds_the_pair_as_without_it() {
+        let mut seen = Vec::new();
+        for asks in [false, true] {
+            let (shared, fake) = out("only-odoh 1\npairs ra>ta").await;
+            lock(&fake.refused).clear();
+            *lock(&fake.dropped) = RELAYS.to_vec();
+            tokio::time::sleep(Duration::from_secs(10)).await;
+            if asks {
+                ask_while_out(&shared);
+            }
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            let _page = page(&shared, "name", &[0]);
+            let mut held = Vec::new();
+            for _ in 0..8 {
+                tokio::time::sleep(Duration::from_millis(501)).await;
+                held.push(holds(&shared));
+            }
+            assert_eq!(asked_itself(&shared), usize::from(asks));
+            seen.push(held);
+        }
+        assert_eq!(seen[0], seen[1]);
+        assert_eq!(seen[1][7], "odoh ra ta failed 9 of 10;");
+    }
+
+    /// What ends the state while a question is under way ends what it says: another network, on which names came to be out
+    /// meanwhile, or the switch turned off. The user's pause goes on: a target may answer this question and no name.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn the_engines_question_says_nothing_past_the_state_that_it_was_asked_in() {
+        for what in ["another network", "the switch turned off", "paused"] {
+            let (shared, fake) = out(ONLY).await;
+            lock(&fake.refused).clear();
+            *lock(&fake.direct_late) = Some(1_000);
+            ask_while_out(&shared);
+            assert_eq!(asked_itself(&shared), 1);
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            match what {
+                "another network" => {
+                    shared.resolver.network_moved();
+                    *lock(&fake.refused) = RELAYS.to_vec();
+                    assert!(!found(&shared, "second.example.com").await);
+                }
+                "the switch turned off" => sets(&shared, "strict 1"),
+                _ => assert!(shared.pause_only_odoh(true)),
+            }
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            let out = what == "another network";
+            assert_eq!(way(&shared).starts_with("failing"), out, "{what}");
+            let held = holds(&shared).contains("odoh ra ta");
+            assert_eq!(held, what != "paused", "{what}: the pair is freed");
+            let paused = switch(&shared).starts_with("paused");
+            assert_eq!(paused, what == "paused", "{what}");
+        }
+    }
+
+    /// Targets that answer the question and no name. Said to give names no answer after names of three domains, they are asked
+    /// nothing, since a way is left that answers it. Once the relays are blocked as well there is none, and the question's
+    /// answer then has names asked anew.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn targets_that_answer_no_name_are_not_asked_until_none_answers() {
+        let (shared, fake) = resolving(ONLY);
+        for name in ["dead.one.example", "dead.two.example", "dead.three.example"] {
+            assert!(!found(&shared, name).await);
+        }
+        assert!(way(&shared).starts_with("failing"));
+        asks_itself(&shared).await;
+        assert_eq!(asked_itself(&shared), 0, "a way is left");
+        assert!(way(&shared).starts_with("failing"));
+        *lock(&fake.refused) = RELAYS.to_vec();
+        assert!(!found(&shared, "dead.one.example").await);
+        lock(&fake.refused).clear();
+        asks_itself(&shared).await;
+        assert_eq!(asked_itself(&shared), 1);
+        assert_eq!(way(&shared), "none");
+    }
+
+    /// A relay that answers the question and no name: Android, told once, asks for its provider's name again and again and has
+    /// none. That names have a way again is told once for all of it, not at each question or at each name.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_relay_that_answers_no_name_has_android_told_once() {
+        let (shared, fake) = out(ONLY).await;
+        lock(&fake.refused).clear();
+        let told = fake.changed.load(Ordering::Relaxed);
+        for _ in 0..10 {
+            asks_itself(&shared).await;
+            for _ in 0..6 {
+                assert!(!found(&shared, "dead.provider.example").await);
+                tokio::time::sleep(Duration::from_secs(6)).await;
+            }
+        }
+        assert_eq!(asked_itself(&shared), 1);
+        assert_eq!(fake.changed.load(Ordering::Relaxed), told + 1);
+    }
+
+    /// Without its target's key a pair cannot be asked: the key is fetched for the question as for a name, once its time has come.
+    /// Until then the other pair has the turn, and where neither may be asked none is.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_question_while_names_are_out_fetches_the_key_that_it_needs() {
+        let (shared, fake) = starting(ONLY);
+        fake.does(Carry::Fetch, Does::Fail(Failure::Refused));
+        assert!(!found(&shared, "first.example.com").await);
+        assert!(way(&shared).starts_with("failing"));
+        fake.does(Carry::Fetch, Does::Answer);
+        let before = fake.fetches().len();
+        asks_itself(&shared).await;
+        assert_eq!((asked_itself(&shared), fake.fetches().len()), (0, before));
+        tokio::time::sleep(Duration::from_secs(20)).await;
+        asks_itself(&shared).await;
+        assert_eq!(asked_itself(&shared), 1);
+        assert_eq!(
+            fake.fetches()[before..],
+            fetched(&[("target-a.test", false)])
+        );
+        assert_eq!(own_asked(&fake), fetched(&[("relay-a.test", false)]));
+        assert_eq!(way(&shared), "none");
+        // The second pair's key is here, and the first's not to be fetched yet.
+        let (shared, fake) = out(ONLY).await;
+        let now = shared.resolver.now();
+        let key = lock(&shared.resolver.keys).held().swap_remove(0).1;
+        lock(&shared.resolver.keys).refused(0, &key, true, Duration::from_secs(300), now);
+        asks_itself(&shared).await;
+        assert_eq!(own_asked(&fake), fetched(&[("relay-b.test", false)]));
+        assert_eq!(fake.fetches(), []);
+    }
+
+    /// The running engine asks on its own thread, at a word from another ([`super::super::Engine::ask_relay`]).
+    #[test]
+    fn a_running_engine_asks_at_the_network_parts_word() -> std::io::Result<()> {
+        let fake = Fake::new(&[("target-a.test", [1; 32]), ("target-b.test", [2; 32])]);
+        let (end, _app) = std::os::unix::net::UnixDatagram::pair()?;
+        end.set_nonblocking(true)?;
+        let config = super::super::Config {
+            mtu: 1_500,
+            keep_flows: 0,
+            addresses: super::super::Addresses::COMMON,
+            limits: super::super::Limits::default(),
+        };
+        let platform = Arc::clone(&fake) as Arc<dyn super::super::Platform>;
+        let mut engine =
+            super::super::Engine::start(std::os::fd::OwnedFd::from(end), config, platform, None)?;
+        let _ = fake.exchanges.set(engine.exchanges());
+        engine.dns(Some(lab_config(ONLY)));
+        hold_the_tables_keys(&engine.shared);
+        let now = engine.shared.resolver.now();
+        lock(&engine.shared.resolver.ladder).failed(Step::Pair(0), Failure::Refused, now);
+        lock(&engine.shared.resolver.ladder).failed(Step::Pair(1), Failure::Refused, now);
+        lock(&engine.shared.resolver.ladder).failing(now);
+        assert_eq!(way(&engine.shared), "failing");
+        engine.ask_relay();
+        let began = Instant::now();
+        while way(&engine.shared) != "none" && began.elapsed() < Duration::from_secs(10) {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(way(&engine.shared), "none");
+        assert_eq!(own_asked(&fake), fetched(&[("relay-a.test", false)]));
+        engine.stop();
+        Ok(())
     }
 }
