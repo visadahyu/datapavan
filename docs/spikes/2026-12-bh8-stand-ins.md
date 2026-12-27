@@ -117,7 +117,8 @@ On the encrypted resolver's transport of 2026-12-22 and with the network part's 
 
 - **B's one real cost stays the oblivious way's second lookup at a new name:** +49.5 ms here, +43 of it in the connection.
 - In the second run a new name with the oblivious way censored read 56.5 ms over A's, past its bar of 19. This run has +0 on
-  the same code of B's: that was the runner's unevenness. One pair of 20 tries cannot tell the two apart by itself.
+  the same code of B's: that was read as the runner's unevenness. One pair of 20 tries cannot tell the two apart by itself.
+  *Since then:* the measure itself had a part in it (below, "The first run on 0.3.0's engine").
 
 **The image's apps** ran under B, directly and with an app through the tool: 98 lookups of Android's own resolver were B's and
 none A's, beside 11 connections the apps opened after lookups of their own, which kept A's way. YouTube and Maps are refused by
@@ -170,6 +171,23 @@ way also keeps what the engine learned since: a connection whose ends another so
 port an app lets go"), one that Android names no app for keeps to the default tunnel on the local network, and with "Only
 Oblivious DoH" no name of no known app's goes into a tunnel. Each has a test; none has been run on Android. The lab fills both
 rooms as they are now, which the debug build's own switch had refused since the review's repairs.
+
+## The first run on 0.3.0's engine, 52082536132 (2026-12-27)
+
+Five of its seven jobs passed. The other two:
+
+- **A new name with the oblivious way censored: B 31.5 ms, A 6,** past the bar of 10. The two were not measured alike. The
+  app's tries began as Android started it; A's first lookup waited the censored ways out, so that its other 19 ran on a quiet
+  device, and B's 20 ran in the app's first moments. In the run of 2026-12-11, whose tries are kept, A's second began 11.5 s
+  after its first and B's 15 ms after. In all four runs on GitHub, A's own connections were quicker in this case than at new
+  names on any other way (1 to 4 ms against 4 to 55, at the 90th percentile), though they are the same work. The engine adds one
+  lookup there and, with the censored ways held, no wait [test]. That the app's start is what slows B's tries is inferred: the log had no try's own times.
+  Every case's tries now begin 5 s after the app's screen was made, the checker asks for it, and the log has each try. So the
+  earlier numbers of this one row, here and in the ADR, hold more than B's own cost.
+- **One of A's 40 downloads was not answered,** with B off, so it says nothing of B; why is open (`docs/ci-flakes.md`).
+
+**The native library** for arm64, built as a release with the prototype in it: 2,103,760 bytes, 6,608 over its budget of
+2,097,152. The same commit's release without it has 2,041,432, so the prototype weighs 62,328.
 
 ## What stays open
 

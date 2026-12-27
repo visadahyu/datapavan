@@ -223,6 +223,9 @@ differ.
 - **"Through the tool" was "answered while routed to the tool":** nothing in the runs would have shown a chained app's
   connection that the engine dialled directly. The engine's tests hold that it does not; the checker now asks the tool's own
   log, and for a name whose server only the tool knows.
+- **At a new name on the presets, B's numbers hold more than its own cost** (+15.5, +0, and +25.5 ms in run 52082536132): its
+  tries ran as Android started the app that makes them, and A's after that. The lab begins both alike since 2026-12-27; what B
+  adds there in the engine is one lookup and no wait [test], and the next run says how long that is.
 - **No rise of the CPU was shown,** which is not that there is none: these runners show nothing under about 15 %.
 - **The memory's budget** is judged with the kernel's huge pages off. Android 10's emulator image has them on, and
   there the release alone, with nothing of B, reads 37.3 MB for the same live memory.
@@ -232,7 +235,8 @@ differ.
   rooms then hold 18,432 names together: at the 290 to 349 bytes a name of the last run 5.1 to 6.1 MB, so 32 to 33 of 36 MB
   (arithmetic; the next run measures it, and says whether the cap or the budget is the one to move).
 - **The native library** with the prototype, before the repairs: 46 KB more on arm64 (1.95 of 2.10 MB allowed), 35 on
-  armv7, 57 on x86_64 (2.19 of 2.36 MB).
+  armv7, 57 on x86_64 (2.19 of 2.36 MB). With the repairs, on 0.3.0's engine (2026-12-27): 62,328 bytes more on arm64,
+  2,103,760 in all, which is 6,608 over the 2,097,152 allowed. A release that turns this record on needs that room first.
 
 ## Checks
 
