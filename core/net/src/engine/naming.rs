@@ -231,6 +231,11 @@ impl Shared {
         };
         let (mut hidden_proxy, mut unkept) = (false, false);
         if let Some(live) = lock(&self.live).get_mut(&id) {
+            // What passes through its app (`passing`) knows the place by its hello too, as a hash: that of a proxy of the
+            // app's own stays the proxy's.
+            if !hidden && !live.unkept && live.flow.proxy.is_none() {
+                live.bytes.named(&own);
+            }
             if live.hidden {
                 hidden_proxy = live.flow.proxy.is_some();
             } else if live.unkept {
@@ -252,6 +257,14 @@ impl Shared {
             && let Some(flow) = lock(&self.flows).iter_mut().rev().find(|f| f.id == id)
         {
             apply(flow);
+        }
+    }
+
+    /// The first hello of the flow `id` came whole, and its code is `code`: for what passes through its app (`passing`).
+    pub(super) fn greeted(&self, id: u64, code: u64) {
+        let now = self.log_now();
+        if let Some(live) = lock(&self.live).get(&id) {
+            live.bytes.greets(code, now);
         }
     }
 

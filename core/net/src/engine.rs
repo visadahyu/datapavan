@@ -86,6 +86,7 @@ mod now;
 pub mod packettrace;
 pub mod resolver;
 use resolver::{DnsConfig, Exchange, Exchanges, Pause};
+mod passing;
 mod proxied;
 mod sending;
 mod standing;
@@ -1323,6 +1324,9 @@ impl Shared {
         let now = self.clock.wall_ms();
         lock(&self.activity).counts.clear(now);
         self.counted.clear();
+        for live in lock(&self.live).values() {
+            live.bytes.forgets();
+        }
         self.clear_blocked();
         self.counters.forget_kinds();
         self.forget_names();
@@ -4722,6 +4726,9 @@ mod tests {
         app.received(300);
         let before = engine.counted();
         assert_eq!(before.apps, vec![(Some(UID), 300, 70)]);
+        // What passes through the app goes on too.
+        let now = engine.shared.clock.wall_ms();
+        app.tried(Some("www.one.example"), IpAddr::from([192, 0, 2, 1]), now);
         let late = Arc::clone(&engine.shared.counted);
         let handover = engine.hand_over();
         let (end, _app) = std::os::unix::net::UnixDatagram::pair()?;
@@ -4740,7 +4747,10 @@ mod tests {
             next.counted().apps,
             vec![(None, 84, 0), (Some(UID), 400, 70)]
         );
+        let app = next.shared.counted.of(Some(UID));
+        assert_eq!(app.passed(now).places, 1);
         next.clear_activity();
+        assert_eq!(app.passed(now).places, 0);
         assert!(
             next.counted()
                 .apps

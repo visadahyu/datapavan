@@ -35,6 +35,7 @@
 
 use super::activity::{Force, Mark, NO_SECOND, Of, Piece};
 use super::counted::{AppCount, Kind};
+use super::passing::{Line, Way};
 use super::sending::SMALL;
 use super::{Counters, DnsUse, Ech, Flow, LOG_DELAY, NamedBy, Outcome, Shared, Via, lock};
 use crate::log;
@@ -139,6 +140,8 @@ pub(crate) struct FlowBytes {
     /// (`counted`).
     counted: Arc<AppCount>,
     packets: Kind,
+    /// What the flow carries, for what passes through its app (`passing`): none for a flow that is not followed there.
+    line: Option<Arc<Line>>,
     /// The flow's id, for the lab's burst trace ([`super::labtrace`]).
     #[cfg(feature = "lab-trace")]
     id: u64,
@@ -164,6 +167,7 @@ impl Default for FlowBytes {
             uid: None,
             counted: Arc::default(),
             packets: Kind::default(),
+            line: None,
             #[cfg(feature = "lab-trace")]
             id: 0,
             #[cfg(feature = "lab-trace")]
@@ -244,6 +248,37 @@ impl FlowBytes {
         Self::add(&self.up, app);
         self.wire(&self.wire_up, wire, now);
         self.sends(payload);
+        self.passes(now, app, Way::Left);
+    }
+
+    /// Follows what the flow carries, `app` bytes of the app's one way: one load, a few comparisons and one store.
+    fn passes(&self, now: u64, app: usize, way: Way) {
+        if app > 0
+            && let Some(line) = &self.line
+        {
+            self.counted.passes(line, (now, app), way);
+        }
+    }
+
+    /// The flow's hello named it `name`.
+    pub(super) fn named(&self, name: &str) {
+        if let Some(line) = &self.line {
+            self.counted.names(line, name);
+        }
+    }
+
+    /// The flow's app sent a first hello on it whose code is `code`.
+    pub(super) fn greets(&self, code: u64, now: u64) {
+        if let Some(line) = &self.line {
+            self.counted.greets(line, code, now);
+        }
+    }
+
+    /// The live view is cleared: the code of the flow's hello goes with it.
+    pub(super) fn forgets(&self) {
+        if let Some(line) = &self.line {
+            line.forgets();
+        }
     }
 
     /// Counts a packet that the app sent with `payload` bytes, in the latest mark's second: a comparison or two and one addition.
@@ -272,6 +307,7 @@ impl FlowBytes {
         self.speaks(app, Self::SERVER);
         Self::add(&self.down, app);
         self.wire(&self.wire_down, wire, now);
+        self.passes(now, app, Way::Arrived);
     }
 
     /// Counts an ICMP error about the flow given to its app, `wire` IP bytes with none of the app's: as
@@ -633,16 +669,18 @@ impl Shared {
         // rule. The cheap test first.
         let chain_tool = self.chain().map(|chain| chain.tool);
         let tied = flow.uid.is_some() && flow.uid == chain_tool && self.tie_carried(flow);
-        if flow
+        let tool = flow
             .uid
-            .is_some_and(|uid| chain_tool == Some(uid) || self.handed_tool(uid))
-        {
+            .is_some_and(|uid| chain_tool == Some(uid) || self.handed_tool(uid));
+        if tool {
             self.tool_marks(Some(flow), None);
         }
         let hidden = via.is_some_and(|chain| !chain.log_destinations)
             || self.hides(flow.uid, flow.destination);
         let direct = via.is_none();
         let stand_in = stand_in_of(flow).filter(|_| hidden);
+        let now = self.log_now();
+        let line = (!tool).then(|| self.follows(flow, now)).flatten();
         let stripped;
         let flow = if hidden {
             stripped = without_destination(flow);
@@ -650,7 +688,6 @@ impl Shared {
         } else {
             flow
         };
-        let now = self.log_now();
         // A flow opened, or tried: its app's state is wanted (ADR 0046, decision 1).
         self.ask(now / 1000);
         if flow.outcome != Outcome::Opened {
@@ -682,6 +719,7 @@ impl Shared {
                 v6: flow.app.is_ipv6(),
                 tcp: flow.protocol == packet::TCP,
             },
+            line,
             #[cfg(feature = "lab-trace")]
             id: flow.id,
             #[cfg(feature = "lab-trace")]
@@ -707,6 +745,20 @@ impl Shared {
         );
         self.log_ready.notify_one();
         Some(bytes)
+    }
+
+    /// What passes through the app of the new flow `flow` follows it from `now` on (`passing`), by a hash of its place, whatever
+    /// of it stays out of the log. One that did not open is a place its app tried, and no more.
+    fn follows(&self, flow: &Flow, now: u64) -> Option<Arc<Line>> {
+        let app = self.counted.of(Some(flow.uid?));
+        let named = matches!(flow.named_by, NamedBy::Dns | NamedBy::Tls | NamedBy::Quic);
+        let name = flow.name.as_deref().filter(|_| named);
+        let to = flow.destination.ip();
+        if flow.outcome == Outcome::Opened {
+            return Some(app.begins(name, to));
+        }
+        app.tried(name, to, now);
+        None
     }
 
     /// Counts a lookup an app sent to the network part's own DNS address, `packet` bytes on the tunnel.
@@ -1208,6 +1260,9 @@ impl Shared {
 /// no mark any more.
 fn piece(live: Live, end: u64, continues: bool) -> Piece {
     let marks = live.bytes.take_marks(true);
+    if let Some(line) = &live.bytes.line {
+        live.bytes.counted.ends(line, end);
+    }
     Piece {
         uid: live.flow.uid,
         start: live.start,
@@ -1431,6 +1486,61 @@ mod tests {
         lock(&shared.live).clear();
         shared.clear_activity();
         assert!(lock(&shared.stand_ins).is_empty());
+    }
+
+    /// What passes through an app sent through the user's tool is followed as any other's, though its destinations stay out of
+    /// the log (`passing`): to how many places it went, and what one connection passed on to another. No name of theirs is held.
+    #[test]
+    fn a_hidden_flows_place_is_counted_and_its_name_held_nowhere() {
+        let (shared, clock) = log_at(at(22, 1));
+        let chain = crate::Chain {
+            proxy: SocketAddr::from(([127, 0, 0, 1], 1080)),
+            credentials: None,
+            tool: 10_999,
+            apps: None,
+            udp: true,
+            log_destinations: false,
+        };
+        let through = |id: u64, name: &str| {
+            let to = lock(&shared.stand_ins).address(name);
+            let flow = Flow {
+                destination: SocketAddr::new(std::net::IpAddr::V4(to), 443),
+                name: Some(name.into()),
+                named_by: NamedBy::Dns,
+                ..flow(id)
+            };
+            let Some(bytes) = shared.record_via(flow, Some(&chain)) else {
+                unreachable!("an open flow is live")
+            };
+            bytes
+        };
+        let gate = through(1, "gate.one.example");
+        let same = through(2, "cdn.one.example");
+        let other = through(3, "www.two.example");
+        for (bytes, sends) in [
+            (&gate, false),
+            (&same, true),
+            (&gate, false),
+            (&other, true),
+        ] {
+            if sends {
+                bytes.up(&shared, 1_500, 0);
+                bytes.down(&shared, 10, 0);
+            } else {
+                clock.pass(1_000);
+                bytes.down(&shared, 1_500, 0);
+            }
+        }
+        let app = shared.counted.of(flow(1).uid);
+        let said = app.passed(at(22, 2));
+        assert_eq!((said.places, said.arrived, said.passed), (2, 2, 1));
+        let held = format!("{:?}", shared.counted);
+        assert!(!held.contains("example"), "{held}");
+        assert!(
+            lock(&shared.live)
+                .values()
+                .all(|live| live.hidden && live.flow.name.is_none())
+        );
     }
 
     /// The records written so far, taken.

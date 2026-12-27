@@ -983,9 +983,12 @@ impl Shared {
         }
         #[cfg(feature = "lab-trace")]
         super::labtrace::keeps(&lock(&self.activity).counts.lab_sends());
+        #[cfg(feature = "lab-trace")]
+        super::labtrace::keeps(&self.counted.lab(self.clock.wall_ms()));
         // A reading comes every 5 s with the screen on and every minute with it off, whether "Now" is drawn or
         // not: what passed its window leaves memory then too (audit-A 8).
         self.sweep_first_hops();
+        self.counted.look(self.clock.wall_ms());
         // One lock at a time: `waiting` is not held while `activity` is waited for (review b2, N7).
         let marks = lock(&self.waiting).total();
         let waits = marks > 0 || !lock(&self.activity).held.is_empty();

@@ -11,10 +11,14 @@ fuzz_target!(|data: &[u8]| {
     if let ServerName::Found(hello) = &whole {
         assert!(!hello.name.is_empty() && hello.name.len() <= 253);
         assert!(hello.name.bytes().all(|b| b.is_ascii_graphic() && !b.is_ascii_uppercase()));
+        assert!(tls::code(data).is_some());
     }
     for cut in [data.len() / 2, data.len().saturating_sub(1)] {
         if let ServerName::Found(hello) = tls::server_name(&data[..cut]) {
             assert_eq!(whole, ServerName::Found(hello));
+        }
+        if let Some(code) = tls::code(&data[..cut]) {
+            assert_eq!(tls::code(data), Some(code));
         }
     }
 });

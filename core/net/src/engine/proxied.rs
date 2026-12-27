@@ -2216,6 +2216,8 @@ pub(super) struct Sniff {
 
 /// What the sniff found in the bytes fed to it, for the relay to tell the engine.
 pub(super) enum Found {
+    /// The code of a whole hello ([`tls::code`]), whether or not it names a server.
+    Code(u64),
     Hello(Hello, bool),
     Request(Request),
     Shape(Shape),
@@ -2356,7 +2358,11 @@ impl Sniff {
         let Some(hello) = self.hello.as_ref() else {
             return;
         };
-        match tls::server_name(hello) {
+        let read = tls::server_name(hello);
+        if read != ServerName::Incomplete {
+            found.extend(tls::code(hello).map(Found::Code));
+        }
+        match read {
             ServerName::Found(h) => {
                 found.push(Found::Hello(h, self.inner));
                 self.hello = None;
@@ -2526,6 +2532,7 @@ impl Shared {
     /// through its `handshake`, which waits for the server's reply.
     pub(super) fn found(&self, opened: Opened, found: Found, handshake: &Mutex<Handshake>) {
         let settled = match found {
+            Found::Code(code) => return self.greeted(opened.id, code),
             Found::Hello(hello, false) => return self.hello_read(opened, &hello),
             Found::Hello(hello, true) => lock(handshake).inner_hello(hello),
             Found::Request(request) if request.kind == Kind::Forward => {
@@ -4361,6 +4368,73 @@ mod tests {
         assert_eq!(held, [1, 2, sure(3), 4, 5, 6, 8, sure(20)]);
         join(&mut held, &[20]);
         assert_eq!(held.last(), Some(&(sure(20))), "sure once is sure");
+    }
+
+    /// What passes through an app (`passing`) knows a connection's place by the name in its hello, whatever name another
+    /// app's lookup gave the address, and its library by the hello's code, with a name in it or none. A connection through a
+    /// proxy of the app's own goes to the proxy, whatever is asked or sent inside. A clear forgets the codes.
+    #[test]
+    fn what_passes_through_an_app_is_told_by_its_hellos() {
+        let shared = engine(false);
+        let app = shared.counted.of(Some(UID));
+        let said = || {
+            let said = app.passed(T);
+            (said.places, said.hellos)
+        };
+        let begun = |address: [u8; 4], name: &str, port: u16| {
+            learn(&shared, &IpAddr::from(address).to_string(), name);
+            open(&shared, UID, at(address, port))
+        };
+        let answers = |bytes: &super::super::logbook::FlowBytes| bytes.down(&shared, 10, 50);
+        let (one, bytes) = begun([203, 0, 113, 9], "www.shared.example", 443);
+        relay(
+            &shared,
+            one,
+            &bytes,
+            &[&crate::tls::tests::hello("www.one.example", 1000)],
+        );
+        answers(&bytes);
+        assert_eq!(said(), (1, 1));
+        let (_, bytes) = begun([198, 51, 100, 4], "cdn.one.example", 443);
+        answers(&bytes);
+        assert_eq!(said(), (1, 1), "the site its hello named");
+        let (nameless, bytes) = begun([203, 0, 113, 10], "api.one.example", 443);
+        relay(
+            &shared,
+            nameless,
+            &bytes,
+            &[&crate::tls::tests::nameless(1000)],
+        );
+        answers(&bytes);
+        assert_eq!(said(), (1, 2), "another library's hello, with no name");
+        // An ECH provider's public name is not where it goes.
+        lock(&shared.names).insert_public("public.example", None, 600, Instant::now());
+        let (hidden, bytes) = begun([203, 0, 113, 11], "www.one.example", 443);
+        let hello = Hello {
+            name: "public.example".into(),
+            ech: true,
+        };
+        shared.hello(hidden, &hello, NamedBy::Tls);
+        answers(&bytes);
+        assert_eq!(said().0, 1);
+        let (proxied, bytes) = begun([203, 0, 113, 5], "proxy.example.net", 1080);
+        let reads = socks5_reads();
+        let reads: Vec<&[u8]> = reads.iter().map(Vec::as_slice).collect();
+        relay_replied(&shared, proxied, &bytes, &reads, SOCKS5_REPLY);
+        assert!(live(&shared, proxied.id).proxy.is_some());
+        answers(&bytes);
+        let places = said().0;
+        let (_, bytes) = begun([203, 0, 113, 6], "other.example.net", 443);
+        answers(&bytes);
+        assert_eq!((places, said().0), (2, 2), "the proxy's own site");
+        let kinds = app.held().1;
+        shared.clear_activity();
+        assert_eq!((kinds, said()), (2, (0, 0)));
+        shared.finish(one.id);
+        assert_eq!(said(), (0, 0), "a code cleared is taken from nothing");
+        let (_, bytes) = begun([198, 51, 100, 5], "www.six.example", 443);
+        answers(&bytes);
+        assert_eq!(said(), (1, 0));
     }
 
     /// An SDK's `CONNECT` to its own server, which ignores it: the request alone names nothing (the fix
