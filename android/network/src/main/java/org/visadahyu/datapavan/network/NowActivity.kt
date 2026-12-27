@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -23,6 +24,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import java.time.LocalDate
 import java.util.concurrent.Executors
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
@@ -38,13 +40,20 @@ import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.ScreenProtection
 import org.visadahyu.datapavan.network.activity.AppNames
 import org.visadahyu.datapavan.network.activity.Companies
+import org.visadahyu.datapavan.network.activity.Compared
 import org.visadahyu.datapavan.network.activity.History
+import org.visadahyu.datapavan.network.activity.Kinds
 import org.visadahyu.datapavan.network.activity.NowRows
+import org.visadahyu.datapavan.network.activity.PastDays
+import org.visadahyu.datapavan.network.activity.PastReader
 import org.visadahyu.datapavan.network.activity.PushApp
 import org.visadahyu.datapavan.network.activity.PushApps
+import org.visadahyu.datapavan.network.activity.SendingRows
+import org.visadahyu.datapavan.network.activity.SendingSay
 import org.visadahyu.datapavan.network.activity.SensorFacts
 import org.visadahyu.datapavan.network.activity.SensorUses
 import org.visadahyu.datapavan.network.activity.Snapshot
+import org.visadahyu.datapavan.network.activity.Split
 import org.visadahyu.datapavan.network.activity.TrackerMarks
 import org.visadahyu.datapavan.network.blocking.BlockingFacts
 import org.visadahyu.datapavan.network.blocking.BlockingSettings
@@ -64,6 +73,7 @@ import org.visadahyu.datapavan.network.ui.Press
 import org.visadahyu.datapavan.network.ui.SensorActions
 import org.visadahyu.datapavan.network.ui.SensorsAsked
 import org.visadahyu.datapavan.network.ui.SensorsHeld
+import org.visadahyu.datapavan.network.ui.opensAsTool
 import org.visadahyu.datapavan.network.ui.rowOf
 import org.visadahyu.datapavan.network.proxy.LoggedApps
 import org.visadahyu.datapavan.network.proxy.ProxyChoice
@@ -78,8 +88,8 @@ import org.visadahyu.datapavan.setup.Setup
  * app, with [EXTRA_PACKAGE], a package name and nothing else, to show that app. The summary and the tile
  * (W9) open it the same way. It goes behind the network part's own lock when W9 brings it (ADR 0040).
  *
- * The engine's snapshot is read once a second while "Now" is on screen, and not at all otherwise, nor while
- * an app's history shows (the call costs about a millisecond); names, the tables of trackers and companies,
+ * The engine's snapshot is read once a second while "Now" is on screen, and not at all otherwise (the call costs about a
+ * millisecond); while an app's history shows, only for whether that app kept sending; names, the tables of trackers and companies,
  * and the log are read off the main thread. The window, the rows' order and the history shown are kept
  * across the history and a rotation (review c1 of W5's third part, screens, M2); what the view holds of the
  * engine's memory and of the log is dropped when it leaves the screen, and read again when it comes back
@@ -102,6 +112,17 @@ import org.visadahyu.datapavan.setup.Setup
 class NowActivity : ComponentActivity() {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "network-now") }.asCoroutineDispatcher()
     private val snapshot = mutableStateOf<Snapshot?>(null)
+
+    /** What each app of [snapshot] sent, by the kinds of its destinations, for each window ([Split.now]); null with no list of trackers. */
+    private val splits = mutableStateOf<Map<Int?, List<Split>>?>(emptyMap())
+
+    /** Reads the log's days for their comparison, on a thread of its own ([PastReader]). */
+    private val pastReader by lazy { PastReader(this, { trackerList() }, ::groupOfPackages) }
+
+    /** The apps marked today or yesterday, by UID ([refreshMarks]), when they were read, and the reading under way. */
+    private val marked = mutableStateOf<Map<Int, Compared.Marked>>(emptyMap())
+    private var markedAt: Long? = null
+    private var marking: Job? = null
 
     /** Whether the network's own proxy asked the engine for a password, read with each snapshot (S2). */
     private val beneathPassword = mutableStateOf(false)
@@ -288,6 +309,8 @@ class NowActivity : ComponentActivity() {
                         trackers = trackers,
                         companies = companies,
                         push = push,
+                        marked = marked.value,
+                        splits = splits.value,
                         only = only.value,
                         window = window.intValue,
                         order = order,
@@ -319,6 +342,7 @@ class NowActivity : ComponentActivity() {
                         sort()
                     },
                     onHistory = { uid, tool -> openHistory(uid, 0, tool) },
+                    onMarked = { uid, index -> openHistory(uid, index, tool = false) },
                     onDay = ::showDay,
                     onCloseHistory = { history.value = null },
                     onAllowAccess = { org.visadahyu.datapavan.audit.openUsageAccess(this) },
@@ -350,6 +374,10 @@ class NowActivity : ComponentActivity() {
         lifecycleScope.launch {
             NetworkProcess.forgets.drop(1).collect { dropSensors() }
         }
+        // What was read of the log's other days goes with what the process held of them, whatever took it.
+        lifecycleScope.launch {
+            PastDays.current.clears.drop(1).collect { dropPast() }
+        }
         lifecycleScope.launch {
             withContext(worker) { loadTables(this@NowActivity) }
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -369,7 +397,12 @@ class NowActivity : ComponentActivity() {
                     val open = org.visadahyu.datapavan.network.lock.AppLock.gate.value == org.visadahyu.datapavan.network.lock.AppLock.Gate.OPEN &&
                         org.visadahyu.datapavan.network.lock.LockGate.screenCleared(this@NowActivity, NetworkProcess.screen.value)
                     val page = sensors.view.asked != null
+                    if (open) turnDay()
+                    // What was read of the other days went while the history stayed: a retention chosen beside it, on a divided screen.
+                    if (open) history.value?.let { if (it.past == null && it.day != null) readPast(it.app.uid, it.days[it.index], it.tool) }
                     if (open && history.value == null && !page && (!paused.value || snapshot.value == null)) refresh()
+                    if (open && history.value == null && !page && (!paused.value || markedAt == null)) refreshMarks()
+                    if (open && history.value?.let { !paused.value || it.sending == null } == true) refreshSending()
                     if (open && history.value == null && (page || !paused.value || sensors.view.now == null)) refreshSensors() else if (open) forgetSensors()
                     // Also while the counts are stopped: it says why nothing connects.
                     if (open) readOnlyOdoh()
@@ -419,10 +452,64 @@ class NowActivity : ComponentActivity() {
     /** What the view holds of the engine's memory and of the log goes; it is read again when it comes back. */
     private fun dropCopy() {
         snapshot.value = null
+        splits.value = emptyMap()
         trackers.clear()
-        history.value = history.value?.copy(day = null, reading = false, closed = false)
+        history.value = history.value?.copy(day = null, split = null, past = null, sending = null, reading = false, closed = false)
+        dropMarks()
         blocking.value = blocking.value.copy(tallies = emptyList())
         dropSensors()
+    }
+
+    /** What the view holds of the comparison with the log's other days goes. */
+    private fun dropPast() {
+        history.value = history.value?.copy(past = null)
+        dropMarks()
+    }
+
+    private fun dropMarks() {
+        marking?.cancel()
+        marked.value = emptyMap()
+        markedAt = null
+    }
+
+    /**
+     * The apps marked today or yesterday, read every [MARKS_MS] while the rows show, since the log itself takes in what an open
+     * connection sent only every quarter of an hour. The first reading of many days can take a while, and the rows go on meanwhile.
+     */
+    private fun refreshMarks() {
+        val now = SystemClock.elapsedRealtime()
+        if (marking?.isActive == true || markedAt?.let { now - it < MARKS_MS } == true) return
+        val (choice, blocked, clears) = Triple(choices.value, blocking.value, PastDays.current.clears.value)
+        val known = names.keys.toSet()
+        marking = lifecycleScope.launch {
+            val read = pastReader.marked({ choice.isTool(it) || it == choice.pacHandler }, blocked) ?: return@launch
+            val (named, grouped) = withContext(worker) {
+                val named = read.map { it.uid }.filter { it !in known }.associateWith(appNames::of)
+                named to named.mapValues { (_, app) -> groupOf(app) }
+            }
+            // Never into a view whose days went meanwhile, or that left the screen.
+            if (PastDays.current.clears.value != clears || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
+            names.putAll(named)
+            groups.putAll(grouped)
+            marked.value = read.associateBy { it.uid }
+            markedAt = SystemClock.elapsedRealtime()
+        }
+    }
+
+    /** The day it was as the view was last looked at. */
+    private var dayShown = LocalDate.now().toEpochDay()
+
+    /**
+     * Another day began under the open view, or another time zone: the days kept are others, and nothing read of them is held over
+     * midnight. A history stays at the day it shows.
+     */
+    private fun turnDay() {
+        val today = LocalDate.now().toEpochDay()
+        val before = dayShown
+        if (today == before) return
+        dayShown = today
+        PastDays.current.forget()
+        history.value?.let { openHistory(it.app.uid, (it.index + today - before).coerceIn(0, Int.MAX_VALUE.toLong()).toInt(), it.tool) }
     }
 
     /** What this screen holds of the sensor log and of a kept day goes ([SensorsHeld.drop]). */
@@ -520,6 +607,9 @@ class NowActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         worker.close()
+        pastReader.close()
+        // Turned, the screen comes back at once and goes on with what was read; closed, nobody looks at it any more.
+        if (!isChangingConfigurations) PastDays.current.forget()
     }
 
     /**
@@ -583,12 +673,17 @@ class NowActivity : ComponentActivity() {
         }
     }
 
-    /** One second's snapshot, the names and companies of new UIDs and the trackers of new destinations, off the main thread. */
+    /**
+     * One second's snapshot, the names and companies of new UIDs, the trackers of new destinations and what each app sent by their
+     * kinds, off the main thread.
+     */
     private suspend fun refresh() {
         // The apps left out are read again while they show, once a minute (BH4).
         org.visadahyu.datapavan.network.outside.Outside.looked(this)
         val known = names.keys.toSet()
-        val seen = trackers.keys.toSet()
+        val seen = trackers.toMap()
+        val companiesOf = groups.toMap()
+        val screen = NetworkProcess.screen.value
         val read = withContext(worker) {
             val read = Snapshot.parse(Engine.nativeActivity())
             val password = (Engine.nativeBeneathState().toIntOrNull() ?: 0) and 4 != 0
@@ -602,9 +697,23 @@ class NowActivity : ComponentActivity() {
             val blocked = readBlocking()
             // The rows blocking counted, at port 443, for the marks that group a company's trackers under one allow.
             val rows = blocked.tallies.mapNotNull { blocked.facts?.table?.row(it.host) }.map(RowNames::host)
-            val hosts = (read?.apps.orEmpty().flatMap { app -> app.destinations.flatMap(::hostsOf) } + rows).distinct().filter { it !in seen }
-            Fetched(read, named, grouped, matchTrackers(hosts), namesOf(tunnelsOf(read)), blocked, readChoices(), password)
+            val places = read?.apps.orEmpty().flatMap { it.destinations }
+            val hosts = (places.flatMap(::hostsOf) + places.flatMap { Split.hostsOf(it) } + rows).distinct().filter { it !in seen }
+            val list = trackerList()
+            // Of every host, however many: one with no answer would count as a place that is not on the list.
+            val found = list?.matching?.invoke(hosts).orEmpty()
+            val matches = if (found.isEmpty()) seen else seen + found
+            val splits = list?.let { trackers ->
+                read?.let { now ->
+                    now.apps.associate { app ->
+                        val group = if (app.uid in grouped) grouped[app.uid] else companiesOf[app.uid]
+                        app.uid to WINDOWS.map { window -> Split.now(app, now.known, window, group, matches, trackers) }
+                    }
+                }.orEmpty()
+            }
+            Fetched(read, named, grouped, found, namesOf(tunnelsOf(read)), blocked, readChoices(), password, splits)
         }
+        if (cleared(screen)) return
         tunnelNames.putAll(read.tunnels)
         names.putAll(read.named)
         groups.putAll(read.grouped)
@@ -612,8 +721,31 @@ class NowActivity : ComponentActivity() {
         blocking.value = read.blocking
         choices.value = read.choices
         snapshot.value = read.snapshot
+        splits.value = read.splits
         beneathPassword.value = read.password
     }
+
+    /**
+     * Whether the screen went off or came on since it was as [before]: under ADR 0047's profile the engine's live memory is cleared
+     * then, and this screen has dropped what it held, so that what was read meanwhile is not taken.
+     */
+    private fun cleared(before: NetworkProcess.Screen): Boolean = NetworkProcess.screen.value.let { it.on != before.on || it.ons != before.ons }
+
+    /**
+     * Whether the app whose history is open kept sending (ADR 0061, decision 3), read from the engine each second as the rows are,
+     * for the window they show.
+     */
+    private suspend fun refreshSending() {
+        val uid = (history.value ?: return).app.uid
+        val screen = NetworkProcess.screen.value
+        val app = withContext(worker) { Snapshot.parse(Engine.nativeActivity())?.apps?.find { it.uid == uid } }
+        if (cleared(screen)) return
+        history.value = history.value?.takeIf { it.app.uid == uid }?.copy(sending = sendingOf(app)) ?: return
+    }
+
+    /** What the page of [app] says of it, if it kept sending; empty for an app that is not in "Now". */
+    private fun sendingOf(app: Snapshot.App?): List<SendingSay> =
+        app?.let { SendingRows.page(it, window.intValue, opensAsTool(it, choices.value)) }.orEmpty()
 
     /**
      * The user's choice for one app as it stands, off the main thread (unit C): the app UIDs the hand-over gives the
@@ -741,6 +873,8 @@ class NowActivity : ComponentActivity() {
         val choices: ProxyChoices,
         /** Whether the network's own proxy asked for a password (S2). */
         val password: Boolean,
+        /** What each app sent by the kinds of its destinations, for each window; null with no list of trackers. */
+        val splits: Map<Int?, List<Split>>?,
     )
 
     /** The tunnels a snapshot names, by number. */
@@ -765,10 +899,13 @@ class NowActivity : ComponentActivity() {
     }
 
     /** The company group of an app's packages, by their signing, where the owners' table knows it (worker). */
-    private fun groupOf(app: AppNames.Named): String? {
+    private fun groupOf(app: AppNames.Named): String? = groupOfPackages(app.packages)
+
+    /** The same of the packages alone (any thread but the main one). */
+    private fun groupOfPackages(packages: List<String>): String? {
         val table = companies ?: return null
         return table.groupOfApp(
-            app.packages.map { name ->
+            packages.map { name ->
                 name to try {
                     appSigning(packageManager.getPackageInfo(name, PackageManager.GET_SIGNING_CERTIFICATES))
                 } catch (e: PackageManager.NameNotFoundException) {
@@ -776,6 +913,16 @@ class NowActivity : ComponentActivity() {
                 }
             },
         )
+    }
+
+    /**
+     * The company group for the kinds of an app's destinations: for an SDK Runtime's number, whose package is Android's own, that
+     * of the app whose code it runs (worker).
+     */
+    private fun groupOfRunning(app: AppNames.Named): String? {
+        val uid = app.uid ?: return null
+        val runs = ProxyChoice.appOf(uid)
+        return groupOf(if (runs == uid) app else appNames.of(runs))
     }
 
     /** Keeps the trackers found, at most [TRACKERS_KEPT] hosts' at a time. */
@@ -811,6 +958,7 @@ class NowActivity : ComponentActivity() {
                         proxiesSeen = seen,
                         leftOut = uid != null && uid == org.visadahyu.datapavan.network.owner.Owners.toolOut ||
                             named.packages.any { it in (NetworkVpnService.leftOutNow.value?.apps ?: LeftOut.of(this@NowActivity).apps) },
+                        past = if (Split.hasStates(uid)) pastReader.before() else null,
                     ),
                     readBlocking(),
                     chosen,
@@ -820,7 +968,9 @@ class NowActivity : ComponentActivity() {
                 choices.value = chosen
                 view
             }
-            history.value = shown
+            // What the page says already, or what the rows did: the same app opened again at midnight, and a view whose updates are paused.
+            val sending = history.value?.takeIf { it.app.uid == uid }?.sending ?: snapshot.value?.let { now -> sendingOf(now.apps.find { it.uid == uid }) }
+            history.value = shown.copy(sending = sending)
             if (shown.days.isNotEmpty()) showDay(index.coerceIn(0, shown.days.size - 1))
         }
     }
@@ -829,12 +979,14 @@ class NowActivity : ComponentActivity() {
     private fun showDay(index: Int) {
         val shown = history.value ?: return
         val day = shown.days.getOrNull(index) ?: return
-        history.value = shown.copy(index = index, day = null, reading = true, closed = false)
+        history.value = shown.copy(index = index, day = null, split = null, past = null, reading = true, closed = false)
+        readPast(shown.app.uid, day, shown.tool)
         val seen = trackers.keys.toSet()
         lifecycleScope.launch {
-            val read = withContext(worker) {
+            val (read, split) = withContext(worker) {
                 val records = ConnectionLog.of(this@NowActivity).read(day)
-                records?.let { History.day(day, it, shown.app.uid, shown.app.installedAt) }
+                val read = records?.let { History.day(day, it, shown.app.uid, shown.app.installedAt) }
+                read to read?.let { of -> trackerList()?.let { Split.of(of.entries, shown.app.uid, shown.tool, groupOfRunning(shown.app), it) } }
             }
             val tunnels = read?.entries.orEmpty().map { it.tunnel }.filter { it != 0L }
             tunnelNames.putAll(withContext(worker) { namesOf(tunnels) })
@@ -857,8 +1009,26 @@ class NowActivity : ComponentActivity() {
             if (now != null && now.index == index && now.app.uid == shown.app.uid) {
                 // Once any day read holds a proxy record of the app, its switch for the choice stays (audit-C 25).
                 val seen = now.proxiesSeen || read?.entries.orEmpty().any { it.proxy != null }
-                history.value = now.copy(day = read, reading = false, closed = read == null, proxiesSeen = seen)
+                history.value = now.copy(day = read, split = split, reading = false, closed = read == null, proxiesSeen = seen)
             }
+        }
+    }
+
+    /**
+     * Reads the days before [day] for the history of the app [uid] ([tool]: whether it is a circumvention tool), which can take a
+     * while the first time: the day itself shows meanwhile.
+     */
+    private fun readPast(uid: Int?, day: Long, tool: Boolean) {
+        if (uid == null || !Split.hasStates(uid)) return
+        val clears = PastDays.current.clears.value
+        lifecycleScope.launch {
+            fun shows() = history.value?.takeIf { it.app.uid == uid && it.days.getOrNull(it.index) == day }
+            val before = withContext(worker) { pastReader.before() }
+            history.value = shows()?.copy(past = before) ?: return@launch
+            val read = pastReader.compared(uid, day, tool || uid == choices.value.pacHandler, blocking.value) ?: return@launch
+            // Never into a view whose days went meanwhile, or that left the screen, and dropped what it held.
+            if (PastDays.current.clears.value != clears || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
+            history.value = shows()?.copy(past = read) ?: return@launch
         }
     }
 
@@ -896,6 +1066,10 @@ class NowActivity : ComponentActivity() {
         const val EXTRA_SCREENSHOTS = "screenshots_for_tests"
 
         private const val REFRESH_MS = 1_000L
+        private const val MARKS_MS = 5 * 60_000L
+
+        /** The windows that "Now" can show, in the order of their numbers. */
+        private val WINDOWS = listOf(Snapshot.TEN_MINUTES, Snapshot.HOUR, Snapshot.SINCE_SCREEN_ON)
 
         /** At most this many hosts' trackers are kept for the view; past it they are looked up anew. */
         private const val TRACKERS_KEPT = 4_096
@@ -953,13 +1127,40 @@ class NowActivity : ComponentActivity() {
                 emptyMap()
             }
             val table = store.file(TRACKERS) ?: return IntArray(0)
-            trackersById = TrackerMarks.byId(String(table, Charsets.UTF_8))
+            val list = String(table, Charsets.UTF_8)
+            trackersById = TrackerMarks.byId(list)
+            kindsById = Kinds.byId(list)
+            listsNow = Kinds.lists(listOf(table) + listOf(Owners.ENTITIES_PATH, Owners.PUBLISHERS_PATH, PUBLISHER_SOURCES).map { text(it).orEmpty().toByteArray() })
             return Engine.nativeTrackers(table).also { trackersLoaded = it.isNotEmpty() }
         }
 
         /** Each tracker of the same table by its εxodus id, for the marks the engine kept of a proxied flow (ADR 0052). */
         @Volatile
         private var trackersById: Map<Int, TrackerMarks.Match> = emptyMap()
+
+        /** The kinds the same table states of each tracker (ADR 0061, decision 2). */
+        @Volatile
+        private var kindsById: Map<Int, Set<Kinds.Kind>> = emptyMap()
+
+        /** Which tables were read last: the trackers' and those that tell a company's ([Kinds.lists]). */
+        @Volatile
+        private var listsNow = ""
+
+        /**
+         * The list by which destinations are told apart by kind ([Kinds]), or null while none was read: then nothing is said of
+         * kinds, since every destination would look as if it were not on the list. It answers for any number of hosts.
+         */
+        internal fun trackerList(): Kinds.Trackers? {
+            if (!trackersLoaded) return null
+            val (byId, kinds, owners) = Triple(trackersById, kindsById, companies)
+            return Kinds.Trackers(
+                matching = { hosts -> hosts.chunked(TRACKERS_KEPT).fold(emptyMap()) { all, part -> all + matchTrackers(part) } },
+                byId = byId::get,
+                kindsOf = { kinds[it].orEmpty() },
+                groupOf = { owners?.groupOfWebsite(it.website) },
+                lists = listsNow,
+            )
+        }
 
         /** The trackers the engine matched on a proxied flow's names before it left them out, by their ids ([LogRecord.Proxy.trackers]). */
         internal fun trackersOf(ids: List<Int>): List<TrackerMarks.Match> = ids.mapNotNull { trackersById[it] }

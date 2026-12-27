@@ -99,6 +99,28 @@ class BlockingLinesTest {
         assertEquals(3L to 3L, hidden.single().lookups to hidden.single().connections)
     }
 
+    /**
+     * Whether an SDK is still blocked in an app, by which its kinds of destination go on being compared (ADR 0061, decision 4): not once
+     * blocking is off or paused, the app has its hour, or one of the SDK's blocked rows is allowed in it; nor for an SDK the table does not
+     * know, or none of whose rows it blocks there. Another app's allowance changes nothing.
+     */
+    @Test
+    fun anSdkIsBlockedNowOnlyWhereAllItsRowsAre() {
+        val (sdk, rows) = table.rows.filter { it.grade == BlockingTable.Grade.BLOCK }.groupBy { it.sdk }.entries.first { it.value.size > 1 }
+        fun blocked(view: BlockingView, of: String = sdk, uid: Int = game) = blockedNow(view, uid, packages)(of)
+        assertTrue(blocked(view()))
+        assertTrue(blocked(view(entries = setOf("com.example.other" to rows.last().host), apps = mapOf("com.example.other" to 5L))))
+        val not = listOf(
+            view(on = false), view().copy(pausedUntil = 5), view().copy(facts = null), view(apps = mapOf("com.example.game" to 5L)),
+            view(entries = setOf("com.example.game" to rows.last().host)), view(facts(covered = emptySet())),
+        )
+        for ((i, view) in not.withIndex()) assertEquals("$i", false, blocked(view))
+        assertEquals(false, blocked(view(), of = "org.example:unknown"))
+        assertEquals(false, blocked(view(), uid = 10_124))
+        val kept = table.rows.groupBy { it.sdk }.entries.first { (_, all) -> all.all { it.grade == BlockingTable.Grade.KEEP } }.key
+        assertEquals("never blocked", false, blocked(view(), of = kept))
+    }
+
     /** An app's row says nothing with blocking off, for an app not covered and not counted, or with no package. */
     @Test
     fun anAppsRowOffersTheUndoOnlyWhereBlockingCoversIt() {

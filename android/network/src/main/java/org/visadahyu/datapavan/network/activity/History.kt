@@ -97,25 +97,25 @@ object History {
     fun day(day: Long, records: List<LogRecord>, uid: Int?, installedAt: Long?): Day {
         val own = records.filter { it.uid == uid }
         val (kept, before) = own.partition { installedAt == null || it.start >= installedAt }
-        val entries = kept.filterIsInstance<LogRecord.Segment>()
-            .map {
-                Entry(
-                    it.start, it.end, it.protocol, it.name, it.dnsName.takeIf { dns -> dns != it.name }.orEmpty(),
-                    it.address.hostAddress.orEmpty(), it.port, it.namedBy, it.up, it.down, it.state, it.continues,
-                    unlogged = it.address.isAnyLocalAddress && it.name.isEmpty(),
-                    via = it.via,
-                    tunnel = it.tunnel,
-                    proxy = it.proxy,
-                    asn = it.asn,
-                    ip = it.address,
-                    blocked = it.blocked,
-                    blockedSdk = it.blockedSdk,
-                )
-            }
+        val entries = kept.filterIsInstance<LogRecord.Segment>().map(::entry)
             .sortedWith(compareByDescending<Entry> { it.start }.thenByDescending { it.end })
         val lookups = kept.filterIsInstance<LogRecord.Lookups>().sumOf { it.count }
         return Day(day, entries, lookups, before.size)
     }
+
+    /** One segment as a history shows it. */
+    fun entry(segment: LogRecord.Segment): Entry = Entry(
+        segment.start, segment.end, segment.protocol, segment.name, segment.dnsName.takeIf { it != segment.name }.orEmpty(),
+        segment.address.hostAddress.orEmpty(), segment.port, segment.namedBy, segment.up, segment.down, segment.state, segment.continues,
+        unlogged = segment.address.isAnyLocalAddress && segment.name.isEmpty(),
+        via = segment.via,
+        tunnel = segment.tunnel,
+        proxy = segment.proxy,
+        asn = segment.asn,
+        ip = segment.address,
+        blocked = segment.blocked,
+        blockedSdk = segment.blockedSdk,
+    )
 
     /** The days the log keeps, today first: as many as [retentionDays], none for retention "none". */
     fun days(today: Long, retentionDays: Int): List<Long> = (0 until retentionDays).map { today - it }

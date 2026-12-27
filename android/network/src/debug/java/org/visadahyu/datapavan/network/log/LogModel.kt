@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.concurrent.thread
 import kotlin.random.Random
+import org.visadahyu.datapavan.network.activity.DayMarks
 import org.visadahyu.datapavan.network.sensors.Basis
 import org.visadahyu.datapavan.network.sensors.CallDay
 import org.visadahyu.datapavan.network.sensors.Candidate
@@ -52,7 +53,12 @@ import org.visadahyu.datapavan.network.sensors.UseDay
  *   in the file from the next write, cut at each midnight; a day's record, with all else of it, only where the log ran for six
  *   hours of the day, never with a retention of a day, of one length, and from the end of a tunnel or the first write a
  *   quarter of an hour after that day's end, once the usage events of that time were read, the day's record first and the
- *   others by their bytes; and what waited at a wipe, at a restart or before a retention was chosen, never.
+ *   others by their bytes; and what waited at a wipe, at a restart or before a retention was chosen, never;
+ * - the log's own rows of its days ([org.visadahyu.datapavan.network.activity.DayMarks], ADR 0061 decision 4) are held to it too, and
+ *   are in the file only where it keeps its days for 30; and what a day adds up to is at every moment what its records and rows add up
+ *   to, records that came late among them, by whichever of two lists it is asked: from a row of its own, one for a day, once the day is
+ *   over and was looked at, with no record counted again; and whoever holds what was read of the days is told that it goes, at every
+ *   wipe and every choice of a retention, before the log says that it is done.
  */
 object LogModel {
     private val state = AtomicReference("log-model idle")
@@ -87,6 +93,17 @@ private data class Expected(val id: Long, val uid: Int?, val start: Long, val da
 
 /** A record of the sensor log the model expects, as [Expected]; each is made unlike every other, so that it is its own id. */
 private data class ExpectedSensor(val record: SensorRecord, val day: Long)
+
+/** Counts the model's records by their ids, [times] over: another number for each of two lists. */
+private class IdCount(private val times: Long) : DayCount {
+    private val ids = HashMap<Int?, Long>()
+
+    override fun take(records: List<LogRecord>) {
+        for (record in records) ids[record.uid] = (ids[record.uid] ?: 0) + (record as LogRecord.Lookups).count * times
+    }
+
+    override fun apps(): Map<Int?, DayRecord.App> = ids.mapValues { (_, sum) -> DayRecord.App(List(DayRecord.ALL) { if (it == 0) sum else 0L }) }
+}
 
 private class ModelClock(var now: Long, var zone: ZoneId) : LogClock {
     override fun now(): Long = now
@@ -144,6 +161,9 @@ private class Run(private val context: Context, private val seed: Long, private 
     private var profile = false
     private val retention: Int get() = if (profile) 0 else stored
     private var diskFull = false
+
+    /** How often the log had what was read of its days forgotten. */
+    private val forgets = java.util.concurrent.atomic.AtomicInteger()
 
     /** The next batch fails once, after its key rows and before its records: a disk that fills in the middle. */
     @Volatile
@@ -240,6 +260,29 @@ private class Run(private val context: Context, private val seed: Long, private 
     private val goneSensors = HashSet<SensorRecord>()
     private var sensorId = 1
     private var ending = ""
+
+    /** The log's own rows of its days: draws of their own; the product's marks; and the model's of what waits and what is in the file. */
+    private val dayRandom = Random(seed xor DAYS)
+    private var marks = DayMarks(clock)
+    private val waitingDayRows = mutableListOf<Pair<Long, DayRecord>>()
+    private val expectedDayRows = mutableListOf<Pair<Long, DayRecord>>()
+
+    /** The days whose sums have a row in the file; false where it may have failed. */
+    private val sumRows = HashMap<Long, Boolean>()
+    private var dayRows = 0
+    private var sumsRead = 0
+
+    /** All that is held beside the log, as the service has it. */
+    private val together = HeldTogether(
+        listOf(
+            beside,
+            object : HeldRows {
+                override fun due() = marks.due()
+                override fun written() = marks.written()
+                override fun forget() = marks.forget()
+            },
+        ),
+    )
     private var sensorRows = 0
 
     /** Failures of the logs this run closed, and of the one open. */
@@ -278,11 +321,12 @@ private class Run(private val context: Context, private val seed: Long, private 
                 note("end")
                 readAll()
                 checkFile()
+                pastDay()
             } catch (e: Violation) {
                 return "log-model failed seed $seed at the end: ${e.message} | last: ${trail.joinToString("; ")}"
             }
             return "log-model passed seed $seed steps $steps written $written lost-under-faults $lostUnderFaults " +
-                "kept-under-faults $keptUnderFaults failures $failures sensor-rows $sensorRows events ${events.entries.joinToString(",") { "${it.key}:${it.value}" }}"
+                "kept-under-faults $keptUnderFaults failures $failures sensor-rows $sensorRows day-rows $dayRows sums $sumsRead events ${events.entries.joinToString(",") { "${it.key}:${it.value}" }}"
         } finally {
             wrap.locked = false
             wrap.fault = null
@@ -298,8 +342,9 @@ private class Run(private val context: Context, private val seed: Long, private 
         prefs.edit { clear() }
     }
 
-    private fun newLog() = ConnectionLog(context, NAME, prefs, wrap, clock, {}, { profile }).also {
-        it.beside = beside
+    private fun newLog() = ConnectionLog(context, NAME, prefs, wrap, clock, {}, { profile }, { forgets.incrementAndGet() }).also {
+        it.beside = together
+        it.partRows = 3
         it.beforeRecord = {
             if (failOnce) {
                 failOnce = false
@@ -314,6 +359,7 @@ private class Run(private val context: Context, private val seed: Long, private 
         if (diskFull) limitPages()
         if (sensorRandom.nextInt(3) == 0) use()
         if (sensorRandom.nextInt(3) > 0) readUntil = clock.now
+        if (dayRandom.nextInt(3) == 0) mark()
         val roll = random.nextInt(100)
         val maintained = when {
             roll < 30 -> write()
@@ -363,6 +409,8 @@ private class Run(private val context: Context, private val seed: Long, private 
         val leavingSensors = expectedSensors.filter { retention == 0 || it.day < first }
         expectedSensors -= leavingSensors.toSet()
         goneSensors += leavingSensors.map { it.record }
+        expectedDayRows.removeAll { (day, _) -> retention == 0 || day < first }
+        sumRows.keys.removeAll { retention == 0 || it < first }
     }
 
     // The sensor log's part.
@@ -453,6 +501,21 @@ private class Run(private val context: Context, private val seed: Long, private 
         sensorDay = today
     }
 
+    /** Whole hours in which the states were known, as many as the day still has room for; or an app or two that came back into the VPN. */
+    private fun mark() {
+        val hours = minOf(dayRandom.nextLong(0, 4), (startOf(today() + 1) - clock.now) / HOUR)
+        if (hours > 0) {
+            marks.begin()
+            marks.known(clock.now - MINUTE, clock.now + hours * HOUR)
+            repeat(hours.toInt()) { waitingDayRows += today() to DayRecord.Hour }
+        } else {
+            val back = List(dayRandom.nextInt(1, 3)) { dayRandom.nextInt(10_000, 10_010) }.toSet()
+            marks.returned(back)
+            waitingDayRows += today() to DayRecord.Returned(back)
+        }
+        note("mark $hours@${today()}")
+    }
+
     /** What a write at this moment takes of what waits, by the model: each record with its day. */
     private fun dueSensors(): List<Pair<Long, SensorRecord>> {
         val due = mutableListOf<Pair<Long, SensorRecord>>()
@@ -489,6 +552,10 @@ private class Run(private val context: Context, private val seed: Long, private 
         } else {
             goneSensors += record
         }
+        val rows = waitingDayRows.filter { (day, _) -> day >= first && retention >= 30 }
+        waitingDayRows.clear()
+        expectedDayRows += rows
+        dayRows += rows.size
     }
 
     /** What waited is forgotten, and the history begins anew: a wipe, a retention chosen after none, a new process, the profile. */
@@ -496,6 +563,7 @@ private class Run(private val context: Context, private val seed: Long, private 
         waitingTimed.clear()
         waitingDays.clear()
         openDay = null
+        waitingDayRows.clear()
         if (profile) history.forget() else beginDay()
     }
 
@@ -533,19 +601,21 @@ private class Run(private val context: Context, private val seed: Long, private 
         if (random.nextInt(8) == 0) days += expected.values.map { it.day }
         note("read ${days.joinToString(",")}")
         expireModel()
-        for (day in days) {
-            check(day, log.read(day))
-            checkSensors(day, log.sensors(day))
-        }
+        days.forEach(::readDay)
         return true
     }
 
     private fun readAll() {
         expireModel()
-        for (day in (expected.values.map { it.day } + expectedSensors.map { it.day } + today()).toSortedSet()) {
-            check(day, log.read(day))
-            checkSensors(day, log.sensors(day))
-        }
+        (expected.values.map { it.day } + expectedSensors.map { it.day } + expectedDayRows.map { it.first } + today()).toSortedSet().forEach(::readDay)
+    }
+
+    /** Everything that can be read of [day], each kind of row by its own reader. */
+    private fun readDay(day: Long) {
+        val read = log.read(day)
+        check(day, read)
+        checkSensors(day, log.sensors(day))
+        checkSums(day, read)
     }
 
     private fun advance(): Boolean {
@@ -596,7 +666,7 @@ private class Run(private val context: Context, private val seed: Long, private 
                 it.why(SensorKind.MICROPHONE to ending, reasons(id))
             }
             closing = true
-            log.last(beside)
+            log.last(together)
             log.settle(SETTLE)
             expireModel()
             wroteSensors(sure, failuresBefore)
@@ -604,6 +674,7 @@ private class Run(private val context: Context, private val seed: Long, private 
             if (log.beside != null) throw Violation("a sensor log that ended is still asked")
         }
         history = SensorHistory(clock)
+        marks = DayMarks(clock)
         newHistory()
         note("restart")
         pastFailures += log.failures
@@ -663,7 +734,9 @@ private class Run(private val context: Context, private val seed: Long, private 
         val days = ConnectionLog.RETENTION_CHOICES.filter { it != retention }.let { it[random.nextInt(it.size)] }
         note("retention $days")
         val begins = stored == 0
+        val forgotten = forgets.get()
         log.retentionDays = days
+        if (forgets.get() == forgotten) throw Violation("a retention of $days was chosen, and what was read of the days was not forgotten")
         stored = days
         log.settle(SETTLE)
         if (begins) newHistory()
@@ -675,16 +748,22 @@ private class Run(private val context: Context, private val seed: Long, private 
     private fun wipe(run: ((Boolean) -> Unit) -> Unit = { answer -> log.wipe(answer) }): Boolean {
         note("wipe")
         val failuresBefore = failures
+        val forgotten = forgets.get()
         var done: Boolean? = null
-        run { done = it }
+        run {
+            done = it
+            if (forgets.get() == forgotten) done = null
+        }
         log.settle(SETTLE)
         for (id in expected.keys) gone += id
         expected.clear()
         goneSensors += expectedSensors.map { it.record }
         expectedSensors.clear()
+        expectedDayRows.clear()
+        sumRows.clear()
         newHistory()
         when {
-            done == null -> throw Violation("the wipe did not finish")
+            done == null -> throw Violation("the wipe did not finish, or what was read of the days was not forgotten before it did")
             !faulty() && done != true -> throw Violation("the wipe left something while nothing failed")
             done != true && failures == failuresBefore -> throw Violation("the wipe left something and counted no failure")
         }
@@ -702,8 +781,10 @@ private class Run(private val context: Context, private val seed: Long, private 
         org.visadahyu.datapavan.network.NetworkProcess.logFollows(log, profile)
         if (profile) stored = 0
         log.settle(SETTLE)
-        // As the sensor log itself does either way ([org.visadahyu.datapavan.network.sensors.SensorWatch.follow]).
+        // As the network process does either way, with the sensor log ([org.visadahyu.datapavan.network.sensors.SensorWatch.follow]) and
+        // with the days' marks.
         newHistory()
+        marks.forget()
         checkStored()
         expireModel()
         return true
@@ -741,6 +822,19 @@ private class Run(private val context: Context, private val seed: Long, private 
 
     // Checks.
 
+    /** What the file still holds of a day past retention, as an expiry that failed leaves it, is not read by anyone: put back by hand, last of all. */
+    private fun pastDay() {
+        if (retention == 0) return
+        val day = firstKept() - 1
+        log.beside = null
+        log.write(encode(listOf(Expected(nextId++, APPS[0], startOf(day) + 6 * HOUR, day, sure = true, failuresBefore = failures))), pastRetention = true)
+        log.settle(SETTLE)
+        if (log.stored().first[day] != 1) throw Violation("the record put back on day $day is not in the file")
+        opened(day, log.read(day))
+        val sums = log.sums(day, "1".repeat(64)) { IdCount(1) }
+        if (sums == null || sums.apps.isNotEmpty() || sums.hours != 0) throw Violation("day $day, past retention, added up to $sums")
+    }
+
     /** The file, as it is: no day past retention, and with retention 0 neither file nor key. */
     private fun checkFile() {
         // Every record here is one its reader knows, and neither reader is given the other's.
@@ -754,8 +848,9 @@ private class Run(private val context: Context, private val seed: Long, private 
         rows.keys.firstOrNull { it < first }?.let { throw Violation("day $it, past retention, still has ${rows[it]} rows") }
         keyRows.keys.firstOrNull { it < first }?.let { throw Violation("day $it, past retention, still has a key row") }
         for ((day, count) in rows) {
-            val all = expected.values.count { it.day == day } + expectedSensors.count { it.day == day }
-            val sure = expected.values.count { it.day == day && it.sure } + expectedSensors.count { it.day == day }
+            val held = expectedSensors.count { it.day == day } + expectedDayRows.count { it.first == day }
+            val all = expected.values.count { it.day == day } + held + if (day in sumRows) 1 else 0
+            val sure = expected.values.count { it.day == day && it.sure } + held + if (sumRows[day] == true) 1 else 0
             if (count !in sure..all) throw Violation("day $day has $count rows, the model $sure to $all")
         }
     }
@@ -768,12 +863,13 @@ private class Run(private val context: Context, private val seed: Long, private 
         }
         val flows = expected.values.filter { it.day == day }
         val sensors = expectedSensors.filter { it.day == day }
+        val ofDay = day in sumRows || expectedDayRows.any { it.first == day }
         if (got == null) {
-            val excused = (wrap.locked || wrap.fault != null) && (flows.isNotEmpty() || sensors.isNotEmpty())
+            val excused = (wrap.locked || wrap.fault != null) && (flows.isNotEmpty() || sensors.isNotEmpty() || ofDay)
             if (!excused) throw Violation("day $day did not open (locked ${wrap.locked}, keystore ${wrap.fault ?: "works"})")
             return false
         }
-        if (wrap.locked && day != today() && (got.isNotEmpty() || flows.any { it.sure } || sensors.isNotEmpty())) {
+        if (wrap.locked && day != today() && (got.isNotEmpty() || flows.any { it.sure } || sensors.isNotEmpty() || sumRows[day] == true || expectedDayRows.any { it.first == day })) {
             throw Violation("earlier day $day gave ${got.size} records on a locked phone")
         }
         return true
@@ -790,6 +886,35 @@ private class Run(private val context: Context, private val seed: Long, private 
         val inOrder = all.map { it.record }.filter { it in got }
         if (inOrder != got) throw Violation("day $day gave its sensor records in another order: $got")
         all.firstOrNull { it.record !in got }?.let { throw Violation("${it.record} of day $day, which the log said was written, is missing") }
+    }
+
+    /**
+     * What [day] adds up to, against the records just [read] of it and the model's rows of it: by one of two lists, so that the row that
+     * was kept is now and then one by the other. Asked again it comes from the row, no record being counted.
+     */
+    private fun checkSums(day: Long, read: List<LogRecord>?) {
+        val second = dayRandom.nextBoolean()
+        val (lists, times) = if (second) "2".repeat(64) to 2L else "1".repeat(64) to 1L
+        val failuresBefore = failures
+        val got = log.sums(day, lists) { IdCount(times) }
+        if ((got == null) != (read == null)) throw Violation("day $day added up to $got, and its records were $read")
+        if (got == null || read == null) return
+        val rows = expectedDayRows.filter { it.first == day }.map { it.second }
+        val want = DayRecord.Sums(
+            lists, rows.count { it == DayRecord.Hour }, rows.filterIsInstance<DayRecord.Returned>().flatMap { it.uids }.toSet(),
+            IdCount(times).also { it.take(read) }.apps(),
+        )
+        if (got != want) throw Violation("day $day added up to $got, not to $want")
+        sumsRead++
+        // A day that is not over has no row of sums, nor has one with no other row.
+        if (day >= today() || log.stored().first[day] == null) return
+        if (failures != failuresBefore) {
+            if (sumRows[day] != true) sumRows[day] = false
+            return
+        }
+        sumRows[day] = true
+        val again = log.sums(day, lists) { throw Violation("day $day was counted again, though its sums were kept") }
+        if (again != got) throw Violation("day $day added up to $again from its row, not to $got")
     }
 
     /** What a read of [day] gave, against the model. */
@@ -844,6 +969,9 @@ private class Run(private val context: Context, private val seed: Long, private 
 
         /** Sets the sensor log's draws apart from the seed's others. */
         const val SENSORS = 0x53454e53L
+
+        /** And the draws for the days' own rows. */
+        const val DAYS = 0x44415953L
         val MINUTE = TimeUnit.MINUTES.toMillis(1)
         val HOUR = TimeUnit.HOURS.toMillis(1)
         val DAY = TimeUnit.DAYS.toMillis(1)

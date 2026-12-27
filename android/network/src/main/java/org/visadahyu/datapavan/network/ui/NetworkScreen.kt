@@ -404,6 +404,8 @@ private fun LogSettings(
             }
         }
         if (retentionDays == 1) Text(stringResource(R.string.log_one_day_calls), style = MaterialTheme.typography.bodyMedium)
+        // Before the choice, whatever it is now: what 30 days give and fewer do not, with what they cost.
+        if (!profile) Text(stringResource(R.string.log_30_compares), style = MaterialTheme.typography.bodyMedium)
         logSwitch()
         OutlinedButton(onClick = onDelete) { Text(stringResource(R.string.log_delete)) }
         if (deleted) {

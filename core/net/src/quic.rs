@@ -1016,6 +1016,12 @@ impl Initial {
         self.quic
     }
 
+    /// The code of the `ClientHello` ([`tls::code_of_handshake`]), once it came whole.
+    #[must_use]
+    pub fn code(&self) -> Option<u64> {
+        tls::code_of_handshake(self.whole())
+    }
+
     /// Reads one datagram the app sent. [`ServerName::None`] means that this flow will not give a
     /// name: its first datagram holds no Initial packet that can be read, an Initial's frames make no
     /// sense, or [`MAX_DATAGRAMS`] passed without a whole `ClientHello`. Its packets are read as [`asked`]
@@ -1099,12 +1105,17 @@ impl Initial {
     }
 
     /// The `ClientHello` as far as its first bytes came without a gap.
-    fn name(&self) -> ServerName {
+    fn whole(&self) -> &[u8] {
         let whole = match self.pieces.first() {
             Some(&(0, end)) => end,
             _ => 0,
         };
-        match tls::from_handshake(&self.crypto[..whole]) {
+        &self.crypto[..whole]
+    }
+
+    /// What it says of the server's name, as far as it came.
+    fn name(&self) -> ServerName {
+        match tls::from_handshake(self.whole()) {
             ServerName::Incomplete if self.datagrams >= MAX_DATAGRAMS => ServerName::None,
             name => name,
         }
@@ -2122,6 +2133,23 @@ pub(crate) mod tests {
         frame.extend_from_slice(&(u16::try_from(data.len()).unwrap_or(0) | 0x4000).to_be_bytes());
         frame.extend_from_slice(data);
         frame
+    }
+
+    /// The hello's code is that of the same hello over TLS, once every part of it came.
+    #[test]
+    fn the_code_is_of_the_whole_hello() {
+        let hello = tls::tests::handshake("network.test", false);
+        let half = hello.len() / 2;
+        let mut initial = Initial::new();
+        assert_eq!(initial.code(), None);
+        initial.push_frames(&crypto(half, &hello[half..]));
+        assert_eq!(initial.code(), None);
+        // Its first bytes too, with the middle still to come.
+        initial.push_frames(&crypto(0, &hello[..half / 2]));
+        assert_eq!(initial.code(), None);
+        initial.push_frames(&crypto(0, &hello[..half]));
+        assert!(initial.code().is_some());
+        assert_eq!(initial.code(), tls::code_of_handshake(&hello));
     }
 
     fn found(name: &str, ech: bool) -> ServerName {

@@ -77,6 +77,8 @@ internal interface EventsSource {
 internal class StateTracker(
     private val context: Context,
     private val follower: EventsFollower? = null,
+    /** Told each span whose states the engine took: the hours that make a day count ([DayMarks]). */
+    private val marks: DayMarks? = null,
     private val tell: (ByteArray) -> Boolean,
 ) : EventsSource {
     private val usage = context.getSystemService(UsageStatsManager::class.java)
@@ -284,7 +286,10 @@ internal class StateTracker(
         if (ReadingRules.setBack(wall, lastRead, now, elapsed) && wall != null) {
             core.clockSetBack(now, wall + (elapsed - lastRead) - now, uidOf, keyboard(uidOf))
         }
-        ReadingRules.step(wall, lastRead, now, elapsed).takeIf { it != 0L }?.let { follower?.clockSet(now, it) }
+        ReadingRules.step(wall, lastRead, now, elapsed).takeIf { it != 0L }?.let {
+            follower?.clockSet(now, it)
+            marks?.clockSet()
+        }
         lastRead = elapsed
         lastWall = now
         val until = now - UsageStates.MARGIN_MS
@@ -295,6 +300,7 @@ internal class StateTracker(
             unlocked = { context.getSystemService(UserManager::class.java).isUserUnlocked },
             query = { events(core.queryFrom(until, bootedAt), until) },
         )
+        var told: UsageStates.Reading? = null
         val message = if (knew != States.KNOWN) {
             nothing(until, if (knew == ReadingRules.REFUSED) States.NO_ACCESS else knew)
         } else {
@@ -303,6 +309,7 @@ internal class StateTracker(
                 notifies = notifying.forReading(), screenNow = screenOn,
             )
             known = States.KNOWN
+            told = reading
             val screen = if (reading.screen.on == null) {
                 UsageStates.Screen(screenOn, screenOnSince, screenOffSince)
             } else {
@@ -315,6 +322,7 @@ internal class StateTracker(
             readings++
             late = core.late
             toldUntil = until
+            told?.let { marks?.known(it.from, it.until) }
         } else {
             // No engine took it: the next reading tells again from the end of the last one taken.
             core.untold(toldUntil.takeIf { readings > 0 })
