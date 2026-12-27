@@ -670,10 +670,28 @@ force_stopped() {
 observer_up() { vpn_owned_by "$(uid_of "$OBSERVER")" "$(vpns)"; }
 observer_ready() {
     install_apk "$ROOT/build/gaps-observer/gaps-observer.apk" || die "the lab's VPN did not install (lab/gaps-observer/build.sh)"
-    ad shell appops set "$OBSERVER" ACTIVATE_VPN allow
+    observer_consent || die "the lab's VPN did not keep the user's consent"
 }
-# Android 15 said once that the lab's VPN had not the user's consent, given half a second before, just after its install (run
-# 51357545187): it is given again then, and asked again.
+# Android 15 can lose a consent given within a tenth of a second of the install: `ignore` 8 s later (runs 51357545187,
+# 51708038236 and 52084617546). It is given until it is read three times, a second apart, before anything is stopped:
+# do_dead's process has ten seconds in all from its fork, after which Android ends it ("start timeout"), and a first start of
+# the lab's VPN without the consent took them whole.
+observer_consent() {
+    local stood=0
+    for _ in $(seq 1 20); do
+        if grep -q '^ACTIVATE_VPN: allow' <<<"$(ad shell appops get "$OBSERVER" ACTIVATE_VPN 2>&1 | tr -d '\r')"; then
+            stood=$((stood + 1))
+            [ "$stood" -lt 3 ] || return 0
+        else
+            [ "$stood" = 0 ] || say "Android lost the consent of the lab's VPN: it is given again"
+            stood=0
+            ad shell appops set "$OBSERVER" ACTIVATE_VPN allow
+        fi
+        pause 1
+    done
+    return 1
+}
+# A start that finds no consent all the same is asked again, with the consent given anew.
 observer_takes() {
     local try
     for try in 1 2 3; do

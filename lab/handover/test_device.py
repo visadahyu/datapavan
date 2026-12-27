@@ -62,6 +62,8 @@ class Device:
         # The service beside the tunnel's; a new process stopped before its tunnel is up, and whether that one was due; a tunnel
         # that only the job can bring back; how often the lab's VPN was started.
         self.keeper, self.stopped, self.due, self.untold, self.observed = False, False, False, False, 0
+        # The consent of the lab's VPN: how often it was given, and how often it was read since.
+        self.given, self.read = 0, 0
         # An install that Android has not told of yet, as far as the network part knows, and the tunnel's routes.
         self.fresh, self.routes = False, "whole"
         # Whether an app goes through the tool, the cases whose traffic rests, whether a quiet moment is looked for, and for how many
@@ -276,6 +278,14 @@ class Device:
         if up:
             self.end_tunnel(False)
 
+    def give(self):
+        self.given, self.read = self.given + 1, 0
+
+    def consent(self):
+        """The first consent of a run is lost once it was read, as on Android 15."""
+        self.read += 1
+        return "ACTIVATE_VPN: " + ("allow" if self.given > 1 or self.given == self.read == 1 else "ignore; rejectTime=+9s611ms ago")
+
     def by_hand(self, start):
         self.tunnel = self.meant = self.job = self.keeper = start
         if start:
@@ -393,6 +403,8 @@ class Device:
                 (r"shell dumpsys jobscheduler", lambda: "  JOB #u0a204/7300: 1a2b3c org/org.visadahyu.datapavan.network.CarriedJob\n"
                     "      Transient extras: mParcelledData.dataSize=65600\n" if self.job else ""),
                 (r"shell dumpsys package", lambda: "    pkgFlags=[ DEBUGGABLE HAS_CODE ]"),
+                (r"shell appops set \S+gapsobserver ACTIVATE_VPN allow$", self.give),
+                (r"shell appops get \S+gapsobserver ", self.consent),
                 (r"shell appops get", lambda: "ACTIVATE_VPN: allow"),
                 (r"shell (dumpsys connectivity|su 0 dumpsys netd) trafficcontroller", lambda: f"mUidOwnerMap:\n    10204 HAPPY_BOX_MATCH IIF_MATCH BACKGROUND_MATCH {48 if self.cut else 0}"),
                 # Told of the install while the tunnel is up, by the broadcast that root sends; the made-up

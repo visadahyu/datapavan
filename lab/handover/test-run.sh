@@ -80,6 +80,7 @@ print(*[port for port in random.sample(range(first, first + 2_000), 200) if free
     grep -qF "ok   mtu: the next start has the narrowest first hop met, 1380 (it has 1380)" "$out/run/summary.txt" || fail "the next start's MTU was not judged"
     grep -qE "^fact: death-on-2: .*; the tunnel came back by itself, " "$out/run/summary.txt" || fail "a tunnel that came back by itself was not told"
     grep -qE "^fact: stopped: .*; the tunnel came back only once it was started by hand, " "$out/run/summary.txt" || fail "a tunnel started by hand was not told"
+    [ "$(grep -cF "Android lost the consent of the lab's VPN" "$out/run/run.log")" = 1 ] || fail "a lost consent of the lab's VPN was not given again once"
     dead="ok   other-dead: the tunnel stays off"
     [ "$fault" != breaks ] || dead="FAIL other-dead: it broke off: the lab's VPN did not come up"
     grep -qF "$dead" "$out/run/summary.txt" || fail "'$dead' was not judged"
