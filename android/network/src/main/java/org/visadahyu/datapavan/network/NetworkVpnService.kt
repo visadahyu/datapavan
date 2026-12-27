@@ -1354,6 +1354,9 @@ class NetworkVpnService : VpnService() {
             override fun onReceive(context: android.content.Context, intent: Intent) {
                 // Android 17's local-network grants are read again for the apps as they are now (M1).
                 localGrants.forget()
+                if (org.visadahyu.datapavan.network.activity.AccessChanges.gone(intent.action, intent.getBooleanExtra(Intent.EXTRA_REPLACING, false))) {
+                    intent.data?.schemeSpecificPart?.let { accessChanges.forget(it) }
+                }
                 if (!active) return
                 applyRoutes()
                 // A tool installed anew has another UID.
@@ -1370,6 +1373,20 @@ class NetworkVpnService : VpnService() {
         org.visadahyu.datapavan.safety.SystemBroadcasts.register(this, receiver, filter)
         packages = receiver
     }
+
+    /**
+     * Hears, while the tunnel runs, that an access changed which Android 10 lets no app read (ADR 0059, amended on 2026-12-27): an app's
+     * history then says when. It wakes nothing: Android calls as a change is made.
+     */
+    private fun followAccess() {
+        if (accessWatch != null || !org.visadahyu.datapavan.network.activity.AccessChanges.toldAt(android.os.Build.VERSION.SDK_INT)) return
+        accessWatch = org.visadahyu.datapavan.audit.OpWatch(this) { access, packageName -> accessChanges.heard(access, packageName, System.currentTimeMillis()) }
+            .also { it.begin(org.visadahyu.datapavan.audit.UnreadOp.entries) }
+    }
+
+    /** What [followAccess] hears by, while the tunnel runs, and what it heard. */
+    private var accessWatch: org.visadahyu.datapavan.audit.OpWatch? = null
+    private val accessChanges = org.visadahyu.datapavan.network.activity.AccessChanges.current
 
     /** The receiver of [followPackages], while the tunnel runs. */
     private var packages: android.content.BroadcastReceiver? = null
@@ -2190,6 +2207,7 @@ class NetworkVpnService : VpnService() {
         publishProxyContext()
         refreshTools()
         followPackages()
+        followAccess()
         followProxySetting()
         followBlockingFiles()
         refreshChain()
@@ -2856,6 +2874,9 @@ class NetworkVpnService : VpnService() {
         stopWaitingForUnlock()
         packages?.let { unregisterReceiver(it) }
         packages = null
+        accessWatch?.end()
+        accessWatch = null
+        accessChanges.clear()
         proxyChanges?.let { unregisterReceiver(it) }
         proxyChanges = null
         blockingFiles.forEach { it.stopWatching() }

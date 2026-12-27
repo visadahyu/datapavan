@@ -313,8 +313,17 @@ sys.exit(1)' "$SCREENS/window.xml" "$1"
 now_screen "$BACKGROUND_APP" >/dev/null
 tap_text "The last hour" || fail "no window of an hour in \"Now\""
 within 10 window_chosen "The last hour" || fail "the window of an hour is not chosen"
+# Android 10 tells the network part that an app's access changed, and not what it became; later versions are not asked (ADR 0059,
+# amended 2026-12-27). An access is turned on and back, so that what is said is no word on what it is.
+for mode in allow default; do adb shell appops set "$BACKGROUND_APP" GET_USAGE_STATS "$mode" </dev/null; done
 tap_holding "$BACKGROUND_APP" || fail "no row of the app to tap in \"Now\""
 within 15 screen_has "History of" || fail "the app's history did not open"
+if sdk_below 30; then
+    within 10 screen_has "Android noted a change to" || fail "the app's history does not say that Android noted a change to its access"
+    echo "ok: the app's history says that Android noted a change to its access, and not what it is"
+else
+    ! screen_has "Android noted a change to" || fail "the app's history tells of a changed access on a version that lets it be read"
+fi
 adb shell cat "$DUMP" >"$SCREENS/history.xml"
 no_mark "$(python3 -I "$ROOT/scripts/now-screen.py" "$SCREENS/history.xml" -)" || fail "the app's history says how it came, and the phone's own software did not install it"
 scroll_to "State: in the background" || fail "the history holds no segment in the background"

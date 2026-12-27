@@ -176,6 +176,7 @@ internal fun PlanScreen(
     // Android stops the plan's screen only once the system screen has settled, so a short visit can end with no stop
     // at all (CI run 50055542414, Android 12: Settings in front for 1.3 s, the accessibility service turned off there,
     // and the card, never stopped, read nothing again). A read after a pause that left nothing is the same read again.
+    val page = rememberAccessPage()
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -261,8 +262,10 @@ internal fun PlanScreen(
                         item, installed[item.app?.packageName].orEmpty(), index, keys.size, before, after, item.key in unseen, reading,
                         careAccepted || item.care == null,
                         onAccept = { careAccepted = true },
+                        heard = item.screens.any { page.heard(item.app?.packageName, it) },
                         onOpen = { screen ->
                             opened = (opened + screen).distinct()
+                            item.app?.let { page.left(it, screen) }
                             open(context, screenIntent(context, screen, item.app?.packageName))
                         },
                         onNext = { next(keep = false) },
@@ -317,6 +320,8 @@ private fun PlanCard(
     vpnUnseen: Boolean,
     reading: Boolean,
     careDone: Boolean,
+    /** Whether Android noted a change while the user was on one of the card's pages ([AccessPage]). */
+    heard: Boolean,
     onAccept: () -> Unit,
     onOpen: (Screen) -> Unit,
     onNext: () -> Unit,
@@ -362,8 +367,9 @@ private fun PlanCard(
             if (before != null && after != null && !reading) {
                 val changes = Journal.changes(before, after)
                 Text(
-                    when (outcomeText(changes.isEmpty(), item, vpnUnseen)) {
+                    when (outcomeText(changes.isEmpty(), item, vpnUnseen, heard)) {
                         R.string.plan_cannot_see -> stringResource(R.string.plan_cannot_see)
+                        R.string.access_heard -> stringResource(R.string.access_heard)
                         R.string.plan_nothing_yet -> stringResource(R.string.plan_nothing_yet)
                         else -> stringResource(R.string.plan_changed, changesText(changes, collector))
                     },
@@ -622,12 +628,13 @@ private fun bodyText(item: PlanItem, installed: List<String>): String = when (va
  * What a card says once the user is back, by whether nothing it can read changed ([unchanged]): never "Nothing has
  * changed yet." where its pages include a kind Android on this phone refused to show, or where the VPN permission its
  * app held can no longer be seen ([vpnUnseen], the review's M2), but that Datapavan cannot see whether it changed (ADR
- * 0059, point 8).
+ * 0059, point 8); or that Android noted a change there, where it did ([heard], [AccessPage]).
  */
 @StringRes
-internal fun outcomeText(unchanged: Boolean, item: PlanItem, vpnUnseen: Boolean = false): Int = when {
+internal fun outcomeText(unchanged: Boolean, item: PlanItem, vpnUnseen: Boolean = false, heard: Boolean = false): Int = when {
     !unchanged -> R.string.plan_changed
-    vpnUnseen || item.app != null && item.screens.any { it in Plan.unreadScreens(item.app) } -> R.string.plan_cannot_see
+    vpnUnseen || item.app != null && item.screens.any { it in Plan.unreadScreens(item.app) } ->
+        if (heard) R.string.access_heard else R.string.plan_cannot_see
     else -> R.string.plan_nothing_yet
 }
 

@@ -1207,32 +1207,6 @@
     <string name="blocking_unnamed">El tráfico para el que Android no indica ninguna app también está incluido. Puede venir de cualquier app: también de un navegador, de una herramienta para eludir bloqueos o de una app en la que permitiste rastreadores. La pausa lo deja pasar. Mientras alguna app pase por una configuración de WireGuard, este tráfico también pasa por ella. Lo que pasa por una configuración se bloquea cuando se busca el nombre de un rastreador. Datapavan no lee ahí para qué host es una conexión, así que una app puede llegar a un rastreador sin esa búsqueda.</string>
     <string name="blocking_tool_dns_note">Desactivado, salvo que lo actives. Entonces Datapavan responde sin ninguna dirección a las búsquedas de hosts de rastreadores que hace tu propia herramienta. Nunca bloquea una conexión que Android indica que es de tu herramienta: los nombres que muestra pueden ser los de cualquier sitio web popular. Cuando Android no indica ninguna app, Datapavan solo puede reconocer tu herramienta por el servidor que ella buscó. No puede si tu herramienta encuentra su servidor sin la ayuda de Android, ni en Android 10. Una conexión que muestra el nombre de un rastreador se rechaza entonces, hasta que pauses el bloqueo.</string>
     <string name="blocking_kept_unnamed">No se bloquea: puede que este host también sirva para iniciar sesión o compartir, y Android no indicó qué app era.</string>
-    <!-- Android's own label: SettingsLib's select_private_dns_configuration_title at android-15.0.0_r36. -->
-    <string name="android_label_private_dns">DNS privado</string>
-    <!-- Android's own label: SettingsLib's private_dns_mode_off at android-15.0.0_r36. -->
-    <string name="android_label_private_dns_off">Desactivado</string>
-    <!-- Android's own label: SettingsLib's private_dns_mode_opportunistic at android-15.0.0_r36. -->
-    <string name="android_label_private_dns_automatic">Automático</string>
-    <!-- Android's own label: Settings' vpn_menu_lockdown at android-15.0.0_r36. -->
-    <string name="android_label_always_on_vpn">VPN siempre activada</string>
-    <!-- Android's own label: Settings' vpn_require_connection at android-15.0.0_r36. -->
-    <string name="android_label_lockdown_vpn">Bloquear conexiones sin VPN</string>
-    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-15.0.0_r36. -->
-    <string name="android_label_screen_lock">Bloqueo de pantalla</string>
-    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-16.0.0_r4. -->
-    <string name="android_label_screen_lock_api36">Bloqueo de pantalla</string>
-    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-17.0.0_r1. -->
-    <string name="android_label_screen_lock_api37">Bloqueo de pantalla</string>
-    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
-    <string name="android_label_usage_access">Acceso al uso</string>
-    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
-    <string name="android_label_usage_access_api36">Datos de uso de aplicaciones</string>
-    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_vpn">VPN</string>
-    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
-    <string name="android_label_battery_optimisation">Optimización de batería</string>
-    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
-    <string name="android_label_unused_app_setting">Pausar actividad de la aplicación si no se usa</string>
     <!-- ADR 0058, decision 8: the network screen's line under the routes where Android does not say which app a lookup
          is for, while a tunnel or the tool carries some apps (UnnamedLookups). -->
     <string name="unnamed_lookups_tunnel_android_10">Android 10 no indica para qué app es una búsqueda, así que las búsquedas de todas las apps van a través del túnel %1$s, y por la vía cifrada de Datapavan mientras el túnel no responda. Los nombres de esta red, como el de una impresora, siguen yendo a la red.</string>
@@ -1602,4 +1576,38 @@
     <string name="unnamed_lookups_only_odoh_this_phone">En este teléfono, Android no indica para qué app es una búsqueda, así que las búsquedas de todas las apps van por Oblivious DoH o no reciben respuesta. Los nombres de esta red, como el de una impresora, siguen yendo a la red.</string>
     <string name="unnamed_lookups_only_odoh_paused">Mientras «Only Oblivious DoH» está en pausa, las búsquedas también pueden ir por otras vías cifradas.</string>
     <string name="unnamed_lookups_only_odoh_tunnel">«Only Oblivious DoH» también se aplica a las apps de tu túnel. No se encuentra un nombre que solo conoce el servidor del propio túnel. Donde los retransmisores estén bloqueados, las apps de tu túnel tampoco pueden buscar nombres, aunque el túnel funcione.</string>
+    <!-- Android's own label: SettingsLib's select_private_dns_configuration_title at android-15.0.0_r36. -->
+    <string name="android_label_private_dns">DNS privado</string>
+    <!-- Android's own label: SettingsLib's private_dns_mode_off at android-15.0.0_r36. -->
+    <string name="android_label_private_dns_off">Desactivado</string>
+    <!-- Android's own label: SettingsLib's private_dns_mode_opportunistic at android-15.0.0_r36. -->
+    <string name="android_label_private_dns_automatic">Automático</string>
+    <!-- Android's own label: Settings' vpn_menu_lockdown at android-15.0.0_r36. -->
+    <string name="android_label_always_on_vpn">VPN siempre activada</string>
+    <!-- Android's own label: Settings' vpn_require_connection at android-15.0.0_r36. -->
+    <string name="android_label_lockdown_vpn">Bloquear conexiones sin VPN</string>
+    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-15.0.0_r36. -->
+    <string name="android_label_screen_lock">Bloqueo de pantalla</string>
+    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-16.0.0_r4. -->
+    <string name="android_label_screen_lock_api36">Bloqueo de pantalla</string>
+    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-17.0.0_r1. -->
+    <string name="android_label_screen_lock_api37">Bloqueo de pantalla</string>
+    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
+    <string name="android_label_usage_access">Acceso al uso</string>
+    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
+    <string name="android_label_usage_access_api36">Datos de uso de aplicaciones</string>
+    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_vpn">VPN</string>
+    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
+    <string name="android_label_battery_optimisation">Optimización de batería</string>
+    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
+    <string name="android_label_unused_app_setting">Pausar actividad de la aplicación si no se usa</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-15.0.0_r36. -->
+    <string name="android_label_overlay">Mostrar sobre otras aplicaciones</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-16.0.0_r4. -->
+    <string name="android_label_overlay_api36">Mostrar sobre otras aplicaciones</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-15.0.0_r36. -->
+    <string name="android_label_install_unknown_apps">Instalar aplicaciones desconocidas</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-17.0.0_r1. -->
+    <string name="android_label_install_unknown_apps_api37">Instalar aplicaciones desconocidas</string>
 </resources>

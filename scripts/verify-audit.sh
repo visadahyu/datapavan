@@ -85,6 +85,7 @@ fail() {
 # True when the fixture's own page shows, not another app's: its name above the plain-language card
 # (ADR 0027).
 fixture_page() { screen_has "In plain words" && screen_has "Datapavan test fixture"; }
+settings_in_front() { case $(focused) in com.android.settings/*) ;; *) return 1 ;; esac; }
 
 # Looks below the current position first, then once more from the top: on a tall screen an item can
 # already be above the place where the previous one was found.
@@ -240,6 +241,24 @@ if [ -n "$ANDROID_10" ]; then
     # The Access section: install unknown apps beside Android's label, and the VPN permission allowed
     # above, which Android 10 does not show either, as one that may still be allowed (points 3 and 6).
     expect_holding "Install unknown apps: cannot be read on this phone"
+    # Android's own page of it, opened from here: Android 10 tells that something changed there, and not what (ADR 0059, amended
+    # 2026-12-27). First a visit in which nothing changes, of which nothing is said; then one in which it is turned off.
+    for change in none deny; do
+        tap_text "Install unknown apps" || fail "the fixture's page has no button to Android's page for installing unknown apps"
+        within 15 settings_in_front || fail "Android's page for installing unknown apps did not open: $(focused)"
+        [ "$change" = none ] || adb shell appops set "$FIXTURE" REQUEST_INSTALL_PACKAGES "$change" </dev/null
+        sleep 1
+        back_to "$DATAPAVAN/org.visadahyu.datapavan.MainActivity" 15 || fail "Back from Android's page did not return to the fixture's page"
+        # The word on a change comes with the return, or not at all.
+        sleep 3
+        if [ "$change" = none ]; then
+            ! screen_has "Android noted a change" || fail "a visit in which nothing changed is said to have changed something"
+        else
+            within 10 screen_has "Android noted a change while you were on its page" || fail "Android's word on the change is not said"
+        fi
+    done
+    adb shell appops set "$FIXTURE" REQUEST_INSTALL_PACKAGES allow </dev/null
+    echo "ok: a change on Android's own page is said after the return, and a visit without one is not"
     expect_holding "may still be allowed"
 else
     nowhere_holding "cannot be read" || fail "the fixture's page says that some access cannot be read on Android 11 or later"

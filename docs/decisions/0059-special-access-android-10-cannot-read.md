@@ -5,6 +5,8 @@
 - Date: 2026-12-10
 - Decided by: the maintainer, 2026-12-10, on the F.2 full run's finding: said in the app before 0.2.0 («Yes, before
   0.2.0»). This record was drafted with AI help.
+- Amended on 2026-12-27, for 0.3.0: the watcher of the ops, named below as work for later, is taken in part, after its spike
+  ([docs/spikes/2026-12-bh8-ops-watch.md](../spikes/2026-12-bh8-ops-watch.md)). The section "Amended on 2026-12-27" says which.
 - Builds on: ADRs [0014](0014-v0.1-permissions.md), [0022](0022-network-use-and-unused-apps.md),
   [0026](0026-remediation-plan-v0.1.md) and [0054](0054-android-labels-read-from-the-phone.md).
 
@@ -102,11 +104,39 @@ privacy audit may not call unknown absent.
 - **A watcher of the ops** (`startWatchingMode`, open to any app on Android 10, which reports which op of which package
   changed, never the mode): with a guided check, where the user looks at Android's page and says what it shows, it
   could keep a dated state that goes stale the moment the switch changes, and an op changed right after an install is
-  itself a strong signal. Frontier work for a later ADR, after 0.2.0.
+  itself a strong signal. Frontier work for a later ADR, after 0.2.0. *Taken in part on 2026-12-27, without the dated state
+  and without the signal: see that day's section.*
 - **Through adb** (`appops get`): a computer and the user's debugging. A later part of the project's own expert tool
   may offer it; it is not the audit's floor.
 - **A finding on every app that asks for display over other apps or to install apps.** Many ordinary apps ask; on
   Android 11 and later the overlay grant alone is no finding either. Point 4's item and each page say it.
+
+## Amended on 2026-12-27: what Android 10 tells of a change
+
+The maintainer's word of that day: Android 10's later steps are in 0.3.0. Android 10 lets no app read these four accesses of another
+app, and tells any app, with no permission, that one of them changed and of which package. The spike ran 38 cases on Android 10's
+emulator: each change was told once, while the process lived, and never what the access became. Nothing was told of what changed with
+no process, over a restart, or by an uninstall and a new install. **A change is not a grant:** a switch turned off comes the same way,
+and so does an app that only asked to install something, whose switch is off before and after.
+
+1. **Advanced, while its VPN is on:** its network part hears of the four accesses, on Android 10 alone. It keeps in memory the newest
+   time for each app and access, of apps that are here for this user, never of its own. Over the app's history stands: "Android noted a
+   change to "Usage access" for this app: 14:05. It does not say what it is now.", with a button to Android's own page; for installing
+   unknown apps also "An app that only asks to install something can cause this too."; and once, that it hears of such changes only
+   while its VPN is on. The line goes once the user is back from that page, when the app is removed, when the VPN stops and with every
+   clear of "Now"; an update leaves it. It is in no notification, no summary, no mark and no list of apps: it is a fact about one app,
+   on that app's page (ADR 0025).
+2. **Both editions, around Android's page:** from the tap that opens Android's page of an access which this phone refused to show, until
+   two seconds after the return, the audit listens for that access of that app. If it hears of a change, the page and the plan's card
+   say "Android noted a change while you were on its page. It does not say what it is now.", in place of point 8's "Datapavan cannot see
+   whether anything changed". **If it hears nothing it says what it said before,** and never "nothing changed": Android may have ended
+   the process meanwhile.
+3. **Nothing is stored,** and the journal is unchanged: what the user says they saw, or a change without its result, would be a dated
+   state that goes stale with the next tap.
+4. **Not taken:** a list of all changes; a word at an install, since none is told; a check that the phone sends callbacks at all, which
+   only a sentence on silence would need.
+
+**Not known:** whether a maker's Settings on Android 10 changes these accesses the same way. No phone with Android 10 is in the lab.
 
 ## Consequences
 

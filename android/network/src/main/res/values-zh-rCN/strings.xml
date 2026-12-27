@@ -1150,32 +1150,6 @@
     <string name="blocking_unnamed">Android 未指明所属应用的流量也在涵盖范围内。它可能来自任何应用：也可能来自浏览器、绕过网络限制的工具，或您允许了跟踪器的应用。暂停拦截会让它通过。只要有任何应用经由 WireGuard 配置连接，这类流量也会经由该配置。经由配置的流量，是在查询跟踪器名称时被拦截的。Datapavan 不会在那里读取某个连接是发往哪个主机的，因此应用可以不经过这种查询就访问到跟踪器。</string>
     <string name="blocking_tool_dns_note">除非您开启，否则保持关闭。开启后，Datapavan 会以不含地址的应答回复您的工具自己对跟踪器主机的查询。对于 Android 指明属于您的工具的连接，它从不拦截：这些连接显示的名称可能是任何热门网站。在 Android 未指明应用时，Datapavan 只能通过您的工具查询过的服务器来识别它。如果您的工具不借助 Android 就能找到自己的服务器，或者在 Android 10 上，就无法识别。这时，显示跟踪器名称的连接会被拒绝，直到您暂停拦截。</string>
     <string name="blocking_kept_unnamed">未拦截：此主机可能也用于登录或分享，而 Android 没有说明是哪个应用。</string>
-    <!-- Android's own label: SettingsLib's select_private_dns_configuration_title at android-15.0.0_r36. -->
-    <string name="android_label_private_dns">专用 DNS</string>
-    <!-- Android's own label: SettingsLib's private_dns_mode_off at android-15.0.0_r36. -->
-    <string name="android_label_private_dns_off">关闭</string>
-    <!-- Android's own label: SettingsLib's private_dns_mode_opportunistic at android-15.0.0_r36. -->
-    <string name="android_label_private_dns_automatic">自动</string>
-    <!-- Android's own label: Settings' vpn_menu_lockdown at android-15.0.0_r36. -->
-    <string name="android_label_always_on_vpn">始终开启的 VPN</string>
-    <!-- Android's own label: Settings' vpn_require_connection at android-15.0.0_r36. -->
-    <string name="android_label_lockdown_vpn">屏蔽未使用 VPN 的所有连接</string>
-    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-15.0.0_r36. -->
-    <string name="android_label_screen_lock">屏幕锁定</string>
-    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-16.0.0_r4. -->
-    <string name="android_label_screen_lock_api36">屏锁</string>
-    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-17.0.0_r1. -->
-    <string name="android_label_screen_lock_api37">屏锁</string>
-    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
-    <string name="android_label_usage_access">使用情况访问权限</string>
-    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
-    <string name="android_label_usage_access_api36">应用使用情况数据</string>
-    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_vpn">VPN</string>
-    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
-    <string name="android_label_battery_optimisation">电池优化</string>
-    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
-    <string name="android_label_unused_app_setting">暂停闲置应用的活动</string>
     <!-- ADR 0058, decision 8: the network screen's line under the routes where Android does not say which app a lookup
          is for, while a tunnel or the tool carries some apps (UnnamedLookups). -->
     <string name="unnamed_lookups_tunnel_android_10">Android 10 不会指明查询属于哪个应用，因此所有应用的查询都会经由隧道 %1$s 发送；该隧道不响应时，则以 Datapavan 的加密方式发送。这个网络上的名称（例如打印机的名称）仍会发送到网络。</string>
@@ -1513,4 +1487,38 @@
     <string name="unnamed_lookups_only_odoh_this_phone">这部手机上的 Android 不会指明查询属于哪个应用，因此所有应用的查询都会通过 Oblivious DoH 发送，否则得不到回应。这个网络上的名称（例如打印机的名称）仍会发送到网络。</string>
     <string name="unnamed_lookups_only_odoh_paused">“Only Oblivious DoH”暂停期间，查询也可能以其他加密方式发送。</string>
     <string name="unnamed_lookups_only_odoh_tunnel">“Only Oblivious DoH”也适用于您隧道中的应用。只有隧道自己的服务器才知道的名称将无法找到。如果中继被封锁，即使隧道可以工作，隧道中的应用也无法查询名称。</string>
+    <!-- Android's own label: SettingsLib's select_private_dns_configuration_title at android-15.0.0_r36. -->
+    <string name="android_label_private_dns">专用 DNS</string>
+    <!-- Android's own label: SettingsLib's private_dns_mode_off at android-15.0.0_r36. -->
+    <string name="android_label_private_dns_off">关闭</string>
+    <!-- Android's own label: SettingsLib's private_dns_mode_opportunistic at android-15.0.0_r36. -->
+    <string name="android_label_private_dns_automatic">自动</string>
+    <!-- Android's own label: Settings' vpn_menu_lockdown at android-15.0.0_r36. -->
+    <string name="android_label_always_on_vpn">始终开启的 VPN</string>
+    <!-- Android's own label: Settings' vpn_require_connection at android-15.0.0_r36. -->
+    <string name="android_label_lockdown_vpn">屏蔽未使用 VPN 的所有连接</string>
+    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-15.0.0_r36. -->
+    <string name="android_label_screen_lock">屏幕锁定</string>
+    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-16.0.0_r4. -->
+    <string name="android_label_screen_lock_api36">屏锁</string>
+    <!-- Android's own label: Settings' unlock_set_unlock_launch_picker_title at android-17.0.0_r1. -->
+    <string name="android_label_screen_lock_api37">屏锁</string>
+    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
+    <string name="android_label_usage_access">使用情况访问权限</string>
+    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
+    <string name="android_label_usage_access_api36">应用使用情况数据</string>
+    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_vpn">VPN</string>
+    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
+    <string name="android_label_battery_optimisation">电池优化</string>
+    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
+    <string name="android_label_unused_app_setting">暂停闲置应用的活动</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-15.0.0_r36. -->
+    <string name="android_label_overlay">显示在其他应用的上层</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-16.0.0_r4. -->
+    <string name="android_label_overlay_api36">显示在其他应用的上层</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-15.0.0_r36. -->
+    <string name="android_label_install_unknown_apps">安装未知应用</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-17.0.0_r1. -->
+    <string name="android_label_install_unknown_apps_api37">安装未知应用</string>
 </resources>
