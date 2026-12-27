@@ -82,13 +82,19 @@ print("\n".join(day.split(":")[0] for day in table.split(",") if day != "-"))' "
 # What the network screen says of the log's earlier days now: the sentence after "the network part keeps a record of
 # each connection", or "none". The screen is in English for the test (set below).
 lock_sentence() {
+    local said
     adb shell input keyevent KEYCODE_WAKEUP
     scroll_to "Datapavan keeps a record of each connection" >/dev/null || true
-    swipe_up
-    dump_screen >/dev/null
-    # A text that holds a double quote is written in single quotes from Android 16, and with &quot; before.
-    adb shell cat "$DUMP" | grep -oE "text=(\"[^\"]*\"|'[^']*')" | sed "s/^text=.//; s/.\$//; s/&quot;/\"/g; s/&apos;/'/g" |
-        grep -E '^(Records of earlier days|This phone has no PIN, pattern or password|This phone did not let Datapavan)' | head -1 | grep . || echo none
+    # Half a screen at a time: one swipe flings past it since the choice below it has a section of its own (CI run 52116933521).
+    for _ in 1 2 3 4; do
+        dump_screen >/dev/null
+        # A text that holds a double quote is written in single quotes from Android 16, and with &quot; before.
+        said=$(adb shell cat "$DUMP" | grep -oE "text=(\"[^\"]*\"|'[^']*')" | sed "s/^text=.//; s/.\$//; s/&quot;/\"/g; s/&apos;/'/g" |
+            grep -E '^(Records of earlier days|This phone has no PIN, pattern or password|This phone did not let Datapavan)' | head -1 || true)
+        [ -z "$said" ] || { echo "$said"; return; }
+        drag_up
+    done
+    echo none
 }
 
 # Starts the network part's tunnel and waits for it, at most 20 s. Where no network process of the app runs, as after a
