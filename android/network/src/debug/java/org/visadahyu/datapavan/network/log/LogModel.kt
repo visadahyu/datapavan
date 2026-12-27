@@ -836,7 +836,16 @@ private class Run(private val context: Context, private val seed: Long, private 
         pastFailures += log.failures
         wrap.lose()
         log = newLog()
-        log.beside = null
+        // One hour of today comes with the next batch, under the new key.
+        var hours = listOf(HeldRow(today(), DayRecord.Hour.bytes(), forComparing = true))
+        log.beside = object : HeldRows {
+            override fun due() = hours
+            override fun written() {
+                hours = emptyList()
+            }
+
+            override fun forget() = Unit
+        }
         val before = (firstKept()..today()).filter { log.stored().first[it] != null }
         fun sums(day: Long, count: Long) = log.sums(day, "3".repeat(64)) { IdCount(count) }
         for (day in before) sums(day, 1)?.let { throw Violation("day $day added up to $it with no key pair") }
@@ -846,9 +855,11 @@ private class Run(private val context: Context, private val seed: Long, private 
         for (day in firstKept()..today()) {
             val want = if (day == today()) IdCount(1).also { it.take(LogRecord.batch(encode(listOf(record))).map { of -> of.first }) }.apps() else emptyMap()
             val got = sums(day, 1) ?: throw Violation("day $day does not open, and no other did")
-            if (got.apps != want || got.returned.isNotEmpty() || (day in before && got.hours != 0)) throw Violation("day $day, whose key is lost, added up to $got")
+            val counts = if (day == today() && day !in before && retention >= ConnectionLog.KEPT_TO_COMPARE) 1 else 0
+            if (got.apps != want || got.returned.isNotEmpty() || got.hours != counts) throw Violation("day $day, whose key is lost, added up to $got")
         }
         // The rest of the model is of a log with one key pair.
+        log.beside = null
         log.wipe()
         log.settle(SETTLE)
         expected.clear()

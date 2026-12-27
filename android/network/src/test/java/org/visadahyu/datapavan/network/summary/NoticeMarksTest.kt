@@ -26,7 +26,8 @@ class NoticeMarksTest {
     val folder = TemporaryFolder()
     private val key = MadeUpKey()
     private val path get() = File(folder.root, "notice-days")
-    private val file get() = SealedFile(path, key, Wrap.Part.NOTICE_DAYS, TunnelStore.Disk { file, bytes -> file.writeBytes(bytes) })
+    private val file get() = SealedFile(path, key, Wrap.Part.NOTICE_DAYS, TunnelStore.Disk { file, bytes -> file.writeBytes(bytes).also { writes++ } })
+    private var writes = 0
     private var elapsed = 0L
     private var yes = true
     private var today = 100L
@@ -234,11 +235,13 @@ class NoticeMarksTest {
         begin()
         process()
         val before = path.readBytes()
+        val times = writes
         assertEquals(mapOf(1 to listOf(99L), 2 to listOf(100L)), expired(127))
         assertTrue("nothing to write", before.contentEquals(path.readBytes()))
         val written = path.lastModified()
-        assertEquals("nor was it written again", 100L, clock.dayOf(written))
+        assertEquals(100L to 0, clock.dayOf(written) to writes - times)
         assertEquals(mapOf(2 to listOf(100L)), expired(128))
+        assertEquals(1, writes - times)
         assertEquals("a locked phone goes by the days, not by when the older ones went", written, path.lastModified())
         assertEquals(null, expired(129))
         assertEquals(false to false, path.exists() to key.there)

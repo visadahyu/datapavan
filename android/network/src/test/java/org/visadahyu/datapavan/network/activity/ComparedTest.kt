@@ -294,7 +294,7 @@ class ComparedTest {
         assertEquals("a day with nothing of it", listOf(true, 0), of(days, ago(2)).let { listOf(it.out, it.own) })
         assertEquals(listOf(false, 27), of(days, ago(2), out = false).let { listOf(it.out, it.own) })
         assertTrue(of(days, today, out = false).own == 29)
-        val held = Days(today).send(ago(29), 5_000).leftOut(ago(10), 50_000)
+        val held = Days(today).send(ago(29), 5_000).leftOut(ago(10), 50_000).block(ago(12), "org.example:counts")
         assertEquals("nor the kinds", listOf(0, 9), listOf(true, false).map { of(held, today, it).ownKinds })
     }
 
