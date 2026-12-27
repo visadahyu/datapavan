@@ -80,16 +80,32 @@ class DayCounterTest {
      */
     @Test
     fun whatWasLeftOutHasNoKindAndAProxyOfTheAppsOwnHasOne() {
-        val proxy = LogRecord.Proxy(LogRecord.PROXY_SOCKS5, leftOut = true, trackers = listOf(1))
+        val proxy = LogRecord.Proxy(LogRecord.PROXY_SOCKS5, leftOut = true, trackers = listOf(1), sureTrackers = listOf(1))
         val day = counted(
             listOf(
                 MadeUpList.leftOut(1), MadeUpList.leftOut(2, LogRecord.VIA_TUNNEL, 5), MadeUpList.leftOut(4, LogRecord.VIA_DIRECT),
-                MadeUpList.leftOut(100, LogRecord.VIA_DIRECT, proxy = proxy), MadeUpList.leftOut(200, LogRecord.VIA_DIRECT, proxy = proxy.copy(trackers = emptyList())),
-                MadeUpList.leftOut(400, LogRecord.VIA_DIRECT, proxy = proxy.copy(trackers = listOf(1, 2))),
+                MadeUpList.leftOut(100, LogRecord.VIA_DIRECT, proxy = proxy), MadeUpList.leftOut(200, LogRecord.VIA_DIRECT, proxy = proxy.copy(trackers = emptyList(), sureTrackers = emptyList())),
+                MadeUpList.leftOut(400, LogRecord.VIA_DIRECT, proxy = proxy.copy(trackers = listOf(1, 2), sureTrackers = listOf(1, 2))),
             ),
         )
         assertEquals(mapOf(total to 707L, analytics to 100L, leftOpen to 400L, offList to 200L), day.numbers(State.BACKGROUND))
         assertEquals(7L, day.getValue(app).leftOut)
+    }
+
+    /**
+     * C1 where the destination is left out: another app looks up a tracker's name and gets the address of this app's own proxy, or of
+     * what it asks it for, and the engine keeps that tracker's id too. By all the ids the day is one of 2 MB to analytics trackers;
+     * by those the app itself gave, it is not. A record from before the engine told them apart says the same: not known.
+     */
+    @Test
+    fun aTrackerThatTheAppDidNotGiveMakesNoAppASenderToTrackers() {
+        val kept = LogRecord.Proxy(LogRecord.PROXY_SOCKS5, leftOut = true, trackers = listOf(1))
+        assertEquals("the old ids", setOf(Kinds.Kind.ANALYTICS), Kinds.ofKept(kept.trackers, null, MadeUpList.trackers))
+        val day = counted(listOf(MadeUpList.leftOut(2_000_000, LogRecord.VIA_DIRECT, proxy = kept)))
+        assertEquals(mapOf(total to 2_000_000L, offList to 2_000_000L), day.numbers(State.BACKGROUND))
+        val both = kept.copy(trackers = listOf(1, 2), sureTrackers = listOf(2))
+        assertEquals(mapOf(total to 9L, advertising to 9L), counted(listOf(MadeUpList.leftOut(9, LogRecord.VIA_DIRECT, proxy = both))).numbers(State.BACKGROUND))
+        assertEquals("it holds no kind out of the comparison", 0L, day.getValue(app).leftOut)
     }
 
     /** What tracker blocking refused is told by its SDK, an app that sent nothing for it included; what it did send counts (the audit's M1 and m1). */

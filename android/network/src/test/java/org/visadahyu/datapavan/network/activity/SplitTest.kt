@@ -87,18 +87,19 @@ class SplitTest {
 
     /**
      * Where the log keeps no destination, the way it went is said and no kind; a flow through a proxy of the app's own counts by
-     * the trackers the engine kept of it.
+     * the trackers that the app itself gave, and one that only another app's lookup may have given (C1) says nothing of where it went.
      */
     @Test
     fun whatHasNoDestinationSaysTheWayItWent() {
-        val kept = LogRecord.Proxy(LogRecord.PROXY_SOCKS5, leftOut = true, trackers = listOf(2))
+        val kept = LogRecord.Proxy(LogRecord.PROXY_SOCKS5, leftOut = true, trackers = listOf(2), sureTrackers = listOf(2))
         val records = listOf(
             MadeUpList.leftOut(10),
             MadeUpList.leftOut(20, LogRecord.VIA_TUNNEL, 3),
             MadeUpList.leftOut(21, LogRecord.VIA_TUNNEL, 4),
             MadeUpList.leftOut(30, LogRecord.VIA_DIRECT),
             MadeUpList.leftOut(40, LogRecord.VIA_DIRECT, proxy = kept),
-            MadeUpList.leftOut(50, LogRecord.VIA_DIRECT, proxy = kept.copy(trackers = emptyList())),
+            MadeUpList.leftOut(50, LogRecord.VIA_DIRECT, proxy = kept.copy(trackers = emptyList(), sureTrackers = emptyList())),
+            MadeUpList.leftOut(60, LogRecord.VIA_DIRECT, proxy = kept.copy(sureTrackers = emptyList())),
         )
         val lines = said(split(records))
         assertEquals(
@@ -107,7 +108,7 @@ class SplitTest {
                 "10 B through your tool; where it went is not kept",
                 "20 B through tunnel 3; where it went is not kept",
                 "21 B through tunnel 4; where it went is not kept",
-                "80 B to destinations that are not kept",
+                "140 B to destinations that are not kept",
             ),
             lines.subList(2, lines.size - 1),
         )

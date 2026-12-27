@@ -35,7 +35,11 @@ internal data class Split(val parts: List<Part>) {
     sealed interface Went {
         data class To(val asked: Kinds.Asked) : Went
 
-        /** Through a proxy of the app's own, the destination left out: the trackers the engine kept of it, by their ids. */
+        /**
+         * Through a proxy of the app's own, the destination left out: the trackers that the app itself gave, by their ids
+         * ([LogRecord.Proxy.sureTrackers]). The engine keeps others of it too, by a DNS answer's name for the proxy's address, which
+         * another app's lookup can have given, by the proxy's own address or by its cover: none of them says where this went.
+         */
         data class Proxied(val trackers: List<Int>) : Went
         data object ThroughTool : Went
         data class ThroughTunnel(val number: Long) : Went
@@ -51,7 +55,7 @@ internal data class Split(val parts: List<Part>) {
         /** Where [entry]'s bytes went, its app being a circumvention tool ([tool]) or not. */
         fun went(entry: History.Entry, tool: Boolean): Went = when (History.leftOut(entry, tool)) {
             null -> Went.To(Kinds.asked(entry.namedBy, entry.name, entry.address, entry.port, entry.proxy))
-            History.LeftOut.PROXY -> Went.Proxied(entry.proxy?.trackers.orEmpty())
+            History.LeftOut.PROXY -> Went.Proxied(entry.proxy?.sureTrackers.orEmpty())
             History.LeftOut.THROUGH_TOOL -> Went.ThroughTool
             History.LeftOut.TUNNEL -> Went.ThroughTunnel(entry.tunnel)
             History.LeftOut.DIRECT, History.LeftOut.TOOL_SERVERS, History.LeftOut.NO_ROUTE -> Went.NotKept

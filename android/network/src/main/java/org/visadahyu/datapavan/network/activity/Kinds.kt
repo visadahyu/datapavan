@@ -75,8 +75,8 @@ internal object Kinds {
         digest().joinToString("") { "%02x".format(it) }
     }
 
-    /** The rule of this file, one more with each change of it that moves bytes from one kind to another. */
-    private const val RULE: Byte = 1
+    /** The rule of this file and of [Split.went], one more with each change that moves bytes from one kind to another. */
+    private const val RULE: Byte = 2
 
     /** The kinds the table (`exodus/trackers.tsv`, six columns) states of each tracker, by its id; one with a word unknown here has the others. */
     fun byId(table: String): Map<Int, Set<Kind>> = table.lineSequence()
@@ -123,8 +123,8 @@ internal object Kinds {
     }
 
     /**
-     * The kinds of a flow whose destination was left out, by the trackers the engine kept of it ([ids]): which alternative each
-     * matched by is not known, so they count as sharing one. Empty for none kept.
+     * The kinds of a flow whose destination was left out, by the trackers that the engine kept of what the app itself gave ([ids],
+     * [Split.Went.Proxied]): which alternative each matched by is not known, so they count as sharing one. Empty for none kept.
      */
     fun ofKept(ids: List<Int>, appGroup: String?, trackers: Trackers): Set<Kind> =
         of(ids.mapNotNull { id -> trackers.byId(id)?.copy(alternative = "") }, appGroup, trackers)
