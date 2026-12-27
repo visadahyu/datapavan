@@ -2311,10 +2311,21 @@ class NetworkVpnService : VpnService() {
 
     /** [setUpAgain]'s own work: the tunnel established as [wanted], in place of the one set up as [before]. */
     private fun setUpAs(before: TunnelSetup?, wanted: TunnelSetup) {
+        var kept = false
+        try {
+            kept = setUpInPlace(before, wanted)
+        } finally {
+            // An engine that took the new tunnel hands the apps their downloads again by itself, once the routes are there.
+            if (!kept) Engine.nativeLetGo()
+        }
+    }
+
+    /** [setUpAs]'s own work; whether the running engine took the new tunnel. */
+    private fun setUpInPlace(before: TunnelSetup?, wanted: TunnelSetup): Boolean {
         val established = establish(wanted)
         if (established == null) {
             stop()
-            return
+            return false
         }
         // The same VPN network and addresses: the running engine takes the new tunnel and keeps its flows.
         // Otherwise, or when a swap failed, nativeStart stops the engine that runs, which closes the old
@@ -2324,7 +2335,7 @@ class NetworkVpnService : VpnService() {
         val kept = sameNetwork && swapTunnel(established)
         if (!kept && !startEngine(established)) {
             stop()
-            return
+            return false
         }
         lookAtHalves()
         if (kept) setupsKept++ else setupsAnew++
@@ -2337,6 +2348,18 @@ class NetworkVpnService : VpnService() {
                 else -> "Set up again: another VPN network or other addresses, a new engine took it"
             },
         )
+        return kept
+    }
+
+    /**
+     * Has the engine hand the apps nothing more of what they download before Android is asked for a tunnel in the place of this one:
+     * for a moment there is none then, and what the engine's sockets send toward the apps would leave on the network beneath
+     * (ADR 0044). Waits a tenth of a second at the most, for the apps' kernels to have what is on its way.
+     */
+    private fun holdDownloads() {
+        val since = SystemClock.elapsedRealtime()
+        val still = Engine.nativeHold()
+        Log.i(TAG, "Downloads held after ${SystemClock.elapsedRealtime() - since} ms, ${if (still) "nothing" else "something still"} on its way")
     }
 
     /** Watches each setup again for "Now" ([Stretches]): how long the apps inside were without the tunnel. */
@@ -2660,6 +2683,8 @@ class NetworkVpnService : VpnService() {
             }
         }
         ownersAreSetUp(disallowed)
+        // With a tunnel there, an engine runs on it.
+        if (setup != null) holdDownloads()
         val tunnel = try {
             // null: the VPN slot is another app's, or the user's consent is missing.
             builder.establish().also { slotGone = it == null }

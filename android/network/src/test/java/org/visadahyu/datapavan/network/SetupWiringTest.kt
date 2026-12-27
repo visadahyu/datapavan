@@ -70,6 +70,15 @@ class SetupWiringTest {
         )
     }
 
+    /** Before each tunnel in the place of another, and let go of wherever the running engine does not take the new one (ADR 0044). */
+    @Test
+    fun theDownloadsAreHeldBeforeAndroidIsAsked() {
+        body("establish").has("ownersAreSetUp(disallowed)", "if (setup != null) holdDownloads()", "builder.establish()")
+        body("holdDownloads").has("Engine.nativeHold()")
+        body("setUpAs").has("var kept = false try { kept = setUpInPlace(before, wanted) } finally { if (!kept) Engine.nativeLetGo()")
+        body("setUpInPlace").has("establish(wanted)", "val kept = sameNetwork && swapTunnel(established)", "startEngine(established)", "return kept")
+    }
+
     /** Android's own fault: asked after a start and once a network comes, twice before a word, and forgotten with the tunnel. */
     @Test
     fun theFilterThatHoldsAdvancedIsAskedForAndSaid() {
