@@ -3762,7 +3762,7 @@ mod tests {
             assert!(other.feed(&hello[..1]).is_empty());
             assert!(other.request.is_none() && other.hello.is_some());
             assert!(
-                matches!(&other.feed(&hello[1..])[..], [Found::Hello(h, false)] if h.name == "www.google.com")
+                matches!(&other.feed(&hello[1..])[..], [Found::Code(_), Found::Hello(h, false)] if h.name == "www.google.com")
             );
         }
     }
@@ -4120,7 +4120,7 @@ mod tests {
         bytes.extend_from_slice(&crate::tls::tests::hello("inner.example", 1000));
         let found = Sniff::new(true, None).feed(&bytes);
         assert!(
-            matches!(&found[..], [Found::Request(_), Found::Hello(h, true)] if h.name == "inner.example")
+            matches!(&found[..], [Found::Request(_), Found::Code(_), Found::Hello(h, true)] if h.name == "inner.example")
         );
     }
 
@@ -4220,7 +4220,7 @@ mod tests {
         }
         found.extend(sniff.feed(&hello));
         assert!(
-            matches!(&found[..], [Found::Request(_), Found::Hello(h, true)] if h.name == "inner.example")
+            matches!(&found[..], [Found::Request(_), Found::Code(_), Found::Hello(h, true)] if h.name == "inner.example")
         );
         assert!(sniff.done());
         // Past the bound with no request, nothing more is read.
@@ -4230,7 +4230,7 @@ mod tests {
         // A stream that starts as TLS is read for its hello alone, as before.
         let mut tls = Sniff::new(true, Some(Family::Telegram));
         assert!(
-            matches!(&tls.feed(&hello)[..], [Found::Hello(h, false)] if h.name == "inner.example")
+            matches!(&tls.feed(&hello)[..], [Found::Code(_), Found::Hello(h, false)] if h.name == "inner.example")
         );
         let _ = DnsUse::None;
     }
@@ -4647,7 +4647,10 @@ mod tests {
         assert_eq!(later.copied, 0);
         let mut tls = Sniff::new(false, None);
         let hello = crate::tls::tests::hello("example.com", 1000);
-        assert!(matches!(&tls.feed(&hello)[..], [Found::Hello(..)]));
+        assert!(matches!(
+            &tls.feed(&hello)[..],
+            [Found::Code(_), Found::Hello(..)]
+        ));
         assert_eq!(tls.copied, hello.len());
     }
 
