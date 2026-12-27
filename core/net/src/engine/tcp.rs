@@ -15,7 +15,7 @@ use super::upstream::{connect_tcp, local_refused, owner};
 use super::{Counters, Ech, Flow, Loop, NamedBy, Opened, Outcome, Shared, is_unreachable, lock};
 use crate::nat::{Judged, Listener, Lookup, Nat, Owned, Ticket, Way};
 use crate::packet;
-use crate::packet::{ACK, Packet, RST, SYN, TCP, Unreachable};
+use crate::packet::{ACK, FIN, Packet, RST, SYN, TCP, Unreachable};
 use crate::standins::is_stand_in;
 use crate::tun::Tun;
 use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
@@ -319,8 +319,15 @@ impl Loop {
         }
         // Back to the app as if from the real destination. Only a segment that passes keeps the
         // connection from the sweep: one dropped above leaves it to be forgotten.
+        let length = u32::try_from(tcp_payload(packet, parsed)).unwrap_or(0)
+            + u32::from(flags & (SYN | FIN) != 0);
+        let ends = packet::tcp_sequence(packet, parsed).wrapping_add(length);
         if packet::set_ends(packet, parsed, entry.destination, entry.app).is_some() {
-            lock(&self.nat).seen(port, now);
+            {
+                let mut nat = lock(&self.nat);
+                nat.seen(port, now);
+                nat.sent(port, ends, reset);
+            }
             let segments = lock(&self.shared.wire).get(&port).cloned();
             if let Some(segments) = segments {
                 #[cfg(feature = "lab-trace")]
@@ -1364,7 +1371,7 @@ async fn relay(
     // The row that names the flow, once its first bytes named it: the server's side is decided by it again too.
     let named = std::sync::atomic::AtomicUsize::new(usize::MAX);
     let (failed, blocked) = {
-        let (app_read, mut app_write) = app.split();
+        let (app_read, app_write) = app.split();
         let (mut up_read, mut up_write) = upstream.stream.split();
         let opened = upstream.opened;
         let bytes = upstream.bytes.as_ref();
@@ -1480,7 +1487,10 @@ async fn relay(
                 {
                     return End::Blocked(entry);
                 }
-                if app_write.write_all(&buffer[..n]).await.is_err() {
+                if give(app_write.as_ref(), &buffer[..n], shared)
+                    .await
+                    .is_err()
+                {
                     return End::Failed;
                 }
                 Counters::add(&shared.counters.bytes_down, n as u64);
@@ -1490,7 +1500,8 @@ async fn relay(
                     bytes.down(shared, n, 0);
                 }
             }
-            let _ = app_write.shutdown().await;
+            shared.hold.passed().await;
+            let _ = socket2::SockRef::from(app_write.as_ref()).shutdown(std::net::Shutdown::Write);
             End::Clean
         };
         tokio::pin!(up, down);
@@ -1540,6 +1551,20 @@ async fn relay(
         let _ = upstream.stream.set_zero_linger();
     }
     None
+}
+
+/// Writes `bytes` to the app, and nothing while what the apps download is held ([`super::hold`]).
+async fn give(app: &TcpStream, mut bytes: &[u8], shared: &Shared) -> io::Result<()> {
+    while !bytes.is_empty() {
+        shared.hold.passed().await;
+        match app.try_write(bytes) {
+            Ok(0) => return Err(io::ErrorKind::WriteZero.into()),
+            Ok(n) => bytes = &bytes[n..],
+            Err(error) if error.kind() == io::ErrorKind::WouldBlock => app.writable().await?,
+            Err(error) => return Err(error),
+        }
+    }
+    Ok(())
 }
 
 /// Returns once the socket of an app that has closed its side, `closed`, is reset: its kernel holds it no more.

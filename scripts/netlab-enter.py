@@ -102,6 +102,9 @@ import time
 TUNSETIFF = 0x400454CA
 IFF_TUN = 0x0001
 IFF_NO_PI = 0x1000
+SIOCGIFFLAGS = 0x8913
+SIOCSIFFLAGS = 0x8914
+IFF_UP = 0x1
 
 TUN4 = "10.1.10.1"
 FAKE4 = "10.1.10.2"
@@ -195,6 +198,14 @@ def second_tunnel(name):
     sysctl(f"net.ipv4.conf.{name}.accept_local", "1")
 
 
+# Brings the device NAME down at once, with no program run for it (netdevice(7)).
+def down(name):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as asking:
+        asked = struct.pack("16sH14x", name.encode(), 0)
+        flags = struct.unpack("16sH14x", fcntl.ioctl(asking, SIOCGIFFLAGS, asked))[1]
+        fcntl.ioctl(asking, SIOCSIFFLAGS, struct.pack("16sH14x", name.encode(), flags & ~IFF_UP))
+
+
 # Android's in-place update of the VPN network, from the tunnel on OLD to the one on NEW: the new
 # interface gets the tunnel's addresses, the network's routes move to it, and only then is the old one
 # reset, its addresses gone and the interface down. IPv6 moves too where the lab has it.
@@ -226,16 +237,41 @@ def beneath():
     iptables("-A", "OUTPUT", "-o", "beneath", "-s", TUN4, "-p", "tcp", "-j", "REJECT", "--reject-with", "tcp-reset")
 
 
+# The network beneath the tunnel as a tun device of the test's own, DEVICE, made with --tunnel: the way of what no other route
+# takes, with addresses of its own as a phone's network has, so that the test reads what leaves there.
+BENEATH4 = "192.0.2.33"
+BENEATH6 = "2001:db8:77::33"
+
+
+def beneath_read(device):
+    ip("addr", "add", BENEATH4 + "/32", "dev", device)
+    ip("route", "add", "default", "dev", device)
+    if os.environ.get("NETLAB_IPV6") != "absent":
+        ip("-6", "addr", "add", BENEATH6 + "/128", "dev", device, "nodad")
+        ip("-6", "route", "add", "default", "dev", device)
+
+
 # As --move, but with the moment Android's own update has: the old interface goes down, and its routes with it, GAP
 # milliseconds before the new one has the network's. What is sent from the tunnel's address meanwhile leaves beneath. The old
-# interface keeps its IPv4 address until its last descriptor closes, as Android's does.
-def move_apart(old, new, gap):
+# interface keeps its IPv4 address until its last descriptor closes, as Android's does; its IPv6 one goes as it goes down. With
+# AT_A_LINE it says "ready" first and waits for a line, so that what the test does before the routes go comes right before.
+def move_apart(old, new, gap, at_a_line=None):
+    ipv6_here = os.environ.get("NETLAB_IPV6") != "absent"
     ip("addr", "add", TUN4 + "/32", "dev", new)
-    ip("link", "set", old, "down")
+    if ipv6_here:
+        ip("-6", "addr", "add", TUN6 + "/128", "dev", new, "nodad")
+    if at_a_line:
+        print("ready", flush=True)
+        sys.stdin.readline()
+    down(old)
     time.sleep(int(gap) / 1000)
     for address in (FAKE4, DNS4):
         ip("route", "replace", address + "/32", "dev", new)
     ip("route", "replace", "default", "dev", new, "table", APPS_TABLE)
+    if ipv6_here:
+        for address in (FAKE6, DNS6):
+            ip("-6", "route", "replace", address + "/128", "dev", new)
+        ip("-6", "route", "replace", "default", "dev", new, "table", APPS_TABLE)
 
 
 # From now on what the engine's own sockets send toward the apps meets HOW: "reset", each segment is answered with a reset, so
@@ -392,7 +428,9 @@ def main():
         return syns_beneath(sys.argv[2])
     if len(sys.argv) == 2 and sys.argv[1] == "--beneath":
         return beneath()
-    if len(sys.argv) == 5 and sys.argv[1] == "--move-apart":
+    if len(sys.argv) == 3 and sys.argv[1] == "--beneath-read":
+        return beneath_read(sys.argv[2])
+    if len(sys.argv) in (5, 6) and sys.argv[1] == "--move-apart":
         return move_apart(*sys.argv[2:])
     if len(sys.argv) == 4 and sys.argv[1] == "--marks":
         return marks(sys.argv[2], sys.argv[3])
@@ -404,7 +442,7 @@ def main():
         return require_proxy(sys.argv[2])
     if len(sys.argv) < 3 or sys.argv[1] != "--":
         sys.exit("usage: netlab-enter.py -- PROGRAM [ARGUMENTS...] | --tunnel NAME | --move FROM TO | "
-                 "--engines-end reset|lost | --apps-end lost|pass | --syns-beneath lost|pass | --beneath | --move-apart FROM TO GAP_MS | "
+                 "--engines-end reset|lost | --apps-end lost|pass | --syns-beneath lost|pass | --beneath | --beneath-read DEVICE | --move-apart FROM TO GAP_MS [at-a-line] | "
                  "--marks NETID DEVICE | --marks-move NETID FROM TO | --marks-new-network OLD NEW FROM TO | "
                  "--interloper PID ADDRESS PORT RULE | --require-proxy PROXY")
     program = sys.argv[2:]

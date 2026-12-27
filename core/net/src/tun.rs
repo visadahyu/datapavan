@@ -22,10 +22,11 @@ pub fn cured_by_another(error: &io::Error) -> bool {
 
 use std::fs::File;
 use std::io::{self, Read, Write};
-use std::os::fd::OwnedFd;
+use std::os::fd::{AsFd, OwnedFd};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
+use nix::poll::{PollFd, PollFlags, PollTimeout, poll};
 use tokio::io::unix::AsyncFd;
 use tokio::sync::Notify;
 
@@ -127,6 +128,14 @@ impl Tun {
     /// `WouldBlock` when no packet is there, or when the descriptor fails.
     pub fn try_recv(&self, buffer: &mut [u8]) -> io::Result<usize> {
         self.current().get_ref().read(buffer)
+    }
+
+    /// Whether a packet waits to be read.
+    #[must_use]
+    pub fn has_more(&self) -> bool {
+        let fd = self.current();
+        let mut fds = [PollFd::new(fd.get_ref().as_fd(), PollFlags::POLLIN)];
+        poll(&mut fds, PollTimeout::ZERO).is_ok_and(|n| n > 0)
     }
 
     /// Writes one packet, waiting until the descriptor takes it, as [`Tun::send_once`] does. One the
