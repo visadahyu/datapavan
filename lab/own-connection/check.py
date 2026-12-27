@@ -76,6 +76,7 @@ import random
 import re
 import sys
 import tempfile
+import types
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -441,7 +442,9 @@ def signs(run, r):
     server heard, and, where the server speaks and the app does not answer, each message the app itself says it heard."""
     out = []
     for conn in run.conns[r.name]:
-        own = sorted([(t, False) for t in conn.beats] + [(t, True) for t in conn.pushes])
+        # The server's clock has milliseconds, and an app can answer within one: a push stands before the answer of the same moment
+        # (run 52039025672 took two of ten for the app's own).
+        own = sorted([(t, False) for t in conn.beats] + [(t, True) for t in conn.pushes], key=lambda sign: (sign[0], not sign[1]))
         heard = []
         last = None
         for t, server in own:
@@ -1246,6 +1249,11 @@ class Made(Run):
 
 
 def self_test():
+    # A push and its answer of one millisecond are begun by the server; a sign of the app's own is not.
+    line = types.SimpleNamespace(beats=[40.0, 90.0, 140.001], pushes=[40.0, 140.0], closed=(None,), why=("",), number=1)
+    heard = signs(types.SimpleNamespace(conns={"irregular": [line]}), types.SimpleNamespace(name="irregular", asked={}))
+    assert heard == [(line, [(40.0, True), (90.0, False), (140.0, True)])], heard
+
     def run(change=None, plan=NIGHT, seed=1):
         night = Night(plan, seed)
         if change:
