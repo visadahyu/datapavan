@@ -127,6 +127,12 @@ emulators only, until phones of other makers join the lab.
   software installed, as makers and operators do, as far as Android records it; the operator of the SIM in the phone, with
   no number read; and a page, "Your number and your SIM", on what a code by SMS proves and what to use in its place.
   *Why:* such apps come without the user's asking, and whoever controls a phone number receives its codes.
+- **Android's record of last use** (ADR 0060), from 0.3.0, but not in Basic on Google Play. Android keeps when each app last used the
+  microphone or a camera, and last read the clipboard. Datapavan can show it on each app's page after one step with a computer and
+  a cable, which a guide in the settings explains, and a yes in the app. *Why:* Android shows apps no such record otherwise.
+- **Whether a file was entered in a public record** (ADR 0062), from 0.3.0. The project enters each file it publishes in a record that others watch
+  (Sigsum), and "Is this copy genuine?" checks the proofs on the phone, with no connection. *Why:* a copy made for a few people would
+  have to be entered in the open too.
 - **Keep nothing on this phone** (ADR 0047), in both editions, from 0.2.0. At its first start each edition asks
   whether someone else could look through this phone; with the switch on, Datapavan keeps no record of what other apps
   did and no history of what you did. A panic app you connect, such as Ripple, can make it delete its records. *Why:*
@@ -153,6 +159,17 @@ Datapavan Advanced adds, from 0.2.0:
   read plain DNS, and change it.
 - **Tracker blocking** (ADR 0053), off until you turn it on: the hosts of Datapavan's own table of tracker SDKs, with
   a one-tap undo. *Why:* the user can keep an app and still refuse its trackers' hosts.
+- **When the microphone and the cameras were in use** (ADR 0060), from 0.3.0. While the VPN is on, "Now" says for how long, and
+  the pages "Microphone" and "Cameras" list each use of the last 24 hours with the apps that may have done it, and why each is
+  there. *Why:* Android tells other apps that a microphone is in use and never by which app, so without a record nobody can check
+  this afterwards. Datapavan names no app as the one that did, but where Android's own record, below, leaves only one.
+- **What went outside the VPN** (DESIGN §13.3, BH4), from 0.3.0. Android's own count, set beside what the VPN carried: how much each app that you
+  left out sent and received, and how much the others did in a time without the VPN. It needs usage access. *Why:* a view that is
+  silent on what it did not see would be taken for a whole one.
+- **Which apps keep a connection open while you are not using them** (ADR 0046), from 0.3.0: for how long, with whom and at what rhythm. It is a
+  fact and no warning: messengers, players and push services do it.
+- **"Only Oblivious DoH"** (ADR 0042), from 0.3.0, off by default: the names of apps that go directly go that way or get no answer. *Why:*
+  whoever wants no resolver to see their address with a name should not have to watch which way is in use.
 - **What it says it cannot hide** (ADR 0041). Android tells every app that a VPN runs, and Advanced says so; an app
   that refuses a VPN can be left out of it. *Why:* for someone without a circumvention tool, the VPN itself can be the
   signal.
@@ -160,15 +177,9 @@ Datapavan Advanced adds, from 0.2.0:
 ## What comes next
 
 Each item is designed in [docs/DESIGN.md](docs/DESIGN.md) and [docs/VPN.md](docs/VPN.md), but not built
-yet. They land in Datapavan Advanced; what needs no network comes to Datapavan Basic as well. Before them comes 0.2.2, a
-small update; the [changelog](CHANGELOG.md) lists what it holds.
+yet. They land in Datapavan Advanced; what needs no network comes to Datapavan Basic as well. What is built for 0.3.0 stands
+above, marked "from 0.3.0", and in the [changelog](CHANGELOG.md).
 
-- **Sensor activity log** (0.3.0). When the microphone recorded or the camera was on, with an alert for
-  use while the screen is off. *Why:* Android does not tell other apps which app is recording, so without
-  a record nobody can check this afterwards.
-- **Cross-checks** (0.3.0). Datapavan's own records against Android's: sensor use, and Android's per-app
-  data accounting against what the VPN saw. *Why:* a contradiction between two records is evidence, for
-  example of traffic that went around the VPN.
 - **Traffic shapes** (0.3.0). What each app sends in the background, compared with what it sent on the other days
   Datapavan keeps, and a steady upload stated by its rhythm and size only, for example many small packets a second for some
   minutes, never by what it may carry. Datapavan never decrypts what apps send. *Why:* content stays encrypted, but its
