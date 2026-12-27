@@ -107,6 +107,8 @@ CASES = [
 BY_NAME = {case.name: case for case in CASES}
 # The cases whose step ends the watcher's process, and those that change nothing by what the watcher must show for it.
 ENDED = ("killed", "restarted")
+# The four whose install dates are compared.
+DATED = ("own-again", "updated", "uninstalled", "installed")
 
 
 def changes(case):
@@ -323,11 +325,11 @@ def check_ten(run, done, say):
         elif name == "guided-change" and "heard" not in order[away:back]:
             say("guided", f"{name}: the change was not told before the user was back")
     dates = {}
-    for name in ("own-again", "updated", "uninstalled", "installed"):
+    for name in DATED:
         if name in done:
             dates[name] = next(((w["first"], w["updated"]) for w in done[name].lines("installed") if NAMES.get(w["pkg"]) == "peer"), (None, None))
     if len(dates) == 4:
-        old, updated, gone, new = (dates[n] for n in ("own-again", "updated", "uninstalled", "installed"))
+        old, updated, gone, new = (dates[n] for n in DATED)
         if None in (old[0], updated[0], new[0]) or updated[0] != old[0] or updated[1] == old[1] or gone[0] != "absent" or new[0] in (old[0], "absent"):
             say("dated", f"first install and update: {old} before, {updated} after the update, {gone} once uninstalled, {new} after the install")
 
@@ -344,6 +346,31 @@ def check_eleven(run, done, say):
         for key, mode in result.modes["after"].items():
             if read.get(key, "nothing") != mode:
                 say("agrees", f"{name}: {key[0]}'s {key[1]} is {mode} to the shell, {read.get(key, 'nothing')} to the app")
+
+
+def asking(name, sdk):
+    """The cases that ask for an expectation, so that one no case asked is not said to hold."""
+    return [case.name for case in CASES if {
+        "brought": needed(case, sdk),
+        "told": case.tells == "each",
+        "behind": case.tells == "each",
+        "only": case.tells == "nothing" and case.name not in (*ENDED, "uninstalled", "installed"),
+        "missed": case.name in (*ENDED, "uninstalled", "installed"),
+        "proven": case.tells == "nothing" and case.name not in ENDED,
+        "guided": case.name.startswith("guided-"),
+        "dated": case.name in DATED,
+    }.get(name, True)]
+
+
+def verdict(name, sdk, done, broken):
+    """What a run says of one expectation: that it holds only of the cases that were brought about."""
+    if broken:
+        return "DOES NOT HOLD"
+    cases = asking(name, sdk)
+    ran = sum(case in done for case in cases)
+    if ran == 0 or (name == "dated" and ran < len(cases)):
+        return f"NOT ASKED ({ran} of its {len(cases)} cases brought about)"
+    return "holds" if ran == len(cases) else f"holds in {ran} of its {len(cases)} cases, the others not brought about"
 
 
 def rows(run):
@@ -386,11 +413,12 @@ def report(out):
         return 2
     wrong, untried = check(run)
     table = rows(run)
+    done = {name for name, result in run.cases.items() if result.ended and result.marked and result.brought() is None}
     (out / "rows.tsv").write_text("".join("\t".join(row) + "\n" for row in table), encoding="utf-8")
     lines = [f"Android {run.facts.get('android', '?')} (API {run.sdk}), {run.facts.get('fingerprint', '?')}, commit {run.facts.get('commit', '?')}"]
     for name in EXPECTED.get(run.sdk, ()):
         broken = [text for n, text in wrong if n == name]
-        lines += [f"{name}: {'holds' if not broken else 'DOES NOT HOLD'}", *(f"  {text}" for text in broken)]
+        lines += [f"{name}: {verdict(name, run.sdk, done, broken)}", *(f"  {text}" for text in broken)]
     if run.sdk not in EXPECTED:
         lines += [text for _, text in wrong]
     lines += [f"not measured: {text}" for text in untried] + [f"fact: {text}" for text in facts(run)]
@@ -627,6 +655,19 @@ def self_test():
             drop(made.cases["install-asked"][1], "heard ")
             if not any(n == "told" and t.startswith("install-asked: ") for n, t in judged(made)[0]):
                 failed.append("install-asked: a change that was not told passed")
+    # What is said of an expectation whose cases did not run, or not all of them.
+    every = {case.name for case in CASES}
+    for name, done, said in (
+        ("guided", every, "holds"),
+        ("guided", every - {"guided-change", "guided-nothing"}, "NOT ASKED (0 of its 2 cases brought about)"),
+        ("dated", every - {"updated"}, "NOT ASKED (3 of its 4 cases brought about)"),
+        ("missed", {"own-allowed"}, "NOT ASKED (0 of its 4 cases brought about)"),
+        ("missed", every - {"killed"}, "holds in 3 of its 4 cases, the others not brought about"),
+    ):
+        if verdict(name, 29, done, []) != said:
+            failed.append(f"{name}: said {verdict(name, 29, done, [])!r}, not {said!r}")
+    if verdict("told", 29, every, ["one"]) != "DOES NOT HOLD":
+        failed.append("told: broken and not said so")
     other = Made(29)
     other.run["sdk"] = "31"
     if not judged(other)[0]:
