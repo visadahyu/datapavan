@@ -225,8 +225,7 @@ no muestran ningún registro. Datapavan Basic de Google Play no pide el permiso.
   durante 24 horas; allí, un uso que empezó o terminó por una de las llamadas propias de tu teléfono conserva esa hora
   durante una hora después de la llamada. Si llevas un registro de conexiones, también en él, cifrado como sus
   entradas, durante los días que elegiste: cada uso del micrófono o de una cámara con sus horas y apps, incluidas las
-  llamadas hechas con una app como WhatsApp. Un uso que coincidió en parte con una de las llamadas propias de tu
-  teléfono (a través de tu operador móvil, incluidas las llamadas por Wi-Fi) no tiene hora allí. Una sola entrada por
+  llamadas hechas con una app como WhatsApp. Un uso que coincidió, en todo o en parte, con una de las llamadas propias de tu teléfono (a través de tu operador móvil, incluidas las llamadas por Wi-Fi) no tiene hora allí. Una sola entrada por
   cada día dice solo cuántos de esos usos hubo durante llamadas y durante cuántos minutos, qué apps pueden haber
   grabado, con sus minutos en tramos amplios, y qué seguía en uso cuando terminó el día; y, de cada una de estas apps,
   si tenía activado un servicio de accesibilidad, era el asistente del teléfono o era el teclado. Cuando el registro
@@ -374,7 +373,7 @@ todas las apps, también las de las apps de una configuración de WireGuard. En 
 puede preguntar a qué app pertenece una conexión, no se aplica con una herramienta activada: entonces las búsquedas
 van a través de tu herramienta, y las propias de la herramienta van al servidor DNS de tu red, como se dice más abajo.
 Mientras está activado, Datapavan no busca el nombre de un proxy que los ajustes de Android fijan para todo el
-teléfono. El destino podría seguir adivinando, como se dice arriba. Si tocas «Usar otras vías cifradas durante una
+teléfono. El destino aún podría adivinarlo, como se dice arriba. Si tocas «Usar otras vías cifradas durante una
 hora», los nombres vuelven a ir a esos otros servidores DNS, cifrados, y cada uno ve tu dirección y los nombres; eso
 termina al cabo de una hora, o antes, cuando Oblivious DoH responda o cambie la red, y una notificación lo indica
 mientras tanto, pero no con «No guardar nada en este teléfono», con el que también termina cuando se apaga la
@@ -444,8 +443,7 @@ las apps, y el tráfico al que Android no asigna ninguna app, también pasan por
 Datapavan indica, y esperan mientras no se pueda abrir. Eso vale también para tu red local. Solo lo que se envía allí
 por UDP va directamente, mientras dejes que las apps de esa configuración lleguen a ella directamente; en Android 17
 no va a ningún sitio. Android 10 no indica para qué app es una búsqueda, así que allí las búsquedas de todas las apps
-van al servidor DNS de tu configuración predeterminada, salvo que «Only Oblivious DoH» esté activado, y ese servidor
-ve entonces los nombres, también los que buscan las apps que envías a través de una herramienta para eludir bloqueos.
+van al servidor DNS de tu configuración predeterminada (salvo que «Only Oblivious DoH» esté activado), y ese servidor ve los nombres, también los que buscan las apps que envías a través de una herramienta para eludir bloqueos.
 Mientras ese servidor no responde, las búsquedas van por las vías cifradas de Datapavan. Cuando la configuración
 nombra su servidor por un nombre de host, Datapavan lo busca por las mismas vías cifradas; solo cuando ninguna
 responde, y «Estricto» y «Only Oblivious DoH» están desactivados, lo busca el servidor DNS de tu red, que entonces

@@ -394,7 +394,7 @@ through it. While any app goes through a configuration, every app's ping, and tr
 go through your default configuration, which Datapavan says, and wait while it cannot be opened. That holds for your
 local network too. Only what is sent there over UDP goes directly, while you let that configuration's apps reach it
 directly; on Android 17 it goes nowhere. Android 10 does not say which app a lookup is for, so there every app's
-lookups go to your default configuration's DNS server, unless "Only Oblivious DoH" is on, and it then sees the names,
+lookups go to your default configuration's DNS server (unless "Only Oblivious DoH" is on), and that server sees the names,
 also those that apps you send through a circumvention tool look up. While that server does not answer, the lookups go
 by Datapavan's encrypted ways. Where the configuration names its server by a host name, Datapavan looks it up by the
 same encrypted ways; only when none answers, and "Strict" and "Only Oblivious DoH" are off, does your network's

@@ -1283,7 +1283,7 @@
     <string name="summary_sensors_camera">Antes de que desbloquearas el teléfono por última vez, su pantalla estuvo apagada durante %1$s. En ese tiempo, una cámara estuvo en uso como máximo %2$s.</string>
     <string name="summary_sensors_both">Antes de que desbloquearas el teléfono por última vez, su pantalla estuvo apagada durante %1$s. En ese tiempo, el micrófono estuvo en uso como máximo %2$s y una cámara, como máximo %3$s.</string>
     <string name="summary_sensors_calls">Un uso que empezó o terminó durante una llamada telefónica, o cerca de una, no se cuenta aquí, o solo horas después. Durante una hora después de una llamada, «Now» puede mostrarlo.</string>
-    <string name="now_sensors_calls">Un uso que coincidió en parte con una llamada telefónica no entra en este tiempo, o solo horas después. Durante una hora después de la llamada, las páginas «Micrófono» y «Cámaras» pueden mostrarlo.</string>
+    <string name="now_sensors_calls">Un uso que coincidió, en todo o en parte, con una llamada telefónica no entra en este tiempo, o solo horas después. Durante una hora después de la llamada, las páginas «Micrófono» y «Cámaras» pueden mostrarlo.</string>
     <string name="summary_hours">%1$d h</string>
     <string name="setup_sensors_title">El micrófono y las cámaras en el resumen</string>
     <string name="setup_sensors_what">Durante cinco minutos después de que desbloquees el teléfono, el resumen también puede indicar cuánto tiempo estuvieron en uso el micrófono y las cámaras mientras la pantalla estaba apagada. Por ejemplo: Antes de que desbloquearas el teléfono por última vez, su pantalla estuvo apagada durante 8 h 5 min. En ese tiempo, el micrófono estuvo en uso como máximo 8 h. Un uso que empezó o terminó durante una llamada telefónica, o cerca de una, no se cuenta, o solo horas después. Tampoco se cuenta un uso al que Android solo le dio silencio en lugar de sonido. Por eso, un resumen que no dice nada de ellos no significa que no hubiera nada en uso.</string>
@@ -1333,7 +1333,7 @@
     <string name="sensor_since_camera">Usos de las cámaras que Datapavan vio desde %1$s, los más recientes primero.</string>
     <string name="sensor_begins">Inicio de lo que Datapavan tiene aquí: %1$s. Su VPN se inició entonces, o se borró lo que tenía antes.</string>
     <string name="sensor_holds">Esta página guarda 24 horas.</string>
-    <string name="sensor_holds_call">Las horas de inicio y fin de un uso que coincidió en parte con una llamada telefónica se conservan hasta una hora después de la llamada.</string>
+    <string name="sensor_holds_call">Las horas de inicio y fin de un uso que coincidió, en todo o en parte, con una llamada telefónica se conservan hasta una hora después de la llamada.</string>
     <string name="sensor_six_hours">Hasta que esta página reúna seis horas, no incluye esos usos pasada esa hora.</string>
     <string name="sensor_profile">Aquí solo aparece lo que estuvo en uso desde que se encendió la pantalla. Datapavan no guarda nada del tiempo en que estuvo apagada.</string>
     <string name="sensor_only_microphone">Solo los usos con %1$s en la lista. Una app está ahí por lo que hacía entonces, o porque puede usar el micrófono en cualquier momento. Esto no demuestra que usara el micrófono.</string>
