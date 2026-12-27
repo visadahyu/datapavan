@@ -252,7 +252,7 @@ impl FlowBytes {
         self.passes(now, app, Way::Left);
     }
 
-    /// Follows what the flow carries, `app` bytes of the app's one way: most often one load and two comparisons ([`Line::count`]).
+    /// Follows what the flow carries, `app` bytes of the app's one way: most often one load and two comparisons ([`Line::has`]).
     #[inline]
     fn passes(&self, now: u64, app: usize, way: Way) {
         if app > 0
