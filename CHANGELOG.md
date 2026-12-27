@@ -68,6 +68,8 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 
 ### Fixed
 
+- Advanced: a download could stand still for good after the VPN was set up again in the middle of it, as it is some minutes after
+  an update: the connection had broken off, and an app that only reads was never told. It is told now, and can begin again.
 - Advanced: after the phone changed networks, an app that only waits for messages through WireGuard could hear nothing until
   some app sent something. The one packet that told the server the phone's new address has no answer, and it could be lost; after
   three quiet minutes there was none. Datapavan now asks the server, and again for up to a minute and a half, until it answers.
