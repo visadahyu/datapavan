@@ -93,4 +93,7 @@ A trial of six sessions (one each of 1, 3 and 5, three of 10) was played on this
 
 ## 8. Deviations
 
-None yet.
+*Everything above this section is as it was registered (SHA-256 of the registered page: `6a9995fff9bf6f46b40615941fbb75a064bae3d36d0330209efab0e7b935d998`).*
+
+**One, written down on 2026-12-27 after the last session.** Section 3 says that the phone lies in a room without people. In the first session, `c11-a30-1`, from 12:53 to 12:56 UTC, the project's maintainer was in the room; they had given the word to begin and knew that the microphone was open. The run was stopped after that session. Its own file says that the room was empty, which was not so.
+The session is kept, and the other 47 were played later that day, by the maintainer's word with nobody in the room.
