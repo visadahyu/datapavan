@@ -150,7 +150,7 @@ class NowSplitTest {
         fun lines(place: Snapshot.Destination, group: String? = null) = said(split(app(mapOf(AppState.BACKGROUND to 5L), place), group = group)).drop(1)
         assertEquals(listOf("5 B to other destinations, not on the tracker list"), lines(place("own.app.example", 5, 5, dnsName = "a.counts.example")))
         assertEquals(
-For             listOf("5 B to analytics trackers", "5 B of this, the name came only from a DNS answer. That name can come from another app's lookup, so the kind may not be right."),
+            listOf("5 B to analytics trackers", "For 5 B of this, the name came only from a DNS answer. That name can come from another app's lookup, so the kind may not be right."),
             lines(place("a.counts.example", 5, 5, by = dns)),
         )
         assertEquals(listOf("5 B to trackers whose kind the list leaves open"), lines(place("www.broad.example", 5, 5)))

@@ -158,7 +158,7 @@ class SplitTest {
             listOf(
                 "5 B to analytics trackers",
                 "13 B to other destinations, not on the tracker list",
-For                 "11 B of this, the name came only from a DNS answer. That name can come from another app's lookup, so the kind may not be right.",
+                "For 11 B of this, the name came only from a DNS answer. That name can come from another app's lookup, so the kind may not be right.",
             ),
             lines.subList(2, 5),
         )
