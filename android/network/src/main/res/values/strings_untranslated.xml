@@ -57,6 +57,8 @@
     -->
     <!-- %1$s: a length of time, such as 45 seconds or 6 min; %2$s: a number of packets, such as 8; %3$s: a number, such as 24. -->
     <string name="sending_kept">It kept sending for %1$s, mostly in small packets: about %2$s a second, %3$s kbit/s.</string>
+    <!-- The same under the name of a time, such as "The last 10 minutes", where it began before that time. -->
+    <string name="sending_kept_into">It kept sending for %1$s, into this time, mostly in small packets: about %2$s a second, %3$s kbit/s.</string>
     <!-- %1$s in both: a length of time, a part of the one before or all of it. -->
     <string name="sending_background">For %1$s of that time it was in the background.</string>
     <string name="sending_notification">For %1$s of that time its notification could show.</string>
@@ -219,6 +221,8 @@
     <string name="now_marked_yesterday">Marked yesterday. The app\'s history says what it sent that day.</string>
     <string name="now_marked_quiet">Marked, with nothing sent in this time</string>
     <string name="now_marked_tap">These apps were marked today or yesterday. Tap one to see in its history what it sent.</string>
+    <!-- In the place of the marks. -->
+    <string name="now_marks_closed">Datapavan cannot open the other days now, so no app is marked.</string>
     <string name="cannot_see_marks">With a log of 30 days, or with each app\'s largest days kept, Datapavan marks an app that sent far more in the background than on its other days. No mark says nothing about the app: its history says what is compared, and what is not.</string>
     <!-- Under the choice of how many days to keep records: what 30 days give and fewer do not, and at once what they cost. It advises nothing. -->
     <string name="log_30_compares">With 30 days, Datapavan can also mark a day on which an app sent more in the background than on the other days. Whoever can open Datapavan on this phone can then read 30 days of where each app connected.</string>

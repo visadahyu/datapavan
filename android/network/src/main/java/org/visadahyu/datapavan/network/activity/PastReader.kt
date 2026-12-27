@@ -78,20 +78,28 @@ internal class PastReader(
         is BaselineStore.Reading.Kept -> say(read.baseline)
     }
 
+    /** The [apps] marked, or that the other days cannot be opened now ([closed]), by which none is. */
+    class Marks(val apps: List<Compared.Marked>, val closed: Boolean = false)
+
     /**
      * The apps marked today or yesterday, by the history that speaks, the baseline's of today alone; none where neither can tell. Null
      * where what was read went meanwhile.
      */
-    suspend fun marked(carries: (Int) -> Boolean, blocking: BlockingView): List<Compared.Marked>? = withContext(thread) {
+    suspend fun marked(carries: (Int) -> Boolean, blocking: BlockingView): Marks? = withContext(thread) {
         fun app(uid: Int): Compared.App = app(uid, carries(uid), blocking)
         if (hindrance() == null && ConnectionLog.of(context).retentionDays >= ConnectionLog.KEPT_TO_COMPARE) {
             when (val read = keptDays { isActive }) {
                 PastDays.Reading.Gone -> return@withContext null
-                PastDays.Reading.Closed -> return@withContext emptyList()
-                is PastDays.Reading.Days -> if (!baseline.on || speaks(read)) return@withContext Compared.marked(read.today, read.days, ::app)
+                PastDays.Reading.Closed -> return@withContext Marks(emptyList(), closed = true)
+                is PastDays.Reading.Days -> if (!baseline.on || speaks(read)) return@withContext Marks(Compared.marked(read.today, read.days, ::app))
             }
         }
-        (baseline.read() as? BaselineStore.Reading.Kept)?.baseline?.let { of -> of.marked(::app).map { Compared.Marked(it.key, it.value, null) } }.orEmpty()
+        when (val read = baseline.read()) {
+            BaselineStore.Reading.Off -> Marks(emptyList())
+            // With no list of trackers the rows say so already.
+            BaselineStore.Reading.Closed -> Marks(emptyList(), closed = list() != null)
+            is BaselineStore.Reading.Kept -> Marks(read.baseline.marked(::app).map { Compared.Marked(it.key, it.value, null) })
+        }
     }
 
     /**

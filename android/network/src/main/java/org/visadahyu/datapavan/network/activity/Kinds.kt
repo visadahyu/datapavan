@@ -86,19 +86,18 @@ internal object Kinds {
     /**
      * By what each of the nine kinds that are compared is told, in the order of [SendMarks]' places: a number that is another once anything
      * of it is. For a kind of tracker that is each tracker that states it, with its network signature and its website, and each that shares
-     * an alternative with one of them, since such a one can take the kind away; for [Kind.LEFT_OPEN] each that states none, and each that
-     * shares any; for the app's own company and for what is not on the list, every one. The [companies]' tables are part of all, since
-     * they can turn a tracker of any kind into one of the app's own company.
+     * an alternative with one of them, since such a one can take the kind away; for [Kind.LEFT_OPEN], the app's own company and what is not on
+     * the list, every one: a host that one tracker with a kind and one with none both match, by two signatures, is left open once the first
+     * is not on the list any more. The [companies]' tables are part of all, since they can turn a tracker of any kind into one of the app's
+     * own company.
      */
     fun byPlace(table: String, companies: List<ByteArray>): List<Long> {
         val rows = table.lineSequence().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }.filter { it.size >= 6 && it[5].isNotEmpty() }.toList()
         val stated = byId(table)
         val sharing = rows.flatMap { row -> row[5].split('|').map { it to row } }.groupBy({ it.first }, { it.second }).values
-        val shared = sharing.filter { it.distinct().size > 1 }.flatten().toSet()
         fun kinds(row: List<String>) = row[0].toIntOrNull()?.let(stated::get).orEmpty()
         fun told(place: Int): Collection<List<String>> = when (place) {
             in SendMarks.FIRST_KIND until SendMarks.LAST_KIND -> Kind.entries[place - 1].let { kind -> sharing.filter { rows -> rows.any { kind in kinds(it) } }.flatten().toSet() }
-            SendMarks.LAST_KIND -> rows.filter { kinds(it).isEmpty() } + shared
             else -> rows
         }
         return (SendMarks.FIRST_KIND until SendMarks.NUMBERS).map { place ->

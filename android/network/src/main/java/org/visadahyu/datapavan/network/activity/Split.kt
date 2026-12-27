@@ -88,9 +88,13 @@ internal data class Split(val parts: List<Part>) {
 
         /**
          * Whether an app's states say when the user was not using it: not those of flows Android named no app for, nor those of
-         * an SDK Runtime's number, which reads as in the background while its app is on the screen.
+         * an SDK Runtime's number, which reads as in the background while its app is on the screen; nor those of a copy of an app under
+         * another [user], as a maker's dual app, whose use Android tells this one nothing of, so that it reads so always.
          */
-        fun hasStates(uid: Int?): Boolean = uid != null && ProxyChoice.appOf(uid) == uid
+        fun hasStates(uid: Int?, user: Int = OWN_USER): Boolean = uid != null && ProxyChoice.appOf(uid) == uid && uid / ProxyChoice.PER_USER_RANGE == user
+
+        /** The user whose apps the VPN serves. */
+        private val OWN_USER = android.os.Process.myUid() / ProxyChoice.PER_USER_RANGE
 
         /** The split of [entries], of the app [uid] and its company group [appGroup]. */
         fun of(entries: List<History.Entry>, uid: Int?, tool: Boolean, appGroup: String?, trackers: Kinds.Trackers): Split {

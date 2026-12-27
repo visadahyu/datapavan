@@ -271,6 +271,9 @@ class ConnectionLog internal constructor(
      * records is read [partRows] at a time, so that the log's writes and other reads go between, and counted on the calling thread.
      *
      * A record that comes late has a new key ([insert]), so a row not under the day's last key is known to be too old by that alone.
+     *
+     * What lies under a key that never opens again, its key pair gone ([LogKeys]), is passed over, and the day has no hour then: it counts
+     * for nothing, and one of which nothing opens is as one that was not kept. Else that one day would close all the others until it goes.
      */
     internal fun sums(day: Long, lists: String, counting: () -> DayCount): DayRecord.Sums? {
         val look = onWorker(null, 30) { lookNow(day, lists) } ?: return null
@@ -280,7 +283,7 @@ class ConnectionLog internal constructor(
             val part = onWorker(null, 30) { partNow(look) } ?: return null
             count.take(part.mapNotNull { bytes -> LogRecord.parse(bytes).also { if (it == null) skipped.incrementAndGet() } })
         }
-        val made = DayRecord.Sums(lists, look.own.count { it == DayRecord.Hour }, look.own.filterIsInstance<DayRecord.Returned>().flatMapTo(sortedSetOf()) { it.uids }, count.apps())
+        val made = DayRecord.Sums(lists, if (look.lost.isEmpty()) look.own.count { it == DayRecord.Hour } else 0, look.own.filterIsInstance<DayRecord.Returned>().flatMapTo(sortedSetOf()) { it.uids }, count.apps())
         return onWorker(null, 30) { made.takeIf { keepNow(look, it) } }
     }
 
@@ -309,8 +312,9 @@ class ConnectionLog internal constructor(
 
     /** A look at a day for [sums]: what it adds up to, where that is known already; else what its parts are read by. */
     private class Look(val day: Long, val wrapped: Map<Long, ByteArray>, val wipes: Int) {
-        /** The day's keys, unwrapped once each while it is read. */
+        /** The day's keys, unwrapped once each while it is read, and those that never open again. */
         val sealers = HashMap<Long, Sealer>()
+        val lost = HashSet<Long>()
 
         /** The last of them, under which the sums are kept. */
         val lastKey: Long = wrapped.keys.maxOrNull() ?: 0
@@ -335,12 +339,16 @@ class ConnectionLog internal constructor(
         // A key with no records is what a batch that failed left.
         val any = db?.rawQuery("SELECT 1 FROM records WHERE day = $day LIMIT 1", null)?.use { it.moveToFirst() }
         if (db == null || any != true) return look.also { it.sums = DayRecord.Sums(lists, 0, emptySet(), emptyMap()) }
-        val sealer = sealerOf(look, look.lastKey) ?: return null
-        val token = sealer.token(SUMS)
-        db.rawQuery("SELECT sealed FROM records WHERE day = $day AND app = x'${token.joinToString("") { "%02x".format(it) }}'", null).use {
-            while (it.moveToNext()) {
-                val kept = sealer.open(it.getBlob(0), token)?.let(DayRecord::parse) as? DayRecord.Sums
-                if (kept?.lists == lists) look.sums = kept
+        val sealer = sealerOf(look, look.lastKey)
+        if (sealer == null) {
+            if (!neverOpens(look, look.lastKey)) return null
+        } else {
+            val token = sealer.token(SUMS)
+            db.rawQuery("SELECT sealed FROM records WHERE day = $day AND app = x'${token.joinToString("") { "%02x".format(it) }}'", null).use {
+                while (it.moveToNext()) {
+                    val kept = sealer.open(it.getBlob(0), token)?.let(DayRecord::parse) as? DayRecord.Sums
+                    if (kept?.lists == lists) look.sums = kept
+                }
             }
         }
         rowsOf(db, day)?.let { (first, last) ->
@@ -360,6 +368,10 @@ class ConnectionLog internal constructor(
         sealers[look.day]?.takeIf { keys[look.day]?.first == id } ?: look.wrapped[id]?.let(wrap::unwrap)?.let { key -> Sealer(key, look.day, id).also { key.fill(0) } }
         )?.also { look.sealers[id] = it }
 
+    /** Whether the key [id] of the day looked at, which did not open, never will: the key pair opens what it wraps now, and this one not. */
+    private fun neverOpens(look: Look, id: Long): Boolean =
+        id in look.lost || (wrap.opens() && look.wrapped[id]?.let(wrap::unwrap)?.also { it.fill(0) } == null).also { if (it) look.lost += id }
+
     /**
      * The engine's next records of the day looked at, opened, or null where a key cannot be opened now or a wipe came between. In the
      * order of the rows, which is that of the table: `+day` keeps SQLite from the index, by which every part would sort the whole day anew.
@@ -375,7 +387,8 @@ class ConnectionLog internal constructor(
             while (it.moveToNext()) {
                 rows++
                 look.after = it.getLong(0)
-                val opened = (sealerOf(look, it.getLong(1)) ?: return null).open(it.getBlob(3), it.getBlob(2))
+                val sealer = sealerOf(look, it.getLong(1)) ?: if (neverOpens(look, it.getLong(1))) continue else return null
+                val opened = sealer.open(it.getBlob(3), it.getBlob(2))
                 if (opened == null) failure("A record did not open") else when (kindOf(opened)) {
                     Kind.FLOWS -> records += opened
                     Kind.SENSORS -> Unit

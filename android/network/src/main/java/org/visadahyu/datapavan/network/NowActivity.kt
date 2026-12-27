@@ -123,6 +123,9 @@ class NowActivity : ComponentActivity() {
     /** The apps marked today or yesterday, by UID ([refreshMarks]), when they were read, and the reading under way. */
     private val marked = mutableStateOf<Map<Int, Compared.Marked>>(emptyMap())
     private var markedAt: Long? = null
+
+    /** Whether the days by which apps are marked could not be opened then. */
+    private val marksClosed = mutableStateOf(false)
     private var marking: Job? = null
 
     /** Whether the network's own proxy asked the engine for a password, read with each snapshot (S2). */
@@ -311,6 +314,7 @@ class NowActivity : ComponentActivity() {
                         companies = companies,
                         push = push,
                         marked = marked.value,
+                        marksClosed = marksClosed.value,
                         splits = splits.value,
                         only = only.value,
                         window = window.intValue,
@@ -470,6 +474,7 @@ class NowActivity : ComponentActivity() {
     private fun dropMarks() {
         marking?.cancel()
         marked.value = emptyMap()
+        marksClosed.value = false
         markedAt = null
     }
 
@@ -485,17 +490,18 @@ class NowActivity : ComponentActivity() {
         marking = lifecycleScope.launch {
             val read = pastReader.marked({ choice.isTool(it) || it == choice.pacHandler }, blocked) ?: return@launch
             val (named, grouped) = withContext(worker) {
-                val named = read.map { it.uid }.filter { it !in known }.associateWith(appNames::of)
+                val named = read.apps.map { it.uid }.filter { it !in known }.associateWith(appNames::of)
                 named to named.mapValues { (_, app) -> groupOf(app) }
             }
             // Never into a view whose days went meanwhile, or that left the screen.
             if (PastDays.current.clears.value != clears || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
             names.putAll(named)
             groups.putAll(grouped)
-            marked.value = read.associateBy { it.uid }
+            marked.value = read.apps.associateBy { it.uid }
+            marksClosed.value = read.closed
             markedAt = SystemClock.elapsedRealtime()
             // The rows say them now, or the names below the rows: the notice of them goes.
-            if (history.value == null) {
+            if (history.value == null && !read.closed) {
                 NoticeMarks.of(this@NowActivity).looked()
                 EventsNotice.current?.looked()
             }
@@ -751,7 +757,7 @@ class NowActivity : ComponentActivity() {
 
     /** What the page of [app] says of it, if it kept sending; empty for an app that is not in "Now". */
     private fun sendingOf(app: Snapshot.App?): List<SendingSay> =
-        app?.let { SendingRows.page(it, window.intValue, opensAsTool(it, choices.value)) }.orEmpty()
+        app?.let { SendingRows.page(it, window.intValue, opensAsTool(it, choices.value), snapshot.value?.let { now -> SendingRows.lasts(now, window.intValue) }) }.orEmpty()
 
     /**
      * The user's choice for one app as it stands, off the main thread (unit C): the app UIDs the hand-over gives the
@@ -1126,9 +1132,13 @@ class NowActivity : ComponentActivity() {
             trackersById = TrackerMarks.byId(list)
             kindsById = Kinds.byId(list)
             val owned = listOf(Owners.ENTITIES_PATH, Owners.PUBLISHERS_PATH, PUBLISHER_SOURCES).map { text(it).orEmpty().toByteArray() }
-            listsNow = Kinds.lists(listOf(table) + owned)
-            byPlaceNow = Kinds.byPlace(list, owned)
-            return Engine.nativeTrackers(table).also { trackersLoaded = it.isNotEmpty() }
+            val byPlace = Kinds.byPlace(list, owned)
+            // The lists' own numbers last: a day counted meanwhile is told by the older ones, and made anew, never the other way round.
+            return Engine.nativeTrackers(table).also {
+                listsNow = Kinds.lists(listOf(table) + owned)
+                byPlaceNow = byPlace
+                trackersLoaded = it.isNotEmpty()
+            }
         }
 
         /** The company group of the app of [packages], by their signing, where the owners' table knows it (any thread but the main one). */

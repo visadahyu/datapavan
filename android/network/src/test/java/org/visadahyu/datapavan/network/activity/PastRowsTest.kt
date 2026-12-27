@@ -275,6 +275,24 @@ class PastRowsTest {
         assertEquals(emptyList<MarkRows.Quiet>(), MarkRows.quiet(marked, (1..5).toSet()) { names.getValue(it) })
     }
 
+    /**
+     * The review's minor 7: where the other days cannot be opened, "Now" says so, and the notice of marks stays, since none was shown; and what the
+     * phone says of an app that is outside the VPN is asked where the app is read (minor 1).
+     */
+    @Test
+    fun nowSaysThatTheOtherDaysAreClosed() {
+        assertEquals("Datapavan cannot open the other days now, so no app is marked.", strings["now_marks_closed"])
+        fun source(name: String) = File("src/main/java/org/visadahyu/datapavan/network/$name").readText()
+        val reader = source("activity/PastReader.kt")
+        assertTrue("PastDays.Reading.Closed -> return@withContext Marks(emptyList(), closed = true)" in reader && "BaselineStore.Reading.Closed -> Marks(emptyList(), closed = list() != null)" in reader)
+        assertTrue("val out = LeftOut.holds(context, uid, installed.packages)" in reader)
+        val now = source("NowActivity.kt")
+        assertTrue("marksClosed.value = read.closed" in now && "if (history.value == null && !read.closed) {" in now && "leftOut = LeftOut.holds(this@NowActivity, uid, named.packages)" in now)
+        assertTrue("if (view.marksClosed) Text(stringResource(R.string.now_marks_closed)" in source("ui/NowScreen.kt"))
+        // Minor 12: the lists' numbers after the lists, or a day counted meanwhile would be kept as one that the newer told.
+        assertTrue(now.indexOf("return Engine.nativeTrackers(table)") in 1 until now.indexOf("listsNow = Kinds.lists(") && now.indexOf("listsNow = Kinds.lists(") == now.lastIndexOf("listsNow = Kinds.lists("))
+    }
+
     /** What 30 days give is said at both choices of the log's days, and with it, in the same string, what they cost (m11). */
     @Test
     fun whatThirtyDaysGiveAndCostStandsAtTheChoice() {

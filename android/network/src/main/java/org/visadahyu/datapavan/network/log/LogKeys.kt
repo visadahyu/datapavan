@@ -38,6 +38,14 @@ interface KeyWrap {
 
     /** Whether the key exists. */
     fun exists(): Boolean
+
+    /** Whether the key opens now what it wraps, as on an unlocked phone: a day key that it does not open then was wrapped by one that is gone. */
+    fun opens(): Boolean = exists() && try {
+        val probe = ByteArray(32).also(SecureRandom()::nextBytes)
+        unwrap(wrap(probe)).contentEquals(probe)
+    } catch (e: GeneralSecurityException) {
+        false
+    }
 }
 
 /**
