@@ -19,7 +19,9 @@ They are the prototype's plan's, set before any run (2026-12-10); the numbers it
 before its runs: the 5 ms allowed a cold fetch beside its lookup, the bounds of 6 and 7 over tries a second apart, and the
 CPU's gate, which is the project's own relative one.
   4  time to first byte. On every way, B answers as many tries as A, by stand-ins; warm, B's median whole fetch is under
-     5 ms over A's; cold, at most one lookup on the app's way (A's own median lookup there) and those 5 ms over it; no
+     5 ms over A's; cold, at most one lookup on the app's way (A's own median lookup there) and those 5 ms over it, the
+     tries of both begun once Android had started the app that makes them (START_MS after its screen was made): until
+     2026-12-27 B's could run in the app's first moments and A's long after them; no
      answer through the tunnel names another address than its name's; and on the tool's way the test tool's own log holds a
      connection for each answered try, so that one the engine dialled directly, which looks the same and faster, shows.
   5  breakage. Each fixture answers under A, and under B as under A, but for B's two designed gaps, which are reported: two
@@ -49,7 +51,9 @@ CPU's gate, which is the project's own relative one.
      both say the spread over the cycles, the huge pages and the live allocation. CPU: over rounds of A and B in
      turn, B's ticks are not higher by the project's relative gate (scripts/network-memory.py: an exact one-sided rank-sum
      p of 0.05 at most and a rise of 5 % or more of the median), for connections and for a download, each work's p
-     adjusted by Holm's method; every try of both answered.
+     adjusted by Holm's method; every try of both answered. A's are asked too: a round that lost one did less
+     work, and with B off the engine is the one that ships, so that a loss there is a fault to find, though not B's. Each
+     line says whose it was, and how each lost try failed.
 """
 import argparse
 import importlib.util
@@ -65,6 +69,7 @@ WARM_MS = 5.0
 JAVA_MS = 2000
 TRY_MS = 1000
 GAP_MS = 1000
+START_MS = 5000
 FIRST = 1024
 FULL = 18432
 EXPERIMENTS = ["4", "5", "6", "7", "10", "11-memory", "11-cpu"]
@@ -141,6 +146,12 @@ def numbers(tries, column):
     return [int(f[column]) for f in tries if f["outcome"] == "ok" and f[column].isdigit()]
 
 
+def begun(run, way, mode):
+    """How long after the app's start the fresh tries of this case began, in ms, or None where the run does not say."""
+    said = [m.group(1) for m in (re.match(rf"^4 {way} {mode} fresh begun (\d+) ms after ", line) for line in run.results) if m]
+    return int(said[0]) if len(said) == 1 else None
+
+
 def check_4(run, out, wanted):
     ways = sorted({f["case"].split("/")[0] for f in run.fetches if f["exp"] == "4"})
     out.say(ways == sorted(wanted), f"4: ways measured: {', '.join(ways) or 'none'} (wanted {', '.join(sorted(wanted))})")
@@ -154,6 +165,11 @@ def check_4(run, out, wanted):
             by_stand_in = all(is_stand_in(f["address"]) for f in b_ok) and not any(is_stand_in(f["address"]) for f in a_ok)
             # A chained app's own lookups get ADR 0038's stand-ins from Android 11 on; on Android 10 A gives none.
             out.say(by_stand_in, f"{what}: every answer of B's by a stand-in, none of A's")
+            if kind == "fresh":
+                after = [begun(run, way, mode) for mode in ("A", "B-fetch-on")]
+                out.say(all(ms is not None and ms >= START_MS for ms in after),
+                        f"{what}: the tries began {after[0]} ms after the app's start under A and {after[1]} under B "
+                        f"(each at least {START_MS})")
             at, bt, lookup = median(numbers(a, "total")), median(numbers(b, "total")), median(numbers(a, "resolve"))
             if None in (at, bt, lookup):
                 out.say(False, f"{what}: no time to compare")
@@ -431,9 +447,15 @@ def check_cpu(run, out):
     rows = []
     for work in works:
         ticks = {mode: [int(r["ticks"]) for r in run.cpu if (r["work"], r["mode"]) == (work, mode)] for mode in ("A", modes[0])}
-        missed = sum(int(r["tries"]) - int(r["ok"]) for r in run.cpu if r["work"] == work)
-        tried = sum(int(r["tries"]) for r in run.cpu if r["work"] == work)
-        out.say(tried > 0 and missed == 0, f"11 cpu {work}: {missed} of {tried} tries not answered")
+        for mode in ticks:
+            missed = sum(int(r["tries"]) - int(r["ok"]) for r in run.cpu if (r["work"], r["mode"]) == (work, mode))
+            tried = sum(int(r["tries"]) for r in run.cpu if (r["work"], r["mode"]) == (work, mode))
+            out.say(tried > 0 and missed == 0, f"11 cpu {work}, {mode}: {missed} of {tried} tries not answered"
+                                               + (" (B off: the engine as it ships)" if missed and mode == "A" else ""))
+        lost = [f for f in run.fetches if f["exp"] == "11" and f["case"].startswith(f"cpu/{work}/")
+                and not f["case"].endswith("/warm-up") and f["outcome"] != "ok"]
+        for f in lost:
+            out.note(f"{f['case']}, a try at {f['at']} ms since the boot: {f['outcome']} after {f['total']} ms, {f['last']}")
         a, b = ticks["A"], ticks[modes[0]]
         # Fewer rounds than this cannot reach p 0.05 after Holm's correction for two works, whatever they read.
         enough = len(a) >= 5 and len(b) >= 5 and median(a) and median(a) >= 20
@@ -489,6 +511,8 @@ def good_run():
             for kind in ("fresh", "warm"):
                 if way == "tool":
                     results.append(f"4 tool {mode} {kind} through-tool 4")
+                if kind == "fresh":
+                    results.append(f"4 {way} {mode} fresh begun 5004 ms after the app's start, each lookup+connection/whole: 90+1/95")
                 for n in range(1, 5):
                     b = mode != "A"
                     name = f"a{30 + n}-1-1.b-lab.test" if way == "tunnel" else f"f1-e1-{n}.b-lab.test"
@@ -596,6 +620,9 @@ def self_test():
     slower = r"(direct-enc/B-fetch-on/%s\t.*\t1\t1\t)\d+(\tok)"
     broken("warm, B is over 5 ms slower", "warm: B's median", edit("fetches.tsv", slower % "warm", r"\g<1>13\2", every))
     broken("cold, B is slower than a lookup and 5 ms", "fresh: B's median", edit("fetches.tsv", slower % "fresh", r"\g<1>191\2", every))
+    broken("B's fresh tries began with the app's start", "began 5004 ms after the app's start under A and 0 under B",
+           edit("results.txt", r"(4 tunnel B-fetch-on fresh begun) 5004", r"\1 0"))
+    broken("the run does not say when they began", "under A and None under B", drop("results.txt", r"4 tool B-fetch-on fresh begun"))
     broken("an answer through the tunnel is another name's", "another address",
            edit("fetches.tsv", r"(tunnel/B-fetch-on/warm\t3\t.*reached )203\.0\.113\.33", r"\g<1>203.0.113.34"))
     broken("a way was not measured", "ways measured: direct-enc, tool (wanted", drop("fetches.tsv", r"^4\ttunnel/"))
@@ -696,7 +723,15 @@ def self_test():
     broken("too few cycles", "2 cycles", drop("memory.tsv", r"^[345]\t"))
     more = edit("cpu.tsv", r"(download\tB-auto\t)6(\d)", r"\g<1>7\2", every)
     broken("B's download takes more CPU", "11 cpu download: B 71", more)
-    broken("a CPU try was not answered", "not answered", edit("cpu.tsv", r"(connections\tB-auto\t\d+\t)300", r"\g<1>299"))
+    broken("a CPU try of B's was not answered", "11 cpu connections, B-auto: 1 of 1800 tries not answered",
+           edit("cpu.tsv", r"(connections\tB-auto\t\d+\t)300", r"\g<1>299"))
+    broken("one of A's", "11 cpu download, A: 1 of 1800 tries not answered (B off", edit("cpu.tsv", r"(download\tA\t\d+\t)300", r"\g<1>299"))
+    lost = good_run()
+    lost["fetches.tsv"].append("\t".join(["11", "cpu/download/A", "3", "cpu1-a.warm.b-lab.test", "8790", "198.51.100.1", "1", "1", "2",
+                                          "30120", "read:SocketTimeoutException", "654321", "bytes 41000000"]))
+    out = verdicts(lost, ["11-cpu"])
+    expect(f"how a lost try failed is said: {out.lines}",
+           any("read:SocketTimeoutException after 30120 ms, bytes 41000000" in line for line in out.lines))
     broken("too few rounds to show a rise", "or a rise could not show", drop("cpu.tsv", r"^[3456]\t"))
     broken("the CPU part did not run", "11 cpu: not run", lambda files: files.update({"cpu.tsv": []}))
     # A rise under 5 % is no failure, however steady, and one cycle over the budget is said and not failed.

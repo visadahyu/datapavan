@@ -16,7 +16,8 @@
 #
 #   4        time to first byte: ways direct (A's way the encrypted one, the default tunnel, or its presets' rung with
 #            ODoH censored), the lab peer's tunnel and the test tool; A, B fetch on, B fetch off (fetch off on the
-#            encrypted way, the tunnel and the tool only); fresh and warm names, B_TRIES tries each (20)
+#            encrypted way, the tunnel and the tool only); fresh and warm names, B_TRIES tries each (20). The fresh ones, which
+#            follow one another at once, begin START_MS after the app's screen was made, in every case alike
 #   5        breakage: the image's apps (Chrome, YouTube, Maps, GMS, which need the engine's own resolvers, so this part
 #            runs first) and the project's fixtures (the workload app's TCP, UDP and two names of one address, WebView,
 #            ping, the tunnel, and the gate's case: an app's own lookup, as a browser's DNS client makes one, then a
@@ -83,6 +84,11 @@ CYCLES=${B_CYCLES:-5}
 CPU_TRIES=${B_CPU_TRIES:-300}
 CPU_ROUNDS=${B_CPU_ROUNDS:-10}
 CPU_MB=${B_CPU_MB:-200}
+# How long after its screen was made the workload app begins experiment 4's fresh tries, in ms: Android starts the app and
+# draws it meanwhile, which slows whatever is timed then. Without it the cases were not alike: with the oblivious way censored
+# A's first lookup waits that out (11.5 s on 2026-12-11), so that its other tries ran on a quiet device, and B's 20 began with
+# the app's start (docs/spikes/2026-12-bh8-stand-ins.md, run 52082536132). b_check.py asks for it, as its START_MS.
+START_MS=5000
 # This computer's address on the DNS lab's network b-lab, which every name under b-lab.test answers.
 B_HOST=198.51.100.1
 ENCRYPTED_FRONTS=(relay target-a target-b doh dot)
@@ -416,22 +422,37 @@ route_way() {
 
 # --- the workload app's fetches -------------------------------------------------------------------------------------
 
-# Fetches each name of $3 (by commas) at port $4, $5 times over, $6 ms apart, each connection within $7 ms; each try a
-# row of fetches.tsv under the experiment $1 and case $2. Prints how many tries were ok, out of how many.
+# Fetches each name of $3 (by commas) at port $4, $5 times over, $6 ms apart, each connection within $7 ms, the first
+# FETCH_WAIT ms after the app's screen was made (at once without it); each try a row of fetches.tsv under the experiment $1
+# and case $2, the last case's in $WORK/rows too. Prints how many tries were ok, out of how many.
 fetch_case() {
     local exp=$1 case=$2 names=$3 port=$4 repeat=${5:-1} gap=${6:-0} timeout=${7:-8000} count wait
     count=$(tr ',' '\n' <<<"$names" | grep -c . || true)
     # Every try may run into its timeout; ten minutes at most, so that an app that hangs ends in this run's own words.
-    wait=$((count * repeat * (gap / 1000 + timeout / 1000 + 7) + 30))
+    wait=$((count * repeat * (gap / 1000 + timeout / 1000 + 7) + 30 + ${FETCH_WAIT:-0} / 1000))
     [ "$wait" -le 600 ] || wait=600
     WORKLOAD_WAIT=$wait \
-        workload --es fetch "$names:$port" --ei fetch-repeat "$repeat" --ei fetch-gap "$gap" --ei fetch-timeout "$timeout" ${FETCH_PATH:+--es fetch-path "$FETCH_PATH"} ||
+        workload --es fetch "$names:$port" --ei fetch-repeat "$repeat" --ei fetch-gap "$gap" --ei fetch-timeout "$timeout" ${FETCH_PATH:+--es fetch-path "$FETCH_PATH"} \
+            ${FETCH_WAIT:+--ei fetch-wait "$FETCH_WAIT"} ||
         echo "  note: the workload app did not finish case $case in time" >&2
     { workload_log | grep '^fetch ' || true; } | awk -v e="$exp" -v c="$case" 'BEGIN { OFS = "\t" } {
         last = $12; for (i = 13; i <= NF; i++) last = last " " $i
         print e, c, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, last }' >"$WORK/rows"
+    workload_log | sed -n 's/^fetch-waited //p' >"$WORK/waited" || true
     cat "$WORK/rows" >>"$OUT/fetches.tsv"
     awk -F'\t' '$11 == "ok" { ok++ } END { printf "%d/%d\n", ok, NR }' "$WORK/rows"
+}
+# The last case's tries in their order, each its lookup and its connection by a plus and the whole after a slash, in ms, or
+# how it failed: a slow stretch, or one that waited for a held way, shows in the log itself.
+each_try() { awk -F'\t' '{ printf "%s%s", (NR > 1 ? " " : ""), ($11 == "ok" ? $7 "+" $8 "/" $10 : $11) }' "$WORK/rows"; }
+# The tries of the last case that were not answered, each a result line after $1: its number, how it failed, after how many
+# ms, and its last line, which for a download says how many bytes came. On the emulator the network part's dump beside them,
+# with what became of each flow, in $OUT/$2; not on a phone, whose dump names its apps' real destinations.
+lost_tries() {
+    local line
+    awk -F'\t' '$11 != "ok" { print "try " $3 " " $11 " after " $10 " ms, " $13 }' "$WORK/rows" |
+        while IFS= read -r line; do result "$1 not answered: $line"; done
+    [ "$VENUE" != emulator ] || dump >"$OUT/$2" || true
 }
 # The median and the 90th percentile of the column $3 (resolve 7, connect 8, first byte 9, total 10) over the tries of
 # the experiment $1 and case $2 that were ok: "MEDIAN P90", or "- -".
@@ -556,9 +577,10 @@ experiment_4() {
             set_label "$mode"
             sleep 2
             note_status 4 "$way/$mode" before
-            got=$(fetch_case 4 "$way/$mode/fresh" "$(names_of "$way" fresh "$m")" "$port")
+            got=$(FETCH_WAIT=$START_MS fetch_case 4 "$way/$mode/fresh" "$(names_of "$way" fresh "$m")" "$port")
             [ "$way" != tool ] || result "4 $way $mode fresh through-tool $(tool_opened "$port")"
             result "4 $way $mode fresh ok $got $(case_line 4 "$way/$mode/fresh")"
+            result "4 $way $mode fresh begun $(cat "$WORK/waited") ms after the app's start, each lookup+connection/whole: $(each_try)"
             names=$(names_of "$way" warm "$m")
             fetch_case 4 "$way/$mode/warm-up" "$names" "$port" >/dev/null
             # Java keeps an answer 2 s (libcore's AddressCache): 2.1 s apart, each try asks Android's resolver.
@@ -1101,6 +1123,7 @@ experiment_11_cpu() {
                     download) got=$(FETCH_PATH="/bytes/$((CPU_MB * 250000))" fetch_case 11 "cpu/$work/$mode" "$names" "$port" 4 0 30000) ;;
                 esac
                 t1=$(cpu_ticks)
+                [ "${got%/*}" = "${got#*/}" ] || lost_tries "11 cpu $work $mode round $m" "lost-$work-$mode-$m.txt"
                 printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$m" "${order[*]}" "$work" "$mode" "$((t1 - t0))" "${got%/*}" "${got#*/}" >>"$OUT/cpu.tsv"
             done
         done

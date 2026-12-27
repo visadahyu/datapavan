@@ -41,13 +41,15 @@ import java.nio.charset.StandardCharsets;
  * after its start and began its service twice.
  *
  * <p>For option B's lab (ADR 0058, point 9; lab/android10-dns/b-run.sh): "fetch" (names by commas, then :port) times
- * each name in turn, "fetch-repeat" times over (1), "fetch-gap" ms apart (0), each part timed: its lookup through
- * Android's resolver, its TCP connection (at most "fetch-timeout" ms, 8000), its first byte back after an HTTP request
- * for "fetch-path" (/ping), and the whole to the answer's end. Each try is one line, "fetch N NAME PORT ADDRESS
+ * each name in turn, "fetch-repeat" times over (1), "fetch-gap" ms apart (0), the first "fetch-wait" ms after this screen
+ * was made: at once by default (0), while Android still starts the app and draws it; a wait logs "fetch-waited MS", as long
+ * as it was. Each part is timed: its lookup through Android's resolver, its TCP connection (at most "fetch-timeout" ms,
+ * 8000), its first byte back after an HTTP request for "fetch-path" (/ping), and the whole to the answer's end. Each try is
+ * one line, "fetch N NAME PORT ADDRESS
  * RESOLVE-MS CONNECT-MS FIRST-BYTE-MS TOTAL-MS OUTCOME AT-MS LAST-LINE", "-" for a part not reached, OUTCOME "ok" or
  * where it failed ("resolve:", "connect:", "read:" and the exception's class), AT-MS the try's start on the boot clock
  * (SystemClock.elapsedRealtime), LAST-LINE the answer's last line, or for a path "/bytes/N" (a download of N bytes)
- * "bytes" and how many came. "udp-pair" (first,second:port) sends a datagram to
+ * "bytes" and how many came, also where it failed on the way. "udp-pair" (first,second:port) sends a datagram to
  * each of two names from one socket, again each 500 ms until answered, up to 10 times, and logs "udp-pair TARGET got
  * N" with how many echoes came back from the name's own address: two names of one address meet option B's direct UDP
  * collision. "own-dns" (name@server) is a lookup of the app's own, as a browser's built-in DNS client makes one: an A
@@ -81,6 +83,7 @@ public final class WorkActivity extends Activity {
         String ownDns = getIntent().getStringExtra("own-dns");
         int fetchRepeat = getIntent().getIntExtra("fetch-repeat", 1);
         int fetchGap = getIntent().getIntExtra("fetch-gap", 0);
+        int fetchWait = getIntent().getIntExtra("fetch-wait", 0);
         int fetchTimeout = getIntent().getIntExtra("fetch-timeout", 8000);
         String fetchPath = getIntent().getStringExtra("fetch-path");
         // Visible again, also after a relaunch, whose stop of the screen before was no leaving.
@@ -90,6 +93,7 @@ public final class WorkActivity extends Activity {
             return;
         }
         getIntent().putExtra(BEGUN, true);
+        long made = android.os.SystemClock.elapsedRealtime();
         if (background != null) SendJob.begin(this, background);
         if (service != null) {
             startForegroundService(new android.content.Intent(this, NoticeService.class).putExtra("service", service));
@@ -106,6 +110,10 @@ public final class WorkActivity extends Activity {
             if (stun != null) stun(stun);
             if (ownDns != null) ownDns(ownDns);
             if (fetch != null) {
+                if (fetchWait > 0) {
+                    pause(Math.max(0, made + fetchWait - android.os.SystemClock.elapsedRealtime()));
+                    Log.i(TAG, "fetch-waited " + (android.os.SystemClock.elapsedRealtime() - made));
+                }
                 fetch(fetch, fetchRepeat, fetchGap, fetchTimeout, fetchPath == null ? "/ping" : fetchPath);
             }
             if (udpPair != null) udpPair(udpPair);
@@ -295,6 +303,7 @@ public final class WorkActivity extends Activity {
         String first = "-";
         String outcome = "ok";
         String last = "-";
+        long all = 0;
         String step = "resolve:";
         try {
             InetAddress host = InetAddress.getByName(name);
@@ -314,7 +323,7 @@ public final class WorkActivity extends Activity {
                 ByteArrayOutputStream answer = new ByteArrayOutputStream();
                 byte[] buffer = new byte[4096];
                 int got = in.read(buffer);
-                long all = Math.max(got, 0);
+                all = Math.max(got, 0);
                 if (got > 0) {
                     first = Long.toString((System.nanoTime() - connected) / 1_000_000);
                     answer.write(buffer, 0, got);
@@ -335,6 +344,7 @@ public final class WorkActivity extends Activity {
             }
         } catch (Exception e) {
             outcome = step + e.getClass().getSimpleName();
+            if (path.startsWith("/bytes/")) last = "bytes " + all;
         }
         long total = (System.nanoTime() - began) / 1_000_000;
         return "fetch " + n + " " + name + " " + port + " " + address + " " + resolve + " " + connect + " " + first
