@@ -321,6 +321,7 @@ private class Run(private val context: Context, private val seed: Long, private 
                 note("end")
                 readAll()
                 checkFile()
+                pastDay()
             } catch (e: Violation) {
                 return "log-model failed seed $seed at the end: ${e.message} | last: ${trail.joinToString("; ")}"
             }
@@ -780,8 +781,10 @@ private class Run(private val context: Context, private val seed: Long, private 
         org.visadahyu.datapavan.network.NetworkProcess.logFollows(log, profile)
         if (profile) stored = 0
         log.settle(SETTLE)
-        // As the sensor log itself does either way ([org.visadahyu.datapavan.network.sensors.SensorWatch.follow]).
+        // As the network process does either way, with the sensor log ([org.visadahyu.datapavan.network.sensors.SensorWatch.follow]) and
+        // with the days' marks.
         newHistory()
+        marks.forget()
         checkStored()
         expireModel()
         return true
@@ -818,6 +821,19 @@ private class Run(private val context: Context, private val seed: Long, private 
     }
 
     // Checks.
+
+    /** What the file still holds of a day past retention, as an expiry that failed leaves it, is not read by anyone: put back by hand, last of all. */
+    private fun pastDay() {
+        if (retention == 0) return
+        val day = firstKept() - 1
+        log.beside = null
+        log.write(encode(listOf(Expected(nextId++, APPS[0], startOf(day) + 6 * HOUR, day, sure = true, failuresBefore = failures))), pastRetention = true)
+        log.settle(SETTLE)
+        if (log.stored().first[day] != 1) throw Violation("the record put back on day $day is not in the file")
+        opened(day, log.read(day))
+        val sums = log.sums(day, "1".repeat(64)) { IdCount(1) }
+        if (sums == null || sums.apps.isNotEmpty() || sums.hours != 0) throw Violation("day $day, past retention, added up to $sums")
+    }
 
     /** The file, as it is: no day past retention, and with retention 0 neither file nor key. */
     private fun checkFile() {

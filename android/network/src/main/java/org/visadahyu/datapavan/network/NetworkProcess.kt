@@ -277,6 +277,8 @@ object NetworkProcess {
         LoggedApps.of(context).setProfile(on)
         // The sensor log likewise: what it held before the profile was turned on goes at once (ADR 0060, decision 5).
         SensorWatch.current?.follow(on)
+        // And the hours and returns that wait for the log (ADR 0061, decision 4): none of before the switch is written after it.
+        DayMarks.current.forget()
         try {
             TunnelStore.of(context).setProfile(on)
         } catch (e: java.security.GeneralSecurityException) {

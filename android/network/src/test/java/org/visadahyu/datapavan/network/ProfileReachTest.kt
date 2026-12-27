@@ -87,7 +87,8 @@ class ProfileReachTest {
         assertTrue(body, "Engine.nativeClearActivity()" in body && "SensorWatch.current?.clear()" in body && "DayMarks.current.forget()" in body && "PastDays.current.forget()" in body)
         assertTrue("the screen's clear", "forgetLive(context, goesOn = on)" in source.substringAfter("private fun clearScreen(").substringAfter("clear = {").substringBefore("raise ="))
         assertTrue("a wipe's", "forgetLive(context, goesOn = false)" in source.substringAfter("fun wipeIfPending"))
-        assertTrue("and the switch, turned on", "SensorWatch.current?.follow(on)" in source.substringAfter("fun apply("))
+        val apply = source.substringAfter("fun apply(").substringBefore("\n    }\n")
+        assertTrue("and the switch, either way", "\n        SensorWatch.current?.follow(on)\n" in apply && "\n        DayMarks.current.forget()\n" in apply)
     }
 
     /**
