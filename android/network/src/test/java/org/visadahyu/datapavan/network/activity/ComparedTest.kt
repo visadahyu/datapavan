@@ -241,7 +241,7 @@ class ComparedTest {
         // Every kind: what a pause lets through can bring others with it.
         val quiet = Days(today).send(ago(29), 50_000_000, ANALYTICS).also { days -> for (day in 0..29) days.block(ago(day), sdk) }
         assertEquals(0, quiet.now(OFF_LIST))
-        assertEquals("a day above a most", SendMarks.above(ANALYTICS), phone(0..29).send(ago(3), 20_000, ANALYTICS).now(ANALYTICS, bytes = 1_100_000))
+        for (blocked in listOf(0..29, 1..29)) assertEquals("a day above a most, by a tracker still blocked", SendMarks.above(ANALYTICS), phone(blocked).send(ago(3), 20_000, ANALYTICS).now(ANALYTICS, bytes = 1_100_000))
         assertEquals("a first send in all", SendMarks.first(TOTAL), Days(today).block(ago(3), sdk).now(ANALYTICS))
         // Yesterday's pause, as its history says it today; and what the notice would count.
         val yesterday = Days(today).send(ago(29), 50_000_000).also { days -> for (day in 0..29) days.block(ago(day), sdk) }.send(ago(1), 2_000_000, ANALYTICS)
