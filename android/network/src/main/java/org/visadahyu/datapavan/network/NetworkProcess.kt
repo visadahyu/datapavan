@@ -156,6 +156,7 @@ object NetworkProcess {
             if (off) PastDays.current.forget()
             // This screen-on's clear is raised only once it has run: "Now" waits meanwhile (review N6).
             screenFlow.value = screenFlow.value.copy(on = on, ons = ons)
+            NetworkVpnService.screenTurned()
             if (profile) clearScreen(context, off, on, ons) else raiseCleared(ons)
             // The summary is read again at screen-on (W9, part 2).
             org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()

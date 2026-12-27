@@ -129,6 +129,165 @@ class OnlyOdohTest {
         assertFalse(OnlyOdoh.out(null))
     }
 
+    private fun askIn(
+        status: DnsStatus?, privateDnsStrict: Boolean = true, network: Boolean = true, portal: Boolean = false, screenOn: Boolean = true,
+        profile: Boolean = false, wiped: Boolean = false, sinceAskedMs: Long = Long.MAX_VALUE,
+    ) = OnlyOdoh.askInMs(status, privateDnsStrict, network, portal, screenOn, profile, wiped, sinceAskedMs)
+
+    /**
+     * When the engine asks a relay itself, over every state: only while no name has a way under a provider, with a network that is
+     * no captive portal, the screen on, and neither the profile nor a wipe.
+     */
+    @Test
+    fun aRelayIsAskedOnlyWhileNamesAreOutUnderAProviderWithTheScreenOn() {
+        val ways = listOf("off", "none", "odoh a b", "odoh-tool a b", "doh-target a", "fallback 90", "failing 0", "failing 90")
+        for (way in ways) for (only in listOf("on", "off", "paused 1", "paused 3600")) for (bits in 0 until 64) {
+            fun bit(n: Int) = bits shr n and 1 == 1
+            val wait = askIn(status(only, way), bit(0), bit(1), bit(2), bit(3), bit(4), bit(5))
+            val asks = only == "on" && way.startsWith("failing") && bit(0) && bit(1) && !bit(2) && bit(3) && !bit(4) && !bit(5)
+            assertEquals("$way, $only, $bits", if (!asks) null else if (way == "failing 0") 60_000L else 0L, wait)
+        }
+        assertNull(askIn(null))
+    }
+
+    /** Not as names go out, when a lookup has just asked, and not within a minute of the last time, whichever is later. */
+    @Test
+    fun aRelayIsAskedAMinuteAfterNamesWentOutAndAMinuteAfterTheLastTime() {
+        assertEquals(60_000L, askIn(status("on", "failing 0")))
+        assertEquals(1_000L, askIn(status("on", "failing 59")))
+        assertEquals(0L, askIn(status("on", "failing 60")))
+        assertEquals(60_000L, askIn(status("on", "failing 900"), sinceAskedMs = 0))
+        assertEquals(1L, askIn(status("on", "failing 900"), sinceAskedMs = 59_999))
+        assertEquals(0L, askIn(status("on", "failing 900"), sinceAskedMs = 60_000))
+        assertEquals("names went out again since", 45_000L, askIn(status("on", "failing 15"), sinceAskedMs = 40_000))
+        // A clock that jumped, and one that cannot be read: a minute at the most, and no number too large.
+        assertEquals(60_000L, askIn(status("on", "failing 900"), sinceAskedMs = -3_600_000))
+        assertEquals(0L, askIn(status("on", "failing ${Long.MAX_VALUE}")))
+    }
+
+    /** The service's loop over [RelayAsks]: it looks at each change, and again once the wait that it was given is over. */
+    private inner class Phone {
+        var at = 5_000_000L
+        var outSince: Long? = at
+        var only = "on"
+        var strict = true
+        var network = true
+        var portal = false
+        var screen = true
+        var profile = false
+        var wiped = false
+        val asked = mutableListOf<Long>()
+        private val began = at
+        private var next: Long? = null
+        private val asks = RelayAsks({ at }) { asked += (at - began) / 1_000 }
+
+        init { look() }
+
+        private fun look() {
+            val way = outSince?.let { "failing ${(at - it) / 1_000}" } ?: "none"
+            next = asks.look { askIn(status(only, way), strict, network, portal, screen, profile, wiped, it) }?.let { at + it }
+        }
+
+        fun changes(what: Phone.() -> Unit) = what().also { look() }
+
+        fun passes(seconds: Int) {
+            val until = at + seconds * 1_000L
+            while (true) {
+                at = next?.takeIf { it <= until } ?: break
+                look()
+            }
+            at = until
+        }
+    }
+
+    @Test
+    fun onceAMinuteForAsLongAsNamesAreOut() {
+        val phone = Phone()
+        phone.passes(600)
+        assertEquals((1L..10L).map { it * 60 }, phone.asked)
+        // Looked at again and again, as each change of the names' notifications does: no question more, and none later.
+        val busy = Phone()
+        repeat(600) { busy.passes(1); busy.changes {} }
+        assertEquals((1L..10L).map { it * 60 }, busy.asked)
+    }
+
+    /** The screen on for ten seconds and off for ten, again and again: none while it is off, and never two within a minute. */
+    @Test
+    fun theScreenGoingOnAndOffAsksNoMoreThanOnceAMinute() {
+        val phone = Phone()
+        repeat(60) { n ->
+            phone.passes(10)
+            phone.changes { screen = n % 2 == 1 }
+        }
+        assertEquals(listOf(60L, 120, 180, 240, 300, 360, 420, 480, 540, 600), phone.asked)
+        for (at in phone.asked) assertEquals("the screen is on at $at", 0L, at / 10 % 2)
+        // Off for an hour: none, and one as it comes on; not another as it does so again.
+        phone.changes { screen = false }
+        phone.passes(3_600)
+        assertEquals(10, phone.asked.size)
+        repeat(3) { phone.changes { screen = true }; phone.passes(5); phone.changes { screen = false }; phone.passes(5) }
+        assertEquals(4_200L, phone.asked.last())
+        assertEquals(11, phone.asked.size)
+    }
+
+    /** Another network, or an engine that takes over, on which names went out again: a minute from then, and from the last question. */
+    @Test
+    fun aChangeOfNetworkInTheMiddleBeginsTheMinuteAnew() {
+        val phone = Phone()
+        phone.passes(50)
+        phone.changes { outSince = null; network = false }
+        phone.passes(5)
+        phone.changes { network = true }
+        phone.passes(5)
+        phone.changes { outSince = at }
+        phone.passes(59)
+        assertEquals(emptyList<Long>(), phone.asked)
+        phone.passes(1)
+        assertEquals(listOf(120L), phone.asked)
+        // Names back by the answer and gone within a second: the next is a minute later all the same.
+        phone.changes { outSince = null }
+        phone.passes(1)
+        phone.changes { outSince = at }
+        phone.passes(120)
+        assertEquals(listOf(120L, 181, 241), phone.asked)
+    }
+
+    /** What ends the state ends the asking, and nothing of it is left waiting. */
+    @Test
+    fun whereNamesAreNoLongerOutNothingIsAsked() {
+        val ends = mapOf<String, Phone.() -> Unit>(
+            "names back" to { outSince = null }, "the switch off" to { only = "off" }, "the pause" to { only = "paused 3600" },
+            "the provider gone" to { strict = false }, "no network" to { network = false }, "a captive portal" to { portal = true },
+            "the profile" to { profile = true }, "a wipe" to { wiped = true }, "the screen off" to { screen = false },
+        )
+        for ((what, end) in ends) {
+            val phone = Phone()
+            phone.passes(70)
+            phone.changes(end)
+            phone.passes(3_600)
+            assertEquals(what, listOf(60L), phone.asked)
+        }
+        // Untold of the end, as at a wipe: seen as the wait is over.
+        val phone = Phone()
+        phone.passes(70)
+        phone.wiped = true
+        phone.passes(3_600)
+        assertEquals(listOf(60L), phone.asked)
+    }
+
+    /**
+     * A relay that answers the engine's question late and no name: names have a way again every few seconds, and each time none.
+     * Android is told of it once a minute at the most; of what the user did at once.
+     */
+    @Test
+    fun androidIsToldOnceAMinuteAtTheMostThatARelayAnswers() {
+        assertFalse(OnlyOdoh.tells(status("on"), 0))
+        assertFalse(OnlyOdoh.tells(status("on"), 59_999))
+        assertTrue(OnlyOdoh.tells(status("on"), 60_000))
+        assertTrue("the pause", OnlyOdoh.tells(status("paused 3600"), 0))
+        assertTrue("the switch turned off", OnlyOdoh.tells(status("off"), 0))
+    }
+
     /** The end as a time: the same from one second's reading to the next, and another where the phone's clock was set. */
     @Test
     fun theEndOfThePauseIsATimeThatDoesNotGoToAndFro() {
@@ -241,14 +400,17 @@ class OnlyOdohTest {
         val service = code("NetworkVpnService.kt")
         service.has("fun dnsChanged() { main.post(::showDnsNotice)")
         // Once names have a way again under a provider, Android looks up the provider's name at once, not after its own long wait.
-        service.has("private fun showDnsNotice()", "if (!active) return", "namesOut(dns.OnlyOdoh.out(status))", "OnlyOdoh.says(")
-        service.has("val back = namesWereOut && !out namesWereOut = out if (back) providerAgain()")
+        service.has("private fun showDnsNotice()", "if (!active) return", "namesOut(status) askRelay()", "OnlyOdoh.says(")
+        service.has(
+            "val back = namesWereOut && !out namesWereOut = out",
+            "if (back && dns.OnlyOdoh.tells(status, SystemClock.elapsedRealtime() - toldAndroidAt)) providerAgain()",
+        )
         // Nor on another network, or once this one is validated: none of them ends Android's wait for the tunnel. Never without one.
         service.has("Engine.nativeNetworkChanged(dns, another)", "if (another) providerAgain()", "override fun onLost(")
         service.has("val since = validated && toldDnsNetwork?.validated == false tellDnsNetwork(", "if (since) providerAgain()")
         service.has(
             "private fun providerAgain() { if (current == null || dnsState.value !is PrivateDns.Strict || !insideOwnTunnel()) return",
-            "connectivity.reportNetworkConnectivity(it, true)",
+            "toldAndroidAt = SystemClock.elapsedRealtime()", "connectivity.reportNetworkConnectivity(it, true)",
         )
         val notice = service.substring(service.indexOf("private fun showDnsNotice()"))
         notice.has(
@@ -261,9 +423,23 @@ class OnlyOdohTest {
         service.has("Engine.nativeStop()", "Notices.show(this, Notices.Kind.DNS_NO_ANSWER, false)", "Notices.show(this, Notices.Kind.DNS_PAUSED, false)")
         service.has("fun handNames(context: android.content.Context): IntArray {", "DnsSettings.apply(context)", "it.active }?.recomputeResolverProxy()")
         service.has("NetworkProxy.of(globalProxy()), onlyOdoh = dns.DnsSettings.of(this).onlyOdoh || settingsHeld,")
+        // The engine asks a relay itself, by a clock that nobody sets: looked at with the names' state, the screen, the provider and a portal.
+        service.has("dns.RelayAsks(SystemClock::elapsedRealtime) { Engine.nativeAskRelay() }")
+        service.has(
+            "private fun askRelay() { main.removeCallbacksAndMessages(relayAsk) if (!active) return", "relayAsks.look { since ->",
+            "OnlyOdoh.askInMs( status, dnsState.value is PrivateDns.Strict, beneathState.value, toldDnsNetwork?.portal == true, " +
+                "getSystemService(android.os.PowerManager::class.java).isInteractive, " +
+                "org.visadahyu.datapavan.safety.Profile.on(this), Frozen.on, since, )",
+            "again?.let { main.postDelayed(::askRelay, relayAsk, it) }",
+        )
+        service.has("(was is PrivateDns.Strict) != (dnsState.value is PrivateDns.Strict)) main.post { if (active) applyProxies().also { askRelay() } }")
+        service.has("Engine.nativeDnsNetwork(now.portal, now.validated, now.domains) if (now.portal != before.portal) askRelay()")
+        service.has("Engine.nativeStop()", "main.removeCallbacksAndMessages(relayAsk)", "active = false")
+        service.has("fun screenTurned() { instance?.askRelay() }")
         code("Notices.kt").has("if (end != null) setActions(end)", "notice.setActions(end).setTimeoutAfter(ends.afterMs)")
         val process = code("NetworkProcess.kt")
         process.has("endPause = { Engine.nativePauseOnlyOdoh(false) },")
+        process.has("override fun onReceive(context: Context, intent: Intent) {", "screenFlow.value.copy(on = on, ons = ons) NetworkVpnService.screenTurned()")
         process.has("fun apply(context: Context)", "NetworkVpnService.noticeNames()", "fun wipeIfPending")
         // A wipe leaves a pause to its end: one cut then would be a sign of it.
         val wipe = process.substring(process.indexOf("fun wipeIfPending"), process.indexOf("LOG_WAIT_S = "))
@@ -273,6 +449,13 @@ class OnlyOdohTest {
         screen.has("onlyOdoh = status?.onlyOdoh ?: settings.onlyOdoh,")
         screen.has("NetworkVpnService.handNames(this) runOnUiThread(::readDns)")
         assertFalse("DnsSettings.apply(" in screen)
+        // One place has the engine ask, in the one process that the service runs in: two would each keep a minute of their own.
+        val sources = main.walk().filter { it.extension == "kt" && it.name != "Engine.kt" }.map { it.relativeTo(main).path }
+        assertEquals(listOf("NetworkVpnService.kt"), sources.filter { "nativeAskRelay" in code(it) }.toList())
+        assertEquals(1, Regex("nativeAskRelay").findAll(service).count())
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        val declared = manifest.substring(manifest.indexOf("NetworkVpnService\"")).substringBefore(">")
+        assertTrue(declared, "android:process=\":network\"" in declared)
         code("dns/DnsSettings.kt").has("fun apply(context: Context): IntArray = synchronized(handing) { val (relays, targets, pairs, presets) = tables(context) Engine.nativeDns(")
     }
 }

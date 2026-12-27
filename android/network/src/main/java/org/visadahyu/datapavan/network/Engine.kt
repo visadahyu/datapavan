@@ -357,6 +357,14 @@ internal object Engine {
     external fun nativePauseOnlyOdoh(on: Boolean): Boolean
 
     /**
+     * The engine asks a relay of Oblivious DoH itself, at most once for each call, by a question that names nothing (`.` NS), where
+     * "Only Oblivious DoH" is on, not paused, and names have no answer; when to call it is [org.visadahyu.datapavan.network.dns.OnlyOdoh.askInMs]'s.
+     * An answer ends that names have none, which the engine then tells (`NetworkVpnService.dnsChanged`). Returns at once; nothing when
+     * no engine runs.
+     */
+    external fun nativeAskRelay()
+
+    /**
      * Forgets the durations of exchanges the encrypted resolver kept for [nativeDnsStatus]'s `latency` lines, so
      * that they read only the exchanges answered after it: debug builds' `dns-times-clear`, for the speed budget's
      * check (ADR 0039). Nothing when no engine runs.
