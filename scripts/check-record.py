@@ -7,7 +7,8 @@
 In the Kotlin and Java sources of android/ (tests, comments and build outputs aside):
 - the permission GET_APP_OPS_STATS and the two calls that it opens, getPackagesForOps and getOpsForPackage, stand in
   AndroidRecord.kt alone, each call once; so does every reflection on AppOpsManager;
-- no other method of AppOpsManager is called than those the audit needs (CALLED);
+- no other method of AppOpsManager is called than those the audit needs (CALLED), and those by which Android 10 tells that one of
+  four accesses changed (WATCHES; ADR 0059, amended on 2026-12-27): each once, in OpWatch.kt alone, and of those four alone;
 - the operations are the three of UseRecord.kt, each named there alone: the microphone's, the cameras' and the
   clipboard's; the calls' and the wake word's nowhere;
 - the clipboard's operation is asked for in android/app alone, never in the network part;
@@ -15,7 +16,7 @@ In the Kotlin and Java sources of android/ (tests, comments and build outputs as
 BH3's spike, which only debug builds carry, is passed over by its files' names (SPIKE), which must lie in src/debug.
 
 With --apk, the dex of each release APK names each of the two calls once, whoever's code it is in, the sources having
-it once, and calls no other method of AppOpsManager than CALLED: so a library that reads the record is seen too.
+it once, and calls no other method of AppOpsManager than CALLED and WATCHES: so a library that reads the record is seen too.
 With --absent, an APK or a bundle that must not have it, Basic's for Google Play, names the permission in no manifest
 and neither call in any dex. The permission's name alone may stand in its code: it asks Android whether Datapavan
 Advanced holds it.
@@ -44,6 +45,9 @@ SPIKE = {
 PERMISSION = "android.permission.GET_APP_OPS_STATS"
 CALLS = ("getPackagesForOps", "getOpsForPackage")
 CALLED = {"unsafeCheckOpNoThrow"}
+WATCHER = SHARED + "audit/OpWatch.kt"
+WATCHES = ("startWatchingMode", "stopWatchingMode")
+WATCHED = {"system_alert_window", "get_usage_stats", "request_install_packages", "activate_vpn"}
 OPERATIONS = ("android:record_audio", "android:camera", "android:read_clipboard")
 # Never named: the calls' operations are a record of phone calls, and the wake word's is the assistant's.
 NEVER = re.compile(r"phone_call_microphone|phone_call_camera|record_audio_hotword|receive_ambient_trigger_audio|"
@@ -64,7 +68,7 @@ def code(text):
 def check(root):
     problems = []
     found = {name: [] for name in CALLS + OPERATIONS + (PERMISSION,)}
-    pastes = []
+    pastes, watches, watched = [], [], []
     for name in SPIKE:
         if "/src/debug/" not in name:
             problems.append(f"{name}: a spike is passed over in src/debug alone")
@@ -91,11 +95,15 @@ def check(root):
                 pastes.append(match.group(0))
             else:
                 told(match, f"reads the clipboard ({match.group(0)})")
+        if relative == WATCHER:
+            watched = re.findall(r'"android:(\w+)"', text)
         if "AppOpsManager" in text and relative != READER:
             for match in re.finditer(r"AppOpsManager(?:::class\.java|\.class)\s*\.\s*(\w+)|\bgetMethod\w*\(|\bgetDeclaredMethod\w*\(", text):
                 told(match, "reflection on AppOpsManager outside AndroidRecord.kt")
             for match in re.finditer(r"\.(\w*(?:Op|Ops|OpNoThrow|OpsForUid|Noted|Active|Mode))\(", text):
-                if match.group(1) not in CALLED:
+                if relative == WATCHER and match.group(1) in WATCHES:
+                    watches.append(match.group(1))
+                elif match.group(1) not in CALLED:
                     told(match, f"calls {match.group(1)}, a method of AppOpsManager that this check does not know")
     for name in CALLS + (PERMISSION,):
         if found[name] != [READER]:
@@ -103,6 +111,10 @@ def check(root):
     for name in OPERATIONS:
         if found[name] != [ENTRIES]:
             problems.append(f"{name} stands in {found[name] or 'no source'}, not once in {ENTRIES}")
+    if sorted(watches) != sorted(WATCHES):
+        problems.append(f"{WATCHER}: watches by {watches}, not once by each of {WATCHES}")
+    if sorted(watched) != sorted(WATCHED):
+        problems.append(f"{WATCHER}: watches {watched}, not the four accesses of ADR 0059 alone")
     if pastes != ["primaryClip"]:
         problems.append(f"{PASTE}: reads the clipboard by {pastes}, not once for a paste")
     return problems
@@ -150,8 +162,8 @@ def check_apks(apks):
         problems += unread
         if sorted(names) != sorted(CALLS):
             problems.append(f"{apk}: its code names {sorted(names)}, not each of {sorted(CALLS)} once")
-        if called - CALLED:
-            problems.append(f"{apk}: its code calls {sorted(called - CALLED)} of AppOpsManager")
+        if called - CALLED - set(WATCHES):
+            problems.append(f"{apk}: its code calls {sorted(called - CALLED - set(WATCHES))} of AppOpsManager")
     return problems
 
 
@@ -162,8 +174,8 @@ def check_absent(archives):
         problems += unread
         if names:
             problems.append(f"{archive}: its code names {sorted(set(names))}, which Basic for Google Play must not hold")
-        if called - CALLED:
-            problems.append(f"{archive}: its code calls {sorted(called - CALLED)} of AppOpsManager")
+        if called - CALLED - set(WATCHES):
+            problems.append(f"{archive}: its code calls {sorted(called - CALLED - set(WATCHES))} of AppOpsManager")
         with zipfile.ZipFile(archive) as zipped:
             manifests = [n for n in zipped.namelist() if re.fullmatch(r"(?:\w+/manifest/)?AndroidManifest\.xml", n)]
             if not manifests:
@@ -181,7 +193,7 @@ def self_test():
     with tempfile.TemporaryDirectory() as tmp:
         tmp = pathlib.Path(tmp)
         base = tmp / "base"
-        for relative in (READER, ENTRIES, PASTE, *SPIKE):
+        for relative in (READER, ENTRIES, PASTE, WATCHER, *SPIKE):
             (base / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / relative, base / relative)
         network = "android/network/src/main/java/org/example/User.kt"
@@ -220,6 +232,9 @@ def self_test():
         planted("the wake word's operation", app, 'val h = "android:record_audio_hotword"\n')
         planted("another app's use reported", app, "fun i(o: AppOpsManager) = o.noteProxyOp(a, b)\n")
         planted("a watcher of other apps", app, "fun i(o: AppOpsManager) = o.startWatchingActive(a, b, c)\n")
+        planted("a watch outside OpWatch", app, "fun i(o: AppOpsManager) = o.startWatchingMode(a, b, c)\n")
+        planted("a second watch within it", WATCHER, "private fun i(o: AppOpsManager) = o.startWatchingMode(a, b, c)\n")
+        planted("another operation watched", WATCHER, 'private const val MORE = "android:fine_location"\n')
         planted("reflection on AppOpsManager", app, 'val j = AppOpsManager::class.java.getDeclaredMethod("x")\n')
         planted("the spike's words in a build that ships", "android/network/src/main/java/org/example/OpsSpike.kt",
                 'val k = "getPackagesForOps"\n')
