@@ -2,6 +2,7 @@ package org.visadahyu.datapavan.network.activity
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.network.activity.PastDays.Reading
 import org.visadahyu.datapavan.network.log.DayRecord
@@ -9,7 +10,9 @@ import org.visadahyu.datapavan.network.log.DayRecord
 /** How long what was read of the log's days is held, and what takes it (ADR 0061, decision 4, with the build's audit of 2026-12-27, M6). */
 class PastDaysTest {
     private var clock = 1_000_000L
-    private val days = PastDays { clock }
+    /** Runs as the clock is asked. */
+    private var atClock: () -> Unit = {}
+    private val days = PastDays { clock.also { atClock() } }
     private val read = ArrayList<Long>()
     private fun aDay() = DayRecord.Sums("", 1, emptySet(), emptyMap())
 
@@ -66,6 +69,16 @@ class PastDaysTest {
         // At the last day too.
         assertSame(Reading.Gone, reading { day -> aDay().also { if (day == 96L) days.forget() } })
         assertEquals(0, days.size)
+    }
+
+    /** Nor are days that were held given, where they go as the last of them is taken: a screen that goes off at that moment. */
+    @Test
+    fun daysThatGoAsTheyAreTakenAreNotGiven() {
+        reading(retentionDays = 1)
+        assertTrue(reading(retentionDays = 1) is Reading.Days)
+        atClock = { days.forget() }
+        assertSame(Reading.Gone, reading(retentionDays = 1))
+        assertEquals("it was held, and not read", emptyList<Long>(), read)
     }
 
     /** Another day begins, or other lists are read: what was held is of no use, nor is a reading that goes on by the ones before. */
