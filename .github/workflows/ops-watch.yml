@@ -1,0 +1,111 @@
+# ADR 0059's later step, "a watcher of the ops": on Android 10, where the audit cannot read another app's special access, is an
+# app with no permission told that it changed? The lab's own apps are built with the SDK's tools (lab/ops-watch/build.sh), then
+# lab/ops-watch/run.sh brings each change about on an emulator and lab/ops-watch/check.py judges what the watcher was told
+# against what the shell reads. Android 10 is the question; Android 11, where the audit reads the ops, is the control: its app
+# watches nothing and only reads. Each run's files are kept as an artifact. It changes nothing CI runs, and runs only on pushes
+# to its own branch that change what it runs, or by hand.
+#
+# Each version's system image is pinned by lab/sensor-log/emulator-images.tsv, as BH2's and BH3's spikes pin theirs.
+name: The watcher of the ops (BH8)
+
+on:
+  push:
+    branches: [ops10-watch]
+    paths:
+      - ".github/workflows/ops-watch.yml"
+      - "lab/ops-watch/**"
+      - "lab/opwatch-probe/**"
+      - "lab/install-sources/**"
+      - "lab/sensor-log/emulator-images.tsv"
+      - "scripts/adb-ui.sh"
+      - "scripts/emulator-image.sh"
+      - "scripts/emulator-stop.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ops-watch-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    name: Android ${{ matrix.android }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: "10", api: "29" }
+          - { android: "11", api: "30" }
+    env:
+      EMULATOR_IMAGES: ${{ github.workspace }}/lab/sensor-log/emulator-images.tsv
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0"
+
+      # Before the emulator, so that a fault of the lab's own stops the run at once.
+      - name: The lab's apps, and its tools on made-up runs
+        timeout-minutes: 5
+        run: |
+          lab/ops-watch/build.sh
+          python3 -I lab/ops-watch/check.py --self-test
+          lab/ops-watch/test-run.sh
+
+      - name: Free disk space for the emulator
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h / | tail -1
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # As ci.yml's step: the image the runner will ask for, installed first with tries of its own; which revision
+      # boots is the pin's (lab/sensor-log/emulator-images.tsv, by EMULATOR_IMAGES).
+      - name: The system image
+        timeout-minutes: 10
+        run: scripts/emulator-image.sh install ${{ matrix.api }}
+
+      - name: Each change, and what the watcher is told
+        timeout-minutes: 26
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          emulator-build: "16970787"
+          pre-emulator-launch-script: scripts/emulator-image.sh pin ${{ matrix.api }}
+          profile: pixel_7
+          disable-animations: true
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -audio none -no-boot-anim -camera-back none -camera-front none -no-snapshot
+          # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's
+          # stop is on the run's line, and the step ends with the run's status.
+          script: |
+            timeout -k 30 20m lab/ops-watch/run.sh --serial emulator-5554 --out "build/ops-watch-run/android-${{ matrix.android }}"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+
+      - name: Keep the run's files
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ops-watch-android-${{ matrix.android }}
+          path: build/ops-watch-run/
+          if-no-files-found: warn
+          retention-days: 30
