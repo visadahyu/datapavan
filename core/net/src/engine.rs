@@ -72,6 +72,7 @@ mod counted;
 mod echo;
 mod errors;
 mod forwarding;
+mod hold;
 mod hops;
 mod kept;
 #[cfg(feature = "lab-trace")]
@@ -302,6 +303,12 @@ pub struct Limits {
     /// address where it hears of that before it has the new interface in the VPN's network, some milliseconds after the swap
     /// ([`Loop::take_tunnel`]).
     pub old_tunnel_kept: Duration,
+    /// Before the tunnel is set up again, the network part waits at most this long for the apps to acknowledge what the engine's
+    /// sockets have sent them ([`Engine::hold`]). An app's kernel acknowledges most segments at once and a last small one within
+    /// 40 ms.
+    pub hold_wait: Duration,
+    /// What the apps download is held at most this long, whatever became of the new tunnel.
+    pub hold_longest: Duration,
     /// The first of the fake ports handed out, `first_port..=last_port`.
     pub first_port: u16,
     /// The last of them.
@@ -377,6 +384,8 @@ impl Default for Limits {
             fragment_wait: Duration::from_secs(5),
             tunnel_wait: Duration::from_millis(200),
             old_tunnel_kept: Duration::from_secs(1),
+            hold_wait: Duration::from_millis(100),
+            hold_longest: Duration::from_secs(3),
             first_port: nat::FIRST_PORT,
             last_port: nat::LAST_PORT,
         }
@@ -1135,6 +1144,8 @@ struct Shared {
     listener4: Listening,
     /// The same on the tunnel's IPv6 address.
     listener6: Listening,
+    /// The hold on what the apps download while the tunnel is set up again ([`Engine::hold`]).
+    hold: hold::Hold,
     /// TCP connections waiting for their servers now (`Limits::tcp_waiting`).
     tcp_waiting: AtomicUsize,
     /// Each app's share of them, once Android has named it (`Limits::tcp_share`).
@@ -1410,12 +1421,20 @@ impl Shared {
 /// ([`Engine::swap_tunnel`]).
 type Swap = (OwnedFd, std::sync::mpsc::SyncSender<io::Result<()>>);
 
+/// What the network part asks of the event loop as the tunnel is set up again.
+enum SetUp {
+    /// To hold what the apps download ([`Engine::hold`]).
+    Hold(hold::Asked),
+    /// To take the new tunnel.
+    Swap(Swap),
+}
+
 /// The running engine. Dropping it stops the engine and closes the tunnel.
 pub struct Engine {
     shared: Arc<Shared>,
     stop: watch::Sender<bool>,
     network: watch::Sender<u64>,
-    swaps: mpsc::UnboundedSender<Swap>,
+    setups: mpsc::UnboundedSender<SetUp>,
     thread: Option<JoinHandle<()>>,
 }
 
@@ -1526,6 +1545,7 @@ impl Engine {
             limits: config.limits,
             listener4: Listening::new(),
             listener6: Listening::new(),
+            hold: hold::Hold::new(),
             tcp_waiting: AtomicUsize::new(0),
             tcp_shares: Budget::new(config.limits.tcp_waiting, config.limits.tcp_share),
             udp_budget: Budget::new(config.limits.udp_mappings, config.limits.udp_share),
@@ -1598,7 +1618,7 @@ impl Engine {
         shared.hide_chained();
         let (stop, stopped) = watch::channel(false);
         let (network, changes) = watch::channel(0);
-        let (swaps, swapped) = mpsc::unbounded_channel();
+        let (setups, set_up) = mpsc::unbounded_channel();
         // An engine that cannot start, or whose tunnel never comes, writes off at once what the engine before
         // handed over, segments waiting for their states among them (review b2 of W5's second part, fresh).
         let state = Arc::clone(&shared);
@@ -1612,7 +1632,7 @@ impl Engine {
                     .spawn(move || {
                         runtime.block_on(async move {
                             if let Ok(tun) = Tun::waiting(fd, config.limits.tunnel_wait) {
-                                run(tun, config.mtu, state, stopped, changes, swapped).await;
+                                run(tun, config.mtu, state, stopped, changes, set_up).await;
                             } else {
                                 Counters::add(&state.counters.failed, 1);
                                 state.write_off();
@@ -1625,9 +1645,34 @@ impl Engine {
             shared,
             stop,
             network,
-            swaps,
+            setups,
             thread: Some(thread),
         })
+    }
+
+    /// Before Android is asked for a tunnel in the place of the running one: from now on nothing of what the apps download is
+    /// written to them, and this returns once they have acknowledged what was on its way, so that no kernel has any of it to send,
+    /// or to send again, while the tunnel's routes are away and what is sent toward the apps would leave on the network beneath
+    /// (ADR 0044, "What the engine hands to the apps while the tunnel is set up again"). It waits [`Limits::hold_wait`] at most,
+    /// and says whether nothing was on its way in the end.
+    ///
+    /// The downloads go on once the new tunnel is handed over ([`Engine::swap_tunnel`]) and has its routes; at [`Engine::let_go`],
+    /// for a setup that failed; and [`Limits::hold_longest`] later in any case. An engine that hands over to the next one stops
+    /// with the hold on.
+    #[must_use = "whether something may still be sent beneath"]
+    pub fn hold(&self) -> bool {
+        let (done, still) = std::sync::mpsc::sync_channel(1);
+        self.setups
+            .send(SetUp::Hold((self.shared.routed(), done)))
+            .is_ok()
+            && still
+                .recv_timeout(self.shared.limits.hold_wait * 3)
+                .unwrap_or(false)
+    }
+
+    /// Ends the hold that is on, if any ([`Engine::hold`]).
+    pub fn let_go(&self) {
+        self.shared.hold.let_go();
     }
 
     /// Hands the running engine `fd`, the descriptor of the tunnel set up again with the same addresses
@@ -1650,8 +1695,8 @@ impl Engine {
     /// that runs goes on with the tunnel it had.
     pub fn swap_tunnel(&self, fd: OwnedFd) -> io::Result<()> {
         let (done, taken) = std::sync::mpsc::sync_channel(1);
-        self.swaps
-            .send((fd, done))
+        self.setups
+            .send(SetUp::Swap((fd, done)))
             .map_err(|_| io::Error::other("the engine has stopped"))?;
         taken
             .recv()
@@ -2038,7 +2083,7 @@ async fn run(
     shared: Arc<Shared>,
     mut stop: watch::Receiver<bool>,
     changes: watch::Receiver<u64>,
-    mut swaps: mpsc::UnboundedReceiver<Swap>,
+    mut setups: mpsc::UnboundedReceiver<SetUp>,
 ) {
     let pending: Pending = Arc::new(Mutex::new(crate::map()));
     let nat = Arc::new(Mutex::new(Nat::with_limits(&shared.limits)));
@@ -2095,7 +2140,10 @@ async fn run(
         tokio::select! {
             biased;
             _ = stop.changed() => break,
-            Some(swap) = swaps.recv() => state.take_tunnel(swap, &mut buffer).await,
+            Some(asked) = setups.recv() => match asked {
+                SetUp::Hold(asked) => state.hold(asked),
+                SetUp::Swap(swap) => state.take_tunnel(swap, &mut buffer).await,
+            },
             () = state.shared.tunnels.changed.notified() => state.tunnels_changed(),
             () = state.shared.resolver.ask_wanted.notified() => resolver::ask_while_out(&state.shared),
             read = state.tun.recv(&mut buffer) => {
@@ -2173,6 +2221,7 @@ impl Loop {
             }
             self.handle(&mut buffer[..n]).await;
         }
+        self.go_on_with_routes();
         let kept = self.shared.limits.old_tunnel_kept;
         tokio::spawn(async move {
             tokio::time::sleep(kept).await;
@@ -2493,6 +2542,7 @@ mod tests {
             limits: Limits::default(),
             listener4: Listening::new(),
             listener6: Listening::new(),
+            hold: hold::Hold::new(),
             tcp_waiting: AtomicUsize::new(0),
             tcp_shares: Budget::new(Limits::default().tcp_waiting, Limits::default().tcp_share),
             udp_budget: Budget::new(Limits::default().udp_mappings, Limits::default().udp_share),
@@ -3349,7 +3399,7 @@ mod tests {
         old_app.try_send(&datagram(b"queued")?)?;
         let (done, taken) = std::sync::mpsc::sync_channel(1);
         swaps
-            .send((OwnedFd::from(new_engine), done))
+            .send(SetUp::Swap((OwnedFd::from(new_engine), done)))
             .map_err(|_| io::Error::other("the engine ended"))?;
         assert_eq!(
             answer(&new_app).await?,
@@ -3460,7 +3510,7 @@ mod tests {
 
         let (done, _taken) = std::sync::mpsc::sync_channel(1);
         swaps
-            .send((OwnedFd::from(new_engine), done))
+            .send(SetUp::Swap((OwnedFd::from(new_engine), done)))
             .map_err(|_| io::Error::other("the engine ended"))?;
         for n in taken + 1..=SENT {
             assert_eq!(
@@ -3500,7 +3550,7 @@ mod tests {
         old_app: std::os::unix::net::UnixDatagram,
         new_app: tokio::net::UnixDatagram,
         new_engine: Option<OwnedFd>,
-        swaps: mpsc::UnboundedSender<Swap>,
+        setups: mpsc::UnboundedSender<SetUp>,
         shared: Arc<Shared>,
         /// The loop's stop and the network's changes, which it runs as long as these live.
         _signals: (watch::Sender<bool>, watch::Sender<u64>),
@@ -3536,7 +3586,7 @@ mod tests {
                 old_app,
                 new_app: tokio::net::UnixDatagram::from_std(new_app)?,
                 new_engine: Some(OwnedFd::from(new_engine)),
-                swaps,
+                setups: swaps,
                 shared,
                 _signals: (stopping, moving),
             })
@@ -3562,8 +3612,8 @@ mod tests {
         fn swap(&mut self) -> io::Result<()> {
             let (done, _taken) = std::sync::mpsc::sync_channel(1);
             let fd = self.new_engine.take().ok_or(io::ErrorKind::NotFound)?;
-            self.swaps
-                .send((fd, done))
+            self.setups
+                .send(SetUp::Swap((fd, done)))
                 .map_err(|_| io::Error::other("the engine ended"))
         }
 
@@ -3688,7 +3738,7 @@ mod tests {
         let (done, taken) = std::sync::mpsc::sync_channel(1);
         let null = OwnedFd::from(std::fs::File::open("/dev/null")?);
         swaps
-            .send((null, done))
+            .send(SetUp::Swap((null, done)))
             .map_err(|_| io::Error::other("the engine ended"))?;
         let mut said = taken.try_recv();
         for _ in 0..100 {

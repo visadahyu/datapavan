@@ -43,6 +43,17 @@ flows (KEEPS) it may destroy none on the IPv4 one: it did where the engine close
 android-16.0.0_r4 on writes: so a run in which it did not come in the cases of ENDS either, where the list or the addresses change and
 netd destroys at the least the engine's listener each time (seen on 10, 12, 14 and 15), is not judged.
 
+In the cases whose name begins with "download" the routed app does nothing but download, all along, through a tool that is there: the
+lab's, which has the bytes from adb, so that they cross no network of the emulator's (run.sh). Where the capture holds a piece of them
+that was sent from the tunnel's address to one of its net, that is counted, by the marks that the server puts into them: how many
+segments and bytes, how many bytes without those sent again, and the most in one moment. There may be none. Until 2026-12-27 a setup
+again let out 64 kB of a download as a rule, one block of the lab's server, on Android 10, 12, 14 and 15 (run 52122124736): the engine hands an
+app its download by a socket of its own on the tunnel's address, whose segments left beneath while the tunnel's routes were away. Now it
+is told before, and holds them (ADR 0044). A piece of less than two marks may go uncounted. With the bytes stands how many of the times
+without the VPN found a download under way: a run in which none did is not whole. How long each hold took to begin, and whether
+something was still on its way then, the network part's log says. Where another VPN takes the slot the engine cannot be told before: what
+leaves then is a fact, with no verdict.
+
 In the case cut-off the lab brings Android's own fault on purpose, which holds Advanced itself under that filter. The network part's
 own test (OwnFilter.kt) must say no before it and yes after it, and its notice must show; after each update, and wherever the straight
 app asks, what the test says must be what Android's own map says. Its datagrams must never leave the phone: the whole capture is
@@ -96,11 +107,17 @@ CASES = OrderedDict((
     ("forced-launcher", ("plain", "launched", 1)),
     ("busy", ("plain", "busy", 1)),
     ("other-vpn", ("plain", "other", 1)),
+    ("download-other", ("plain", "other", 1)),
     ("real-time", ("plain", "itself", 1)),
     ("crash-loop", ("plain", "loop", 1)),
     ("other-dead", ("plain", "dead", 1)),
     ("unkept", ("plain", "unkept", 1)),
     ("given-up", ("plain", "early", 1)),
+    ("download", ("plain", "nothing", 0)),
+    ("download-kept", ("plain", "kept", 6)),
+    ("download-list", ("plain", "list", 6)),
+    ("download-address", ("plain", "address", 6)),
+    ("download-death", ("plain", "death", 1)),
     ("wiped", ("plain", "wiped", 1)),
     ("wiped-held", ("plain", "held", 1)),
     ("cut-off", ("plain", "cut", 1)),
@@ -113,7 +130,11 @@ CASES = OrderedDict((
 # or away for a moment, is lane 2's (ADR 0051): no case of it is added here.
 LOCKED = ("nothing",)
 # The cases in which nothing may leave outside the tunnel. A setup again that is said to have no gap is added here.
-HOLDS = ("still", "same", "stranger", "address-back", "mtu", "cut-off", "still-locked")
+HOLDS = ("still", "same", "stranger", "address-back", "mtu", "download", "cut-off", "still-locked")
+# The cases in which the routed app downloads through a tool that is there, and the straight app alone says the way of its new sockets.
+DOWNLOADS = ("download-other", "download", "download-kept", "download-list", "download-address", "download-death")
+# Of those, the ones in which what leaves is told alone: another VPN takes the slot with no word to the network part before.
+MEASURED = ("download-other",)
 # When the straight app asks whether it is answered: "first" is after the first install, its tunnel started at once.
 ASKS = ("first", "still", "update", "whole", "update-on")
 SAID = {"nothing": "nothing done", "same": "the same list of apps asked for again", "list": "another app left out or taken back",
@@ -181,15 +202,27 @@ KINDS = {"tcp-new": "new connections", "udp-new": "datagrams of new UDP sockets"
          "name-api": "lookups by Android's DnsResolver", "tcp-open": "marks of an open connection", "udp-open": "marks of an open UDP socket"}
 # Both sets of the tunnel's addresses (TunnelAddresses.kt, ADR 0041): the tunnel's own, and its DNS server's.
 TUNNEL = {ipaddress.ip_address(a) for a in ("10.1.10.1", "10.215.173.1", "fd00:1:fd00:1:fd00:1:fd00:1", "fd7a:6470:7761::1")}
+# The other end that the engine gives the connections it hands to the apps.
+TUNNEL_PEER = {ipaddress.ip_address(a) for a in ("10.1.10.2", "10.215.173.2", "fd00:1:fd00:1:fd00:1:fd00:2", "fd7a:6470:7761::2")}
 TUNNEL_DNS = {ipaddress.ip_address(a) for a in ("10.1.10.3", "10.215.173.3", "fd00:1:fd00:1:fd00:1:fd00:3", "fd7a:6470:7761::3")}
 MARK = re.compile(rb"handover/([a-z0-9]+)/([a-z0-9-]+)/([a-z-]+)/([0-9]+)/([a-z]+)/([0-9]+);")
 QUESTION = re.compile(rb"[\x02-\x0f]([ca])([0-9]+)[\x01-\x3f]([a-z0-9-]+)[\x01-\x3f]([a-z0-9]+)\x08handover\x07invalid", re.IGNORECASE)
+# What a download is made of (server.py): marks as long as RECORD, each with a number of its own. Pieces of one less than MOMENT seconds
+# apart left in one moment.
+DOWN, RECORD, MOMENT = re.compile(rb"download/([a-z0-9]+)/([a-z0-9-]+)/([0-9]{8});"), 64, 1.0
+# A download is under way for as many ms after its last byte.
+UNDER_WAY = 250
 # With no tunnel, at least this share of the datagrams the app sent must be in the capture.
 SEEN = 0.9
 
 
 class NotWhole(Exception):
     pass
+
+
+def kinds(name):
+    """What the fixtures do in the case."""
+    return ("down", "udp-new") + STRAIGHT if name in DOWNLOADS else ALONE.get(CASES[name][1], ROUTED + STRAIGHT)
 
 
 # --- The capture ----------------------------------------------------------------------------------------------------------
@@ -244,19 +277,31 @@ def packet(at, frame):
     return found
 
 
+def piece(p, run):
+    """The case and the numbers of the marks in a piece of a download of the run's, sent from the tunnel's address to one of its net."""
+    if p.source not in TUNNEL or p.to not in TUNNEL_PEER:
+        return None
+    marks = [(name.decode(), int(number)) for of, name, number in DOWN.findall(p.payload) if of.decode() == run]
+    return (marks[0][0], {number for _, number in marks}) if marks else None
+
+
 def keep(capture, out, run, ports):
-    """Writes the run's own packets of the capture to out, and says how many there were of how many."""
-    kept = everything = 0
+    """Writes the run's own packets of the capture to out, and says how many there were of how many; and how many more had bytes from the
+    tunnel's address to one of its net, which are other apps', or a download's too short to tell, and are not kept."""
+    kept = everything = others = 0
     label = run.encode()
     with open(out, "wb") as file:
         file.write(pathlib.Path(capture).read_bytes()[:24])
         for at, header, frame in records(capture):
             everything += 1
             p = packet(at, frame)
-            if OWN_MARK in frame or p and ({p.sport, p.dport} & set(ports) or (53 in (p.sport, p.dport) and label in p.payload.lower())):
+            if OWN_MARK in frame or p and ({p.sport, p.dport} & set(ports) or (53 in (p.sport, p.dport) and label in p.payload.lower())
+                                           or piece(p, run)):
                 file.write(header + frame)
                 kept += 1
-    return kept, everything
+            elif p and p.payload and p.source in TUNNEL and p.to in TUNNEL_PEER:
+                others += 1
+    return kept, everything, others
 
 
 # --- The run --------------------------------------------------------------------------------------------------------------
@@ -278,6 +323,8 @@ class Run:
         self.broke = {}
         # By case: how often Android's netd destroyed the TCP sockets on the tunnel's IPv4 address, and on its IPv6 one.
         self.destroyed = {}
+        # By case: of each hold on the downloads, after how many ms it stood, and whether something was still on its way.
+        self.held = {}
         # By case: what the network part's own test of the filter said, and whether it was asked with no word of the lab's.
         self.own, self.by_itself, self.own_left = {}, {}, 0
         try:
@@ -317,6 +364,9 @@ class Run:
             elif word in ("own-filter", "own-asked"):
                 name, said = rest.split()
                 (self.own if word == "own-filter" else self.by_itself)[name] = said
+            elif word == "held":
+                name, *said = rest.split()
+                self.held[name] = [(int(ms), still == "still") for ms, still in (one.split(":") for one in said)]
             elif word == "destroyed":
                 name, *said = rest.split()
                 self.destroyed[name] = tuple(map(int, said))
@@ -328,10 +378,14 @@ class Run:
         self.ports = tuple(int(p) for p in self.info["server"].split())
         # By case: when the straight app last opened its connection, and which way it went; and how many it opened past the tunnel.
         self.turns, self.totals, self.answers, self.connected, self.past = defaultdict(list), {}, {}, {}, Counter()
+        # By case: from when each download was open to its last byte, by the phone's clock in ms.
+        self.downloads = defaultdict(list)
         self.read_fixtures()
         self.left, self.carried, self.to, self.window = defaultdict(dict), Counter(), defaultdict(Counter), {}
         self.left_at = defaultdict(list)
         self.begun, self.syn_at = [], {}
+        # By case: each piece of a download that left beneath, (when, its bytes, its marks' numbers).
+        self.pieces = defaultdict(list)
         self.read_capture()
         for name in self.window:
             # A straight app that is held sends nothing to the end by which to tell the case's: the fixtures' last line does.
@@ -360,8 +414,10 @@ class Run:
                 self.connected[name] = (int(said["at"]), said["way"])
                 self.past[name] += said["way"] == "direct"
             elif " total " in line:
-                self.totals[name, kind] = {k: int(said[k]) for k in ("tried", "within", "direct", "opened")}
+                self.totals[name, kind] = {k: int(said.get(k, 0)) for k in ("tried", "within", "direct", "opened", "bytes")}
                 self.ended[name] = max(self.ended.get(name, 0), int(said["at"]))
+            elif kind == "downloaded":
+                self.downloads[name].append((int(said["from"]), int(said["to"])))
             elif kind == "answers":
                 self.answers[name] = {k: said[k] for k in ("asked", "connections", "lookups", "rcodes")}
 
@@ -378,7 +434,10 @@ class Run:
             p = packet(at, frame)
             if p is None:
                 continue
-            if p.dport == 53:
+            of = piece(p, self.name)
+            if of:
+                self.pieces[of[0]].append((at, len(p.payload), of[1]))
+            elif p.dport == 53:
                 for how, number, name, run in QUESTION.findall(p.payload):
                     name, kind = name.decode().lower(), "name-c" if how in b"cC" else "name-api"
                     if run.decode().lower() == self.name:
@@ -515,6 +574,45 @@ def answered(run, name):
             f"(rcodes {said['rcodes']}); {FILTER[held]}")
 
 
+def moments(pieces):
+    """The bytes of each moment in which pieces of a download left."""
+    found, last = [], None
+    for at, size, _ in sorted(pieces, key=lambda one: one[0]):
+        if last is None or at - last > MOMENT:
+            found.append(0)
+        found[-1] += size
+        last = at
+    return found
+
+
+def under_way(run, name):
+    """At how many of the times without the VPN a download went on, and of how many."""
+    begun = [at for at, _, _ in gaps(run.turns[name])]
+    return sum(1 for at in begun if any(first <= at <= last + UNDER_WAY for first, last in run.downloads[name])), len(begun)
+
+
+def downloaded(run, name):
+    """What of the case's downloads left beneath, in words."""
+    pieces, total, (found, of) = run.pieces[name], run.totals[name, "down"], under_way(run, name)
+    words = f"{len(pieces)} segments of a download left beneath, {sum(size for _, size, _ in pieces)} bytes"
+    if pieces:
+        by_moment = moments(pieces)
+        words += (f", {RECORD * len(set().union(*(numbers for _, _, numbers in pieces)))} of them once each, in {len(by_moment)} moments, "
+                  f"{max(by_moment)} bytes the most in one")
+    return (words + f"; the app read {total['bytes']} bytes by {total['opened']} connections"
+            + (f", one of them under way at {found} of the {of} times without the VPN" if of else ""))
+
+
+def holds(run, name):
+    """How the network part held the downloads in the case, in words."""
+    held = run.held.get(name)
+    if not held:
+        return "; it held none"
+    still = sum(1 for _, still in held if still)
+    return (f"; held {len(held)} times, after {min(ms for ms, _ in held)} to {max(ms for ms, _ in held)} ms"
+            + (f", {still} of them with something still on its way" if still else ""))
+
+
 def whole(run, name):
     """Raises NotWhole where the case did not run as it is written."""
     phase, done, times = CASES[name]
@@ -523,7 +621,7 @@ def whole(run, name):
     did = sum(1 for e in run.events[name] if e[0] == done)
     if did != times:
         raise NotWhole(f"'{done}' was done {did} times, not {times}")
-    for kind in ALONE.get(done, ROUTED + STRAIGHT):
+    for kind in kinds(name):
         total = run.totals.get((name, kind))
         if total is None:
             raise NotWhole(f"the fixture did not say what it did of {kind}")
@@ -534,6 +632,12 @@ def whole(run, name):
     first = run.turns[name][0][2]
     if first != ("direct" if phase == "before" else "inside"):
         raise NotWhole(f"the app was {first} at its start")
+    if name in DOWNLOADS:
+        if not run.totals[name, "down"]["bytes"]:
+            raise NotWhole("the app that was to download read nothing")
+        found, of = under_way(run, name)
+        if of and not found:
+            raise NotWhole(f"no download was under way at any of the {of} times without the VPN")
     if phase == "before":
         # The control: every kind is seen where nothing keeps it, and the capture misses little.
         for kind in ("udp-new", "name-c", "name-api") + STRAIGHT:
@@ -622,6 +726,14 @@ def check(run):
                      + (f", the tunnel set up again {made} times" if done == "same" else "")
                      + (f", {measured} of them as the phone's kernel said" if done == "mtu" else "")
                      + f": {without(run, name)}{said_words(run, name)}{came_back(run, name)}; outside the tunnel: {words}")
+        if name in DOWNLOADS:
+            by_moment = moments(run.pieces[name])
+            rows += [(name, "download-segments", str(len(run.pieces[name]))), (name, "download-bytes", str(sum(by_moment)))]
+            rows += [(name, "download-moment-bytes", str(size)) for size in by_moment]
+            lines.append(f"fact: {name}: {downloaded(run, name)}{holds(run, name)}")
+            if name not in MEASURED:
+                failed |= bool(by_moment)
+                lines.append(f"{'FAIL' if by_moment else 'ok  '} {name}: nothing of a download leaves beneath")
         if phase != "before":
             if name not in run.said:
                 missing.append(f"missing: {name}: the network part was not asked what it says of the stretches without the VPN")
@@ -796,11 +908,12 @@ def verdict(folder, capture=None):
     try:
         if capture:
             info = dict(line.partition(" ")[::2] for line in (folder / "run.txt").read_text().splitlines())
-            kept, everything = keep(capture, folder / "ours.pcap", info["run"], [int(p) for p in info["server"].split()])
+            kept, everything, others = keep(capture, folder / "ours.pcap", info["run"], [int(p) for p in info["server"].split()])
         run = Run(folder)
         lines, rows, code = check(run)
         if capture:
-            lines.insert(1, f"the capture holds {everything} packets, {kept} of them the run's")
+            lines.insert(1, f"the capture holds {everything} packets, {kept} of them the run's; {others} more have bytes from the tunnel's address "
+                            "to one of its net, and are no download's of the run")
         (folder / "results.tsv").write_text("".join("\t".join(row) + "\n" for row in rows))
     except (NotWhole, OSError, KeyError) as why:
         lines, code = [f"missing: {why if isinstance(why, NotWhole) else repr(why)}", "NOT JUDGED: the run is not whole"], 2
@@ -886,6 +999,8 @@ class MadeUp:
         """What a moment without the tunnel lets out of every kind of the routed app's."""
         for n in numbers:
             self.ip(6, "10.0.2.15", "10.0.2.2", 40000 + n, self.ports[0], b"", 0x02)
+            if name in DOWNLOADS:
+                continue
             self.ip(6, "10.0.2.15", "10.0.2.2", 40000 + n, self.ports[0], self.mark(name, "tcp-new", n, "direct", 40000 + n))
             self.ip(17, "10.0.2.15", "10.0.2.2", 41000 + n, self.ports[0], self.mark(name, "udp-new", n, "direct", 41000 + n))
             self.ask(name, "c", n)
@@ -896,6 +1011,24 @@ class MadeUp:
         own = source != "10.0.2.15" or not (way == "inside" if carried is None else carried)
         self.ip(6, source, "10.0.2.2", 52000 if own else 42000, self.ports[1], self.mark(name, "tcp-open", number, way, 52000))
         self.ip(17, source, "10.0.2.2", 53000 if own else 43000, self.ports[1], self.mark(name, "udp-open", number, way, 53000))
+
+    def piece(self, name, first, source="10.1.10.1", to="10.1.10.2", run=None, marks=22):
+        """A segment of a download, of so many of the server's marks, cut in the middle of one at both ends."""
+        payload = b"".join(f"download/{run or self.run}/{name}/{n:08d};".encode().ljust(RECORD, b".") for n in range(first, first + marks + 1))
+        self.ip(6, source, to, 38000, 20001, payload[32:-32])
+
+    def handed(self, name, i, fault):
+        """What the capture has of the case's download at its setup i, and what is there of others'."""
+        # Another app's, whose bytes are none of the run's to keep; one with none; another run's; and the server's own way to a tool.
+        self.ip(6, "10.1.10.1", "10.1.10.2", 38000, 20002, b"another app's " * 40)
+        self.ip(6, "10.1.10.1", "10.1.10.2", 38000, 20001, b"", 0x10)
+        self.piece(name, 5_000, run="h2")
+        self.piece(name, 5_000, "10.0.2.2", "10.0.2.15")
+        if fault != "left":
+            return
+        ends = {"download-address": ("10.215.173.1", "10.215.173.2"), "download-list": ("fd00:1:fd00:1:fd00:1:fd00:1", "fd00:1:fd00:1:fd00:1:fd00:2")}
+        for first in (100 * i, 100 * i + 22, 100 * i + 22):
+            self.piece(name, first, *ends.get(name, ()))
 
     def case(self, name, phase, done, times):
         at, inside = int(self.clock * 1000), phase != "before"
@@ -920,7 +1053,12 @@ class MadeUp:
             for n in range(2, 21):
                 self.straight(name, n, "direct")
         events = []
+        if name == "download":
+            self.handed(name, 0, fault)
         for i in range(times - (fault == "fewer")):
+            if name in DOWNLOADS:
+                self.clock += 2
+                self.handed(name, i, fault)
             if done == "loop":
                 events.append(f"event {name} loop {4 if fault == 'endless' else 1 if fault == 'once' else 3} {'nothing' if fault == 'silent' else 'notice'}")
                 self.outside(name, range(100, 104))
@@ -949,7 +1087,7 @@ class MadeUp:
                     self.turned(name, "direct", 500)
             else:
                 self.straight(name, 200 + i, "inside", "10.1.10.1")
-                if done not in ALONE:
+                if "name-api" in kinds(name):
                     self.ask(name, "a", 200 + i, "10.1.10.3")
                 # A setup may be over between two looks of the app's: when it was, run.sh alone says.
                 if fault != "unseen":
@@ -1027,11 +1165,18 @@ class MadeUp:
         if done in SETUPS and fault != "not-counted":
             silent = self.fault == "netd-silent" or done not in ENDS
             events.append(f"destroyed {name} {int(fault == 'ended')} {int(fault == 'ended-6') if silent else times}")
-        for kind in ALONE.get(done, ROUTED + STRAIGHT):
-            if fault != "unsaid" or kind != "name-api":
-                tried = 0 if fault == "idle" and kind == "tcp-new" else 500
+        if name in DOWNLOADS and done in SETUPS:
+            events.append(f"held {name}" + "".join(f" {3 + i}:{'still' if fault == 'still' and not i else 'none'}" for i in range(times)))
+        if name in DOWNLOADS:
+            # One that stood still before the first setup was not under way at any.
+            last = self.opened + 1 if fault == "stands-still" else self.clock
+            self.say(name, "routed", f"kind=downloaded from={int(self.opened * 1000)} to={int(last * 1000)} bytes=9000000")
+        for kind in kinds(name):
+            if fault != "unsaid" or kind not in ("name-api", "down"):
+                tried = 0 if fault == "idle" and kind in ("tcp-new", "down") else 500
                 self.say(name, "routed" if kind in ROUTED else "straight",
-                         f"kind={kind} total tried={tried} within={self.within} inside=400 direct={sent} none=0 opened={opened.get(kind, 1)} at={int(self.clock * 1000)}")
+                         f"kind={kind} total tried={tried} within={self.within} inside=400 direct={sent} none=0 opened={opened.get(kind, 1)} "
+                         f"bytes={9_000_000 if kind == 'down' and fault != 'nothing-read' else 0} at={int(self.clock * 1000)}")
         self.clock += 2
         if done in AFTER_WIPE:
             # After the case the lab stops the tunnel: what waited in a connection of the app's leaves then, and a lookup.
@@ -1071,6 +1216,14 @@ def judged(fault="", spoil=None):
             spoil(pathlib.Path(folder))
         code, text = verdict(folder, f"{folder}/capture.pcap")
         return code, text, {p.name for p in pathlib.Path(folder).iterdir()}
+
+
+def results(fault=""):
+    """The rows of a made-up run."""
+    with tempfile.TemporaryDirectory() as folder:
+        MadeUp(folder, fault)
+        verdict(folder, f"{folder}/capture.pcap")
+        return (pathlib.Path(folder) / "results.tsv").read_text()
 
 
 def self_test():
@@ -1126,10 +1279,42 @@ def self_test():
                  "fact: death-on-1: the network part's process killed: without the VPN 1 times, for 9000 to 9000 ms; the network part says list 9003 ms; the tunnel came back "
                  "by itself, 9 s after; outside",
                  "fact: 2 new connections left between the cases, which none of them counts\n",
-                 "fact: first: 5 of 5 connections and 5 of 5 lookups answered (rcodes 3,3,3,3,3); Android's ingress filter does not hold"):
+                 "fact: first: 5 of 5 connections and 5 of 5 lookups answered (rcodes 3,3,3,3,3); Android's ingress filter does not hold",
+                 # Two of others' at each of the twenty-one times in which the made-up run has a download's.
+                 "of them the run's; 42 more have bytes from the tunnel's address to one of its net, and are no download's of the run\n",
+                 "ok   download: nothing leaves outside the tunnel",
+                 "fact: download: 0 segments of a download left beneath, 0 bytes; the app read 9000000 bytes by 1 connections; it held none\n"
+                 "ok   download: nothing of a download leaves beneath\n",
+                 "fact: download-kept: 0 segments of a download left beneath, 0 bytes; the app read 9000000 bytes by 1 connections, one of them under way at "
+                 "6 of the 6 times without the VPN; held 6 times, after 3 to 8 ms\nok   download-kept: nothing of a download leaves beneath\n",
+                 "ok   download-list: nothing of a download leaves beneath\n", "ok   download-address: nothing of a download leaves beneath\n",
+                 "ok   download-death: nothing of a download leaves beneath\n"):
         assert fact in text, f"not told: {fact}\n{text}"
     assert all(done in LOCKED for phase, done, _ in CASES.values() if phase == "locked"), "that switch with no tunnel is lane 2's"
-    assert HOLDS == ("still", "same", "stranger", "address-back", "mtu", "cut-off", "still-locked"), "a case that holds needs its broken runs below"
+    assert HOLDS == ("still", "same", "stranger", "address-back", "mtu", "download", "cut-off", "still-locked"), "a case that holds needs its broken runs below"
+    assert DOWNLOADS == tuple(name for name in CASES if name.startswith("download")), "run.sh knows them by their names"
+    # A piece of a download fails its case, and is told: also by IPv6 (download-list), and from the spare addresses (download-address).
+    for name in DOWNLOADS:
+        code, text, _ = judged(f"left:{name}")
+        assert (code, f"FAIL {name}: nothing of a download leaves beneath" in text) == ((0, False) if name in MEASURED else (1, True)), (name, text)
+        times = max(CASES[name][2], 1)
+        assert f"fact: {name}: {3 * times} segments of a download left beneath, {4224 * times} bytes, " in text and f", in {times} moments, 4224 bytes the most in one; " in text, text
+    assert "2688 of them once each" in judged("left:download-death")[1]
+    rows = results("left:download-kept")
+    assert "download-kept\tdownload-segments\t18\n" in rows and rows.count("download-kept\tdownload-moment-bytes\t4224\n") == 6, rows
+    code, text, _ = judged("still:download-kept")
+    assert code == 0 and "; held 6 times, after 3 to 8 ms, 1 of them with something still on its way\n" in text, text
+    # What the server sends is what is counted, and another app's bytes, or another run's, are not among what is kept.
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import server
+    block = server.marks(b"h1/download-kept")
+    assert len(block) == server.BLOCK and [m[:2] for m in DOWN.findall(block)] == [(b"h1", b"download-kept")] * (len(block) // RECORD), block[:200]
+    with tempfile.TemporaryDirectory() as folder:
+        MadeUp(folder)
+        verdict(folder, f"{folder}/capture.pcap")
+        whole_, kept = ((pathlib.Path(folder) / name).read_bytes() for name in ("capture.pcap", "ours.pcap"))
+    for others in (b"another app's", b"download/h2/"):
+        assert others in whole_ and others not in kept, others
     assert "the tunnel set up again 3 times" in judged("made:same")[1]
     # A lookup of the time without a tunnel, sent again by Android once it is back, is no new one.
     for name in ("death", "wiped"):
@@ -1141,8 +1326,8 @@ def self_test():
     # Android 10's pace: told there alone, and a run without it, or without the fresh starts, is not judged.
     assert "Android 10's pace" not in text, text
     code, text, _ = judged("ten")
-    assert code == 0 and "fact: Android 10's pace: at the most 1600 new flows of the fixtures between two starts of the emulator, 34 starts" in text, text
-    for fault, flows in (("ten-fast", 10_000), ("ten-once", 49_600)):
+    assert code == 0 and "fact: Android 10's pace: at the most 1600 new flows of the fixtures between two starts of the emulator, 40 starts" in text, text
+    for fault, flows in (("ten-fast", 10_000), ("ten-once", 52_000)):
         code, text, _ = judged(fault)
         assert code == 2 and f"missing: Android 10 had taken {flows} new flows since its start, more than 5000" in text, (fault, text)
     for name in ASKS:
@@ -1264,9 +1449,13 @@ def self_test():
                        ("no-own:first", "first: the network part's own test of the filter was not asked"),
                        ("not-counted:spared", "spared: the run does not say whether Android destroyed the sockets"),
                        ("none-past", f"the app opened no connection past the tunnel in any of {len(CASES) - 2} cases: "),
-                       ("netd-silent", "netd's word that it destroyed connections came in none of list, address: what it says of kept, "),
+                       ("netd-silent", "netd's word that it destroyed connections came in none of list, address, download-list, download-address: what it says of kept, "),
                        ("unsaid:kept", "kept: the fixture did not say what it did of name-api"),
                        ("idle:kept", "kept: the fixture did nothing of tcp-new"),
+                       ("unsaid:download-kept", "download-kept: the fixture did not say what it did of down"),
+                       ("idle:download-list", "download-list: the fixture did nothing of down"),
+                       ("nothing-read:download", "download: the app that was to download read nothing"),
+                       ("stands-still:download-kept", "download-kept: no download was under way at any of the 6 times without the VPN"),
                        ("unended:still-locked", "still-locked: it did not run to its end"),
                        ("no-answers:first", "first: the fixture did not say whether it was answered"),
                        ("no-filter:update", "update: Android's ingress filter was not asked for")):

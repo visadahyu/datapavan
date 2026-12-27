@@ -11,6 +11,9 @@
   "A port an app lets go", at the end).
 - Amended on 2026-12-24: what an app sends over UDP where it goes nowhere is asked about as often as what is carried ("Android is
   asked again").
+- Amended on 2026-12-27: what the apps download left on the network beneath too while the tunnel was set up again, which this record
+  had not said; the engine holds it back for that moment (the section "What the engine hands to the apps while the tunnel is set up
+  again", at the end).
 - Date: 2026-11-12
 
 ## Context
@@ -2611,3 +2614,42 @@ one that `WireGuard`'s server refused; one that reset its connection, directly a
 side, or whose server closed first, directly; and what an app sent before its own reset. Over UDP: the window after each way, and a
 hundred peers of one socket. Over IPv6: the app that left, the refusal, and the window between the direct way and
 `WireGuard`; the rest is IPv4 alone.
+
+## Amended on 2026-12-27: what the engine hands to the apps while the tunnel is set up again
+
+*Drafted with AI help.*
+
+**What was wrong.** This record said what an app sends while the tunnel is set up again: it leaves on the network beneath. It did not say
+that what the app downloads did as well. The engine hands an app its download by a socket of its own on the tunnel's address, whose
+segments go out by the tunnel's routes. While those are away they left beneath too, from the tunnel's address to the engine's peer: with
+no server's address, but with the bytes as the app was to read them. That is TLS where the app uses it, and the content itself where
+it does not; for an app that goes through the user's tool, what the tool's encryption had hidden from that network.
+
+**Measured** (`lab/handover`, run 52122124736, one download of 4 MB a second through a tool, six setups a case):
+
+| | Android 10 | 12 | 14 | 15 |
+|---|---|---|---|---|
+| The list kept | 272 kB | 328 kB | 393 kB | 147 kB |
+| Another list of apps left out | 447 kB | 0 | 189 kB | 33 kB |
+| Other addresses | 197 kB | 197 kB | 200 kB | 266 kB |
+| The network part's process killed; nothing done | 0 | 0 | 0 | 0 |
+
+How long the tunnel was away made no difference: 3 ms let out as much as 250. It is what the engine's socket may have on its way at once,
+in that lab most often one block of its server's, 64 kB; a quicker download has more, and several add up. By the code, 0.2.2 and the
+versions before it have this; it was not measured on them.
+
+**What is done.** Before the network part asks Android for a tunnel in the place of the running one, it tells the engine
+(`Engine::hold`). From then on the relays write nothing to the apps. The engine sees every segment that its sockets send an app and every
+acknowledgement of the app's, both of which pass the tunnel, so it knows when nothing is on its way any more; then, or after a tenth of a
+second at most, Android is asked. What no kernel has unacknowledged, none sends, or sends again.
+- **An app that reads nothing** makes no setup wait: what its receive window has no room for was not sent.
+- **The downloads go on** once the new tunnel is in place *and its routes are*: Android sets those on a thread of its own, some milliseconds after
+  it gave the tunnel. The engine asks every two milliseconds as an app would see it: whether a socket toward its peer gets the tunnel's address.
+  A setup that failed ends the hold at once, and three seconds end it in any case.
+- **With a new engine** (another list, other addresses) the old one stops with the hold on, and its connections end as before.
+- **Not held:** what an app sends, which its own kernel sends; answers over UDP, a ping's and those through WireGuard, which are written into the
+  tunnel itself, where no route takes them elsewhere; the opening and the end of a connection, which carry no bytes.
+
+**What stays.** What an app itself sends in that moment leaves beneath as before. An app that had not acknowledged everything after the
+tenth of a second may have a segment repeated beneath. An app whose receive window was full and that begins to read in the very moment in
+which the routes go may get some of what waited for it that way.

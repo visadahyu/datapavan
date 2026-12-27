@@ -3341,7 +3341,7 @@ mod tests {
             shared: Arc::new(shared),
             stop: tokio::sync::watch::channel(false).0,
             network: tokio::sync::watch::channel(0).0,
-            swaps: tokio::sync::mpsc::unbounded_channel().0,
+            setups: tokio::sync::mpsc::unbounded_channel().0,
             thread: None,
         };
         engine.chain(Some((*chain_of(UID, false)).clone()));
@@ -3409,7 +3409,7 @@ mod tests {
             shared: Arc::new(shared),
             stop: tokio::sync::watch::channel(false).0,
             network: tokio::sync::watch::channel(0).0,
-            swaps: tokio::sync::mpsc::unbounded_channel().0,
+            setups: tokio::sync::mpsc::unbounded_channel().0,
             thread: None,
         };
         let places = |engine: &crate::engine::Engine| {

@@ -64,11 +64,11 @@ fn entry<'caller, T: Default + 'caller>(
 /// while they run (`statesWanted` only hands a reading to the tracker's own thread, which calls
 /// `nativeStates` later, holding nothing of the engine's; it is also reached from `nativeStates` itself,
 /// under this lock, when a reading left seconds waiting, and returns at once there too).
-/// Two exceptions are kept on purpose, both waits for the engine's thread under the lock:
+/// Three exceptions are kept on purpose, all waits for the engine's thread under the lock:
 /// `nativeFlushLog` holds it while that thread flushes the log and hands the records to `logRecords`,
-/// at most ten seconds (finding 4: the flush is made between the engine's counts), and
+/// at most ten seconds (finding 4: the flush is made between the engine's counts);
 /// `nativeSwapTunnel` while it takes the new tunnel, so that the engine stays in place and a chain set
-/// meanwhile reaches it after. That thread never takes this lock, and the Kotlin code it reaches, the
+/// meanwhile reaches it after; and `nativeHold` before that, a tenth of a second as a rule and three at most. That thread never takes this lock, and the Kotlin code it reaches, the
 /// three callbacks above, from tokio's blocking threads or from the engine's own thread as its loop ends
 /// (`logRecords`), never calls a native method of `Engine`.
 static ENGINE: Mutex<Option<Engine>> = Mutex::new(None);
@@ -463,6 +463,19 @@ fn swap_tunnel(fd: OwnedFd) -> bool {
     engine()
         .as_ref()
         .is_some_and(|running| running.swap_tunnel(fd).is_ok())
+}
+
+/// Has the engine that runs hand the apps nothing more of what they download, before the tunnel is set up again, and waits until
+/// they have what was on its way ([`Engine::hold`]): whether nothing was in the end, false too where no engine runs.
+fn hold() -> bool {
+    engine().as_ref().is_some_and(Engine::hold)
+}
+
+/// Ends what [`hold`] began, if anything.
+fn let_go() {
+    if let Some(running) = engine().as_ref() {
+        running.let_go();
+    }
 }
 
 /// Stops the engine that runs, if any, and forgets the chain set: the tunnel is off.
@@ -865,6 +878,32 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeSwapTun
         let fd = unsafe { OwnedFd::from_raw_fd(fd) };
         Ok(swap_tunnel(fd))
     })
+}
+
+/// `Engine.nativeHold()`: before the tunnel is set up again, has the engine hand the apps nothing more of what they download, and
+/// returns once they have what was on its way (ADR 0044): whether nothing was in the end.
+// SAFETY: exported under the JNI name of the Kotlin method `external fun nativeHold(): Boolean`, unique in this library.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeHold<'caller>(
+    unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+) -> jboolean {
+    entry(unowned_env, &mut |_env| -> Result<jboolean, Error> {
+        Ok(hold())
+    })
+}
+
+/// `Engine.nativeLetGo()`: ends what `nativeHold` began.
+// SAFETY: exported under the JNI name of the Kotlin method `external fun nativeLetGo()`, unique in this library.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeLetGo<'caller>(
+    unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+) {
+    entry(unowned_env, &mut |_env| -> Result<(), Error> {
+        let_go();
+        Ok(())
+    });
 }
 
 /// `Engine.nativeStop()`: stops the engine and closes the tunnel's descriptor.
@@ -2985,6 +3024,8 @@ mod tests {
         assert!(!swap_tunnel(OwnedFd::from(given)), "no engine runs");
         let read = (&peer).read(&mut [0u8; 1]).map_err(|e| e.kind());
         assert_eq!(read, Ok(0), "the descriptor given is still open");
+        assert!(!hold(), "no engine runs");
+        let_go();
 
         let (old, old_peer) = UnixDatagram::pair()?;
         old.set_nonblocking(true)?;
@@ -3005,6 +3046,8 @@ mod tests {
             None,
             carried,
         )));
+        assert!(hold(), "something is on its way, and no app is there");
+        let_go();
         let null = OwnedFd::from(std::fs::File::open("/dev/null")?);
         assert!(!swap_tunnel(null), "the engine took /dev/null");
         assert_eq!(old_peer.send(b"still")?, 5, "the old tunnel is closed");

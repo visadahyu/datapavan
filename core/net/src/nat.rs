@@ -104,10 +104,14 @@ pub struct Entry {
     pub owned: Option<Owned>,
     /// The next number the app expects of its server's end, by the last segment that said so.
     pub expects: Option<u32>,
+    /// The number after the last that its server's end, which is the engine's own socket, was seen to send.
+    pub sent: Option<u32>,
+    /// Whether a reset passed, either way: nothing is sent again after it.
+    pub reset: bool,
     /// Whether it broke off, and its app is yet to be told ([`Nat::broken`]).
     pub broken: bool,
-    /// Whether its app reset it: that one knows already.
-    pub reset: bool,
+    /// Whether its app reset it: that one knows already, and is not told.
+    pub knows: bool,
 }
 
 /// How a packet from an app fits the table.
@@ -316,8 +320,10 @@ impl Nat {
                 judging: false,
                 owned: None,
                 expects: None,
-                broken: false,
+                sent: None,
                 reset: false,
+                broken: false,
+                knows: false,
             },
         );
         self.by_app.insert((app, destination), port);
@@ -460,6 +466,7 @@ impl Nat {
     pub fn reset_by_app(&mut self, port: u16) {
         if let Some(entry) = self.by_fake.get_mut(&port) {
             entry.ended |= entry.relayed;
+            entry.reset = true;
         }
     }
 
@@ -475,11 +482,33 @@ impl Nat {
         }
     }
 
-    /// The app reset the connection behind the fake port `port`: however it ends, there is nothing to tell its app.
+    /// The app reset the connection behind the fake port `port`: however it ends, there is nothing to tell its app, and nothing on its way.
     pub fn app_reset(&mut self, port: u16) {
         if let Some(entry) = self.by_fake.get_mut(&port) {
             entry.reset = true;
+            entry.knows = true;
         }
+    }
+
+    /// The engine's end of the connection behind the fake port `port` sent a segment that ends before `number`, or a `reset`.
+    pub fn sent(&mut self, port: u16, number: u32, reset: bool) {
+        if let Some(entry) = self.by_fake.get_mut(&port) {
+            entry.reset |= reset;
+            if !reset && entry.sent.is_none_or(|before| ahead(number, before)) {
+                entry.sent = Some(number);
+            }
+        }
+    }
+
+    /// Whether something that the engine's sockets sent is on its way to an app: a kernel may send it again until the app
+    /// acknowledges it. What an app's window has no room for was not sent, and nothing is after a reset or once the engine's
+    /// end is gone.
+    #[must_use]
+    pub fn on_its_way(&self) -> bool {
+        self.by_fake.values().any(|entry| {
+            let waits = matches!((entry.sent, entry.expects), (Some(sent), Some(expects)) if ahead(sent, expects));
+            waits && !entry.reset && !entry.broken
+        })
     }
 
     /// The connection of `ticket` broke off: the next segment of the app's on it is of a connection the engine does not know.
@@ -487,7 +516,7 @@ impl Nat {
     /// that segment came, where the app reset the connection itself, or it never acknowledged anything.
     pub fn broken(&mut self, ticket: Ticket) -> Option<(SocketAddr, SocketAddr, u32)> {
         let entry = self.held(ticket)?;
-        if entry.reset {
+        if entry.knows {
             return None;
         }
         entry.broken = true;
@@ -552,9 +581,53 @@ impl Nat {
     }
 }
 
+/// Whether the sequence number `number` comes after `before`.
+fn ahead(number: u32, before: u32) -> bool {
+    number != before && number.wrapping_sub(before) < 1 << 31
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What the engine's end sent is on its way until the app has acknowledged all of it, also across the numbers' wrap; not once
+    /// the connection was reset or broke off, nor before the app has acknowledged anything, whose window is not open yet.
+    #[test]
+    fn what_was_sent_is_on_its_way_until_it_is_acknowledged() {
+        let new = || {
+            let mut nat = Nat::default();
+            let (app, server) = ends(40_000);
+            let Lookup::New(ticket) = nat.lookup(app, server, Some(FIRST), Instant::now()) else {
+                unreachable!("no port")
+            };
+            nat.sent(ticket.port, u32::MAX - 9, false);
+            assert!(!nat.on_its_way(), "the listener's answer to the SYN");
+            nat.acknowledged(ticket.port, u32::MAX - 9);
+            assert!(!nat.on_its_way(), "nothing was sent");
+            nat.sent(ticket.port, 20, false);
+            assert!(nat.on_its_way());
+            (nat, ticket)
+        };
+        let (mut nat, ticket) = new();
+        // One sent again, and an acknowledgement of a part.
+        nat.sent(ticket.port, u32::MAX, false);
+        nat.acknowledged(ticket.port, 10);
+        assert!(nat.on_its_way());
+        nat.acknowledged(ticket.port, 20);
+        assert!(!nat.on_its_way());
+        let (mut nat, ticket) = new();
+        nat.reset_by_app(ticket.port);
+        assert!(!nat.on_its_way(), "the app reset it");
+        let (mut nat, ticket) = new();
+        nat.app_reset(ticket.port);
+        assert!(!nat.on_its_way(), "the app reset it, and is not told");
+        let (mut nat, ticket) = new();
+        nat.sent(ticket.port, 20, true);
+        assert!(!nat.on_its_way(), "the engine's end reset it");
+        let (mut nat, ticket) = new();
+        assert!(nat.broken(ticket).is_some());
+        assert!(!nat.on_its_way(), "the engine's end is gone");
+    }
 
     /// The first sequence number of the tests' SYNs, and another socket's.
     const FIRST: u32 = 1_000;
@@ -659,6 +732,14 @@ mod tests {
         nat.acknowledged(ticket.port, 5);
         nat.app_reset(ticket.port);
         assert_eq!(nat.broken(ticket), None, "its app knows");
+        // The engine's end reset one: its app may not have heard of it, and is asked.
+        let (third, server) = ends(40_002);
+        let Lookup::New(heard) = nat.lookup(third, server, Some(FIRST), now) else {
+            unreachable!("no port")
+        };
+        nat.acknowledged(heard.port, 5);
+        nat.sent(heard.port, 9, true);
+        assert_eq!(nat.broken(heard), Some((third, server, 4)));
         assert!(!matches!(
             nat.lookup(other, server, None, now),
             Lookup::Unknown

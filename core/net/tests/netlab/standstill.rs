@@ -368,7 +368,10 @@ async fn a_reader_is_told(engine: &Arc<Engine>, how: &str, unheard: bool) -> Out
         change_lab(&["--apps-end", "pass"], Stdio::null())?;
     }
     if how == "reset" {
-        server_end.write_all(b"never comes").await?;
+        // Where the app's acknowledgement was lost, the kernel sent its bytes again and met the reset by itself, a fifth of a second
+        // after them: then the server's end is gone before this.
+        let written = server_end.write_all(b"never comes").await;
+        assert!(written.is_ok() || unheard, "{written:?}");
     } else {
         socket2::SockRef::from(&server_end).set_linger(Some(Duration::ZERO))?;
         drop(server_end);

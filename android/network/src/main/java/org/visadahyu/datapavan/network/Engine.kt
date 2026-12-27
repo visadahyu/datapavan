@@ -41,6 +41,18 @@ internal object Engine {
      */
     external fun nativeSwapTunnel(fd: Int): Boolean
 
+    /**
+     * Before Android is asked for a tunnel in the place of the running one: from now on the engine hands the apps nothing more of what
+     * they download, and this returns once they have what was on its way, a tenth of a second later at the most. So nothing of it is
+     * sent while the tunnel has no routes, when it would leave on the network beneath (ADR 0044). Returns whether nothing was on its
+     * way in the end; false as well when no engine runs. The downloads go on once the engine has the new tunnel ([nativeSwapTunnel])
+     * and its routes are there, at [nativeLetGo], or three seconds later.
+     */
+    external fun nativeHold(): Boolean
+
+    /** Ends what [nativeHold] began, where no new tunnel came or another engine took it. */
+    external fun nativeLetGo()
+
     /** Stops the engine and closes the tunnel's descriptor. */
     external fun nativeStop()
 

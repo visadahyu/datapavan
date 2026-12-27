@@ -2908,7 +2908,7 @@ pub(super) mod tests {
             shared: Arc::new(shared),
             stop: tokio::sync::watch::channel(false).0,
             network: tokio::sync::watch::channel(0).0,
-            swaps: tokio::sync::mpsc::unbounded_channel().0,
+            setups: tokio::sync::mpsc::unbounded_channel().0,
             thread: None,
         };
         first.chain(Some(Chain {

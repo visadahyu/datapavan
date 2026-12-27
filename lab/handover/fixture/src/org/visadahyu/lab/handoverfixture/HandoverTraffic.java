@@ -9,6 +9,7 @@ import android.system.OsConstants;
 import android.util.Log;
 import java.io.FileDescriptor;
 import java.io.IOException;
+import java.io.InputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
@@ -37,7 +38,8 @@ import java.util.concurrent.atomic.AtomicLong;
  *   own, so that one goes out all along also where answers take seconds;
  * - {@code name-api}: names asked through Android's own DnsResolver;
  * - {@code tcp-open}, {@code udp-open}: marks sent every 4 ms on one connection, and from one connected UDP socket, opened
- *   before and kept for as long as they work.
+ *   before and kept for as long as they work;
+ * - {@code down}: one download after another ({@link #down}), of bytes that the lab's server marks.
  *
  * A mark says the run, the case, the kind, its number, the way and the socket's own port, so that the emulator's capture of what
  * left the virtual phone tells by itself what each packet was, and whether the app sent it itself or Advanced did for it: a
@@ -233,6 +235,7 @@ final class HandoverTraffic {
         final AtomicLong direct = new AtomicLong();
         final AtomicLong none = new AtomicLong();
         final AtomicLong opened = new AtomicLong();
+        final AtomicLong bytes = new AtomicLong();
         final AtomicLong threads = new AtomicLong();
 
         Sum(String kind) {
@@ -250,7 +253,7 @@ final class HandoverTraffic {
 
         void told() {
             out(head + " kind=" + kind + " total tried=" + number.get() + " within=" + within.get() + " inside=" + inside.get() + " direct=" + direct.get()
-                    + " none=" + none.get() + " opened=" + opened.get() + " at=" + System.currentTimeMillis());
+                    + " none=" + none.get() + " opened=" + opened.get() + " bytes=" + bytes.get() + " at=" + System.currentTimeMillis());
         }
     }
 
@@ -266,6 +269,7 @@ final class HandoverTraffic {
             case "name-api": begin(kind, 1, this::nameApi); break;
             case "tcp-open": begin(kind, 1, this::tcpOpen); break;
             case "udp-open": begin(kind, 1, this::udpOpen); break;
+            case "down": begin(kind, 1, this::down); break;
             default: throw new IllegalArgumentException("no-kind-" + kind);
         }
     }
@@ -460,6 +464,41 @@ final class HandoverTraffic {
                 sum.none.incrementAndGet();
                 SystemClock.sleep(4);
             }
+        }
+    }
+
+    /**
+     * Downloads in the VPN for as long as the case goes on, each read as its bytes come. Where one ends, or no byte comes for a
+     * second and a half, the next is asked for; one that finds itself outside the VPN is given up at once, since there the server has none
+     * (run.sh). A line says of each when its first and its last bytes came, and how many.
+     */
+    private void down(Sum sum) {
+        byte[] buffer = new byte[64 * 1024];
+        for (; going(); SystemClock.sleep(100)) {
+            long first = 0, last = 0, read = 0;
+            sum.next();
+            try (Socket socket = new Socket()) {
+                socket.connect(server, 1_000);
+                String way = way(socket.getLocalAddress());
+                sum.sent(way);
+                if (!way.equals("inside")) continue;
+                socket.setSoTimeout(1_500);
+                socket.getOutputStream().write(("download?" + run + "/" + name + ";").getBytes(StandardCharsets.US_ASCII));
+                InputStream in = socket.getInputStream();
+                for (int n; going() && (n = in.read(buffer)) > 0; read += n) {
+                    last = System.currentTimeMillis();
+                    if (read > 0) continue;
+                    first = last;
+                    sum.opened.incrementAndGet();
+                    out(head + " kind=opened at=" + first + " of=down way=" + way);
+                }
+            } catch (IOException e) {
+                // Broken off, refused or silent: the next one.
+                sum.none.incrementAndGet();
+            }
+            if (read == 0) continue;
+            sum.bytes.addAndGet(read);
+            out(head + " kind=downloaded from=" + first + " to=" + last + " bytes=" + read);
         }
     }
 

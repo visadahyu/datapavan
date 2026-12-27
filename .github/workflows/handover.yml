@@ -17,6 +17,7 @@ on:
       - "lab/handover/**"
       - "android/network/**"
       - "core/**"
+      - "scripts/test-tool/**"
       - "scripts/adb-ui.sh"
       - "scripts/emulator-image.sh"
       - "scripts/emulator-images.tsv"
@@ -118,6 +119,7 @@ jobs:
             build/handover/advanced.apk
             build/handover-fixture/*.apk
             build/gaps-observer/gaps-observer.apk
+            build/test-tool/test-tool.apk
           if-no-files-found: error
           retention-days: 7
 

@@ -5,10 +5,11 @@ emulator would, with the fixtures' packets in it while the tunnel is up, being r
 by default; the fixtures say that they began as many new flows as the real ones do in the time that the real run takes.
 
     lab/handover/test_device.py serve SOCKET CAPTURE [FAULT]   the device; FAULT: leaks (a lookup leaves while nothing is done),
-                                                               breaks (the lab's VPN comes up the first time alone),
+                                                               breaks (the lab's VPN comes up the first two times alone),
                                                                heedless (routes in halves are made whole while an app
                                                                sends, and not at the end of their time; and the network
-                                                               part's own test of Android's filter always says no)
+                                                               part's own test of Android's filter always says no; and some of a
+                                                               download leaves as the tunnel is set up again)
     lab/handover/test_device.py adb ARGS...                    one adb command, to the device at $TEST_DEVICE
 """
 import json
@@ -27,6 +28,7 @@ import check  # noqa: E402
 ADVANCED, FIXTURE = "org.visadahyu.datapavan.advanced", "org.visadahyu.lab.handoverfixture"
 UIDS = {ADVANCED: 10204, f"{FIXTURE}.routed": 10201, f"{FIXTURE}.straight": 10202, f"{FIXTURE}.other": 10203,
         "org.visadahyu.lab.gapsobserver": 10205}
+TOOL, TOOL_PORT = "org.visadahyu.datapavan.testtool", "10870"
 
 
 class Wire(check.MadeUp):
@@ -69,13 +71,16 @@ class Device:
         # Whether an app goes through the tool, the cases whose traffic rests, whether a quiet moment is looked for, and for how many
         # ms every app is spared, a quarter of them here.
         self.chained, self.resting, self.looks, self.spare = False, set(), False, 600_000
+        # The lab's tool: installed, listening, taking the emulator's own address for the phone's; adb's way to the lab's server; whether the
+        # network part found it since its start; and the cases in which a download goes on, and the number of the server's next mark.
+        self.tool, self.listens, self.led, self.found, self.downloads, self.marks = False, False, False, False, set(), 0
         # Whether Android's filter holds Advanced itself, and how often the network part's own test of it was asked.
         self.cut, self.own = False, 0
         # When the user's list is taken, where it waits.
         self.turn = "none"
         # When the tunnel came up; a crash that Android writes down, with a second process of the same name.
         self.since, self.dying = 0, 0.0
-        self.stretches, self.taken, self.quiet, self.netd = [], {}, None, []
+        self.stretches, self.taken, self.quiet, self.netd, self.holds = [], {}, None, [], []
         # A wipe: whether it ran, whether the running tunnel has its copy, whether every app is held, and Android's job.
         self.wiped, self.frozen, self.held, self.job = False, False, False, False
 
@@ -88,7 +93,7 @@ class Device:
 
     def work(self, pkg, x, number=0):
         """One fixture's case: something of each kind every 5 ms, by the way there is."""
-        self.wire.run, self.wire.ports = x["run"], tuple(int(p) for p in os.environ["TEST_PORTS"].split(","))
+        self.wire.run, self.wire.ports = x["run"], tuple(int(p) for p in os.environ["TEST_PORTS"].split(","))[:2]
         name, routed, last, kinds = x["case"], pkg.endswith("routed"), None, x["do"].split(",")
         self.say(x, pkg, f"kind=begin at={int(time.time() * 1000)}")
         direct, inside, gap, before = 0, 0.0, int(x.get("gap", 0)), time.time()
@@ -116,6 +121,34 @@ class Device:
         for kind in kinds:
             self.say(x, pkg, f"kind={kind} total tried={number} within={within} inside=1 direct={direct} none=0 opened=1 at={int(time.time() * 1000)}")
 
+    def download(self, pkg, x):
+        """The routed app's download, as long as there is a tunnel, the tool and its way to the lab's server."""
+        self.wire.run, self.wire.ports = x["run"], tuple(int(p) for p in os.environ["TEST_PORTS"].split(","))[:2]
+        name, number, direct, opened, read, first, last = x["case"], 0, 0, 0, 0, 0, 0
+
+        def ends():
+            self.downloads.discard(name)
+            self.say(x, pkg, f"kind=downloaded from={first} to={last} bytes={read}")
+        while self.running.get((pkg, name)):
+            number, way = number + 1, self.way()
+            if way == "inside" and self.found and self.listens and self.led:
+                last = int(time.time() * 1000)
+                if not first:
+                    first, opened = last, opened + 1
+                    self.downloads.add(name)
+                    self.say(x, pkg, f"kind=opened at={first} of=down way=inside")
+                read += 20_000
+            elif first:
+                ends()
+                first = 0
+            if way == "direct":
+                direct += 1
+                self.wire.outside(name, [number])
+            time.sleep(0.005)
+        if first:
+            ends()
+        self.say(x, pkg, f"kind=down total tried={number} within={opened} inside=1 direct={direct} none=0 opened={opened} bytes={read} at={int(time.time() * 1000)}")
+
     def fixture(self, pkg, x):
         if "session" in x:
             if x["session"] == ADVANCED:
@@ -135,11 +168,17 @@ class Device:
             threading.Timer(22, self.fixture, [pkg, {**x, "late": True}]).start()
         elif "do" in x:
             self.running[pkg, x["case"]] = True
-            threading.Thread(target=self.work, args=(pkg, x), daemon=True).start()
+            threading.Thread(target=self.download if x["do"] == "down" else self.work, args=(pkg, x), daemon=True).start()
 
     def set_up(self, how, seconds, why):
         self.gone_until = time.time() + seconds
         self.setups[how] += 1
+        self.holds.append(f"{time.time():.3f}  1  2 I Network : Downloads held after 4 ms, nothing on its way")
+        # The heedless one hands the apps their downloads all along.
+        for name in list(self.downloads) if self.fault == "heedless" else ():
+            for _ in range(2):
+                self.wire.piece(name, self.marks)
+                self.marks += 22
         self.stretches.insert(0, (why, int(seconds * 1000), int(time.time() * 1000)))
         if how == "anew":
             self.netd.append(f"{time.time():.3f}  1  2 I Netd    : Destroyed 1 sockets on fd00:1:fd00:1:fd00:1:fd00:1 in 270us")
@@ -180,6 +219,7 @@ class Device:
         self.routes = "halves" if self.fresh else "whole"
         self.since = int(time.time() * 1000)
         self.tunnel = self.job = self.keeper = True
+        self.found = self.chained and self.listens
 
     def hold(self, old):
         """The next process than old, stopped as soon as it is there."""
@@ -271,7 +311,7 @@ class Device:
 
     def observe(self):
         self.observed += 1
-        if self.fault == "breaks" and self.observed > 1:
+        if self.fault == "breaks" and self.observed > 2:
             return
         # Android ends the tunnel that has the slot, not a process that has none.
         up, self.observer, self.meant = self.tunnel, True, False
@@ -294,8 +334,10 @@ class Device:
 
     def restart(self):
         self.running.clear()
+        self.listens = self.led = False
         self.log.clear()
         self.netd.clear()
+        self.holds.clear()
         self.always_on = self.settings.get("always_on_vpn_app") == ADVANCED
         self.locked = self.settings.get("always_on_vpn_lockdown") == "1"
         # Android's own start of its always-on VPN begins no row of returns, and asks no service of the network part's.
@@ -304,6 +346,7 @@ class Device:
         self.end_tunnel(self.always_on)
 
     def install(self, name):
+        self.tool |= "test-tool" in name
         if "advanced" in name:
             self.fresh = True
             if ADVANCED in self.installed:
@@ -379,7 +422,10 @@ class Device:
         said += [f"  mtu {self.mtu} first-hop {self.link} -", f"  mtu-narrowest {self.narrowest if self.narrowest < 1500 else '-'}"]
         if "chain-stored" in words:
             self.chained = words[words.index("chain-stored") + 1] == "on"
+            self.found |= self.chained and self.listens
             said.append(f"  chain-stored {'on' if self.chained else 'off'}")
+        if "chain-tool" in words:
+            said.append(f"  chain-tool {TOOL_PORT if self.found else '-'}")
         if any(w.startswith("dns-") for w in words):
             said.append("  dns-applied true")
         return "\n".join(said)
@@ -393,6 +439,7 @@ class Device:
         for pattern, reply in (
                 (r"install ", lambda: self.install(words[-1])),
                 (r"logcat .*-s Netd:I", lambda: "\n".join(self.netd)),
+                (r"logcat .*-s Network:I", lambda: "\n".join(self.holds)),
                 (r"logcat .*-s ", lambda: "\n".join(self.log)),
                 (r"shell getprop ", lambda: properties.get(words[-1], "test")),
                 (r"shell service check", lambda: "Service package: found"),
@@ -422,6 +469,11 @@ class Device:
                 (r"shell su 0 ip link set dev eth0 mtu ", lambda: setattr(self, "link", int(words[-1]))),
                 (r"shell pidof", lambda: (f"{self.pid} 99999" if time.time() < self.dying else str(self.pid)) if ADVANCED in self.installed else ""),
                 (r"push ", lambda: "1 file pushed"),
+                (r"reverse tcp:{} tcp:{}$".format(*os.environ["TEST_PORTS"].split(",")[::2]), lambda: setattr(self, "led", True)),
+                (r"reverse --remove ", lambda: setattr(self, "led", False)),
+                (rf"shell am start-foreground-service -n {TOOL}/\.ToolService --ei port {TOOL_PORT} --es map 10\.0\.2\.2=127\.0\.0\.1$",
+                 lambda: setattr(self, "listens", self.tool)),
+                (rf"uninstall {TOOL}$", lambda: (setattr(self, "tool", False), setattr(self, "listens", False))),
                 (rf"shell cmd package install-create -r -t -i com\.android\.shell --pkg {ADVANCED} -S \d+$", lambda: "Success: created install session [71]"),
                 (r"shell cmd package install-write -S \d+ 71 base\.apk /data/local/tmp/", self.session),
                 (r"shell echo \$EPOCHREALTIME$", lambda: f"{time.time():.6f}"),

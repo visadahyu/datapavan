@@ -3,7 +3,7 @@
 # every case of every phase, the restarts between them, a tunnel that comes back by itself and one that is started by hand.
 # A run in which nothing leaves where nothing may passes; one in which a single lookup leaves while nothing is done fails; one in
 # which a case breaks off fails for that case alone, and goes on to its end with the others as ever; one whose tunnel is set up while
-# an app sends, and not at the end of its time, and whose own test of Android's filter always says no, fails for the five that show it; and on Android 10 one passes
+# an app sends, and not at the end of its time, and whose own test of Android's filter always says no, fails for the cases that show it; and on Android 10 one passes
 # at that version's own pace, its emulator started anew between the cases, and is judged by neither without the other (check.py's
 # MOST_FLOWS).
 #
@@ -36,7 +36,7 @@ judged() (
     trap '[ -z "$DEVICE" ] || kill "$DEVICE" 2>/dev/null || true' EXIT
     mkdir "$out"
     export TEST_DEVICE="$out/device"
-    # Two that are free by TCP and UDP, below those that the kernel gives any program for its own connections: a port asked of it
+    # Three that are free by TCP and UDP, below those that the kernel gives any program for its own connections: a port asked of it
     # was another's by the time the server took it (the lab's gate, 2026-12-22).
     TEST_PORTS=$(python3 -I -c '
 import random, socket, sys
@@ -49,7 +49,7 @@ def free(port):
                 return False
     return True
 first = 20_000 + 2_000 * int(sys.argv[1])
-print(*[port for port in random.sample(range(first, first + 2_000), 200) if free(port)][:2], sep=",")' "$number")
+print(*[port for port in random.sample(range(first, first + 2_000), 200) if free(port)][:3], sep=",")' "$number")
     export TEST_PORTS TEST_SDK="$sdk"
     python3 -I "$HERE/test_device.py" serve "$TEST_DEVICE" "$out/capture.pcap" $fault &
     DEVICE=$!
@@ -83,6 +83,18 @@ print(*[port for port in random.sample(range(first, first + 2_000), 200) if free
     grep -qF "ok   mtu: the next start has the narrowest first hop met, 1380 (it has 1380)" "$out/run/summary.txt" || fail "the next start's MTU was not judged"
     grep -qE "^fact: death-on-2: .*; the tunnel came back by itself, " "$out/run/summary.txt" || fail "a tunnel that came back by itself was not told"
     grep -qE "^fact: stopped: .*; the tunnel came back only once it was started by hand, " "$out/run/summary.txt" || fail "a tunnel started by hand was not told"
+    # Nothing of a download leaves as the tunnel is set up again; where two pieces do each time, they are counted, and fail the case.
+    left="0 segments of a download left beneath, 0 bytes; the app read [1-9]" word="ok  "
+    [ "$fault" != heedless ] || word=FAIL \
+        left="12 segments of a download left beneath, 16896 bytes, 16128 of them once each, in [1-6] moments, [0-9]+ bytes the most in one; "
+    for fact in "fact: download: 0 segments of a download left beneath, 0 bytes; the app read [1-9].*; it held none" "ok   download: nothing of a download" \
+        "fact: download-kept: $left.*; held 6 times, after 4 to 4 ms" "fact: download-list: $left" "fact: download-address: $left" \
+        "$word download-kept: nothing of a download" "$word download-list: nothing of a download" "$word download-address: nothing of a download" \
+        "fact: download-other: 0 segments of a download left beneath, 0 bytes; " \
+        "fact: download-death: 0 segments of a download left beneath, 0 bytes; .* under way at 1 of the 1 times without the VPN"; do
+        grep -qE "^$fact" "$out/run/summary.txt" || fail "'$fact' was not told"
+    done
+    [ "$(grep "the lab's tool is" "$out/run/run.log" | cut -d' ' -f6 | paste -sd' ')" = "there gone there gone" ] || fail "the lab's tool did not come and go twice"
     [ "$(grep -cF "Android lost the consent of the lab's VPN" "$out/run/run.log")" = 1 ] || fail "a lost consent of the lab's VPN was not given again once"
     dead="ok   other-dead: the tunnel stays off"
     [ "$fault" != breaks ] || dead="FAIL other-dead: it broke off: the lab's VPN did not come up"
