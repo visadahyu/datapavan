@@ -2811,10 +2811,16 @@ mod tests {
     /// An encrypted way's answer: as [`answer_with`], but "no such name" (NXDOMAIN) for a name whose first label
     /// is `intranet`, which only the network knows.
     ///
+    /// A name whose first label begins with `public` has an address of the internet's, 198.51.100.7, from every encrypted way,
+    /// as option B gives a stand-in for: the ways' own are local ones.
+    ///
     /// A name whose first label begins with `dead` has no answer from any server, and one with `odd` an HTTP error from each
     /// ([`nobodys`]).
     fn internet_answer(query: &[u8], address: Ipv4Addr) -> Vec<u8> {
         let asked = hygiene::read(query).unwrap_or_else(|| unreachable!("a query"));
+        if asked.name.starts_with("public") {
+            return answer_with(query, Ipv4Addr::new(198, 51, 100, 7));
+        }
         if !asked.name.starts_with("intranet.") {
             return answer_with(query, address);
         }
@@ -4541,6 +4547,61 @@ mod tests {
             1,
             "the tool's own name alone"
         );
+    }
+
+    /// What option B adds at a new name where Oblivious `DoH` and the targets' own `DoH` are dropped and held (its lab's way
+    /// direct-censored; run 52082536132): the lookup is A's, one question to the preset that answers and no wait beside it, and
+    /// the connection asks once more where nothing kept the answer, by the same preset at once, or not at all where it is kept.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn b_adds_one_lookup_and_no_wait_where_the_ways_above_are_dropped() {
+        use super::super::standins_b::{AWay, answer as unnamed_b, gave_stand_in, resolve_direct};
+        const ONE: u128 = 5;
+        let (shared, fake) = resolving("");
+        *lock(&shared.chain) = Some(tool_chain());
+        *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
+        *lock(&fake.dropped) = DROPPED.to_vec();
+        *lock(&fake.direct_late) = Some(5);
+        let asked = || {
+            let seen = lock(&fake.seen);
+            let names = seen.iter().filter(|e| !e.own && e.through.is_none());
+            names.map(|e| e.host.clone()).collect::<Vec<_>>()
+        };
+        // A's first name waits the dropped ways out, asked again as Android asks, and holds them.
+        let mut waits = Vec::new();
+        while waits.last() != Some(&ONE) && waits.len() < 5 {
+            waits.push(no_app(&shared, &format!("first{}", waits.len())).await.2);
+        }
+        assert!(waits[0] > 1_000 && waits.last() == Some(&ONE), "{waits:?}");
+        let from = asked().len();
+        assert_eq!(no_app(&shared, "a").await.2, ONE, "A's next, {waits:?}");
+        let preset = asked().split_off(from);
+        assert_eq!(preset.len(), 1, "{preset:?}");
+        shared.standins_b_command("mode auto");
+        let way = LookupRoute::Encrypted(Some(tool_chain()));
+        for (name, kept) in [
+            ("public-new.example.com", false),
+            ("public-kept.example.com", true),
+        ] {
+            let from = asked().len();
+            let began = tokio::time::Instant::now();
+            let query = app_query(name, 1);
+            let given = unnamed_b(&shared, &query, false, (Some(AID_DNS), &way)).await;
+            assert!(given.is_some_and(|answer| gave_stand_in(&answer)), "{name}");
+            assert_eq!(asked().split_off(from), preset, "{name}'s lookup");
+            assert_eq!(began.elapsed().as_millis(), ONE, "{name}'s lookup");
+            if !kept {
+                shared.resolver.forget_answers();
+            }
+            let from = asked().len();
+            let began = tokio::time::Instant::now();
+            let addresses = resolve_direct(&shared, Some(10_300), name, AWay::Unnamed).await;
+            assert_eq!(addresses, [v4(198, 51, 100, 7)], "{name}");
+            let again = if kept { Vec::new() } else { preset.clone() };
+            assert_eq!(asked().split_off(from), again, "{name}'s connection");
+            let took = began.elapsed().as_millis();
+            assert_eq!(took, if kept { 0 } else { ONE }, "{name}'s connection");
+        }
     }
 
     /// Option B's prototype, step 7 (ADR 0058, decision 4's third rung): the chained tool's own TCP and UDP to a B
