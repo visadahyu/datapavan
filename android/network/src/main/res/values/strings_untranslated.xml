@@ -198,7 +198,7 @@
     <string name="past_not_compared">What it sends while you use it, or while its notification could show, is not in this comparison.</string>
     <string name="past_since_unnamed">Nor is what Android named no app for.</string>
     <!-- By the log and by the largest days alike. "These amounts": all those above it. -->
-    <string name="past_unseen">What it sent while the VPN was off, while the app was outside it, or before Datapavan began to keep this is not in these amounts.</string>
+    <string name="past_unseen">What it sent while the VPN was off, or while the app was outside it, is not in these amounts. Nor is what it sent before Datapavan began to keep them.</string>
     <!-- "Such", in the second: those of past_counts, which stands before it. -->
     <string name="past_since_kinds_held">On some of these days Datapavan blocked trackers in this app, or did not keep where it connected. Kinds of destination are not compared yet.</string>
     <!-- %1$s: a date. -->

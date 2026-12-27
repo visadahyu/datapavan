@@ -48,7 +48,7 @@ class PastRowsTest {
 
     private val means = "In the background means: you were not using the app, and it had no running service whose notification could show."
     private val counting = "A day counts when Datapavan's VPN ran for six hours or more and could tell which app was in use."
-    private val unseen = "What it sent while the VPN was off, while the app was outside it, or before Datapavan began to keep this is not in these amounts."
+    private val unseen = "What it sent while the VPN was off, or while the app was outside it, is not in these amounts. Nor is what it sent before Datapavan began to keep them."
     private val unnamed = "Nor is what Android named no app for."
     private val blocked = "On some of these days Datapavan blocked connections of this app."
     private val blockedFirst = "A first send to a kind of destination is then not marked: it can come from a pause of the blocking."
