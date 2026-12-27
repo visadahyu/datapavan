@@ -33,7 +33,7 @@ fresh_phone() {
     local pair
     WORK=$(mktemp -d "$T/case.XXXXXX")
     for pair in clock=1000 net=up relay=pass switch=off since= vpn=up provider=none address=no vpn_on=102 next=0 gap=1 way=none page=0 tool=in \
-        stage=all count=100 flood=0 out_at=0; do
+        stage=all count=100 flood=0 out_at=0 screen=on asked=0 asked_at=0; do
         put "${pair%%=*}" "${pair#*=}"
     done
 }
@@ -52,7 +52,7 @@ moves() {
     local now
     now=$(get clock)
     while is vpn up && ! is provider none && is address no && [ "$(get next)" -le "$now" ]; do
-        if is switch on || fault never-again; then
+        if { is switch on && is relay reset; } || fault never-again; then
             fails_now
             android_says "$(get vpn_on)" "resolution failed: p.test"
             android_says 100 "resolution failed: p.test"
@@ -63,10 +63,32 @@ moves() {
             android_says "$(get vpn_on)" "resolved: PrivateDnsConfig{true:p.test/[/10.0.0.1]}"
         fi
         put next $(($(get next) + $(get gap)))
-        put gap $(($(get gap) * 2))
+        if ! fault restless || [ "$(get gap)" -lt 16 ]; then put gap $(($(get gap) * 2)); fi
     done
+    engine_asks "$now"
     if is out_at 0 || [ "$(get out_at)" -gt "$now" ]; then return; fi
     put tool out
+}
+# While names are out under a provider the engine asks a relay itself, a minute after they went out and after the last time, with the
+# screen on. An answer ends that names are out, and Android, told so, looks at once.
+engine_asks() {
+    local since every=60
+    since=$(get since)
+    ! fault asks-often || every=10
+    [ -n "$since" ] && is switch on && is vpn up && is net up && ! is provider none || return 0
+    is screen on || fault asks-asleep || return 0
+    [ "$1" -ge $((since + every)) ] && [ "$1" -ge $(($(get asked_at) + every)) ] || return 0
+    ! fault asks-nobody || return 0
+    ! { fault by-android && is relay pass; } || return 0
+    put asked $(($(get asked) + 1))
+    put asked_at "$1"
+    is relay pass || return 0
+    put since ""
+    put way none
+    if ! fault answer-untold; then
+        put next $(($1 + 1))
+        put gap 1
+    fi
 }
 log_mark() { echo "$(get clock).000"; }
 sdk_below() { [ "$SDK" -lt "$1" ]; }
@@ -76,7 +98,11 @@ fail() {
     exit 1
 }
 
-lab() { put relay "$3"; }
+lab() {
+    put relay "$3"
+    # Android looks of its own accord, whatever its wait was.
+    ! { fault by-android && [ "$3" = pass ] && ! is provider none; } || put next $(($(get clock) + 5))
+}
 lookup() {
     local n=${1#name-} answer
     n=${n%%.*}
@@ -138,6 +164,7 @@ dump() {
     echo "  dns-only-odoh $(if is switch paused; then echo "paused 3600"; else get switch; fi)"
     echo "  dns-notify $(if is switch off || fault notify-off; then echo off; else echo on; fi)"
     echo "  dns-answers odoh 3 doh 0 dot 0 network $(if fault in-plain; then echo 1; else echo 0; fi) failed 2 local 0 stale 0 cached 0"
+    fault asked-unsaid || echo "  dns-asked-itself $(get asked)"
     echo "  owner-questions since-start $(get count) here $(get count)"
     echo "  owner-stage losing true stage $(get stage) tool-out $(if is tool out; then echo true; else echo false; fi)"
     is flood 0 || echo "  owner-flood kind tcp of 4000 done true"
@@ -282,7 +309,10 @@ adb() {
             network_changes up
             : >"$WORK/was-down"
             ;;
-        "shell pm grant "* | "shell input keyevent "* | "logcat -v epoch "*) ;;
+        "shell input keyevent KEYCODE_SLEEP") fault stays-on || put screen off ;;
+        "shell input keyevent KEYCODE_WAKEUP") put screen on ;;
+        "shell dumpsys power") echo "  mWakefulness=$(if is screen on; then echo Awake; else echo Asleep; fi)" ;;
+        "shell pm grant "* | "shell input keyevent KEYCODE_HOME" | "shell wm dismiss-keyguard" | "logcat -v epoch "*) ;;
         *)
             echo "only-odoh-test.sh: adb was asked for \"$*\"" >&2
             return 9
@@ -301,6 +331,17 @@ ask_name() {
     real_ask_name
 }
 
+# The phone as the provider's step leaves it to asks_a_relay_itself, some time after names went out.
+names_are_out() {
+    put provider p.test
+    put switch on
+    put relay reset
+    asks_begin
+    until been provider-asks.txt; do :; done
+    put next "$(get clock)"
+    sleep 40
+}
+
 failed=0
 # $1 the step, $2 the fault ("" for a sound phone), $3 what it must end with (a pattern, of the line that begins with FAIL, or of any
 # line for a sound phone). Six at a time, each on a phone of its own; one that did not end as it must leaves a file "wrong".
@@ -316,6 +357,8 @@ try_alone() {
     if [ "$1" = only_odoh_under_a_provider ]; then
         put provider p.test
         put address yes
+    elif [ "$1" = asks_a_relay_itself ]; then
+        names_are_out
     fi
     out=$(if [ "$1" = only_odoh_under_a_provider ]; then "$1" p.test org.example.app; else "$1"; fi 2>&1) || status=$?
     if [ -z "$2" ]; then
@@ -333,6 +376,7 @@ for SDK in 29 35; do
     try only_odoh_under_a_provider "" 'measured: names were away for [0-9]+ s .*, and back within [0-9]+ s .*: 0 s failed, 1 s failed, 3 s failed, 7 s failed.* s resolved'
     try only_odoh_without_a_network "" 'ok: after airplane mode: names go by odoh'
     try only_odoh_with_the_tool_out "" 'ok: from the set-up without the tool on'
+    try asks_a_relay_itself "" 'the engine asked it itself, and apps have names within [0-9]+ s \(Android asked since: (0 s failed, )?[0-9]+ s resolved\)'
 done
 SDK=35
 provider() { try only_odoh_under_a_provider "$@"; }
@@ -355,6 +399,15 @@ provider pause-notice-stays 'the notification of the pause stayed'
 provider keeps-names "the pause ended and Android asking anew: .* got '10"
 provider same-network 'the VPN is on the network it was on'
 provider words-late 'does not say again'
+itself() { try asks_a_relay_itself "$@"; }
+itself asked-unsaid 'does not say how often it did'
+itself stays-on 'the screen did not go off'
+itself asks-asleep 'the screen off for 75 s, names out: the engine asked a relay itself'
+itself asks-nobody 'the screen on again, .* did not ask a relay itself'
+itself asks-often 'times in [0-9]+ s, more than once a minute'
+itself answer-untold 'nobody asks it: names did not come back within 75 s'
+itself by-android 'names came back within [0-9]+ s, and not by the engine'
+itself restless "Android's own wait did not grow past 90 s"
 airplane() { try only_odoh_without_a_network "$@"; }
 airplane words-stay 'airplane mode: the names. section says that names have no answer'
 airplane strict-words 'airplane mode: the names. section says that names have no answer'
@@ -383,7 +436,7 @@ tool screen-unread 'does not say that it holds for the tool.s names: \(not read'
 # Every case has ended, and ran.
 wait
 tried=$(find "$T" -mindepth 1 -maxdepth 1 -name 'case.*' | wc -l)
-[ "$tried" = "$(($(wc -w <<<"$KNOWN_FAULTS") + 6))" ] || { echo "only-odoh-test.sh: $tried cases ran, not every one" >&2; failed=1; }
+[ "$tried" = "$(($(wc -w <<<"$KNOWN_FAULTS") + 8))" ] || { echo "only-odoh-test.sh: $tried cases ran, not every one" >&2; failed=1; }
 for one in "$T"/case.*/wrong; do
     [ -e "$one" ] || continue
     cat "$one" >&2
