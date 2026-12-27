@@ -938,7 +938,9 @@ impl Shared {
         let Some(nth) = n.min(seconds.len()).checked_sub(1) else {
             return;
         };
-        let (_, &mut last, _) = seconds.select_nth_unstable(nth);
+        let Some(last) = crate::nth(&seconds, nth) else {
+            return;
+        };
         self.settle(Some(Force::late(uid, last.saturating_add(1))));
     }
 

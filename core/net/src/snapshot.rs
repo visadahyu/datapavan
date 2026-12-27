@@ -498,7 +498,7 @@ mod tests {
         proxied.apps[0].places[0].flow.via = crate::engine::Via::NetworkProxy;
         let out = encode(&proxied);
         assert_eq!(out[route..route + 5], [3, 0, 0, 0, 0]);
-        assert_eq!((out[0], out.len()), (10, expected.len()));
+        assert_eq!((out[0], out.len()), (11, expected.len()));
     }
 
     /// Version 8 (BH7): what is said of a connection kept open, at each of its three places, field by field.

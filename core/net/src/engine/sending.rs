@@ -28,7 +28,6 @@
 
 use crate::snapshot::Sending;
 use crate::states::{Placed, State};
-use std::collections::VecDeque;
 
 /// `WINDOW`: seconds of a window.
 pub(super) const WINDOW: u32 = 30;
@@ -290,7 +289,7 @@ impl Longest {
 #[derive(Clone, Debug, Default)]
 pub(super) struct Upload {
     /// The seconds in which it sent something, in the order of time: those that a window to come can hold.
-    seconds: VecDeque<Second>,
+    seconds: Vec<Second>,
     /// The second after the last window looked at.
     end: u32,
     run: Option<Run>,
@@ -348,7 +347,7 @@ impl Upload {
         };
         self.seconds.insert(at_held, second);
         if self.seconds.len() > WAITING {
-            self.seconds.pop_front();
+            self.seconds.remove(0);
         }
     }
 
@@ -356,7 +355,7 @@ impl Upload {
     /// came on.
     pub(super) fn stand(&mut self, until: u64, session: Option<u32>) {
         let until = u32::try_from(until).unwrap_or(u32::MAX);
-        while let Some(oldest) = self.seconds.front() {
+        while let Some(oldest) = self.seconds.first() {
             // Windows with nothing in them are passed over.
             let end = self.end.max(oldest.at).saturating_add(1);
             if end > until || end <= self.end {
@@ -364,10 +363,10 @@ impl Upload {
             }
             self.window(end, session);
             self.end = end;
-            while let Some(oldest) = self.seconds.front()
+            while let Some(oldest) = self.seconds.first()
                 && oldest.at.saturating_add(WINDOW) <= end
             {
-                self.seconds.pop_front();
+                self.seconds.remove(0);
             }
         }
         // No window to come touches it.
@@ -420,18 +419,18 @@ impl Upload {
         session: Option<u32>,
     ) -> [[Option<Sending>; 2]; 3] {
         let now = self.run.as_ref().and_then(|run| run.said.as_ref());
-        let of = |list: &Longest, now: Option<&Said>| {
-            let [ten, hour] = minutes.map(|minute| {
-                let ended = list.ends.since(minute);
-                list.since(minute.saturating_mul(60), ended, now)
-            });
-            let session = session.and_then(|since| list.since(since, list.session, now));
-            [ten, hour, session]
-        };
-        let [ten, hour, screen] = of(&self.all, now);
-        let away = of(&self.away, now.filter(|said| said.away != [0; 2]));
-        let [ten_away, hour_away, screen_away] = away;
-        [[ten, ten_away], [hour, hour_away], [screen, screen_away]]
+        let away = now.filter(|said| said.away != [0; 2]);
+        let [ten, hour] = minutes.map(Some);
+        let mut told = [[None; 2]; 3];
+        for (minute, window) in [ten, hour, None].into_iter().zip(&mut told) {
+            let first = minute.map_or(session, |minute| Some(minute.saturating_mul(60)));
+            let lists = [(&self.all, now), (&self.away, away)];
+            for ((list, now), told) in lists.into_iter().zip(window) {
+                let ended = minute.map_or(list.session, |minute| list.ends.since(minute));
+                *told = first.and_then(|first| list.since(first, ended, now));
+            }
+        }
+        told
     }
 
     /// The latest statement, with its last second, where the lab is to be told of it: it came since the last time, went on for a minute
@@ -461,8 +460,8 @@ impl Upload {
     /// The wall clock was set back to the second `now`: what is made ends, and what comes begins anew, since no window goes over the
     /// two clocks.
     pub(super) fn set_back(&mut self, now: u64, session: Option<u32>) {
+        // Leaves no second waiting.
         self.stand(u64::MAX, session);
-        self.seconds.clear();
         self.end = 0;
         let now = u32::try_from(now).unwrap_or(u32::MAX);
         self.all.set_back(now);
@@ -777,6 +776,19 @@ mod tests {
             told[2][0].map(|said| (said.seconds, said.times)),
             Some((60, 1))
         );
+        // Into the minute before the second's end: it ends there, and is counted there. What was sent while the app was not used is
+        // told alike, there and by the second case.
+        for (now, times) in [(115, 2), (100, 1)] {
+            let mut upload = Upload::default();
+            for at in (0..80).chain(110..170) {
+                voice(&mut upload, at, BACKGROUND);
+            }
+            upload.set_back(T + now, Some(1));
+            let told = tells(&upload, now, Some(0));
+            assert_eq!(told[1][0].map(|said| said.times), Some(times), "{now}");
+            assert!(told.iter().all(|[all, away]| all == away), "{told:?}");
+            assert_eq!(upload.away.said.len(), upload.all.said.len());
+        }
         // By a day: none is left.
         let mut upload = begun();
         upload.set_back(T - 86_400, None);
@@ -797,6 +809,7 @@ mod tests {
         assert_eq!(of(&upload, 0), [Some((49, 2)), None], "in use throughout");
         upload.screen_on();
         assert_eq!(of(&upload, 60), [Some((49, 1)), None]);
+        assert_eq!(of(&upload, 148), [Some((49, 1)), None], "its last second");
         assert_eq!(of(&upload, 149), [None, None]);
         assert_eq!(tells(&upload, 149, None)[2], [None, None], "no such window");
     }
@@ -812,6 +825,12 @@ mod tests {
         }
         upload.stand(T + 40, None);
         assert!(upload.forget(minute(7_200), None), "it may go on");
+        upload.stand(T + 72, None);
+        assert!(upload.seconds.is_empty() && upload.all.said.is_empty());
+        assert!(
+            upload.forget(minute(72), None),
+            "its last window ended later"
+        );
         upload.stand(T + 200, None);
         assert!(upload.run.is_none() && upload.seconds.is_empty());
         assert!(upload.forget(minute(39), None), "its last minute");

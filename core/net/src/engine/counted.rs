@@ -214,7 +214,7 @@ impl Counted {
                 )
             })
             .collect();
-        apps.sort_unstable();
+        crate::sort(&mut apps);
         CountedNow {
             placed: self.placed.load(Ordering::Relaxed),
             apps,

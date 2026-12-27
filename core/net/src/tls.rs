@@ -19,8 +19,6 @@
 //! The bytes come from any app, so nothing here may panic or read outside the slice
 //! (`fuzz_targets/tls.rs`).
 
-use std::hash::{DefaultHasher, Hasher};
-
 /// The most bytes of a stream looked at before giving up: a `ClientHello` with post-quantum key shares
 /// spans more than one TCP segment, but fits in this.
 pub const MAX_HELLO: usize = 16 * 1024;
@@ -157,9 +155,9 @@ fn parts(hello: &[u8]) -> Option<(&[u8], &[u8])> {
 pub fn code_of_handshake(handshake: &[u8]) -> Option<u64> {
     let hello = handshake.get(4..hello_length(handshake)?)?;
     let (suites, extensions) = parts(hello)?;
-    let mut code = DefaultHasher::new();
-    code.write(hello.get(..2)?);
-    numbers(&mut code, suites);
+    let mut code = Code(1);
+    code.add(u16_at(hello, 0)? as u64);
+    code.list(suites);
     // In any order: some libraries send theirs in another one each time.
     let mut kinds = 0u64;
     let mut at = 0;
@@ -171,18 +169,37 @@ pub fn code_of_handshake(handshake: &[u8]) -> Option<u64> {
         if is_grease(kind) || COMES_AND_GOES.contains(&kind) {
             continue;
         }
-        let mut one = DefaultHasher::new();
-        one.write_usize(kind);
+        let mut one = Code(1);
+        one.add(kind as u64);
         match kind {
             // The groups and the signature algorithms, each list after its length in two bytes; the versions after one.
-            10 | 13 => numbers(&mut one, data.get(2..).unwrap_or_default()),
-            43 => numbers(&mut one, data.get(1..).unwrap_or_default()),
+            10 | 13 => one.list(data.get(2..).unwrap_or_default()),
+            43 => one.list(data.get(1..).unwrap_or_default()),
             _ => {}
         }
-        kinds = kinds.wrapping_add(one.finish());
+        kinds = kinds.wrapping_add(one.0);
     }
-    code.write_u64(kinds);
-    Some(code.finish())
+    code.add(kinds);
+    Some(code.0)
+}
+
+/// A hash of numbers in their order. It has no key, and somebody could make two hellos of one code: who counts them hashes the
+/// code with a key, and one who wants to be taken for another program can send its hello.
+struct Code(u64);
+
+impl Code {
+    fn add(&mut self, number: u64) {
+        let stirred = (self.0 ^ number).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        self.0 = stirred ^ stirred >> 32;
+    }
+
+    /// Adds a list of numbers of two bytes.
+    fn list(&mut self, list: &[u8]) {
+        let list = list.as_chunks().0.iter().copied().map(u16::from_be_bytes);
+        for number in list.filter(|&number| !is_grease(number.into())) {
+            self.add(number.into());
+        }
+    }
 }
 
 /// The kinds of extension that a library sends on one connection and not on the next: the server's name, the application's
@@ -192,14 +209,6 @@ const COMES_AND_GOES: [usize; 9] = [0, 16, 21, 41, 42, 44, 17_513, 17_613, ECH];
 /// Whether a number is one of those that mean nothing and change each time (RFC 8701).
 fn is_grease(number: usize) -> bool {
     number & 0x0f0f == 0x0a0a && number >> 8 == number & 0xff
-}
-
-/// Adds a list of numbers of two bytes to a hash, in its order.
-fn numbers(to: &mut DefaultHasher, list: &[u8]) {
-    let list = list.as_chunks().0.iter().copied().map(u16::from_be_bytes);
-    for number in list.filter(|&number| !is_grease(number.into())) {
-        to.write_u16(number);
-    }
 }
 
 /// The `host_name` of the `server_name` extension of a `ClientHello` body, and whether it offers ECH.
@@ -412,6 +421,17 @@ pub(crate) mod tests {
         ] {
             let other = of(suites, &extensions);
             assert!(other.is_some() && other != code, "{what}");
+        }
+        // Of any two extensions the code is another's.
+        let kinds: Vec<u16> = (0..60)
+            .filter(|&kind| !COMES_AND_GOES.contains(&kind.into()))
+            .collect();
+        let mut codes = std::collections::HashSet::new();
+        for (i, &one) in kinds.iter().enumerate() {
+            for &two in &kinds[..i] {
+                let code = of(&SUITES, &[(one, &[]), (two, &[])]);
+                assert!(codes.insert(code), "{one} and {two}");
+            }
         }
         let mut older = made(1, &SUITES, &plain);
         older[5] = 1;

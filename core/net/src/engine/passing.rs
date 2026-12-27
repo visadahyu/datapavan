@@ -173,7 +173,7 @@ impl Line {
         let goes_on = was.goes_on(now);
         let turn = Turn {
             ended: Some(was).filter(|was| was.counts() && !goes_on),
-            filled: Some(is).filter(|is| is.counts() && !(goes_on && was.counts())),
+            filled: Some(is).filter(|is| is.counts()),
             first: way == Way::Arrived && was.bytes == 0,
         };
         (turn.ended.is_some() || turn.filled.is_some() || turn.first).then_some(turn)
@@ -213,15 +213,16 @@ struct Waiting {
 }
 
 impl Waiting {
-    /// When it ended, if it has by `now`.
-    fn ended(&self, now: u32) -> Option<u32> {
+    /// When it ended, or up to when it goes on: that is less than [`GAP`] ms ago, so that nothing looked at, [`DELAY`] ms old,
+    /// began after it.
+    fn ended(&self) -> Option<u32> {
         self.end.or_else(|| {
             let is = Burst::read(self.line.burst(self.way).load(Ordering::Relaxed));
-            (is.start == self.start && !is.goes_on(now)).then(|| is.last())
+            (is.start == self.start).then(|| is.last())
         })
     }
 
-    /// Whether this one, which left, followed `arrived`, which ended at `end` if it has.
+    /// Whether this one, which left, followed `arrived`, which ended at `end` ([`Waiting::ended`]).
     fn follows(&self, arrived: &Self, end: Option<u32>) -> bool {
         let after = |at: u32| self.start.wrapping_sub(at) <= MATCH;
         (after(arrived.start) || end.is_some_and(after))
@@ -297,16 +298,15 @@ impl Passing {
         *self = Self::with(self.keys.clone());
     }
 
-    /// Whether nothing counted is left.
+    /// Whether nothing counted is left, of an app with no connection open, and so with no hello's code.
     pub(super) fn is_empty(&self) -> bool {
         self.places.is_empty()
-            && self.hellos.is_empty()
             && self.bursts.is_empty()
             && self.minutes.iter().all(|m| *m == Minute::default())
     }
 
     /// A hash of `of` with the app's key, never 0.
-    fn hash(&self, of: impl std::hash::Hash) -> u32 {
+    fn hash(&self, of: &[u8]) -> u32 {
         low(self.keys.hash_one(of)).max(1)
     }
 
@@ -315,10 +315,10 @@ impl Passing {
     fn place(&self, name: Option<&str>, address: IpAddr) -> u64 {
         let network = match address.to_canonical() {
             made_up if crate::standins::is_stand_in(made_up) => 0,
-            IpAddr::V4(v4) => self.hash(u32::from(v4) >> 8),
-            IpAddr::V6(v6) => self.hash(u128::from(v6) >> 80),
+            IpAddr::V4(v4) => self.hash(&(u32::from(v4) >> 8).to_le_bytes()),
+            IpAddr::V6(v6) => self.hash(&(u128::from(v6) >> 80).to_le_bytes()),
         };
-        let site = name.map_or(0, |name| self.hash(site(name)));
+        let site = name.map_or(0, |name| self.hash(site(name).as_bytes()));
         u64::from(site) << 32 | u64::from(network)
     }
 
@@ -437,7 +437,7 @@ impl Passing {
                 at = at.saturating_add(1);
                 continue;
             }
-            let end = arrived.ended(clock);
+            let end = arrived.ended();
             let took = |w: &Waiting| w.way == Way::Left && w.ripe(clock) && w.follows(arrived, end);
             let took = self.bursts.iter().position(took);
             let over = end.is_some_and(|end| clock.wrapping_sub(end) > MATCH.saturating_add(DELAY));
@@ -477,7 +477,7 @@ impl Passing {
         if line.hello.load(Ordering::Relaxed) != 0 {
             return;
         }
-        let code = self.hash(code);
+        let code = self.hash(&code.to_le_bytes());
         if let Some((_, open)) = self.hellos.iter_mut().find(|(known, _)| *known == code) {
             *open = open.saturating_add(1);
         } else if self.hellos.len() < HELLOS {
@@ -512,7 +512,7 @@ impl Passing {
     /// The hello of its connection `line` named it `name`.
     pub(super) fn names(&self, line: &Line, name: &str) {
         let network = line.place.load(Ordering::Relaxed) & u64::from(u32::MAX);
-        let site = u64::from(self.hash(site(name)));
+        let site = u64::from(self.hash(site(name).as_bytes()));
         line.place.store(site << 32 | network, Ordering::Relaxed);
     }
 
@@ -688,6 +688,17 @@ mod tests {
         );
         // Those that gave way were counted as they stood, and the rest once they are over.
         assert_eq!(app.passed(now + 1_000).arrived, 300);
+        // What the app sent gives way uncounted: none of it arrived.
+        for line in &last {
+            app.passes(line, (now + 2_000, 1_500), Way::Left);
+        }
+        assert_eq!(app.held().2, BURSTS);
+        assert_eq!(app.passed(now + 3_000).arrived, 300);
+        assert_eq!(
+            app.held().2,
+            0,
+            "and none of it waits for what arrives later"
+        );
     }
 
     /// Past the most places, the one reached the longest ago gives way, and no other.
@@ -758,7 +769,13 @@ mod tests {
     /// is no more, one that ended counts no more, and a second hello on a connection is no first one.
     #[test]
     fn the_kinds_of_hello_are_those_open_at_one_time() {
-        let (app, lines) = app_to(&["a.example", "b.example", "c.example", "d.example"]);
+        let (app, lines) = app_to(&[
+            "a.example",
+            "b.example",
+            "c.example",
+            "d.example",
+            "e.example",
+        ]);
         let hellos = |now| app.passed(now).hellos;
         assert_eq!(hellos(T), 0);
         app.greets(&lines[0], 7, T);
@@ -774,6 +791,9 @@ mod tests {
         app.greets(&lines[3], 7, T);
         assert_eq!(hellos(T), 2);
         app.ends(&lines[3], T);
+        app.greets(&lines[4], 9, T);
+        app.ends(&lines[4], T);
+        assert_eq!(hellos(T), 2, "the most of the minute, not its latest");
         let minute = |m: u64| T + m * 60_000;
         assert_eq!(hellos(minute(14)), 2);
         assert_eq!(hellos(minute(15)), 1, "the one still open");
@@ -831,10 +851,87 @@ mod tests {
         drop(app);
         counted.look(T + 15 * 60_000);
         assert!(!counted.of(Some(UID)).follows());
-        // And a burst that waits is looked at then.
-        let (app, lines) = app_to(&["www.one.example"]);
-        app.passes(&lines[0], (T, 1_500), Way::Arrived);
-        assert_eq!(app.held().2, 1);
+        // While a burst waits, or a minute has a number, they stay, though its place was reached long before.
+        let app = counted.of(Some(UID));
+        let line = app.begins(NAME, at("192.0.2.1"));
+        app.passes(&line, (T, 10), Way::Arrived);
+        let later = T + 3_600_000;
+        app.passes(&line, (later, 1_500), Way::Arrived);
+        app.ends(&line, later);
+        drop((app, line));
+        let held = || {
+            counted.look(later + 50);
+            counted.of(Some(UID)).held()
+        };
+        assert_eq!(held(), (0, 0, 1));
+        assert_eq!(counted.of(Some(UID)).passed(later + 1_000).arrived, 1);
+        assert_eq!(held(), (0, 0, 0));
+        assert_eq!(counted.of(Some(UID)).passed(later + 1_000).arrived, 1);
+    }
+
+    /// Which burst follows which goes by when they began and ended, not by when they were known to be bursts or by whose end is
+    /// told first.
+    #[test]
+    fn bursts_are_matched_in_the_order_of_their_beginnings() {
+        let names = [
+            "www.one.example",
+            "www.two.example",
+            "www.three.example",
+            "www.four.example",
+        ];
+        let count = |bytes: &[(usize, u64, usize, Way)]| {
+            let (app, lines) = app_to(&names);
+            for &(line, at, bytes, way) in bytes {
+                app.passes(&lines[line], (T + at, bytes), way);
+            }
+            let said = app.passed(T + 1_000);
+            (said.arrived, said.passed)
+        };
+        let (a, l) = (Way::Arrived, Way::Left);
+        // The first to begin is a burst 15 ms later than the second, and takes the one that only it and the second can have.
+        let late = [
+            (0, 0, 1_000, a),
+            (1, 10, 1_500, a),
+            (0, 15, 100, a),
+            (1, 30, 10, a),
+            (2, 40, 1_500, l),
+            (3, 75, 1_500, l),
+        ];
+        assert_eq!(count(&late), (2, 2));
+        // One that left is taken only once all that began before it are known: here one of 75 ms, begun 15 ms earlier.
+        let slow = [
+            (0, 0, 1_500, a),
+            (1, 40, 1_500, a),
+            (2, 30, 300, l),
+            (3, 45, 1_500, l),
+            (2, 50, 300, l),
+            (2, 70, 300, l),
+            (2, 90, 100, l),
+            (0, 102, 1_500, a),
+            (2, 105, 100, l),
+        ];
+        assert_eq!(count(&slow), (3, 2));
+        // The end of a burst is its own: not that of what left on its connection, nor of what arrived on another at its beginning.
+        for (line, way) in [(0, l), (1, a)] {
+            let mut ends = vec![(0, 0, 1_500, a), (line, 0, 1_500, way)];
+            ends.extend((1..=5).map(|i| (0, i * 20, 10, a)));
+            ends.extend([(line, 101, 10, way), (2, 140, 1_500, l)]);
+            assert_eq!(count(&ends).1, 1, "{way:?}");
+        }
+    }
+
+    /// A burst is counted in the minute it began in, while the window has that minute, however late it is looked at.
+    #[test]
+    fn a_burst_of_a_minute_that_is_gone_is_not_counted() {
+        for (minutes, arrived) in [(14, 1), (15, 0), (60, 0)] {
+            let (app, lines) = app_to(&["www.one.example"]);
+            app.passes(&lines[0], (T, 1_500), Way::Arrived);
+            assert_eq!(
+                app.passed(T + minutes * 60_000).arrived,
+                arrived,
+                "{minutes} min"
+            );
+        }
     }
 
     /// A clock set back empties the numbers, whose minutes are of the old one; the connections open keep their codes.
@@ -858,12 +955,26 @@ mod tests {
     #[test]
     fn a_burst_ends_where_its_length_does() {
         let line = Line::default();
-        let mut begun = 0;
+        let (mut begun, mut ends) = (0, Vec::new());
         for now in (0..=1_100_000u64).step_by(20) {
-            let turn = line.count(T + now, 500, Way::Arrived);
-            begun += usize::from(turn.is_some_and(|turn| turn.filled.is_some()));
+            if let Some(turn) = line.count(T + now, 500, Way::Arrived) {
+                begun += usize::from(turn.filled.is_some());
+                ends.extend(turn.ended.map(Burst::last));
+            }
         }
-        assert_eq!(begun, 2);
+        assert_eq!((begun, ends), (2, vec![low(T).wrapping_add(LONGEST)]));
+        // As many bytes at once as its number holds, and more, are a burst; a few after a few tell the app nothing.
+        let line = Line::default();
+        for (i, bytes) in (0u64..).zip([4_095, 4_096, 8_192, 65_536]) {
+            let turn = line.count(T + i * 1_000, bytes, Way::Arrived);
+            assert!(turn.is_some_and(|turn| turn.filled.is_some()), "{bytes}");
+        }
+        let line = Line::default();
+        assert!(
+            line.count(T, 10, Way::Arrived)
+                .is_some_and(|turn| turn.first)
+        );
+        assert!(line.count(T + 1_000, 10, Way::Arrived).is_none());
         let (app, lines) = app_to(&["www.one.example"]);
         for i in 0..30 {
             app.passes(&lines[0], (T + i * 20, 50), Way::Arrived);
@@ -903,6 +1014,10 @@ mod tests {
         // Two that nothing is known of are not elsewhere from each other, nor is one from any.
         let unknown = one.begins(None, made_up.into());
         assert!(!unknown.elsewhere(&one.begins(NAME, at("192.0.2.1"))));
+        // Nor is it a place.
+        let mut app = Passing::default();
+        app.tried(None, made_up.into());
+        assert_eq!(app.held().0, 0);
     }
 
     #[test]
