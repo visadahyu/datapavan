@@ -1584,6 +1584,7 @@ Each decision is recorded in full, with context and consequences, as an ADR in
 | [0062](decisions/0062-transparency-log-of-releases.md) | The transparency log of releases: Sigsum, proofs delivered apart, checked on the phone with no network | Accepted |
 | [0063](decisions/0063-the-websites-news.md) | The website's news: what becomes an item, how often, how it is corrected, and how it is shown | Accepted |
 | [0064](decisions/0064-findings-in-other-makers-apps.md) | Findings in other makers' apps: who is told, and when they are published | Accepted |
+| [0065](decisions/0065-stand-ins-for-lookups-android-names-no-app-for.md) | A stand-in address for each lookup Android names no app for | Proposed |
 | [0066](decisions/0066-android-10s-lost-descriptors.md) | Android 10's lost descriptors: what is still asked of it, and until when | Accepted |
 
 ## 15. Names

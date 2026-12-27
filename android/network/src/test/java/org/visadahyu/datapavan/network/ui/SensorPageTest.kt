@@ -487,6 +487,27 @@ class SensorPageTest {
         }
     }
 
+    /**
+     * That it is in use now stands right under the safety words and above every button, in "Now"'s own words, on the page of all uses
+     * of these 24 hours alone: on one app's page it would read as that app's, and a day kept or a stopped VPN says nothing of now.
+     */
+    @Test
+    fun thatItIsInUseNowStandsUnderTheSafetyWords() {
+        fun under(log: SensorSnapshot, asked: SensorsAsked = microphone, change: (SensorsView) -> SensorsView = { it }) =
+            page(change(view(log)), asked).let { parts -> parts.take(parts.indexOfFirst { it is Part.Button }).drop(3).flatMap(::english) }
+        val runs = log(inUse = SensorSnapshot.InUse.YES)
+        assertEquals(listOf("In use now."), under(runs))
+        assertEquals(listOf("In use now, but Android gives the app silence."), under(log(inUse = SensorSnapshot.InUse.SILENCED)))
+        val none = emptyList<String>()
+        assertEquals("not in use", none, under(log()))
+        assertEquals("the cameras have their own", none, under(runs, cameras))
+        assertEquals("a camera's own", listOf("In use now."), under(log().copy(cameras = SensorSnapshot.InUse.YES), cameras))
+        assertEquals("Android tells nothing here", none, under(log(inUse = SensorSnapshot.InUse.YES, sees = false)))
+        assertEquals("one app's page", none, under(runs, microphone.copy(only = setOf(recorder))))
+        assertEquals("a day kept", none, under(runs, microphone.copy(day = 0)) { it.copy(days = listOf(20_000, 19_999)) })
+        assertEquals("the VPN is off", none, under(runs) { it.copy(running = false) })
+    }
+
     /** Behind "What you can do": remember first, then look, and last take a permission away, never without its condition. */
     @Test
     fun whatYouCanDoTakesNothingAwayFirst() {

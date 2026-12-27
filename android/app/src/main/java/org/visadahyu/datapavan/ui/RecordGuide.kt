@@ -139,7 +139,7 @@ internal object RecordGuide {
     private fun MutableList<GuideItem>.way(phone: GuidePhone, asked: Asked, what: String) {
         line(R.string.record_if_you_stop)
         heading(R.string.record_phone_title)
-        line(R.string.record_phone_1)
+        line(R.string.record_phone_1, "build_number")
         line(R.string.record_phone_1_other)
         line(R.string.record_phone_2, "developer_options", "usb_debugging")
         for (words in maker(phone.maker)) line(words, *(if (words == R.string.record_samsung) arrayOf("usb_debugging") else emptyArray()))
@@ -150,7 +150,7 @@ internal object RecordGuide {
         line(R.string.record_mac)
         line(R.string.record_linux)
         commands(phone, what)
-        line(R.string.record_asks)
+        line(R.string.record_asks, "usb_always", "usb_allow")
         line(R.string.record_silent)
         button(R.string.record_check, GuideAct.CHECK, main = true)
         if (asked.trouble) {
@@ -178,7 +178,7 @@ internal object RecordGuide {
     /** Turning off what the steps turned on, and what of it the phone still says is on; from Android 17 that it does not tell. */
     private fun MutableList<GuideItem>.undo(phone: GuidePhone) {
         heading(R.string.record_undo_title)
-        line(R.string.record_undo_1, "developer_options")
+        line(R.string.record_undo_1, "developer_options", "revoke_usb")
         when (maker(phone.maker).firstOrNull()) {
             null -> Unit
             R.string.record_samsung -> line(R.string.record_undo_2)

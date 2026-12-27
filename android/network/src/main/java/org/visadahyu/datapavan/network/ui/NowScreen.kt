@@ -342,7 +342,11 @@ private fun NowList(
                     modifier = Modifier.semantics { heading() },
                 )
                 Text(stringResource(R.string.now_intro), style = MaterialTheme.typography.bodyLarge)
-                Facts(view, snapshot, onAllowAccess)
+                Names(view)
+                // What runs now is on the first screen, whatever else there is to say of the last day (the maintainer, 2026-12-27).
+                SensorSection(view.sensors, view.only?.let(::setOf))
+                // The pause stands between the section and the facts: what follows is of the apps' traffic, and never beside the
+                // microphone (ADR 0061, decision 3a).
                 // The counts change every second; the user can stop them, and start them again (WCAG 2.2.2).
                 OutlinedButton(onClick = onPause, modifier = Modifier.testTag("now-pause")) {
                     Text(stringResource(if (view.paused) R.string.now_resume else R.string.now_pause))
@@ -356,11 +360,11 @@ private fun NowList(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
-                SensorSection(view.sensors, view.only?.let(::setOf))
                 if (view.only != null) {
                     Text(stringResource(R.string.now_one_app), style = MaterialTheme.typography.bodyMedium)
                     OutlinedButton(onClick = onAll) { Text(stringResource(R.string.now_all_apps)) }
                 }
+                Facts(view, snapshot, onAllowAccess)
                 WindowChoice(window, onWindow)
                 Text(stringResource(R.string.now_sort_note), style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = onSort) { Text(stringResource(R.string.now_sort)) }
@@ -391,15 +395,20 @@ private fun NowList(
     }
 }
 
-/** What the latest reading knew, the tunnel's state, and the window while the screen was off. */
+/** Whether the VPN runs, and names without an answer or the pause that brings them: here is where one looks when nothing connects. */
+@Composable
+private fun Names(view: NowView) {
+    if (view.running) {
+        OnlyOdohLine(view.onlyOdoh, view.pausedUntil, view.onPauseNames)
+    } else {
+        Text(stringResource(R.string.now_network_off), style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+/** What the latest reading knew, the window while the screen was off, and the times without the VPN. */
 @Composable
 private fun Facts(view: NowView, snapshot: Snapshot?, onAllowAccess: () -> Unit) {
     val context = LocalContext.current
-    if (!view.running) {
-        Text(stringResource(R.string.now_network_off), style = MaterialTheme.typography.bodyMedium)
-    }
-    // Names without an answer, or the pause that brings them: here is where one looks when nothing connects.
-    if (view.running) OnlyOdohLine(view.onlyOdoh, view.pausedUntil, view.onPauseNames)
     // The global pause, which names no app (W8, part 3a); its end and the tap that ends it are on the network screen.
     val paused = view.blocking.pausedUntil
     if (view.running && view.blocking.on && paused != null) {

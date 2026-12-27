@@ -1191,6 +1191,16 @@ that night (run 51979513584, and 51975013424 on 10 alone): each recording's name
 each run stood for one app alone while another recorded unlisted. Those eight runs' events are kept and played again through the log in the unit tests,
 each with five delays of the reading (`KeptRunsTest`); Android's record is in no file of a run, so the test makes it from the fixtures' own lines.
 
+## Amended by the maintainer on 2026-12-27: where "In use now." stands
+
+«بله، هر پنج» ("yes, all five"), the second of the coordinator's five proposals of that day.
+- **In "Now"** the section on the microphone and the cameras stands straight after the line on names, which comes first because
+  nothing connects without them. Until then it stood below the times without the VPN, up to five of them, so that on a phone
+  which had lost its VPN a few times a microphone in use was not on the first screen. The pause of the updates stands between
+  the section and what follows of the apps' traffic (ADR 0061, decision 3a).
+- **On the pages "Microphone" and "Cameras"** the same line stands right under the safety words, above every button: that
+  something is in use now, and nobody named. Not on the page of one app, where it would read as that app's, nor on a day kept.
+
 ## Consequences
 
 - **Advanced and Basic gain one permission each** (not Basic on Play), which does nothing until the user grants it over

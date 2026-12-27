@@ -895,56 +895,6 @@
     <string name="number_signs_airplane">飞行模式开启期间，会关闭手机的移动网络信号。如果 WLAN 处于开启状态，通过 WLAN 的通话仍可能经过您的运营商：请同时关闭 WLAN。</string>
     <string name="number_signs_limits">任何普通应用都看不到您的 SIM 卡上有什么、SIM 卡在做什么，或您的号码是否已被转移。Datapavan 也看不到。</string>
     <string name="number_sources">各部分的来源见此页面的网络版本：%1$s</string>
-    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
-    <string name="android_label_usage_access">使用情况访问权限</string>
-    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
-    <string name="android_label_usage_access_api36">应用使用情况数据</string>
-    <!-- Android's own label: Settings' permit_usage_access at android-15.0.0_r36. -->
-    <string name="android_label_permit_usage_access">授予使用情况访问权限</string>
-    <!-- Android's own label: Settings' permit_usage_access at android-16.0.0_r4. -->
-    <string name="android_label_permit_usage_access_api36">允许访问应用使用情况数据</string>
-    <!-- Android's own label: SettingsLib's install_other_apps at android-15.0.0_r36. -->
-    <string name="android_label_install_unknown_apps">安装未知应用</string>
-    <!-- Android's own label: SettingsLib's install_other_apps at android-17.0.0_r1. -->
-    <string name="android_label_install_unknown_apps_api37">安装未知应用</string>
-    <!-- Android's own label: Settings' manage_device_admin at android-15.0.0_r36. -->
-    <string name="android_label_device_admin">设备管理应用</string>
-    <!-- Android's own label: Settings' manage_device_admin at android-16.0.0_r4. -->
-    <string name="android_label_device_admin_api36">设备管理</string>
-    <!-- Android's own label: Settings' manage_device_admin at android-17.0.0_r1. -->
-    <string name="android_label_device_admin_api37">设备管理</string>
-    <!-- Android's own label: Settings' accessibility_settings at android-15.0.0_r36. -->
-    <string name="android_label_accessibility">无障碍功能</string>
-    <!-- Android's own label: Settings' accessibility_settings at android-16.0.0_r4. -->
-    <string name="android_label_accessibility_api36">无障碍功能</string>
-    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
-    <string name="android_label_battery_optimisation">电池优化</string>
-    <!-- Android's own label: SettingsLib's development_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_developer_options">开发者选项</string>
-    <!-- Android's own label: SettingsLib's enable_adb at android-15.0.0_r36. -->
-    <string name="android_label_usb_debugging">USB 调试</string>
-    <!-- Android's own label: SettingsLib's enable_adb_wireless at android-15.0.0_r36. -->
-    <string name="android_label_wireless_debugging">无线调试</string>
-    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_encryption_credentials">加密与凭据</string>
-    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-17.0.0_r1. -->
-    <string name="android_label_encryption_credentials_api37">加密与凭据</string>
-    <!-- Android's own label: Settings' disable_text at android-15.0.0_r36. -->
-    <string name="android_label_disable">停用</string>
-    <!-- Android's own label: Settings' system_alert_window_settings at android-15.0.0_r36. -->
-    <string name="android_label_overlay">显示在其他应用的上层</string>
-    <!-- Android's own label: Settings' system_alert_window_settings at android-16.0.0_r4. -->
-    <string name="android_label_overlay_api36">显示在其他应用的上层</string>
-    <!-- Android's own label: Settings' manage_external_storage_title at android-15.0.0_r36. -->
-    <string name="android_label_all_files_access">所有文件访问权限</string>
-    <!-- Android's own label: Settings' manage_notification_access_title at android-15.0.0_r36. -->
-    <string name="android_label_notification_access">读取、回复和控制通知</string>
-    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_vpn">VPN</string>
-    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
-    <string name="android_label_unused_app_setting">暂停闲置应用的活动</string>
-    <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
-    <string name="android_label_restricted_settings">允许受限制的设置</string>
 
     <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-27; the comments on each stand in values/strings.xml. -->
     <string name="push_title">推送消息和电池</string>
@@ -1042,7 +992,7 @@
     <string name="record_show_steps">显示步骤</string>
     <string name="record_if_you_stop">如果您中途停下，仍请完成最后几步：它们会把您开启的内容重新关闭。</string>
     <string name="record_phone_title">在手机上</string>
-    <string name="record_phone_1">在手机上，打开 Android 的设置，然后打开关于手机的页面。连续点按“版本号”七次。如果手机要求输入密码，请输入。</string>
+    <string name="record_phone_1">在手机上，打开 Android 的设置，然后打开关于手机的页面。连续点按“%1$s”七次。如果手机要求输入密码，请输入。</string>
     <string name="record_phone_1_other">在某些手机上，要点按的是另一行，例如显示厂商自有系统版本的那一行。</string>
     <string name="record_phone_2">打开“%1$s”，然后开启“%2$s”。</string>
     <string name="record_samsung">在三星手机上，“%1$s”可能呈灰色。这时请先在设置的安全部分关闭 Auto Blocker。最后几步会重新开启它。</string>
@@ -1059,7 +1009,7 @@
     <string name="record_linux">Linux：在该文件夹中打开终端。如果使用系统自带的软件包，请去掉行首的“./”。</string>
     <string name="record_type_windows">在 Windows 上，输入这一行：</string>
     <string name="record_type_other">在 Mac 或 Linux 上，输入这一行：</string>
-    <string name="record_asks">第一次时，手机会询问是否允许 USB 调试。不要勾选“始终允许使用这台计算机进行调试”，然后点按“允许”。接着再次输入这一行。</string>
+    <string name="record_asks">第一次时，手机会询问是否%2$s USB 调试。不要勾选“%1$s”，然后点按“允许”。接着再次输入这一行。</string>
     <string name="record_silent">电脑没有给出任何回应，就表示成功了。开头可能会出现带有“daemon”一词的行。它们不是错误。然后请回到这里。</string>
     <string name="record_check">立即检查</string>
     <string name="record_trouble">如果电脑显示错误</string>
@@ -1072,7 +1022,7 @@
     <string name="record_no_devices">“no devices”：请换一根数据线试试，因为有些线只能充电。在 Windows 上，手机可能需要其厂商提供的 USB 驱动程序。</string>
     <string name="record_more_devices">“more than one device”：拔下其他手机，并关闭电脑上模拟手机的所有程序。</string>
     <string name="record_undo_title">现在重新关闭 USB 调试</string>
-    <string name="record_undo_1">在“%1$s”中，点按“撤消 USB 调试授权”。这样就没有电脑保留控制手机的权利了。</string>
+    <string name="record_undo_1">在“%1$s”中，点按“%2$s”。这样就没有电脑保留控制手机的权利了。</string>
     <string name="record_undo_2">重新开启 Auto Blocker。</string>
     <string name="record_undo_2_maker">将厂商的开关恢复到原来的状态。</string>
     <string name="record_undo_3">在“%1$s”页面顶部将其关闭。这也会关闭“%2$s”。然后拔下手机。</string>
@@ -1138,4 +1088,66 @@
     <string name="now_microphone">麦克风正在使用中。</string>
     <string name="now_camera">有相机正在使用中。</string>
     <string name="now_not_by_whom">这不会显示是哪个应用在使用。</string>
+    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
+    <string name="android_label_usage_access">使用情况访问权限</string>
+    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
+    <string name="android_label_usage_access_api36">应用使用情况数据</string>
+    <!-- Android's own label: Settings' permit_usage_access at android-15.0.0_r36. -->
+    <string name="android_label_permit_usage_access">授予使用情况访问权限</string>
+    <!-- Android's own label: Settings' permit_usage_access at android-16.0.0_r4. -->
+    <string name="android_label_permit_usage_access_api36">允许访问应用使用情况数据</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-15.0.0_r36. -->
+    <string name="android_label_install_unknown_apps">安装未知应用</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-17.0.0_r1. -->
+    <string name="android_label_install_unknown_apps_api37">安装未知应用</string>
+    <!-- Android's own label: Settings' manage_device_admin at android-15.0.0_r36. -->
+    <string name="android_label_device_admin">设备管理应用</string>
+    <!-- Android's own label: Settings' manage_device_admin at android-16.0.0_r4. -->
+    <string name="android_label_device_admin_api36">设备管理</string>
+    <!-- Android's own label: Settings' manage_device_admin at android-17.0.0_r1. -->
+    <string name="android_label_device_admin_api37">设备管理</string>
+    <!-- Android's own label: Settings' accessibility_settings at android-15.0.0_r36. -->
+    <string name="android_label_accessibility">无障碍功能</string>
+    <!-- Android's own label: Settings' accessibility_settings at android-16.0.0_r4. -->
+    <string name="android_label_accessibility_api36">无障碍功能</string>
+    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
+    <string name="android_label_battery_optimisation">电池优化</string>
+    <!-- Android's own label: SettingsLib's development_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_developer_options">开发者选项</string>
+    <!-- Android's own label: SettingsLib's enable_adb at android-15.0.0_r36. -->
+    <string name="android_label_usb_debugging">USB 调试</string>
+    <!-- Android's own label: SettingsLib's enable_adb_wireless at android-15.0.0_r36. -->
+    <string name="android_label_wireless_debugging">无线调试</string>
+    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_encryption_credentials">加密与凭据</string>
+    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-17.0.0_r1. -->
+    <string name="android_label_encryption_credentials_api37">加密与凭据</string>
+    <!-- Android's own label: Settings' disable_text at android-15.0.0_r36. -->
+    <string name="android_label_disable">停用</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-15.0.0_r36. -->
+    <string name="android_label_overlay">显示在其他应用的上层</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-16.0.0_r4. -->
+    <string name="android_label_overlay_api36">显示在其他应用的上层</string>
+    <!-- Android's own label: Settings' manage_external_storage_title at android-15.0.0_r36. -->
+    <string name="android_label_all_files_access">所有文件访问权限</string>
+    <!-- Android's own label: Settings' manage_notification_access_title at android-15.0.0_r36. -->
+    <string name="android_label_notification_access">读取、回复和控制通知</string>
+    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_vpn">VPN</string>
+    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
+    <string name="android_label_unused_app_setting">暂停闲置应用的活动</string>
+    <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
+    <string name="android_label_restricted_settings">允许受限制的设置</string>
+    <!-- Android's own label: Settings' build_number at android-15.0.0_r36. -->
+    <string name="android_label_build_number">Build 号</string>
+    <!-- Android's own label: SettingsLib's clear_adb_keys at android-15.0.0_r36. -->
+    <string name="android_label_revoke_usb">撤消 USB 调试授权</string>
+    <!-- Android's own label: SettingsLib's clear_adb_keys at android-17.0.0_r1. -->
+    <string name="android_label_revoke_usb_api37">撤销 adb 调试授权</string>
+    <!-- Android's own label: SystemUI's usb_debugging_always at android-15.0.0_r36. -->
+    <string name="android_label_usb_always">一律允许使用这台计算机进行调试</string>
+    <!-- Android's own label: SystemUI's usb_debugging_always at android-17.0.0_r1. -->
+    <string name="android_label_usb_always_api37">一律允许使用这台计算机进行调试</string>
+    <!-- Android's own label: SystemUI's usb_debugging_allow at android-15.0.0_r36. -->
+    <string name="android_label_usb_allow">允许</string>
 </resources>

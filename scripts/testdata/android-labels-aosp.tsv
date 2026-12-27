@@ -283,6 +283,78 @@ battery_optimisation	37	de	high_power_apps	Akkuoptimierung
 battery_optimisation	37	es	high_power_apps	Optimización de batería
 battery_optimisation	37	ru	high_power_apps	Экономия заряда батареи
 battery_optimisation	37	zh	high_power_apps	电池优化
+build_number	29	en	build_number	Build number
+build_number	29	fa	build_number	شمارهٔ ساخت
+build_number	29	ar	build_number	رقم الإصدار
+build_number	29	fr	build_number	Numéro de build
+build_number	29	de	build_number	Build-Nummer
+build_number	29	es	build_number	Número de compilación
+build_number	29	ru	build_number	Номер сборки
+build_number	29	zh	build_number	版本号
+build_number	30	en	build_number	Build number
+build_number	30	fa	build_number	شمارهٔ ساخت
+build_number	30	ar	build_number	رقم الإصدار
+build_number	30	fr	build_number	Numéro de build
+build_number	30	de	build_number	Build-Nummer
+build_number	30	es	build_number	Número de compilación
+build_number	30	ru	build_number	Номер сборки
+build_number	30	zh	build_number	版本号
+build_number	31	en	build_number	Build number
+build_number	31	fa	build_number	شمارهٔ ساخت
+build_number	31	ar	build_number	رقم الإصدار
+build_number	31	fr	build_number	Numéro de build
+build_number	31	de	build_number	Build-Nummer
+build_number	31	es	build_number	Número de compilación
+build_number	31	ru	build_number	Номер сборки
+build_number	31	zh	build_number	版本号
+build_number	32	en	build_number	Build number
+build_number	32	fa	build_number	شمارهٔ ساخت
+build_number	32	ar	build_number	رقم الإصدار
+build_number	32	fr	build_number	Numéro de build
+build_number	32	de	build_number	Build-Nummer
+build_number	32	es	build_number	Número de compilación
+build_number	32	ru	build_number	Номер сборки
+build_number	32	zh	build_number	版本号
+build_number	33	en	build_number	Build number
+build_number	33	fa	build_number	شمارهٔ ساخت
+build_number	33	ar	build_number	رقم الإصدار
+build_number	33	fr	build_number	Numéro de build
+build_number	33	de	build_number	Build-Nummer
+build_number	33	es	build_number	Número de compilación
+build_number	33	ru	build_number	Номер сборки
+build_number	33	zh	build_number	版本号
+build_number	34	en	build_number	Build number
+build_number	34	fa	build_number	شمارهٔ ساخت
+build_number	34	ar	build_number	رقم الإصدار
+build_number	34	fr	build_number	Numéro de build
+build_number	34	de	build_number	Build-Nummer
+build_number	34	es	build_number	Número de compilación
+build_number	34	ru	build_number	Номер сборки
+build_number	34	zh	build_number	Build 号
+build_number	35	en	build_number	Build number
+build_number	35	fa	build_number	شمارهٔ ساخت
+build_number	35	ar	build_number	رقم الإصدار
+build_number	35	fr	build_number	Numéro de build
+build_number	35	de	build_number	Build-Nummer
+build_number	35	es	build_number	Número de compilación
+build_number	35	ru	build_number	Номер сборки
+build_number	35	zh	build_number	Build 号
+build_number	36	en	build_number	Build number
+build_number	36	fa	build_number	شمارهٔ ساخت
+build_number	36	ar	build_number	رقم الإصدار
+build_number	36	fr	build_number	Numéro de build
+build_number	36	de	build_number	Build-Nummer
+build_number	36	es	build_number	Número de compilación
+build_number	36	ru	build_number	Номер сборки
+build_number	36	zh	build_number	Build 号
+build_number	37	en	build_number	Build number
+build_number	37	fa	build_number	شمارهٔ ساخت
+build_number	37	ar	build_number	رقم الإصدار
+build_number	37	fr	build_number	Numéro de build
+build_number	37	de	build_number	Build-Nummer
+build_number	37	es	build_number	Número de compilación
+build_number	37	ru	build_number	Номер сборки
+build_number	37	zh	build_number	Build 号
 developer_options	29	en	development_settings_title	Developer options
 developer_options	29	fa	development_settings_title	گزینه‌های برنامه‌نویسان
 developer_options	29	ar	development_settings_title	خيارات مطور البرامج
@@ -1187,6 +1259,78 @@ restricted_settings	37	de	app_restricted_settings_lockscreen_title	Eingeschränk
 restricted_settings	37	es	app_restricted_settings_lockscreen_title	Permitir ajustes restringidos
 restricted_settings	37	ru	app_restricted_settings_lockscreen_title	Разрешить доступ к настройкам
 restricted_settings	37	zh	app_restricted_settings_lockscreen_title	允许受限制的设置
+revoke_usb	29	en	clear_adb_keys	Revoke USB debugging authorizations
+revoke_usb	29	fa	clear_adb_keys	لغو مجوزهای اشکال‌زدایی USB
+revoke_usb	29	ar	clear_adb_keys	إلغاء عمليات تفويض تصحيح أخطاء USB
+revoke_usb	29	fr	clear_adb_keys	Annuler autorisations pour débog. USB
+revoke_usb	29	de	clear_adb_keys	USB-Debugging-Autorisierungen aufheben
+revoke_usb	29	es	clear_adb_keys	Revocar autorizaciones de depuración USB
+revoke_usb	29	ru	clear_adb_keys	Отозвать доступ для USB-отладки
+revoke_usb	29	zh	clear_adb_keys	撤消 USB 调试授权
+revoke_usb	30	en	clear_adb_keys	Revoke USB debugging authorizations
+revoke_usb	30	fa	clear_adb_keys	لغو مجوزهای اشکال‌زدایی USB
+revoke_usb	30	ar	clear_adb_keys	إلغاء عمليات تفويض تصحيح أخطاء USB
+revoke_usb	30	fr	clear_adb_keys	Annuler autorisations pour débog. USB
+revoke_usb	30	de	clear_adb_keys	USB-Debugging-Autorisierungen aufheben
+revoke_usb	30	es	clear_adb_keys	Revocar autorizaciones de depuración USB
+revoke_usb	30	ru	clear_adb_keys	Отозвать доступ для USB-отладки
+revoke_usb	30	zh	clear_adb_keys	撤消 USB 调试授权
+revoke_usb	31	en	clear_adb_keys	Revoke USB debugging authorizations
+revoke_usb	31	fa	clear_adb_keys	لغو مجوزهای اشکال‌زدایی USB
+revoke_usb	31	ar	clear_adb_keys	إلغاء عمليات تفويض تصحيح أخطاء USB
+revoke_usb	31	fr	clear_adb_keys	Annuler autorisations pour débog. USB
+revoke_usb	31	de	clear_adb_keys	USB-Debugging-Autorisierungen aufheben
+revoke_usb	31	es	clear_adb_keys	Revocar autorizaciones de depuración USB
+revoke_usb	31	ru	clear_adb_keys	Отозвать доступ для USB-отладки
+revoke_usb	31	zh	clear_adb_keys	撤消 USB 调试授权
+revoke_usb	32	en	clear_adb_keys	Revoke USB debugging authorizations
+revoke_usb	32	fa	clear_adb_keys	لغو مجوزهای اشکال‌زدایی USB
+revoke_usb	32	ar	clear_adb_keys	إلغاء عمليات تفويض تصحيح أخطاء USB
+revoke_usb	32	fr	clear_adb_keys	Annuler autorisations pour débog. USB
+revoke_usb	32	de	clear_adb_keys	USB-Debugging-Autorisierungen aufheben
+revoke_usb	32	es	clear_adb_keys	Revocar autorizaciones de depuración USB
+revoke_usb	32	ru	clear_adb_keys	Отозвать доступ для USB-отладки
+revoke_usb	32	zh	clear_adb_keys	撤消 USB 调试授权
+revoke_usb	33	en	clear_adb_keys	Revoke USB debugging authorizations
+revoke_usb	33	fa	clear_adb_keys	لغو مجوزهای اشکال‌زدایی USB
+revoke_usb	33	ar	clear_adb_keys	إلغاء عمليات تفويض تصحيح أخطاء USB
+revoke_usb	33	fr	clear_adb_keys	Annuler autorisations pour débog. USB
+revoke_usb	33	de	clear_adb_keys	USB-Debugging-Autorisierungen aufheben
+revoke_usb	33	es	clear_adb_keys	Revocar autorizaciones de depuración por USB
+revoke_usb	33	ru	clear_adb_keys	Отозвать доступ для отладки по USB
+revoke_usb	33	zh	clear_adb_keys	撤消 USB 调试授权
+revoke_usb	34	en	clear_adb_keys	Revoke USB debugging authorizations
+revoke_usb	34	fa	clear_adb_keys	لغو مجوزهای اشکال‌زدایی USB
+revoke_usb	34	ar	clear_adb_keys	إلغاء عمليات تفويض تصحيح أخطاء USB
+revoke_usb	34	fr	clear_adb_keys	Révoquer les autorisations de débogage USB
+revoke_usb	34	de	clear_adb_keys	USB-Debugging-Autorisierungen aufheben
+revoke_usb	34	es	clear_adb_keys	Revocar autorizaciones de depuración por USB
+revoke_usb	34	ru	clear_adb_keys	Отозвать доступ для отладки по USB
+revoke_usb	34	zh	clear_adb_keys	撤消 USB 调试授权
+revoke_usb	35	en	clear_adb_keys	Revoke USB debugging authorizations
+revoke_usb	35	fa	clear_adb_keys	لغو مجوزهای اشکال‌زدایی USB
+revoke_usb	35	ar	clear_adb_keys	إلغاء عمليات تفويض تصحيح أخطاء USB
+revoke_usb	35	fr	clear_adb_keys	Révoquer les autorisations de débogage USB
+revoke_usb	35	de	clear_adb_keys	USB-Debugging-Autorisierungen aufheben
+revoke_usb	35	es	clear_adb_keys	Revocar autorizaciones de depuración por USB
+revoke_usb	35	ru	clear_adb_keys	Отозвать доступ для отладки по USB
+revoke_usb	35	zh	clear_adb_keys	撤消 USB 调试授权
+revoke_usb	36	en	clear_adb_keys	Revoke USB debugging authorizations
+revoke_usb	36	fa	clear_adb_keys	لغو مجوزهای اشکال‌زدایی USB
+revoke_usb	36	ar	clear_adb_keys	إلغاء عمليات تفويض تصحيح أخطاء USB
+revoke_usb	36	fr	clear_adb_keys	Révoquer les autorisations de débogage USB
+revoke_usb	36	de	clear_adb_keys	USB-Debugging-Autorisierungen aufheben
+revoke_usb	36	es	clear_adb_keys	Revocar autorizaciones de depuración por USB
+revoke_usb	36	ru	clear_adb_keys	Отозвать доступ для отладки по USB
+revoke_usb	36	zh	clear_adb_keys	撤消 USB 调试授权
+revoke_usb	37	en	clear_adb_keys	Revoke adb debugging authorizations
+revoke_usb	37	fa	clear_adb_keys	لغو کردن مجوزهای اشکال‌زدایی ADB
+revoke_usb	37	ar	clear_adb_keys	إبطال أذونات تصحيح الأخطاء عبر Adb
+revoke_usb	37	fr	clear_adb_keys	Révoquer les autorisations de débogage adb
+revoke_usb	37	de	clear_adb_keys	Autorisierungen für das ADB-Debugging aufheben
+revoke_usb	37	es	clear_adb_keys	Revocar autorizaciones de depuración adb
+revoke_usb	37	ru	clear_adb_keys	Запретить доступ к отладке с помощью adb
+revoke_usb	37	zh	clear_adb_keys	撤销 adb 调试授权
 screen_lock	29	en	unlock_set_unlock_launch_picker_title	Screen lock
 screen_lock	29	fa	unlock_set_unlock_launch_picker_title	قفل صفحه
 screen_lock	29	ar	unlock_set_unlock_launch_picker_title	قفل الشاشة
@@ -1395,6 +1539,150 @@ usage_access	37	de	usage_access	App-Nutzungsdaten
 usage_access	37	es	usage_access	Datos de uso de aplicaciones
 usage_access	37	ru	usage_access	Данные об использовании приложений
 usage_access	37	zh	usage_access	应用使用情况数据
+usb_allow	29	en	usb_debugging_allow	Allow
+usb_allow	29	fa	usb_debugging_allow	اجازه دادن
+usb_allow	29	ar	usb_debugging_allow	سماح
+usb_allow	29	fr	usb_debugging_allow	Autoriser
+usb_allow	29	de	usb_debugging_allow	Erlauben
+usb_allow	29	es	usb_debugging_allow	Permitir
+usb_allow	29	ru	usb_debugging_allow	Разрешить
+usb_allow	29	zh	usb_debugging_allow	允许
+usb_allow	30	en	usb_debugging_allow	Allow
+usb_allow	30	fa	usb_debugging_allow	اجازه دادن
+usb_allow	30	ar	usb_debugging_allow	سماح
+usb_allow	30	fr	usb_debugging_allow	Autoriser
+usb_allow	30	de	usb_debugging_allow	Erlauben
+usb_allow	30	es	usb_debugging_allow	Permitir
+usb_allow	30	ru	usb_debugging_allow	Разрешить
+usb_allow	30	zh	usb_debugging_allow	允许
+usb_allow	31	en	usb_debugging_allow	Allow
+usb_allow	31	fa	usb_debugging_allow	اجازه دادن
+usb_allow	31	ar	usb_debugging_allow	سماح
+usb_allow	31	fr	usb_debugging_allow	Autoriser
+usb_allow	31	de	usb_debugging_allow	Erlauben
+usb_allow	31	es	usb_debugging_allow	Permitir
+usb_allow	31	ru	usb_debugging_allow	Разрешить
+usb_allow	31	zh	usb_debugging_allow	允许
+usb_allow	32	en	usb_debugging_allow	Allow
+usb_allow	32	fa	usb_debugging_allow	اجازه دادن
+usb_allow	32	ar	usb_debugging_allow	سماح
+usb_allow	32	fr	usb_debugging_allow	Autoriser
+usb_allow	32	de	usb_debugging_allow	Erlauben
+usb_allow	32	es	usb_debugging_allow	Permitir
+usb_allow	32	ru	usb_debugging_allow	Разрешить
+usb_allow	32	zh	usb_debugging_allow	允许
+usb_allow	33	en	usb_debugging_allow	Allow
+usb_allow	33	fa	usb_debugging_allow	اجازه دادن
+usb_allow	33	ar	usb_debugging_allow	سماح
+usb_allow	33	fr	usb_debugging_allow	Autoriser
+usb_allow	33	de	usb_debugging_allow	Erlauben
+usb_allow	33	es	usb_debugging_allow	Permitir
+usb_allow	33	ru	usb_debugging_allow	Разрешить
+usb_allow	33	zh	usb_debugging_allow	允许
+usb_allow	34	en	usb_debugging_allow	Allow
+usb_allow	34	fa	usb_debugging_allow	اجازه دادن
+usb_allow	34	ar	usb_debugging_allow	سماح
+usb_allow	34	fr	usb_debugging_allow	Autoriser
+usb_allow	34	de	usb_debugging_allow	Erlauben
+usb_allow	34	es	usb_debugging_allow	Permitir
+usb_allow	34	ru	usb_debugging_allow	Разрешить
+usb_allow	34	zh	usb_debugging_allow	允许
+usb_allow	35	en	usb_debugging_allow	Allow
+usb_allow	35	fa	usb_debugging_allow	اجازه دادن
+usb_allow	35	ar	usb_debugging_allow	سماح
+usb_allow	35	fr	usb_debugging_allow	Autoriser
+usb_allow	35	de	usb_debugging_allow	Erlauben
+usb_allow	35	es	usb_debugging_allow	Permitir
+usb_allow	35	ru	usb_debugging_allow	Разрешить
+usb_allow	35	zh	usb_debugging_allow	允许
+usb_allow	36	en	usb_debugging_allow	Allow
+usb_allow	36	fa	usb_debugging_allow	اجازه دادن
+usb_allow	36	ar	usb_debugging_allow	سماح
+usb_allow	36	fr	usb_debugging_allow	Autoriser
+usb_allow	36	de	usb_debugging_allow	Erlauben
+usb_allow	36	es	usb_debugging_allow	Permitir
+usb_allow	36	ru	usb_debugging_allow	Разрешить
+usb_allow	36	zh	usb_debugging_allow	允许
+usb_allow	37	en	usb_debugging_allow	Allow
+usb_allow	37	fa	usb_debugging_allow	اجازه دادن
+usb_allow	37	ar	usb_debugging_allow	سماح
+usb_allow	37	fr	usb_debugging_allow	Autoriser
+usb_allow	37	de	usb_debugging_allow	Erlauben
+usb_allow	37	es	usb_debugging_allow	Permitir
+usb_allow	37	ru	usb_debugging_allow	Разрешить
+usb_allow	37	zh	usb_debugging_allow	允许
+usb_always	29	en	usb_debugging_always	Always allow from this computer
+usb_always	29	fa	usb_debugging_always	همیشه از این رایانه انجام شود
+usb_always	29	ar	usb_debugging_always	السماح دائمًا من هذا الكمبيوتر
+usb_always	29	fr	usb_debugging_always	Toujours autoriser sur cet ordinateur
+usb_always	29	de	usb_debugging_always	Von diesem Computer immer zulassen
+usb_always	29	es	usb_debugging_always	Permitir siempre desde este ordenador
+usb_always	29	ru	usb_debugging_always	Всегда разрешать отладку с этого компьютера
+usb_always	29	zh	usb_debugging_always	一律允许使用这台计算机进行调试
+usb_always	30	en	usb_debugging_always	Always allow from this computer
+usb_always	30	fa	usb_debugging_always	همیشه از این رایانه انجام شود
+usb_always	30	ar	usb_debugging_always	السماح دائمًا من هذا الكمبيوتر
+usb_always	30	fr	usb_debugging_always	Toujours autoriser sur cet ordinateur
+usb_always	30	de	usb_debugging_always	Von diesem Computer immer zulassen
+usb_always	30	es	usb_debugging_always	Permitir siempre desde este ordenador
+usb_always	30	ru	usb_debugging_always	Всегда разрешать отладку с этого компьютера
+usb_always	30	zh	usb_debugging_always	一律允许使用这台计算机进行调试
+usb_always	31	en	usb_debugging_always	Always allow from this computer
+usb_always	31	fa	usb_debugging_always	همیشه از این رایانه انجام شود
+usb_always	31	ar	usb_debugging_always	السماح دائمًا من هذا الكمبيوتر
+usb_always	31	fr	usb_debugging_always	Toujours autoriser sur cet ordinateur
+usb_always	31	de	usb_debugging_always	Von diesem Computer immer zulassen
+usb_always	31	es	usb_debugging_always	Permitir siempre desde este ordenador
+usb_always	31	ru	usb_debugging_always	Всегда разрешать отладку с этого компьютера
+usb_always	31	zh	usb_debugging_always	一律允许使用这台计算机进行调试
+usb_always	32	en	usb_debugging_always	Always allow from this computer
+usb_always	32	fa	usb_debugging_always	همیشه از این رایانه انجام شود
+usb_always	32	ar	usb_debugging_always	السماح دائمًا من هذا الكمبيوتر
+usb_always	32	fr	usb_debugging_always	Toujours autoriser sur cet ordinateur
+usb_always	32	de	usb_debugging_always	Von diesem Computer immer zulassen
+usb_always	32	es	usb_debugging_always	Permitir siempre desde este ordenador
+usb_always	32	ru	usb_debugging_always	Всегда разрешать отладку с этого компьютера
+usb_always	32	zh	usb_debugging_always	一律允许使用这台计算机进行调试
+usb_always	33	en	usb_debugging_always	Always allow from this computer
+usb_always	33	fa	usb_debugging_always	همیشه از این رایانه انجام شود
+usb_always	33	ar	usb_debugging_always	السماح دائمًا من هذا الكمبيوتر
+usb_always	33	fr	usb_debugging_always	Toujours autoriser sur cet ordinateur
+usb_always	33	de	usb_debugging_always	Von diesem Computer immer zulassen
+usb_always	33	es	usb_debugging_always	Permitir siempre desde este ordenador
+usb_always	33	ru	usb_debugging_always	Всегда разрешать отладку с этого компьютера
+usb_always	33	zh	usb_debugging_always	一律允许使用这台计算机进行调试
+usb_always	34	en	usb_debugging_always	Always allow from this computer
+usb_always	34	fa	usb_debugging_always	همیشه از این رایانه انجام شود
+usb_always	34	ar	usb_debugging_always	السماح دائمًا من هذا الكمبيوتر
+usb_always	34	fr	usb_debugging_always	Toujours autoriser sur cet ordinateur
+usb_always	34	de	usb_debugging_always	Von diesem Computer immer zulassen
+usb_always	34	es	usb_debugging_always	Permitir siempre desde este ordenador
+usb_always	34	ru	usb_debugging_always	Всегда разрешать отладку с этого компьютера
+usb_always	34	zh	usb_debugging_always	一律允许使用这台计算机进行调试
+usb_always	35	en	usb_debugging_always	Always allow from this computer
+usb_always	35	fa	usb_debugging_always	همیشه از این رایانه انجام شود
+usb_always	35	ar	usb_debugging_always	السماح دائمًا من هذا الكمبيوتر
+usb_always	35	fr	usb_debugging_always	Toujours autoriser sur cet ordinateur
+usb_always	35	de	usb_debugging_always	Von diesem Computer immer zulassen
+usb_always	35	es	usb_debugging_always	Permitir siempre desde este ordenador
+usb_always	35	ru	usb_debugging_always	Всегда разрешать отладку с этого компьютера
+usb_always	35	zh	usb_debugging_always	一律允许使用这台计算机进行调试
+usb_always	36	en	usb_debugging_always	Always allow from this computer
+usb_always	36	fa	usb_debugging_always	همیشه از این رایانه انجام شود
+usb_always	36	ar	usb_debugging_always	السماح دائمًا من هذا الكمبيوتر
+usb_always	36	fr	usb_debugging_always	Toujours autoriser sur cet ordinateur
+usb_always	36	de	usb_debugging_always	Von diesem Computer immer zulassen
+usb_always	36	es	usb_debugging_always	Permitir siempre desde este ordenador
+usb_always	36	ru	usb_debugging_always	Всегда разрешать отладку с этого компьютера
+usb_always	36	zh	usb_debugging_always	一律允许使用这台计算机进行调试
+usb_always	37	en	usb_debugging_always	Always allow from this computer
+usb_always	37	fa	usb_debugging_always	از این رایانه همیشه اجازه داشتن
+usb_always	37	ar	usb_debugging_always	السماح دائمًا من هذا الكمبيوتر
+usb_always	37	fr	usb_debugging_always	Toujours autoriser sur cet ordinateur
+usb_always	37	de	usb_debugging_always	Von diesem Computer immer zulassen
+usb_always	37	es	usb_debugging_always	Permitir siempre desde este ordenador
+usb_always	37	ru	usb_debugging_always	Всегда разрешать отладку с этого компьютера
+usb_always	37	zh	usb_debugging_always	一律允许使用这台计算机进行调试
 usb_debugging	29	en	enable_adb	USB debugging
 usb_debugging	29	fa	enable_adb	اشکال‌زدایی USB
 usb_debugging	29	ar	enable_adb	تصحيح أخطاء USB

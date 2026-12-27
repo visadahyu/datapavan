@@ -815,8 +815,10 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
     /**
      * Names neither the APK's native libraries nor its code may hold: for a release APK the A40 real-apps lab's trace
      * (`nativeLabTrace`), which only the lab's debug build has (android/network/build.gradle.kts, -Pdatapavan.labTrace),
-     * and the words of BH2's spike of the sensor log and of BH3's of Android's record of use, which only debug builds
-     * carry (network/src/debug); and in Basic for Google Play the calls that read that record (ADR 0060, decision 4).
+     * option B's prototype (`nativeStandInsB`, the dump's word `standins-b`, and a name of its engine's part, which a
+     * library built with that part alone holds; -Pdatapavan.standInsB), and the words of BH2's spike of the sensor log
+     * and of BH3's of Android's record of use, which only debug builds carry (network/src/debug); and in Basic for Google
+     * Play the calls that read that record (ADR 0060, decision 4).
      */
     @get:Input
     abstract val absentNames: ListProperty<String>
@@ -1226,12 +1228,16 @@ androidComponents {
             labTagExpected.set(variant.buildType == "debug")
             testPolicy.set("policy-datapavan-test")
             testPolicyExpected.set(variant.buildType == "debug")
-            // The lab's trace, and BH2's and BH3's spikes (network/src/debug/.../SensorSpike.kt and OpsSpike.kt): their
+            // The labs' words, which only their debug builds may hold: the A40 lab's trace, and option B's prototype, its
+            // export and the dump's command word (its plan's audit, m14), and a name only its engine's part holds
+            // (BH8's review, m8).
+            val labs = listOf("nativeLabTrace", "nativeStandInsB", "standins-b", "detectportal.firefox.com")
+            // BH2's and BH3's spikes (network/src/debug/.../SensorSpike.kt and OpsSpike.kt): their
             // dump's words; and in Basic for Google Play the two calls that read the record of use, not the permission's name,
             // by which it asks Android whether Advanced holds it.
             val spikes = listOf("sensor-session", "sensor-row", "sensor-use", "sensor-ahead", "sensor-made-day", "sensor-started", "sensor-ops-read")
             val recordCalls = listOf("getPackagesForOps", "getOpsForPackage")
-            absentNames.set(if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace", testSubmitKey) + spikes + if (play) recordCalls else emptyList())
+            absentNames.set(if (variant.buildType == "debug") emptyList() else labs + testSubmitKey + spikes + if (play) recordCalls else emptyList())
             neverNames.set(
                 listOf("getHistoricalOps", "startInstrumentation").associateWith { "Android's history of use (ADR 0060)" } +
                     listOf("getLine1Number", "getSubscriberId", "getSimSerialNumber", "getIccId").associateWith { "a number of the user's SIM (ADR 0050)" },
