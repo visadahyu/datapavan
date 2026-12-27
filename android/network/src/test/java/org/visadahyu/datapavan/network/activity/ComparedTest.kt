@@ -1,0 +1,253 @@
+package org.visadahyu.datapavan.network.activity
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.visadahyu.datapavan.network.activity.SendMarks.ANALYTICS
+import org.visadahyu.datapavan.network.activity.SendMarks.OFF_LIST
+import org.visadahyu.datapavan.network.activity.SendMarks.Past
+import org.visadahyu.datapavan.network.activity.SendMarks.S1
+import org.visadahyu.datapavan.network.activity.SendMarks.TOTAL
+import org.visadahyu.datapavan.network.log.DayRecord
+import org.visadahyu.datapavan.network.log.DayRecord.State
+
+/** Which days of an app are compared, and from when on (ADR 0061, decision 4, with the build's audit of 2026-12-27: M1 to M3, M5, M8, m6 and m7). */
+class ComparedTest {
+    private val app = MadeUpList.APP
+    private val today = 100L
+
+    /** The day before today by [ago], for reading's sake. */
+    private fun ago(days: Int) = today - days
+
+    /**
+     * A phone's days in the making: each one of the last 30 with [hours] and nothing sent, until a test says more of it. What is
+     * sent to a kind is in the total too.
+     */
+    private class Days(private val today: Long, kept: Int = 30, var hours: (Long) -> Int = { 24 }) {
+        private val sent = HashMap<Long, HashMap<Int?, LongArray>>()
+        private val leftOut = HashMap<Pair<Long, Int?>, Long>()
+        private val blocked = HashMap<Pair<Long, Int?>, Set<String>>()
+        private val returned = HashMap<Long, Set<Int>>()
+        private val days = today - kept + 1..today
+
+        fun send(day: Long, bytes: Long, place: Int = OFF_LIST, state: State = State.BACKGROUND, uid: Int? = MadeUpList.APP) = also {
+            val of = sent.getOrPut(day) { HashMap() }.getOrPut(uid) { LongArray(DayRecord.ALL) }
+            of[state.ordinal * DayRecord.NUMBERS + TOTAL] += bytes
+            if (place != TOTAL) of[state.ordinal * DayRecord.NUMBERS + place] += bytes
+        }
+
+        fun leftOut(day: Long, bytes: Long) = also {
+            leftOut[day to MadeUpList.APP] = bytes
+            send(day, bytes, TOTAL)
+        }
+
+        fun block(day: Long, sdk: String, uid: Int = MadeUpList.APP) = also {
+            blocked[day to uid] = blocked[day to uid].orEmpty() + sdk
+            send(day, 0, uid = uid)
+        }
+
+        fun cameBack(day: Long, uid: Int = MadeUpList.APP) = also { returned[day] = returned[day].orEmpty() + uid }
+
+        fun held(): Map<Long, HeldDay> = days.associateWith { day ->
+            val apps = sent[day].orEmpty().mapValues { (uid, of) -> DayRecord.App(of.toList(), leftOut[day to uid] ?: 0, blocked[day to uid].orEmpty()) }
+            HeldDay(day, DayRecord.Sums("", hours(day), returned[day].orEmpty(), apps))
+        }
+    }
+
+    private fun Days.compared(
+        day: Long = today, installed: Long? = 0, updated: Long? = null, carries: Boolean = false, blockedNow: Set<String> = emptySet(),
+    ) = Compared.of(day, today, held(), Compared.App(app, installed, updated, carries) { it in blockedNow })
+
+    private fun Days.marks(day: Long = today, installed: Long? = 0, blockedNow: Set<String> = emptySet()) = compared(day, installed, blockedNow = blockedNow).marks
+
+    private val firstTracker = SendMarks.first(ANALYTICS)
+    private val firstInAll = SendMarks.first(TOTAL) or SendMarks.first(OFF_LIST)
+
+    /** The made-up apps of the rules' own fixture, every day of each as a day that is over and as today: marked as [SendMarks.overDays] marks them. */
+    @Test
+    fun theMadeUpAppsAreMarkedAsTheRulesMarkThem() {
+        var marked = 0
+        for (made in MadeUpDays.read()) {
+            val days = made.days.indices.associate { at ->
+                val sent = made.days[at]?.let { mapOf<Int?, DayRecord.App>(app to DayRecord.App(it.toList() + List(DayRecord.ALL - DayRecord.NUMBERS) { 0L })) }
+                at.toLong() to HeldDay(at.toLong(), DayRecord.Sums("", if (made.counts[at]) 6 else 5, emptySet(), sent.orEmpty()))
+            }
+            val phones = Compared.App(app, made.installed.takeIf { it >= 0 }?.toLong())
+            val expected = SendMarks.overDays(made.days, made.counts, made.installed, Past.LOG, S1).toList()
+            for (last in listOf(null, made.days.size - 1L)) {
+                val got = days.keys.map { day -> Compared.of(day, last ?: day, days.filterKeys { it <= (last ?: day) }, phones).marks }
+                assertEquals("app ${made.number}", expected, got)
+            }
+            marked += expected.count { it != 0 }
+        }
+        assertTrue("$marked days marked", marked > 0)
+    }
+
+    /** Seven days that count besides today: with six nothing is marked, whatever else the log keeps, and the bytes of the others still count. */
+    @Test
+    fun sevenDaysThatCountAreNeeded() {
+        fun phone(counting: Int) = Days(today, hours = { if (it >= today - counting) 6 else 5 }).send(today, 200_000)
+        assertEquals(0 to 6, phone(6).compared().let { it.marks to it.counted })
+        assertEquals(firstInAll to 7, phone(7).compared().let { it.marks to it.counted })
+        assertEquals("sent on a day that does not count", 0, phone(7).send(ago(20), 1).marks())
+        // Today too: an hour short of six, nothing is marked on it yet.
+        val early = Days(today, hours = { if (it == today) 5 else 24 }).send(today, 200_000)
+        assertEquals(0 to false, early.compared().let { it.marks to it.counts })
+    }
+
+    /** M2: the number of days is the app's own, since its installation or since it last came back into the VPN. */
+    @Test
+    fun theDaysAreThoseOnWhichTheAppCouldBeSeen() {
+        fun phone() = Days(today).send(today, 200_000)
+        for ((since, own, marks) in listOf(Triple(6, 6, 0), Triple(7, 7, firstInAll), Triple(8, 8, firstInAll))) {
+            assertEquals(own to marks, phone().compared(installed = ago(since)).let { it.own to it.marks })
+            assertEquals(own to marks, phone().cameBack(ago(since)).compared().let { it.own to it.marks })
+        }
+        // The last return counts, and the phone's own number stays what it is.
+        assertEquals(listOf(3, 29), phone().cameBack(ago(20)).cameBack(ago(3)).compared().let { listOf(it.own, it.counted) })
+        assertEquals("back today", 0 to 0, phone().cameBack(today).compared().let { it.own to it.marks })
+        assertEquals("a day after this one says nothing of it", 28, phone().cameBack(today).compared(ago(1)).own)
+        assertEquals("another app's return", 29, phone().cameBack(ago(3), uid = 10_124).compared().own)
+    }
+
+    /** m7: what was kept under the number before the app was installed is another app's: neither a most, nor the app's day. */
+    @Test
+    fun daysBeforeTheInstallationAreAnotherApps() {
+        val days = Days(today).send(ago(20), 5_000_000).send(today, 200_000)
+        assertEquals(0L to firstInAll, days.compared(installed = ago(10)).let { it.beside[TOTAL].background to it.marks })
+        assertEquals(5_000_000L to 0, days.compared(installed = ago(20)).let { it.beside[TOTAL].background to it.marks })
+        assertEquals("the day itself", 0L to false, days.compared(ago(20), installed = ago(10)).let { it.beside[TOTAL].sent to it.others })
+    }
+
+    /** M3: on other days what has no state counts towards the most, so that it can silence a mark; today it makes none. */
+    @Test
+    fun whatHasNoStateSilencesAMarkAndMakesNone() {
+        assertEquals(firstInAll, Days(today).send(today, 200_000).marks())
+        val before = Days(today).send(today, 200_000).send(ago(5), 1, state = State.NONE).compared()
+        assertEquals(listOf(0L, 0L, 1L, 1L), before.beside[TOTAL].let { listOf(before.marks.toLong(), it.background, it.noState, it.most) })
+        val now = Days(today).send(today, 200_000, state = State.NONE).compared()
+        assertEquals(0 to 0L, now.marks to now.beside[TOTAL].sent)
+        // In one day the two together, never the most of the one and of the other from two days.
+        val apart = Days(today).send(ago(5), 30, state = State.NONE).send(ago(5), 4).send(ago(6), 20).compared().beside[TOTAL]
+        assertEquals(listOf(20L, 30L, 34L), listOf(apart.background, apart.noState, apart.most))
+    }
+
+    /** What an app sent while in use or with its notification is told, and is in no mark. */
+    @Test
+    fun theOtherStatesAreToldAndNotCompared() {
+        val days = Days(today).send(today, 200_000).send(ago(3), 700, state = State.IN_USE).send(ago(4), 900, ANALYTICS, State.NOTIFICATION).compared()
+        assertEquals(firstInAll, days.marks)
+        assertEquals(listOf(700L, 900L), days.beside[TOTAL].let { listOf(it.inUse, it.notification) })
+        assertEquals(listOf(0L, 900L), days.beside[ANALYTICS].let { listOf(it.inUse, it.notification) })
+        assertEquals(0, Days(today).send(today, 9_000_000, ANALYTICS, State.NOTIFICATION).marks())
+    }
+
+    /** M8: what went through the user's tool or a tunnel holds the kinds for seven days, from the amount that could hide a first send. */
+    @Test
+    fun destinationsLeftOutHoldTheKindsFromTheFirstSendsAmount() {
+        fun phone() = Days(today).send(ago(29), 50_000_000).send(today, 12_000, ANALYTICS)
+        assertEquals(firstTracker, phone().marks())
+        assertEquals("a byte less", firstTracker, phone().leftOut(ago(1), 9_999).marks())
+        val held = phone().leftOut(ago(1), 10_000).compared()
+        assertEquals(listOf(0, 29, 0, true, false), listOf(held.marks, held.own, held.ownKinds, held.leftOut, held.unblocked))
+        assertEquals("seven days after it", firstTracker, phone().leftOut(ago(8), 10_000).marks())
+        assertEquals("six", 0, phone().leftOut(ago(7), 10_000).marks())
+        assertEquals("on the day itself", 0, phone().leftOut(today, 10_000).marks())
+        // The total holds what was left out, and goes on being compared.
+        val total = Days(today).leftOut(today, 200_000).compared()
+        assertEquals(SendMarks.first(TOTAL), total.marks)
+    }
+
+    /**
+     * M1: tracker blocking on for 29 days and then off. The app sends to the tracker what it tried to send all along, and the cause is
+     * the user's own switch: its kinds are held for seven days that count after the last day that something was blocked on.
+     */
+    @Test
+    fun aTrackerThatIsNotBlockedAnyMoreHoldsTheKinds() {
+        val sdk = "org.example:counts"
+        fun phone(last: Int, first: Int = 29) = Days(today).send(ago(29), 50_000_000).also { days -> for (day in last..first) days.block(ago(day), sdk) }.send(today, 12_000, ANALYTICS)
+        val off = phone(1).compared()
+        assertEquals(listOf(0, 0, true, false), listOf(off.marks, off.ownKinds, off.unblocked, off.leftOut))
+        assertEquals(0, phone(7).marks())
+        assertEquals("seven days after it", firstTracker, phone(8).marks())
+        // Still blocked, as before: what the app sends now goes to another.
+        assertEquals(firstTracker, phone(1).marks(blockedNow = setOf(sdk)))
+        assertEquals("one of two let through", 0, phone(1).block(ago(2), "org.example:ads").marks(blockedNow = setOf(sdk)))
+        // The total is compared all along, and the page says beside it that something was blocked.
+        val total = phone(1).send(today, 200_000_000).compared()
+        assertEquals(SendMarks.above(TOTAL) to true, total.marks to total.blocked)
+        assertFalse(Days(today).send(today, 1).compared().blocked)
+    }
+
+    /** Of a day that is over it is not known whether the tracker was let through that day: something blocked on it, in any app, says that blocking was on. */
+    @Test
+    fun aDayThatIsOverIsHeldWhereNothingWasBlockedOnIt() {
+        val sdk = "org.example:counts"
+        fun phone() = Days(today).send(ago(29), 50_000_000).block(ago(5), sdk).send(ago(2), 12_000, ANALYTICS)
+        assertEquals("on again since", 0, phone().marks(ago(2), blockedNow = setOf(sdk)))
+        assertEquals(firstTracker, phone().block(ago(2), "org.example:other", uid = 10_124).marks(ago(2), blockedNow = setOf(sdk)))
+        assertEquals("off now", 0, phone().block(ago(2), "org.example:other", uid = 10_124).marks(ago(2)))
+    }
+
+    /** M5: a day that is over stands beside the days before it, never beside those after; and the update of an app only from its day on. */
+    @Test
+    fun aDayThatIsOverIsJudgedByTheDaysBeforeIt() {
+        val days = Days(today).send(ago(3), 200_000).send(today, 9_000_000)
+        assertEquals(listOf(firstInAll, true, 26), days.compared(ago(3)).let { listOf(it.marks, it.over, it.own) })
+        assertEquals("the first day kept", listOf(0, false), days.compared(ago(29)).let { listOf(it.marks, it.others) })
+        val updated = { day: Long -> days.compared(day, updated = ago(3)).updated }
+        assertEquals(listOf(null, ago(3), ago(3)), listOf(ago(4), ago(3), today).map(updated))
+        assertEquals("eight days", null, days.compared(updated = ago(8)).updated)
+        assertEquals(ago(7), days.compared(updated = ago(7)).updated)
+    }
+
+    /** No mark for the user's tool nor for Android's own proxy, which carry other apps' traffic; its numbers are told. */
+    @Test
+    fun whatCarriesOthersTrafficIsNeverMarked() {
+        val tool = Days(today).send(today, 9_000_000).compared(carries = true)
+        assertEquals(listOf(0, 9_000_000L, false), listOf(tool.marks, tool.beside[TOTAL].sent, tool.markable))
+    }
+
+    /** What had no app's name on the other days could be this app's, in whatever state it is counted. */
+    @Test
+    fun whatHadNoAppsNameIsTold() {
+        assertTrue(Days(today).send(ago(3), 1, uid = null, state = State.NONE).compared().unnamed)
+        assertFalse("today's", Days(today).send(today, 1, uid = null, state = State.NONE).compared().unnamed)
+        assertFalse("before the app was installed", Days(today).send(ago(9), 1, uid = null, state = State.NONE).compared(installed = ago(8)).unnamed)
+    }
+
+    /** A log that began today has no other day kept, and nothing is said beside today. */
+    @Test
+    fun daysBeforeTheLogBeganAreNotKept() {
+        val days = Days(today, hours = { if (it == today) 3 else 0 }).send(today, 5).compared()
+        assertEquals(listOf(false, 0, 0), listOf(days.others, days.counted, days.own))
+        assertTrue(Days(today, hours = { if (it >= today - 1) 3 else 0 }).compared().others)
+    }
+
+    /** M5: the apps marked today or yesterday, each by its own days; not those with nothing of their own in the background, and never an SDK Runtime's number or flows with no name. */
+    @Test
+    fun theMarkedAreThoseOfTodayAndYesterday() {
+        val days = Days(today).send(today, 200_000, uid = 10_001).send(ago(1), 200_000, uid = 10_002).send(ago(2), 200_000, uid = 10_003)
+            .send(today, 9_000_000, uid = 10_004, state = State.IN_USE).send(today, 200_000, uid = 10_005).send(ago(1), 200_000, uid = 10_005).send(today, 9_000_000, uid = 20_006).send(today, 9_000_000, uid = null)
+            .send(today, 9_000_000, uid = 10_007)
+        val asked = ArrayList<Int>()
+        val marked = Compared.marked(today, days.held()) { uid -> Compared.App(uid, 0, carries = uid == 10_007).also { asked += uid } }
+        assertEquals(mapOf(10_001 to (true to false), 10_002 to (false to true), 10_005 to (false to true)), marked.associate { it.uid to ((it.today != null) to (it.yesterday != null)) })
+        assertEquals("asked of no other, and once each", listOf(10_001, 10_002, 10_005, 10_007), asked.sorted())
+        assertEquals("each as it was that day", listOf(ago(1), true), marked.first { it.uid == 10_002 }.yesterday!!.let { listOf(it.day, it.over) })
+        // Nothing where neither day counts.
+        assertEquals(emptyList<Compared.Marked>(), Compared.marked(today, Days(today, hours = { if (it >= today - 1) 5 else 24 }).send(today, 200_000).held()) { error("asked") })
+    }
+
+    /** What is held of a day says what its sums do, every number of every state, in less room. */
+    @Test
+    fun aDayIsHeldWhole() {
+        val sent = List(DayRecord.ALL) { if (it % 3 == 0) it * 1_000L else 0L }
+        val held = HeldDay(5, DayRecord.Sums("", 6, setOf(3), mapOf(app to DayRecord.App(sent, 7, setOf("a:b")), null to DayRecord.App(List(DayRecord.ALL) { Long.MAX_VALUE }))))
+        assertEquals(sent, State.entries.flatMap { state -> List(DayRecord.NUMBERS) { held.apps.getValue(app).at(state, it) } })
+        assertEquals(List(DayRecord.ALL) { Long.MAX_VALUE }, State.entries.flatMap { state -> List(DayRecord.NUMBERS) { held.apps.getValue(null).at(state, it) } })
+        assertEquals(listOf(7L, setOf("a:b"), true, true, true), listOf(held.apps.getValue(app).leftOut, held.apps.getValue(app).blocked, held.counts, held.kept, held.blocking))
+        assertFalse(HeldDay(5, DayRecord.Sums("", 0, emptySet(), emptyMap())).kept)
+    }
+}

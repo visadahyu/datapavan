@@ -1,0 +1,102 @@
+package org.visadahyu.datapavan.network.activity
+
+import org.visadahyu.datapavan.network.activity.Kinds.Kind
+import org.visadahyu.datapavan.network.log.AppState
+import org.visadahyu.datapavan.network.log.DayCount
+import org.visadahyu.datapavan.network.log.DayRecord
+import org.visadahyu.datapavan.network.log.LogRecord
+import org.visadahyu.datapavan.network.proxy.ProxyChoice
+
+/**
+ * What each app sent on one day, in the numbers by which its days are compared (ADR 0061, decision 4), from the day's records as
+ * the log reads them, a part at a time. Kinds are those that are sure ([Kinds.Told.sure]): a name that a DNS answer alone gave
+ * counts as not on the list.
+ *
+ * - What went through the user's tool or a tunnel with its destination left out is in the totals and in no kind, and is counted by
+ *   itself ([DayRecord.App.leftOut]). A flow through a proxy of the app's own counts by the trackers the engine kept of it, and with
+ *   none as not on the list: the app chooses its proxies, and must not be able to take its kinds out of every comparison by one.
+ * - Records older than the app's installation are another app's, which held its UID before.
+ * - A number whose states say nothing of use has all it sent under no state ([Split.hasStates]).
+ */
+internal class DayCounter(
+    private val trackers: Kinds.Trackers,
+    /** The company group of the app with a UID, null where it is not known. */
+    private val groupOf: (Int) -> String?,
+    /** When the app that holds a UID now was installed, null where none does. */
+    private val installedAt: (Int) -> Long?,
+) : DayCount {
+    private class Counting {
+        val sent = LongArray(DayRecord.ALL)
+        var leftOut = 0L
+        val blocked = HashSet<String>()
+    }
+
+    private val apps = HashMap<Int?, Counting>()
+    private val groups = HashMap<Int, String?>()
+    private val installed = HashMap<Int, Long?>()
+
+    /** What the list said of the hosts of the last parts: at most [HOSTS] of them, and none once the day is counted. */
+    private var matches = HashMap<String, List<TrackerMarks.Match>>()
+
+    /** What is known of a UID, null too, asked once. */
+    private fun <V> HashMap<Int, V>.once(uid: Int, ask: (Int) -> V): V {
+        if (uid !in this) put(uid, ask(uid))
+        return getValue(uid)
+    }
+
+    override fun take(records: List<LogRecord>) {
+        val own = records.filterIsInstance<LogRecord.Segment>().filter { it.up > 0 || it.blocked }.filter { segment ->
+            val since = segment.uid?.let { installed.once(ProxyChoice.appOf(it), installedAt) }
+            since == null || segment.start >= since
+        }
+        val going = own.map { it to Split.went(History.entry(it), tool = false) }
+        val hosts = going.flatMapTo(LinkedHashSet()) { (_, went) -> (went as? Split.Went.To)?.asked?.hosts.orEmpty() }
+        if (matches.size + hosts.size > HOSTS) matches = HashMap()
+        matches.putAll(trackers.matching(hosts.filter { it !in matches }))
+        for ((segment, went) in going) count(segment, went)
+    }
+
+    private fun count(segment: LogRecord.Segment, went: Split.Went) {
+        val uid = segment.uid
+        val app = apps.getOrPut(uid) { Counting() }
+        if (segment.blocked) app.blocked += segment.blockedSdk
+        if (segment.up <= 0) return
+        val group = uid?.let { groups.once(ProxyChoice.appOf(it), groupOf) }
+        val kinds = when (went) {
+            is Split.Went.To -> Kinds.of(went.asked, matches, group, trackers).sure
+            is Split.Went.Proxied -> Kinds.ofKept(went.trackers, group, trackers).ifEmpty { setOf(Kind.NO_NAME) }
+            // The last only of an app that the user sends through the tool or a tunnel, or of the tool.
+            Split.Went.ThroughTool, is Split.Went.ThroughTunnel, Split.Went.NotKept -> {
+                app.leftOut += segment.up
+                emptySet<Kind>()
+            }
+        }
+        val state = if (Split.hasStates(uid)) stateOf(segment.state) else DayRecord.State.NONE
+        for (number in kinds.mapTo(sortedSetOf(TOTAL)) { numberOf(it) }) app.sent[state.ordinal * DayRecord.NUMBERS + number] += segment.up
+    }
+
+    override fun apps(): Map<Int?, DayRecord.App> = apps.mapValues { (_, app) -> DayRecord.App(app.sent.toList(), app.leftOut, app.blocked) }
+
+    companion object {
+        /** The place of what was sent in all, among an app's numbers for a state. */
+        const val TOTAL = 0
+
+        /** The place of what was not on the list or had no name seen, which are compared as one. */
+        const val OFF_LIST = DayRecord.NUMBERS - 1
+
+        private const val HOSTS = 4_096
+
+        /** The place of a kind among an app's numbers for a state. */
+        fun numberOf(kind: Kind): Int = when (kind) {
+            Kind.OTHER, Kind.NO_NAME -> OFF_LIST
+            else -> kind.ordinal + 1
+        }
+
+        private fun stateOf(code: Int): DayRecord.State = when (AppState.of(code)) {
+            AppState.BACKGROUND -> DayRecord.State.BACKGROUND
+            AppState.NOTIFICATION -> DayRecord.State.NOTIFICATION
+            AppState.IN_USE -> DayRecord.State.IN_USE
+            else -> DayRecord.State.NONE
+        }
+    }
+}

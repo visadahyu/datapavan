@@ -67,13 +67,16 @@ object LogJson {
             "organisation" to proxy.organisation,
             "cover" to proxy.cover,
             "leftOut" to proxy.leftOut,
-            "trackers" to Json(proxy.trackers.joinToString(",", "[", "]")),
+            "trackers" to ids(proxy.trackers),
             "local" to proxy.local,
             "unsure" to proxy.unsure,
+            "sureTrackers" to ids(proxy.sureTrackers),
             "declared" to proxy.declared,
             "kept" to proxy.kept,
         ),
     )
+
+    private fun ids(ids: List<Int>) = Json(ids.joinToString(",", "[", "]"))
 
     /** U+2028 and U+2029, escaped too, as JavaScript once read them as line ends. */
     private const val LINE_SEPARATOR = 0x2028

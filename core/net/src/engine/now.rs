@@ -12,6 +12,14 @@
 //! past a bound, the app or destination with bytes the longest ago gives way (ADR 0046's "How it is
 //! built" gives the bytes).
 //!
+//! Of what was sent to a destination it is also held how much went while the app was in the background, and how much
+//! while its notification could show (ADR 0061, decision 1), so that "Now" can say to which kinds of destination an app
+//! sent while it was not used: the kinds are matched there, since the engine knows neither the app's company nor a kind.
+//! What was sent while it was used, or in no state, is in the destination's bytes alone.
+//!
+//! And for each app what the rule of apps that keep sending knows of it ([`super::sending`]), fed with the same placed seconds,
+//! whatever the destination or the way. The view adds the seconds not placed yet, so that a statement waits for no reading.
+//!
 //! The seconds not placed yet count in the snapshot in a column of their own, "not told yet", from the
 //! flows' and the held segments' marks, so that the view needs no reading to show them.
 //!
@@ -27,12 +35,14 @@ use super::logbook::{FlowBytes, without_destination};
 use super::proxied::{
     Keeps, app_of, holds_destination, own_first_hop, own_proxy, strips, tool_own, windowed,
 };
+use super::sending::Upload;
 use super::standing::{self, Happened, Side, Standing};
 use super::{Flow, NamedBy, Network, Shared, TCP, Via, lock};
 use crate::snapshot::{
-    AppNow, COLUMNS, Kept, KeptOff, OFF, PlaceNow, Snapshot, WINDOWS as VIEW_WINDOWS, Ways,
+    AppNow, Away, COLUMNS, Kept, KeptOff, OFF, PlaceNow, Sending, Snapshot,
+    WINDOWS as VIEW_WINDOWS, Ways,
 };
-use crate::states::{Placed, State};
+use crate::states::{Placed, State, Unknown};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::time::Duration;
 
@@ -101,6 +111,53 @@ type ByReason = [Ways; 5];
 
 /// Counts in whole minutes: the minute (of the wall clock, since 1970), and its counts.
 type Minutes<T> = VecDeque<(u64, T)>;
+
+/// What went to a destination and came from it, and of what was sent, how much while its app was not used.
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+struct Reach {
+    ways: Ways,
+    away: Away,
+}
+
+/// The same for one minute, what was sent while its app was not used in 32 bits, held at their end (4 GB a minute), so that an
+/// hour of every destination takes a megabyte more and not two.
+#[derive(Clone, Copy, Default)]
+struct Minute {
+    ways: Ways,
+    away: [u32; 2],
+}
+
+impl Reach {
+    fn add(&mut self, more: &Self) {
+        add(&mut self.ways, more.ways);
+        add(&mut self.away, more.away);
+    }
+
+    fn add_minute(&mut self, minute: &Minute) {
+        self.add(&Self {
+            ways: minute.ways,
+            away: minute.away.map(u64::from),
+        });
+    }
+}
+
+impl Minute {
+    fn add(&mut self, more: &Reach) {
+        add(&mut self.ways, more.ways);
+        for (held, more) in self.away.iter_mut().zip(more.away) {
+            *held = held.saturating_add(u32::try_from(more).unwrap_or(u32::MAX));
+        }
+    }
+}
+
+/// Of `up` bytes sent in a second placed so, those sent while the app was not used.
+fn away(placed: Placed, up: u64) -> Away {
+    match placed {
+        Placed::Known(State::Background) => [up, 0],
+        Placed::Known(State::Notification) => [0, up],
+        Placed::Known(State::InUse) | Placed::Unknown(_) => [0, 0],
+    }
+}
 
 /// Adds to the count of `minute`, kept in order, and forgets the minutes no window reaches from the
 /// newest.
@@ -199,8 +256,8 @@ impl<'a> Seen<'a> {
 /// A destination an app reached: the latest flow to it, as it was named, and its bytes.
 struct Place {
     flow: Flow,
-    minutes: Minutes<Ways>,
-    session: Ways,
+    minutes: Minutes<Minute>,
+    session: Reach,
     /// The last second with bytes to it.
     last: u64,
     /// The last second a flow to it that went through the user's tool counted, if one did.
@@ -271,6 +328,8 @@ struct App {
     alone: Vec<Alone>,
     /// How much was noted for its lists since they were told last: past [`NOTED`] they go ([`App::noting`]).
     noted: usize,
+    /// What the rule of apps that keep sending knows of it, once it sent something.
+    sending: Option<Box<Upload>>,
 }
 
 /// A connection through the user's tool, or through the `WireGuard` tunnel `tunnel`, whose destination stays out.
@@ -367,6 +426,34 @@ impl Off {
 }
 
 impl App {
+    /// The screen came on: its window begins anew.
+    fn screen_on(&mut self) {
+        self.session = ByState::default();
+        self.session_reasons = ByReason::default();
+        for place in &mut self.places {
+            place.session = Reach::default();
+        }
+        if let Some(sending) = &mut self.sending {
+            sending.screen_on();
+        }
+    }
+
+    /// Tells the rule of apps that keep sending what one of its connections sent in the second `mark` begins, `up` bytes. Of an SDK
+    /// Runtime, whose app can be on the screen while Android records no use under its number, without a state.
+    fn sends(&mut self, uid: Option<u32>, (mark, up): (&Mark, u64), placed: Placed) {
+        let packets = mark.packets();
+        let Some(uid) = uid.filter(|_| packets.0 > 0 || up > 0) else {
+            return;
+        };
+        let placed = if app_of(uid) == uid {
+            placed
+        } else {
+            Placed::Unknown(Unknown::NotTold)
+        };
+        let sending = self.sending.get_or_insert_default();
+        sending.note(mark.second(), packets, up, placed);
+    }
+
     /// Adds a placed second's bytes, in `minute`, to its column, and to its why where it has no state.
     fn add(&mut self, minute: u64, placed: Placed, ways: Ways, in_session: bool) {
         let column = placed.column();
@@ -460,11 +547,7 @@ impl Counts {
         }
         self.session = Some(since);
         for app in self.apps.values_mut() {
-            app.session = ByState::default();
-            app.session_reasons = ByReason::default();
-            for place in &mut app.places {
-                place.session = Ways::default();
-            }
+            app.screen_on();
         }
     }
 
@@ -529,14 +612,18 @@ impl Counts {
         self.off_floor = self.off_floor.min(now);
         self.began = self.began.min(now);
         let minute = now / 60_000;
+        let session = self.session_second();
         let mut gone = 0;
         for app in self.apps.values_mut() {
+            if let Some(sending) = &mut app.sending {
+                sending.set_back(now / 1000, session);
+            }
             app.minutes.retain(|(m, _)| *m <= minute);
             for place in &mut app.places {
                 place.minutes.retain(|(m, _)| *m <= minute);
             }
             app.places.retain(|place| {
-                let keep = !place.minutes.is_empty() || place.session != Ways::default();
+                let keep = !place.minutes.is_empty() || place.session != Reach::default();
                 gone += usize::from(!keep);
                 keep
             });
@@ -560,11 +647,7 @@ impl Counts {
         if self.session.is_some_and(|since| since > now) {
             self.session = None;
             for app in self.apps.values_mut() {
-                app.session = ByState::default();
-                app.session_reasons = ByReason::default();
-                for place in &mut app.places {
-                    place.session = Ways::default();
-                }
+                app.screen_on();
             }
         }
     }
@@ -807,6 +890,10 @@ impl Counts {
             .filter(|_| uid.is_some_and(|uid| app_of(uid) == uid) && !self.keeps.tool(uid))
             .map(|born| happened(&mark, born, bytes, placed));
         if up == 0 && down == 0 {
+            // A direct TCP connection's packets, whose bytes the relay read a second later.
+            if let Some(app) = self.apps.get_mut(&uid) {
+                app.sends(uid, (&mark, up), placed);
+            }
             // Packets alone may acknowledge what the server sent the second before (`standing`).
             let flow = seen.flow().or(seen.alone().map(|(flow, _)| flow));
             if let (Some(flow), Some(happened)) = (flow, happened) {
@@ -826,6 +913,7 @@ impl Counts {
         let minute = second / 60;
         let app = self.apps.entry(uid).or_default();
         app.add(minute, placed, [up, down], in_session);
+        app.sends(uid, (&mark, up), placed);
         app.last = app.last.max(second);
         if let (Some((flow, tunnel)), Some(happened)) = (seen.alone(), happened)
             && flow.protocol == TCP
@@ -876,13 +964,15 @@ impl Counts {
             place.routed = Some(place.routed.map_or(second, |s| s.max(second)));
         }
         place.latest(flow);
-        add_minute(&mut place.minutes, minute, |counts: &mut Ways| {
-            counts[0] += up;
-            counts[1] += down;
+        let reach = Reach {
+            ways: [up, down],
+            away: away(placed, up),
+        };
+        add_minute(&mut place.minutes, minute, |held: &mut Minute| {
+            held.add(&reach);
         });
         if in_session {
-            place.session[0] += up;
-            place.session[1] += down;
+            place.session.add(&reach);
         }
         place.last = place.last.max(second);
         if let Some(happened) = happened {
@@ -915,7 +1005,7 @@ impl Counts {
         app.places.push(Place {
             flow: flow.clone(),
             minutes: VecDeque::new(),
-            session: Ways::default(),
+            session: Reach::default(),
             last: second,
             routed: None,
             tool,
@@ -1044,6 +1134,30 @@ impl Counts {
         Some(lines)
     }
 
+    /// For the lab, beside the lines of `lab-kept`: `sends UID LAST` and the [`crate::snapshot::Sending`]'s numbers, LAST its last second by
+    /// the wall clock, of each app whose latest time of sending came, went on for a minute more, or ended since its last line.
+    #[cfg(feature = "lab-trace")]
+    pub(super) fn lab_sends(&mut self) -> String {
+        use std::fmt::Write;
+        let mut lines = String::new();
+        for (uid, app) in &mut self.apps {
+            let said = app.sending.as_mut().and_then(|sending| sending.lab());
+            if let (Some(uid), Some((last, said))) = (uid, said) {
+                let _ = writeln!(
+                    lines,
+                    "sends {uid} {last} {} {} {} {} {} {}",
+                    said.seconds,
+                    said.packets,
+                    said.bytes,
+                    said.background,
+                    said.notification,
+                    said.times
+                );
+            }
+        }
+        lines
+    }
+
     /// Tells every destination's list what was counted since the last time, and when its app was in use (`standing`).
     pub(super) fn stand(&mut self, now: Option<(u64, Duration)>) {
         let places = self
@@ -1059,6 +1173,23 @@ impl Counts {
             app.alone.retain(|alone| !alone.kept.spent());
         }
         self.bound_lists();
+    }
+
+    /// Every second of an app before what `until` says of it was counted: the rule of apps that keep sending looks at them
+    /// ([`super::sending`]).
+    pub(super) fn sent_until(&mut self, until: impl Fn(u32) -> u64) {
+        let session = self.session_second();
+        for (uid, app) in &mut self.apps {
+            if let (Some(uid), Some(sending)) = (uid, &mut app.sending) {
+                sending.stand(until(*uid), session);
+            }
+        }
+    }
+
+    /// The first second of the window since the screen came on.
+    fn session_second(&self) -> Option<u32> {
+        let since = self.session?.div_ceil(1000);
+        Some(u32::try_from(since).unwrap_or(u32::MAX))
     }
 
     /// The bytes that all lists take stay under [`standing::MOST_BYTES`], after each telling and each reading: the app whose lists take the most gives way, its longest
@@ -1221,13 +1352,19 @@ impl Counts {
     fn forget_old(&mut self, now: u64) {
         let first = (now / 60_000).saturating_sub(WINDOWS[1] - 1);
         let session = self.session.map(|since| since.div_ceil(1000));
+        let session_second = self.session_second();
         let mut gone: Vec<(Option<u32>, Vec<Gone>)> = Vec::new();
         for (&uid, app) in &mut self.apps {
             app.minutes.retain(|(minute, _)| *minute >= first);
+            let first_minute = u32::try_from(first).unwrap_or(u32::MAX);
+            let says = |sending: &mut Box<Upload>| sending.forget(first_minute, session_second);
+            if !app.sending.as_mut().is_some_and(says) {
+                app.sending = None;
+            }
             let mut left = Vec::new();
             let goes = |place: &mut Place| {
                 place.minutes.retain(|(minute, _)| *minute >= first);
-                place.minutes.is_empty() && place.session == Ways::default()
+                place.minutes.is_empty() && place.session == Reach::default()
             };
             left.extend(app.places.extract_if(.., goes).map(Gone::from));
             self.places -= left.len();
@@ -1416,12 +1553,14 @@ fn rename(places: &mut Vec<Place>, at: usize, to: &Flow) -> bool {
 
 /// Adds `from`'s bytes to `into`'s, in every window, and its latest seconds.
 fn merge(into: &mut Place, from: Place) {
-    for (minute, ways) in from.minutes {
-        add_minute(&mut into.minutes, minute, |counts: &mut Ways| {
-            add(counts, ways);
+    for (minute, counts) in from.minutes {
+        let mut reach = Reach::default();
+        reach.add_minute(&counts);
+        add_minute(&mut into.minutes, minute, |held: &mut Minute| {
+            held.add(&reach);
         });
     }
-    add(&mut into.session, from.session);
+    into.session.add(&from.session);
     into.last = into.last.max(from.last);
     into.routed = into.routed.max(from.routed);
     into.tool |= from.tool;
@@ -1465,7 +1604,7 @@ impl Shared {
     pub(super) fn now_view(&self, now: u64) -> Snapshot {
         let boot = self.clock.since_boot();
         let tool = self.chain().map(|chain| chain.tool);
-        let (view, head, mut found, keeps) = {
+        let (mut view, head, mut found, keeps) = {
             let mut live = lock(&self.live);
             let mut activity = lock(&self.activity);
             activity.counts.forget_old(now);
@@ -1490,7 +1629,8 @@ impl Shared {
             }
             // The seconds not placed yet: in the live flows and the segments held.
             for live in live.values() {
-                let marks = lock(&live.bytes.marks);
+                let mut marks = lock(&live.bytes.marks);
+                live.bytes.spoken(&mut marks);
                 let seen = Seen::live(&live.flow, live.hidden, live.direct, live.tied);
                 view.waiting(live.flow.uid, &marks, (live.bytes.now(), seen), &keeps);
             }
@@ -1515,6 +1655,7 @@ impl Shared {
         };
         self.prune_inferred(boot);
         self.look_up(&view, &mut found);
+        view.tell_sending(now / 1000);
         let (known, told_until, screen, session, states) = head;
         let (off, kept_off) = (view.off, view.kept_off);
         let apps = view
@@ -1524,7 +1665,7 @@ impl Shared {
                 let places = app
                     .places
                     .into_iter()
-                    .map(|(flow, bytes, kept)| {
+                    .map(|(flow, reach, kept)| {
                         let organisation = if flow.named_by == NamedBy::Organisation {
                             self.organisation_of(&flow)
                         } else {
@@ -1536,7 +1677,8 @@ impl Shared {
                             shown_only: super::proxied::strips(&flow, &keeps),
                             flow,
                             organisation,
-                            bytes,
+                            bytes: reach.map(|reach| reach.ways),
+                            away: reach.map(|reach| reach.away),
                             kept,
                         }
                     })
@@ -1552,6 +1694,7 @@ impl Shared {
                     bytes: app.bytes,
                     places,
                     alone: app.alone,
+                    sending: app.told,
                 }
             })
             .collect();
@@ -1611,16 +1754,18 @@ fn wanted(
     view: &View,
     found: &HashMap<std::net::IpAddr, Option<(Network, String)>>,
 ) -> Vec<std::net::IpAddr> {
-    view.apps
+    let mut wanted: Vec<_> = view
+        .apps
         .values()
         .flat_map(|app| app.places.iter())
         .filter(|(flow, ..)| flow.named_by != NamedBy::Organisation)
         .map(|(flow, ..)| flow.destination.ip())
         .filter(|address| !found.contains_key(address))
-        .collect::<std::collections::BTreeSet<_>>()
-        .into_iter()
-        .take(LOOKUPS_PER_VIEW)
-        .collect()
+        .collect();
+    crate::sort(&mut wanted);
+    wanted.dedup();
+    wanted.truncate(LOOKUPS_PER_VIEW);
+    wanted
 }
 
 /// The live view as it is built: each app's bytes by window and column, and its destinations'.
@@ -1653,9 +1798,12 @@ struct AppView {
     through_tunnel: Option<u32>,
     /// Whether some of its bytes in a window have no place, as a circumvention tool's left out (R10).
     servers_hidden: bool,
-    places: Vec<(Flow, [Ways; 3], Option<Kept>)>,
+    places: Vec<(Flow, [Reach; 3], Option<Kept>)>,
     /// What it kept open with the destination left out.
     alone: Vec<(Via, Kept)>,
+    /// What the rule of apps that keep sending knows of it, and then of its seconds not placed yet; and what it tells.
+    sending: Option<Box<Upload>>,
+    told: [[Option<Sending>; 2]; 3],
     /// How many of them show an own proxy's first hop, or a tool's own: they have a cap of their own (audit-A 9).
     first_hops: usize,
 }
@@ -1708,6 +1856,7 @@ impl View {
     fn settled(&mut self, uid: Option<u32>, app: &App, kept: &SaidKept) {
         let mut view = AppView {
             alone: kept.alone(uid),
+            sending: app.sending.clone(),
             through_tool: app
                 .through_tool
                 .is_some_and(|second| self.windows(second).iter().any(|&w| w)),
@@ -1734,20 +1883,20 @@ impl View {
         add_columns(&mut view.bytes[2], &app.session);
         add_reasons(&mut view.bytes[2], &app.session_reasons);
         for (at, place) in app.places.iter().enumerate() {
-            let mut bytes = [Ways::default(); 3];
+            let mut reach = [Reach::default(); 3];
             for (minute, counts) in &place.minutes {
                 let windows = self.windows(minute * 60);
                 for (w, inside) in windows.into_iter().take(2).enumerate() {
                     if inside {
-                        add(&mut bytes[w], *counts);
+                        reach[w].add_minute(counts);
                     }
                 }
             }
-            add(&mut bytes[2], place.session);
-            if bytes != [Ways::default(); 3] {
+            reach[2].add(&place.session);
+            if reach != [Reach::default(); 3] {
                 view.first_hops += usize::from(place.guarded());
                 view.places
-                    .push((place.flow.clone(), bytes, kept.place(uid, at)));
+                    .push((place.flow.clone(), reach, kept.place(uid, at)));
             }
         }
         if view.bytes != [[Ways::default(); COLUMNS]; VIEW_WINDOWS]
@@ -1756,6 +1905,20 @@ impl View {
             || view.servers_hidden
         {
             self.apps.insert(uid, view);
+        }
+    }
+
+    /// Once every second not placed yet is in: what the rule of apps that keep sending tells of each app at the second `now`, whose
+    /// own seconds and the one before may still be counted in.
+    fn tell_sending(&mut self, now: u64) {
+        let second = |at: u64| u32::try_from(at).unwrap_or(u32::MAX);
+        let firsts = self.firsts.map(second);
+        let session = self.session.map(|since| second(since.div_ceil(1000)));
+        for app in self.apps.values_mut() {
+            if let Some(mut sending) = app.sending.take() {
+                sending.stand(now.saturating_sub(1), session);
+                app.told = sending.tells(firsts, session);
+            }
         }
     }
 
@@ -1786,11 +1949,25 @@ impl View {
                 next[1].saturating_sub(mark.counts[1]),
             ];
             // A second before the last clear stays out of the view, though the log may still get it.
-            if ways == Ways::default() || mark.second() < self.cleared {
+            if mark.second() < self.cleared {
+                continue;
+            }
+            // Packets with no byte counted beside them make no row of an app that has none.
+            let packets = mark.packets();
+            let sent = uid.is_some() && (packets.0 > 0 || ways[0] > 0);
+            if ways == Ways::default() && !(sent && self.apps.contains_key(&uid)) {
                 continue;
             }
             let windows = self.windows(mark.second());
             let app = self.apps.entry(uid).or_default();
+            if sent {
+                let sending = app.sending.get_or_insert_default();
+                let placed = Placed::Unknown(Unknown::NotTold);
+                sending.note(mark.second(), packets, ways[0], placed);
+            }
+            if ways == Ways::default() {
+                continue;
+            }
             for (w, inside) in windows.into_iter().enumerate() {
                 if inside {
                     add(&mut app.bytes[w][NOT_YET], ways);
@@ -1829,7 +2006,7 @@ impl View {
                         };
                         (held < PLACES_PER_APP).then(|| {
                             app.first_hops += usize::from(first_hop);
-                            app.places.push((flow.clone(), [Ways::default(); 3], None));
+                            app.places.push((flow.clone(), [Reach::default(); 3], None));
                             app.places.len() - 1
                         })
                     })
@@ -1839,7 +2016,7 @@ impl View {
             };
             for (w, inside) in windows.into_iter().take(3).enumerate() {
                 if inside {
-                    add(&mut app.places[at].1[w], ways);
+                    add(&mut app.places[at].1[w].ways, ways);
                 }
             }
         }
@@ -1953,6 +2130,249 @@ mod tests {
             "the 7 told since"
         );
         assert_eq!(snapshot.session, Some(T + 61 * MINUTE));
+    }
+
+    /// Once no window reaches what an app kept sending, nothing of the rule's is held of it, though the app is still in "Now".
+    #[test]
+    fn what_is_known_of_an_apps_sending_leaves_with_its_hour() {
+        let (shared, clock, _) = telling_at(T);
+        let bytes = open(&shared, 1);
+        let holds = || {
+            let activity = lock(&shared.activity);
+            let app = activity.counts.apps.get(&Some(UID));
+            app.map(|app| app.sending.is_some())
+        };
+        up_at(&shared, &clock, &bytes, 0, 100);
+        clock.set(T + 10_000);
+        shared.tell(&told(T, T + 10_000, &[]));
+        assert_eq!(holds(), Some(true), "its seconds may still make a window");
+        up_at(&shared, &clock, &bytes, 30 * MINUTE, 100);
+        clock.set(T + 32 * MINUTE);
+        shared.tell(&told(T + 10_000, T + 32 * MINUTE, &[]));
+        let view = shared.now_view(T + 32 * MINUTE);
+        assert_eq!(
+            app_of(&view, Some(UID)).map(|app| app.sending[1]),
+            Some([None; 2])
+        );
+        assert_eq!(holds(), Some(false));
+    }
+
+    /// A flow of [`UID`] to `name`.
+    fn to(id: u64, name: &str) -> Flow {
+        Flow {
+            name: Some(name.into()),
+            ..flow(id, Some(UID))
+        }
+    }
+
+    /// Of [`UID`]'s destination `name` in `snapshot`, by window: its bytes, and those sent while the app was not used.
+    fn reached(snapshot: &Snapshot, name: &str) -> Option<([Ways; 3], [Away; 3])> {
+        let mut places = app_of(snapshot, Some(UID))?.places.iter();
+        let place = places.find(|p| p.flow.name.as_deref() == Some(name))?;
+        Some((place.bytes, place.away))
+    }
+
+    /// What was sent to each destination in the background, and while the app's notification could show, stands beside its
+    /// bytes in each window (ADR 0061, decision 1); what was sent in use, in no state or not told yet is in its bytes alone;
+    /// and the destinations' add up to the app's own columns.
+    #[test]
+    fn a_destination_tells_what_was_sent_to_it_while_the_app_was_not_used() {
+        let (shared, clock, _) = telling_at(T);
+        let a = recorded(&shared, to(1, "a.example"));
+        let b = recorded(&shared, to(2, "b.example"));
+        up_at(&shared, &clock, &a, 0, 100);
+        up_at(&shared, &clock, &b, 100, 7);
+        up_at(&shared, &clock, &a, 10_000, 20);
+        up_at(&shared, &clock, &a, 20_000, 3);
+        up_at(&shared, &clock, &a, 3 * MINUTE, 1_000);
+        a.down(&shared, 50, 90);
+        up_at(&shared, &clock, &b, 3 * MINUTE + 5_000, 60);
+        up_at(&shared, &clock, &a, 4 * MINUTE, 4);
+        let mut reading = told(
+            T,
+            T + 4 * MINUTE,
+            &[
+                (T + 10_000, T + 11_000, State::Notification),
+                (T + 20_000, T + 21_000, State::InUse),
+                (T + 3 * MINUTE + 5_000, T + 4 * MINUTE, State::Notification),
+            ],
+        );
+        reading.screen = crate::states::Screen::On(Some(T + 2 * MINUTE));
+        shared.tell(&reading);
+        let snapshot = shared.now_view(T + 4 * MINUTE + 1);
+        let both = ([1_127, 50], [1_100, 20]);
+        assert_eq!(
+            reached(&snapshot, "a.example"),
+            Some(([both.0, both.0, [1_004, 50]], [both.1, both.1, [1_000, 0]]))
+        );
+        assert_eq!(
+            reached(&snapshot, "b.example"),
+            Some(([[67, 0], [67, 0], [60, 0]], [[7, 60], [7, 60], [0, 60]]))
+        );
+        let app = bytes_of(&snapshot, Some(UID));
+        for window in [0, 1, 2] {
+            let away = ["a.example", "b.example"]
+                .map(|name| reached(&snapshot, name).map_or([0, 0], |(_, away)| away[window]));
+            let sum = [away[0][0] + away[1][0], away[0][1] + away[1][1]];
+            assert_eq!(sum, [app[window][3][0], app[window][2][0]], "{window}");
+        }
+        // The four of the last second, read with no usage access, are in no state: in the bytes alone.
+        shared.tell(&Told {
+            known: Known::NoAccess,
+            screen: crate::states::Screen::On(Some(T + 2 * MINUTE)),
+            ..told(T + 4 * MINUTE, T + 5 * MINUTE, &[])
+        });
+        let at = |now| reached(&shared.now_view(now), "a.example").map(|(_, away)| away);
+        assert_eq!(
+            at(T + 9 * MINUTE + 59_999),
+            Some([both.1, both.1, [1_000, 0]]),
+            "22:10 is in the ten minutes still"
+        );
+        assert_eq!(
+            at(T + 10 * MINUTE),
+            Some([[1_000, 0], both.1, [1_000, 0]]),
+            "and has left them"
+        );
+        assert_eq!(
+            at(T + 60 * MINUTE),
+            Some([[0, 0], [1_000, 0], [1_000, 0]]),
+            "and the hour; the screen's window keeps what it had"
+        );
+        // The screen comes on anew, and what came before is not in its window.
+        let mut again = told(T + 5 * MINUTE, T + 61 * MINUTE, &[]);
+        again.screen = crate::states::Screen::On(Some(T + 61 * MINUTE));
+        shared.tell(&again);
+        assert_eq!(
+            at(T + 61 * MINUTE),
+            Some([[0, 0], [1_000, 0], [0, 0]]),
+            "since the screen came on"
+        );
+    }
+
+    /// A clear, and a clock set back, forget what was sent while the app was not used with the bytes it is of.
+    #[test]
+    fn what_was_sent_away_leaves_with_its_bytes() {
+        let mut counts = Counts::default();
+        counts.screen_on(T);
+        let a = to(1, "a.example");
+        counts.count(
+            Some(UID),
+            T / 1000,
+            [10, 0, 0, 0],
+            BACKGROUND,
+            Seen::Flow(&a),
+        );
+        let later = T / 1000 + 120;
+        counts.count(Some(UID), later, [5, 0, 0, 0], NOTIFICATION, Seen::Flow(&a));
+        let held = |counts: &Counts| {
+            let place = counts.apps.get(&Some(UID)).map(|app| &app.places[0]);
+            place.map(|p| {
+                let minutes: Vec<_> = p.minutes.iter().map(|(_, m)| (m.ways, m.away)).collect();
+                (minutes, p.session.ways, p.session.away)
+            })
+        };
+        assert_eq!(
+            held(&counts),
+            Some((vec![([10, 0], [10, 0]), ([5, 0], [0, 5])], [15, 0], [10, 5]))
+        );
+        // Set back into the minute after the first: the second's leaves, and the window of a screen that came on earlier stays.
+        counts.set_back(T + MINUTE);
+        assert_eq!(
+            held(&counts),
+            Some((vec![([10, 0], [10, 0])], [15, 0], [10, 5]))
+        );
+        // To before the screen came on: the window since then goes too, all of it.
+        counts.set_back(T - 1);
+        assert_eq!(held(&counts), Some((Vec::new(), [0, 0], [0, 0])));
+        counts.count(
+            Some(UID),
+            T / 1000 - 30,
+            [1, 0, 0, 0],
+            IN_USE,
+            Seen::Flow(&a),
+        );
+        assert_eq!(
+            held(&counts),
+            Some((vec![([1, 0], [0, 0])], [0, 0], [0, 0]))
+        );
+        counts.clear(T);
+        assert_eq!(held(&counts), None);
+    }
+
+    /// What a minute holds of the bytes sent while the app was not used stays at its end, 32 bits, and never comes round to a small
+    /// number; the window since the screen came on holds the whole. So too where two destinations are made one.
+    #[test]
+    fn what_was_sent_away_in_a_minute_is_held_at_its_end() {
+        const MOST: u64 = 0xffff_ffff;
+        let mut counts = Counts::default();
+        counts.screen_on(T);
+        let (a, b) = (to(1, "a.example"), to(2, "b.example"));
+        let second = T / 1000;
+        let mut count = |flow: &Flow, second, up, placed| {
+            counts.count(Some(UID), second, [up, 0, 0, 0], placed, Seen::Flow(flow));
+        };
+        count(&a, second, MOST - 1, BACKGROUND);
+        count(&a, second + 1, 1, BACKGROUND);
+        count(&a, second + 2, 9, NOTIFICATION);
+        count(&a, second + 60, MOST + 8, NOTIFICATION);
+        count(&b, second, 3, BACKGROUND);
+        count(&b, second + 3, MOST, NOTIFICATION);
+        count(&b, second + 60, 5, BACKGROUND);
+        let held = |counts: &Counts, at: usize| {
+            let place = &counts.apps[&Some(UID)].places[at];
+            let minutes: Vec<_> = place.minutes.iter().map(|(_, m)| m.away).collect();
+            (minutes, place.session.away)
+        };
+        let end = u32::MAX;
+        assert_eq!(
+            held(&counts, 0),
+            (vec![[end, 9], [0, end]], [MOST, MOST + 17]),
+            "at the end exactly, and past it"
+        );
+        counts.rename_place(Some(UID), &b, &a);
+        assert_eq!(counts.apps[&Some(UID)].places.len(), 1);
+        let (minutes, session) = held(&counts, 0);
+        assert_eq!(minutes, [[end, end], [5, end]], "made one");
+        assert_eq!(session, [MOST + 8, 2 * MOST + 17]);
+        let place = &counts.apps[&Some(UID)].places[0];
+        assert_eq!(
+            place.session.ways,
+            [3 * MOST + 25, 0],
+            "the bytes themselves are never cut"
+        );
+        for (_, minute) in &place.minutes {
+            let away: u64 = minute.away.iter().map(|&n| u64::from(n)).sum();
+            assert!(away <= minute.ways[0], "never more than were sent");
+        }
+    }
+
+    /// What was sent while apps were not used takes 1.1 MB at the most for every destination together (ADR 0061, decision 1):
+    /// eight bytes more a minute, in lists with room for 64, and sixteen in the window since the screen came on.
+    #[test]
+    fn what_was_sent_away_takes_a_megabyte_at_the_most() {
+        let mut counts = Counts::default();
+        for minute in 0..200u64 {
+            for i in 0..PLACES_PER_APP as u64 {
+                let flow = to(i, &format!("{i}.example"));
+                let second = minute * 60 + i % 60;
+                counts.count(
+                    Some(UID),
+                    second,
+                    [1, 0, 0, 0],
+                    BACKGROUND,
+                    Seen::Flow(&flow),
+                );
+            }
+        }
+        let places = &counts.apps[&Some(UID)].places;
+        assert_eq!(places.len(), PLACES_PER_APP);
+        let room = places.iter().map(|p| p.minutes.capacity()).max();
+        assert_eq!(room, Some(64), "an hour, in a list that doubles");
+        assert!(places.iter().all(|p| p.minutes.len() == 60));
+        let minute = size_of::<(u64, Minute)>() - size_of::<(u64, Ways)>();
+        let session = size_of::<Reach>() - size_of::<Ways>();
+        assert_eq!((minute, session), (8, 16));
+        assert_eq!(PLACES * (64 * minute + session), 1_081_344);
     }
 
     /// An app with no bytes left in any window is forgotten; its state now is read from the last second
@@ -3725,11 +4145,11 @@ mod tests {
                     named_by: NamedBy::Unknown,
                     ..flow(u64::from(i), Some(uid))
                 };
-                view.apps
-                    .entry(Some(uid))
-                    .or_default()
-                    .places
-                    .push((place, [[0; 2]; 3], None));
+                view.apps.entry(Some(uid)).or_default().places.push((
+                    place,
+                    [Reach::default(); 3],
+                    None,
+                ));
             }
             let found = crate::map();
             let mut each: Vec<std::time::Duration> = (0..400)
@@ -4405,7 +4825,7 @@ mod tests {
                 organisation: Some("Hetzner Online GmbH".into()),
                 cover: None,
                 left_out: false,
-                trackers: vec![312],
+                trackers: vec![49, super::super::proxied::sure(312)],
                 local: false,
                 unsure: false,
             })),
@@ -4481,7 +4901,7 @@ mod tests {
         assert_eq!(bytes_of(&snapshot, None)[0][8], [50, 0], "no app");
         let mut text = String::from(
             "# The network part's live view: one snapshot as the engine writes it (core/net/src/snapshot.rs,\n\
-             # version 8), in hex. Written by the engine's test the_kotlin_sides_snapshot_fixture_is_what_the_engine_writes\n\
+             # version 11), in hex. Written by the engine's test the_kotlin_sides_snapshot_fixture_is_what_the_engine_writes\n\
              # (core/net/src/engine/now.rs), which fails when the engine writes otherwise; run it with\n\
              # DATAPAVAN_WRITE_FIXTURE=1 to write it anew. Read by SnapshotTest. Not edited by hand.\n",
         );

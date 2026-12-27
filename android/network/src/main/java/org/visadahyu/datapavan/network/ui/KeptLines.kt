@@ -93,13 +93,14 @@ private fun keptText(say: KeptSay, view: NowView): String {
     return stringResource(say.words, *with)
 }
 
+/** A length of time inside a sentence: under three minutes in seconds, which tell a rhythm or a short time from another. */
+@Composable
+internal fun lengthText(seconds: Int): String =
+    isolate(if (seconds < 180) pluralStringResource(R.plurals.now_seconds, seconds, seconds) else duration(seconds * 1_000L))
+
 @Composable
 private fun valueText(value: KeptValue, view: NowView): String = when (value) {
-    is KeptValue.Length -> {
-        val seconds = (value.ms / 1_000).toInt()
-        // Only a rhythm is this short, and then its seconds tell it from another.
-        isolate(if (seconds < 180) pluralStringResource(R.plurals.now_seconds, seconds, seconds) else duration(value.ms))
-    }
+    is KeptValue.Length -> lengthText((value.ms / 1_000).toInt())
     is KeptValue.Time -> isolate(
         if (value.day) {
             DateUtils.formatDateTime(LocalContext.current, value.wall, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_SHOW_DATE)

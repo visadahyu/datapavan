@@ -1,0 +1,188 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    For 0.3.0: what an app sent, by the kind of its destinations (BH6; ADR 0061, decision 2), that it kept sending (the same,
+    decision 3), and its days compared (BH5; the same, decision 4). In English only until ADR 0030's next round translates them into the seven other languages; the words then move into strings.xml. Until then the plain-language gate
+    holds this file (scripts/check.sh), and lint's check for missing translations is lifted for it alone. A release needs it gone
+    (docs/RELEASE.md, "Strings").
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!--
+        The split, on an app's history, for the day shown, and on its row in "Now", for the time chosen. ADR 0025's list of words holds for all of it: "to", never "gave" or
+        "shared"; never "content" or "your data". Each kind is a whole line of its own, under one of the five headings. A tracker is
+        one of the εxodus list.
+    -->
+    <!-- The headings. "It" is the app. Before each stands how much was sent and received in that state (now_bytes_background and the others). -->
+    <string name="split_background">Of what it sent in the background:</string>
+    <string name="split_notification">Of what it sent while its notification could show:</string>
+    <string name="split_in_use">Of what it sent while you were using it:</string>
+    <string name="split_no_state">Of what it sent while Datapavan could not tell whether you were using it:</string>
+    <!-- For connections Android named no app for, and for an app's separate part for advertising code (the SDK Runtime), whose use is not told. -->
+    <string name="split_all">Of what was sent:</string>
+    <!-- %1$s in each: a size, such as 1.4 MB. -->
+    <string name="split_analytics">%1$s to analytics trackers</string>
+    <string name="split_advertising">%1$s to advertising trackers</string>
+    <string name="split_profiling">%1$s to profiling trackers</string>
+    <string name="split_identification">%1$s to identification trackers</string>
+    <string name="split_location">%1$s to location trackers</string>
+    <string name="split_crash">%1$s to crash reporting trackers</string>
+    <!-- The list gives the tracker no kind, or several trackers of different kinds share the name that was seen. -->
+    <string name="split_no_kind">%1$s to trackers whose kind the list leaves open</string>
+    <string name="split_same_company">%1$s to trackers of the app\'s own company</string>
+    <string name="split_other">%1$s to other destinations, not on the tracker list</string>
+    <string name="split_no_name">%1$s to addresses with no name seen</string>
+    <!-- "Your tool": the user's circumvention tool, as in history_through_tool_off. -->
+    <string name="split_tool">%1$s through your tool; where it went is not kept</string>
+    <!-- %2$s: the name of a WireGuard configuration. -->
+    <string name="split_tunnel">%1$s through %2$s; where it went is not kept</string>
+    <string name="split_left_out">%1$s to destinations that are not kept</string>
+    <!--
+        In "Now" alone: what was sent to no place that the row can still show. The second, where the app's row says that some of it went
+        through the user's tool or a WireGuard tunnel with its destination not kept. "Newer ones": newer places.
+    -->
+    <string name="split_gone">%1$s to places not listed here</string>
+    <string name="split_rest">%1$s with no place kept: it went through your tool or a tunnel, or to places that newer ones pushed out.</string>
+    <!-- "This": all that stands under the heading above it. -->
+    <string name="split_by_dns">%1$s of this went to places named only by a DNS answer, which another app\'s lookup can give.</string>
+    <string name="split_several">A tracker of several kinds counts under each, so these can add up to more than was sent.</string>
+    <string name="split_no_list">The tracker list could not be read.</string>
+    <string name="cannot_see_split">Kinds of destination come from the εxodus list and the name Datapavan saw. A tracker reached under another name, or through the app\'s own servers, counts as another destination.</string>
+    <!-- After the sentence above, in "What this view cannot see" of "Now". "This list": the places on an app's row. -->
+    <string name="cannot_see_split_places">An app that reaches many places in an hour pushes its own earlier ones out of this list. Where you keep records, its history has them.</string>
+
+    <!--
+        That an app kept sending, on its row in "Now" and on its history, above the days (BH6; ADR 0061, decision 3). It says how the
+        app sent and never what: no word for what an upload may carry (never "voice", "audio", "sound", "video", "like a call") in any
+        language, never "secretly", "constantly" or "suspicious". The word "calls" stands in sending_limits alone, by the maintainer's
+        decision of 2026-12-23, and sending_limits stands directly below these sentences wherever one of them shows.
+    -->
+    <!-- %1$s: a length of time, such as 45 seconds or 6 min; %2$s: a number of packets, such as 8; %3$s: a number, such as 24. -->
+    <string name="sending_kept">It kept sending for %1$s, mostly in small packets: about %2$s a second, %3$s kbit/s.</string>
+    <!-- %1$s in both: a length of time, a part of the one before or all of it. -->
+    <string name="sending_background">For %1$s of that time it was in the background.</string>
+    <string name="sending_notification">For %1$s of that time its notification could show.</string>
+    <plurals name="sending_more">
+        <item quantity="one">It did so %1$d time. This is the longest.</item>
+        <item quantity="other">It did so %1$d times. This is the longest.</item>
+    </plurals>
+    <!-- In "Now", where the app also kept sending at a time when it was in use throughout, which the row does not tell of. -->
+    <plurals name="sending_more_away">
+        <item quantity="one">It did so %1$d time while you were not using it, all of the time or part of it. This is the longest of those.</item>
+        <item quantity="other">It did so %1$d times while you were not using it, all of the time or part of it. This is the longest of those.</item>
+    </plurals>
+    <!-- On a circumvention tool, whose traffic holds that of the apps sent through it. -->
+    <string name="sending_tool">This includes the apps sent through it.</string>
+    <string name="sending_limits">This tells how the app sent, not what. Calls send this way too, and so do some live connections.</string>
+    <string name="cannot_see_sending">An upload\'s rate and size do not say what it carries. An app can send the same data later, more slowly or in larger pieces, and then no line comes. A missing line says nothing about the app.</string>
+
+    <!-- 
+        The app's days compared, on its history, for the day shown (BH5; ADR 0061, decision 4). ADR 0025's list of words holds here too:
+        never "unusual", "normal", "expected" or "more than usual", and never "because". "In the background" is explained by past_means.
+        Amounts first, and always those of the state that is named.
+     -->
+    <string name="past_title">Compared with other days</string>
+    <!-- The headings over what is marked, on the day that is not over and on an earlier one. What a mark is, past_rule says. -->
+    <string name="past_marked">Marked today</string>
+    <string name="past_marked_day">Marked on this day</string>
+    <string name="past_means">In the background means: you were not using the app, and it had no running service whose notification could show.</string>
+    <!-- %1$s in each: a size, such as 240 KB. The first is all that was sent, the others what went to one kind of destination, as the split names them. -->
+    <string name="past_today">Sent in the background today: %1$s.</string>
+    <string name="past_today_analytics">Sent to analytics trackers in the background today: %1$s.</string>
+    <string name="past_today_advertising">Sent to advertising trackers in the background today: %1$s.</string>
+    <string name="past_today_profiling">Sent to profiling trackers in the background today: %1$s.</string>
+    <string name="past_today_identification">Sent to identification trackers in the background today: %1$s.</string>
+    <string name="past_today_location">Sent to location trackers in the background today: %1$s.</string>
+    <string name="past_today_crash">Sent to crash reporting trackers in the background today: %1$s.</string>
+    <string name="past_today_no_kind">Sent in the background today to trackers whose kind the list leaves open: %1$s.</string>
+    <string name="past_today_same_company">Sent in the background today to trackers of the app\'s own company: %1$s.</string>
+    <string name="past_today_off">Sent in the background today to places not on the tracker list, or whose name the connection itself did not say: %1$s.</string>
+    <!-- The same of an earlier day, which the page shows with its date above. -->
+    <string name="past_that_day">Sent in the background on this day: %1$s.</string>
+    <string name="past_that_day_analytics">Sent to analytics trackers in the background on this day: %1$s.</string>
+    <string name="past_that_day_advertising">Sent to advertising trackers in the background on this day: %1$s.</string>
+    <string name="past_that_day_profiling">Sent to profiling trackers in the background on this day: %1$s.</string>
+    <string name="past_that_day_identification">Sent to identification trackers in the background on this day: %1$s.</string>
+    <string name="past_that_day_location">Sent to location trackers in the background on this day: %1$s.</string>
+    <string name="past_that_day_crash">Sent to crash reporting trackers in the background on this day: %1$s.</string>
+    <string name="past_that_day_no_kind">Sent in the background on this day to trackers whose kind the list leaves open: %1$s.</string>
+    <string name="past_that_day_same_company">Sent in the background on this day to trackers of the app\'s own company: %1$s.</string>
+    <string name="past_that_day_off">Sent in the background on this day to places not on the tracker list, or whose name the connection itself did not say: %1$s.</string>
+    <!-- 
+        Each follows one of the sentences above. %1$d: a number of days. %2$s, or %1$s where there is no number: a size. "Them": the
+        trackers or places of the sentence before. "Nothing" is what Datapavan saw in that one state, never that the app sent nothing.
+     -->
+    <plurals name="past_nothing">
+        <item quantity="one">On the other days kept, %1$d of them long enough to compare, Datapavan saw it send nothing in the background.</item>
+        <item quantity="other">On the other days kept, %1$d of them long enough to compare, Datapavan saw it send nothing in the background.</item>
+    </plurals>
+    <plurals name="past_nothing_there">
+        <item quantity="one">On the other days kept, %1$d of them long enough to compare, Datapavan saw it send them nothing in the background.</item>
+        <item quantity="other">On the other days kept, %1$d of them long enough to compare, Datapavan saw it send them nothing in the background.</item>
+    </plurals>
+    <plurals name="past_most">
+        <item quantity="one">On the other days kept, %1$d of them long enough to compare, at most %2$s in a day.</item>
+        <item quantity="other">On the other days kept, %1$d of them long enough to compare, at most %2$s in a day.</item>
+    </plurals>
+    <string name="past_nothing_short">On the other days kept, Datapavan saw it send nothing in the background.</string>
+    <string name="past_nothing_there_short">On the other days kept, Datapavan saw it send them nothing in the background.</string>
+    <string name="past_most_short">On the other days kept, at most %1$s in a day.</string>
+    <plurals name="past_before_nothing">
+        <item quantity="one">On the days kept before it, %1$d of them long enough to compare, Datapavan saw it send nothing in the background.</item>
+        <item quantity="other">On the days kept before it, %1$d of them long enough to compare, Datapavan saw it send nothing in the background.</item>
+    </plurals>
+    <plurals name="past_before_nothing_there">
+        <item quantity="one">On the days kept before it, %1$d of them long enough to compare, Datapavan saw it send them nothing in the background.</item>
+        <item quantity="other">On the days kept before it, %1$d of them long enough to compare, Datapavan saw it send them nothing in the background.</item>
+    </plurals>
+    <plurals name="past_before_most">
+        <item quantity="one">On the days kept before it, %1$d of them long enough to compare, at most %2$s in a day.</item>
+        <item quantity="other">On the days kept before it, %1$d of them long enough to compare, at most %2$s in a day.</item>
+    </plurals>
+    <string name="past_before_nothing_short">On the days kept before it, Datapavan saw it send nothing in the background.</string>
+    <string name="past_before_nothing_there_short">On the days kept before it, Datapavan saw it send them nothing in the background.</string>
+    <string name="past_before_most_short">On the days kept before it, at most %1$s in a day.</string>
+    <!-- The other states, on the same other days. %1$s: a size. -->
+    <string name="past_with_notification">While its notification could show, it sent up to %1$s in a day.</string>
+    <string name="past_in_use">While you used it, it sent up to %1$s in a day.</string>
+    <string name="past_no_state">On these days it also sent up to %1$s in a day while Datapavan could not tell whether you were using it.</string>
+    <string name="past_there_with_notification">While its notification could show, it sent them up to %1$s in a day.</string>
+    <string name="past_there_in_use">While you used it, it sent them up to %1$s in a day.</string>
+    <string name="past_there_no_state">On these days it also sent them up to %1$s in a day while Datapavan could not tell whether you were using it.</string>
+    <!-- Why nothing is marked, or not yet. %1$d: how many days count until now. -->
+    <plurals name="past_learning">
+        <item quantity="one">Datapavan compares after 7 days that count: %1$d so far.</item>
+        <item quantity="other">Datapavan compares after 7 days that count: %1$d so far.</item>
+    </plurals>
+    <string name="past_counts">A day counts when Datapavan\'s VPN ran for six hours or more and could tell which app was in use.</string>
+    <!-- "Such": those of past_counts, which stands just before each of these three. -->
+    <string name="past_held">This app was installed, or came back into the VPN, fewer than 7 such days ago. Nothing is marked yet.</string>
+    <string name="past_today_not_yet">Today is not such a day yet, so nothing is marked today.</string>
+    <string name="past_day_not">This was not such a day, so nothing is marked on it.</string>
+    <string name="past_kinds_held">On some of these days Datapavan did not keep where this app connected, so kinds of destination are not compared yet.</string>
+    <string name="past_kinds_blocked">On some of these days Datapavan blocked trackers in this app, so kinds of destination are not compared yet.</string>
+    <string name="past_tool">This app carries other apps\' traffic, so its days are not marked.</string>
+    <string name="past_needs_30">Datapavan marks days only when it keeps records for 30 days.</string>
+    <string name="past_no_log">Datapavan keeps no records, so it cannot compare days.</string>
+    <!-- Keep nothing on this phone: the name of a switch, profile_switch. -->
+    <string name="past_keep_nothing">With Keep nothing on this phone on, days are not compared.</string>
+    <string name="past_reading">Reading the other days.</string>
+    <string name="past_closed">The other days cannot be opened now.</string>
+    <!-- Beside the amounts. %1$s: a size, then a date. -->
+    <string name="past_bound">Marked today above %1$s.</string>
+    <string name="past_updated">The app was updated on %1$s.</string>
+    <string name="past_blocked">On some of these days Datapavan blocked connections of this app.</string>
+    <string name="past_unnamed">Some connections of those days had no app\'s name, and could be this app\'s.</string>
+    <string name="past_lag">What an open connection sends is added at least every 15 minutes.</string>
+    <!-- What is marked, whole: the amounts are those of the rules. The seven kinds of tracker are "a tracker", all else "elsewhere". -->
+    <string name="past_rule">Datapavan marks a day that reaches 10 KB to a tracker when no other day kept did, a first send of 100 KB or more elsewhere, and a day of more than twice its most and at least 1 MB above it. Smaller changes are in the numbers, with no mark: an app that began with a small day can go up by about 1 MB a day, and so can one already marked for a tracker; and one that stays just under these amounts has none.</string>
+    <string name="past_limits">What an app sends while its notification could show is not compared, so an app that runs a service all day has nothing to compare. An upload you started can go on after you leave the app, and then counts as sent in the background. Receiving over some connections takes sending too, about half a percent of what came. An app can also send later, or a little each day. No mark says nothing about the app.</string>
+    <!--
+        In "Now": what is marked, on the app's row under its bytes, in the words above; and below the rows the apps marked with nothing
+        to show in the time chosen, by name alone, with no number and no colour.
+    -->
+    <string name="now_marked_yesterday">Marked yesterday. The app\'s history says what it sent that day.</string>
+    <string name="now_marked_quiet">Marked, with nothing sent in this time</string>
+    <string name="now_marked_tap">These apps were marked today or yesterday. Tap one to see in its history what it sent.</string>
+    <string name="cannot_see_marks">With a log of 30 days, Datapavan marks an app that sent far more in the background than on its other days. No mark says nothing about the app: its history says what is compared, and what is not.</string>
+    <!-- Under the choice of how many days to keep records: what 30 days give and fewer do not, and at once what they cost. It advises nothing. -->
+    <string name="log_30_compares">With 30 days, Datapavan can also mark a day on which an app sent more in the background than on the other days. Whoever can open Datapavan on this phone can then read 30 days of where each app connected.</string>
+</resources>

@@ -485,7 +485,7 @@ pub fn status() -> Status {
 }
 
 /// What the product's own rule stated of the apps that kept a connection open (`standing`), a line for each reading of it, for
-/// lab/own-connection/check.py: written by the engine itself, since a question over the dump would lift Android's freezer.
+/// lab/own-connection/check.py, and of those that kept sending (`sending`), lines of another word beside them: written by the engine itself, since a question over the dump would lift Android's freezer.
 static KEPT: Mutex<String> = Mutex::new(String::new());
 
 /// The most bytes of it: some days of the lab's apps. Past it nothing more is written, and the check finds no last reading.

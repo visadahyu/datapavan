@@ -107,7 +107,7 @@ pub(crate) fn sort_by<T>(items: &mut [T], mut cmp: impl FnMut(&T, &T) -> std::cm
     let mut order: Vec<usize> = (0..items.len()).collect();
     {
         let items = &*items;
-        sort_indices(&mut order, &mut |a, b| cmp(&items[a], &items[b]));
+        sort_indices(&mut order, &mut By(items, &mut cmp));
     }
     // The item at `order[i]` goes to `i`: each cycle walked from its first index, each index marked done.
     for start in 0..order.len() {
@@ -128,10 +128,43 @@ pub(crate) fn sort<T: Ord>(items: &mut [T]) {
     sort_by(items, T::cmp);
 }
 
+/// How two items stand to each other, by where they are. A trait of its own: the table of a `dyn FnMut` holds the body of its
+/// closure a second time, for a call that would take it by value.
+trait Compare {
+    fn compare(&mut self, a: usize, b: usize) -> std::cmp::Ordering;
+}
+
+/// The items of [`sort_by`] and its `cmp`.
+struct By<'a, T, F>(&'a [T], &'a mut F);
+
+impl<T, F: FnMut(&T, &T) -> std::cmp::Ordering> Compare for By<'_, T, F> {
+    fn compare(&mut self, a: usize, b: usize) -> std::cmp::Ordering {
+        (self.1)(&self.0[a], &self.0[b])
+    }
+}
+
 /// `std`'s stable sort, built once, for [`sort_by`]'s indices.
 #[inline(never)]
-fn sort_indices(order: &mut [usize], cmp: &mut dyn FnMut(usize, usize) -> std::cmp::Ordering) {
-    order.sort_by(|&a, &b| cmp(a, b));
+fn sort_indices(order: &mut [usize], by: &mut dyn Compare) {
+    order.sort_by(|&a, &b| by.compare(a, b));
+}
+
+/// The value that stands at `n` once `values` are in order, the largest where there are no more than `n`; `None` of none. As
+/// `select_nth_unstable` has it, whose code is 2.7 KB: here the values from the least to the largest are halved until one is left,
+/// each time counting those at or under the middle. So the cost is that of the values times the bits of what lies between the
+/// two, whatever their order, and nothing is moved.
+#[inline(never)]
+pub(crate) fn nth(values: &[u64], n: usize) -> Option<u64> {
+    let (mut low, mut high) = (*values.iter().min()?, *values.iter().max()?);
+    while low < high {
+        let middle = low + (high - low) / 2;
+        if values.iter().filter(|&&value| value <= middle).count() > n {
+            high = middle;
+        } else {
+            low = middle + 1;
+        }
+    }
+    Some(low)
 }
 
 /// `str::parse` of an unsigned integer, out of line: one copy of the integer parser for each of the four types, called
@@ -206,6 +239,37 @@ mod tests {
             super::sort_by(&mut got, |a, b| a.0.cmp(&b.0));
             assert_eq!(got, one, "ties keep their order");
         }
+    }
+
+    /// The value at a place of the order is the sorted list's, on lists of every length to 80, of few values and of all there are;
+    /// past the last it is the last.
+    #[test]
+    fn the_nth_value_is_the_sorted_lists() {
+        assert_eq!(super::nth(&[], 0), None);
+        let mut x: u64 = 0x9E37_79B9_7F4A_7C15;
+        for len in 1..=80usize {
+            for most in [1, 2, 9, 1_000, u64::from(u32::MAX), u64::MAX] {
+                let values: Vec<u64> = (0..len)
+                    .map(|_| {
+                        x ^= x << 13;
+                        x ^= x >> 7;
+                        x ^= x << 17;
+                        x % most + u64::MAX / most / 3
+                    })
+                    .collect();
+                let mut sorted = values.clone();
+                sorted.sort_unstable();
+                for (n, value) in sorted.iter().enumerate() {
+                    assert_eq!(super::nth(&values, n), Some(*value), "{n} of {len}, {most}");
+                }
+                assert_eq!(super::nth(&values, len), sorted.last().copied());
+            }
+        }
+        let ends = [u64::MAX, 0, u64::MAX, 0];
+        assert_eq!(
+            [0, 1, 2, 3].map(|n| super::nth(&ends, n)),
+            [0, 0, u64::MAX, u64::MAX].map(Some)
+        );
     }
 
     /// `number` gives `parse`'s value or error, for each of the four types, on the edges of a decimal number: signs,

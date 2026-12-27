@@ -37,6 +37,16 @@
 #   PRIVATE_DNS_EXPECT=nothing   expects the phone to resolve nothing, for the run before ADR 0058's change that
 #                                confirms the audit's reading; it then passes where no name resolves and the engine
 #                                refused Android's flows to port 853
+#   PRIVATE_DNS_STANDINS_B=auto  option B's prototype in its mode `auto` (the lab's build of it given as the APK,
+#                                -Pdatapavan.standInsB=true; ADR 0058, point 9; .github/workflows/standins-spike.yml): Android
+#                                looks the provider's own name up at the network part's DNS address, gets a stand-in for it
+#                                and holds that address, so its flows to port 853 go to the stand-in, which the engine dials
+#                                by name. Then the map is cleared, as ADR 0047's profile clears it at each screen-off, and
+#                                the lab cuts Android's connection to its provider: Android opens another to the address it
+#                                holds, and names must resolve over it. The provider must answer at an address outside the
+#                                private ranges, which B gives no stand-in: DNSLAB_RESOLVER_ADDR=198.51.100.1, option B's
+#                                lab's own network
+#   PRIVATE_DNS_STANDINS_B=off   the same on the same build with B off: its control, the cut connection included
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -49,6 +59,9 @@ TOOL_PORT=10870
 LAB="$ROOT/scripts/dnslab.sh"
 EXPECT="${PRIVATE_DNS_EXPECT:-names}"
 DOH="${PRIVATE_DNS_DOH:-}"
+STANDINS_B="${PRIVATE_DNS_STANDINS_B:-}"
+case $STANDINS_B in "" | off | auto) ;; *) echo "PRIVATE_DNS_STANDINS_B is auto, off or unset, not $STANDINS_B" >&2; exit 2 ;; esac
+[ -z "$STANDINS_B" ] || [ "$EXPECT$DOH" = names ] || { echo "PRIVATE_DNS_STANDINS_B goes with neither PRIVATE_DNS_DOH nor PRIVATE_DNS_EXPECT=nothing" >&2; exit 2; }
 case $EXPECT in names | nothing) ;; *) echo "PRIVATE_DNS_EXPECT is nothing or unset, not $EXPECT" >&2; exit 2 ;; esac
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
@@ -208,6 +221,9 @@ if [ -z "$DOH" ]; then
 PROVIDER=${FRONT_resolver_dot%:*}
 [ "${FRONT_resolver_dot##*:}" = 853 ] || fail "the lab's DoT resolver is not on port 853: $FRONT_resolver_dot"
 echo "ok: the DNS lab runs; its DoT resolver, resolver.dnslab.test, at $FRONT_resolver_dot"
+if [ "$STANDINS_B" = auto ] && [[ $PROVIDER =~ ^(10|127|192\.168|172\.(1[6-9]|2[0-9]|3[01]))\. ]]; then
+    fail "the provider's address $PROVIDER is local, which option B gives no stand-in: set DNSLAB_RESOLVER_ADDR=198.51.100.1"
+fi
 fi
 
 "$ROOT/scripts/workload-app/build.sh" >/dev/null
@@ -374,6 +390,16 @@ within 60 ways_answer ||
     fail "the network part's encrypted ways did not answer through the lab within 60 s of its start, before strict mode: $(dump | grep -E '^ *dns-(way|answers|validated|held) ' | sed 's/^ *//' | tr '\n' ';')"
 echo "ok: the network part's encrypted ways answer through the lab before strict mode ($(encrypted_answers) answers)"
 
+# Where Android's flows to the provider go, as a pattern: its address, or under option B a stand-in's.
+PROVIDER_AT="${PROVIDER//./\\.}"
+if [ -n "$STANDINS_B" ]; then
+    b_status() { dump standins-b status | sed -n 's/^ *\(standins-b mode .*\)$/\1/p' | head -1; }
+    dump standins-b mode "$STANDINS_B" >/dev/null
+    [[ $(b_status) == "standins-b mode $STANDINS_B fetch on "* ]] || fail "option B did not take its mode $STANDINS_B: '$(b_status)' (the lab's build of it, -Pdatapavan.standInsB=true?)"
+    [ "$STANDINS_B" = off ] || PROVIDER_AT='198\.1[89]\.[0-9]+\.[0-9]+'
+    echo "ok: option B is set to $STANDINS_B: $(b_status)"
+fi
+
 # Strict Private DNS, to the lab's DoT resolver by its name.
 adb shell settings put global private_dns_specifier resolver.dnslab.test
 adb shell settings put global private_dns_mode hostname
@@ -427,15 +453,43 @@ fi
 echo "ok: under strict Private DNS with an app routed, the routed app's names resolve: probe.dnslab.test by the provider the user chose, a fresh name $way"
 
 list=$(flows)
-opened=$(grep -cE "^tcp [^ ]+ ${PROVIDER//./\\.}:853 (1051|0) opened" <<<"$list" || true)
-[ "$opened" -ge 1 ] || fail "the engine has no flow of Android's resolver to $PROVIDER:853 opened"
-if grep -qE "^tcp [^ ]+ ${PROVIDER//./\\.}:853 (1051|0) refused" <<<"$list"; then
+opened=$(grep -cE "^tcp [^ ]+ $PROVIDER_AT:853 (1051|0) opened" <<<"$list" || true)
+[ "$opened" -ge 1 ] || fail "the engine has no flow of Android's resolver to $PROVIDER:853 opened (looked for at $PROVIDER_AT; $(android_private_dns))"
+if grep -qE "^tcp [^ ]+ $PROVIDER_AT:853 (1051|0) refused" <<<"$list"; then
     fail "the engine refused a flow of Android's resolver to the provider's port 853"
 fi
 if [ -n "$own_dns" ] && grep -qE "^tcp [^ ]+ ${own_dns//./\\.}:853 [0-9]+ opened" <<<"$list"; then
     fail "a flow to port 853 of the network part's own address was let through"
 fi
 echo "ok: Android's resolver's flows to the provider's port 853 went directly ($opened opened, none refused)"
+
+if [ -n "$STANDINS_B" ]; then
+    # Every stand-in let go but the provider's, as at a screen-off under ADR 0047's profile. Then Android's connection to
+    # its provider is cut: the lab's front resets it at its next segment, which a lookup makes, and passes again. Waiting
+    # for it to end by itself did not do: in run 51026981333 the other apps' lookups kept it open for the 25 s given it,
+    # and the name asked after the clear came over the connection from before it, which showed nothing.
+    provider_flows() { grep -cE "^tcp [^ ]+ $PROVIDER_AT:853 (1051|0) opened" <<<"$(flows)" || true; }
+    dump standins-b clear >/dev/null
+    before=$(provider_flows)
+    "$LAB" censor resolver-dot reset >/dev/null || fail "the lab's front of the provider did not take 'reset'"
+    lookup "cut-$RANDOM.dnslab.test" >/dev/null
+    "$LAB" censor resolver-dot pass >/dev/null || fail "the lab's front of the provider did not pass again"
+    got="" expected=none
+    for _ in $(seq 1 12); do
+        name="name-$RANDOM.dnslab.test"
+        expected="10.53.0.$(( ${name//[^0-9]/} % 256 ))"
+        got=$(lookup "$name")
+        [ "$got" = "$expected" ] && break
+        sleep 5
+    done
+    after=$(provider_flows)
+    [ "$got" = "$expected" ] || fail "once Android's connection to its provider was cut$([ "$STANDINS_B" = off ] || echo ", option B's map cleared before it"), no name resolves under strict Private DNS any more: '$got' ($before flows to it before, $after after; $(android_private_dns); $(b_status))"
+    [ "$after" -gt "$before" ] || fail "Android opened no new flow to its provider after its connection was cut ($before before, $after after): what a clear leaves was not put to the test"
+    if grep -qE "^tcp [^ ]+ $PROVIDER_AT:853 (1051|0) refused" <<<"$(flows)"; then
+        fail "the engine refused a flow of Android's resolver to its provider after the clear"
+    fi
+    echo "ok: with option B $STANDINS_B, its map cleared and Android's connection to its provider cut, Android opened $((after - before)) more to the address it holds, none refused, and a fresh name resolves over it"
+fi
 
 # "Only Oblivious DoH" under the same provider, with no app sent through the tool any more, whose relay's pairs would answer.
 grep -q "chain-stored off" <<<"$(dump chain-stored off)" || fail "the chain's stored setting could not be turned off"

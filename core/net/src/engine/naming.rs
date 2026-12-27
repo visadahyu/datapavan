@@ -29,7 +29,20 @@ impl Shared {
         // A stand-in is named by the lookup it answered (ADR 0038), and has no network of its own. One of another
         // app's is not reached, and does not name the flow.
         if is_stand_in(destination.ip()) {
+            #[cfg(not(feature = "standins-b"))]
             let name = lock(&self.stand_ins).name_for(destination.ip(), uid);
+            #[cfg(feature = "standins-b")]
+            let (name, b) = {
+                let mut map = lock(&self.stand_ins);
+                let name = map.name_for(destination.ip(), uid);
+                (name, map.is_b(destination.ip()))
+            };
+            // Option B's prototype: a flow of any app but the chained tool's to a B stand-in names its name, never the
+            // tool's from then on, as the other flows' names below (engine/standins_b.rs, step 7).
+            #[cfg(feature = "standins-b")]
+            if b && let Some(name) = &name {
+                self.b_flow_named(uid, name);
+            }
             let named_by = if name.is_some() {
                 NamedBy::Dns
             } else {
@@ -231,6 +244,11 @@ impl Shared {
         };
         let (mut hidden_proxy, mut unkept) = (false, false);
         if let Some(live) = lock(&self.live).get_mut(&id) {
+            // What passes through its app (`passing`) knows the place by its hello too, as a hash: that of a proxy of the
+            // app's own stays the proxy's.
+            if !hidden && !live.unkept && live.flow.proxy.is_none() {
+                live.bytes.named(&own);
+            }
             if live.hidden {
                 hidden_proxy = live.flow.proxy.is_some();
             } else if live.unkept {
@@ -252,6 +270,13 @@ impl Shared {
             && let Some(flow) = lock(&self.flows).iter_mut().rev().find(|f| f.id == id)
         {
             apply(flow);
+        }
+    }
+
+    /// The first hello of the flow `id` came whole, and its code is `code`: for what passes through its app (`passing`).
+    pub(super) fn greeted(&self, id: u64, code: u64) {
+        if let Some(live) = lock(&self.live).get(&id) {
+            live.bytes.greets(code);
         }
     }
 

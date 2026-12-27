@@ -23,6 +23,7 @@ class LogJsonTest {
         trackers = listOf(5, 7),
         local = true,
         unsure = true,
+        sureTrackers = listOf(7),
     )
 
     private val segment = LogRecord.Segment(
@@ -42,7 +43,7 @@ class LogJsonTest {
             """"address":"192.0.2.1","port":443,"asn":64496,"network":2,"name":"a\"b\\c$control","resolver":"r",""" +
             """"dnsName":"d","state":1,"via":2,"tunnel":3,"proxy":{"kind":1,"setting":true,"password":true,""" +
             """"outsideMaker":true,"asked":"example.org","askedPort":443,"proxyName":"proxy.example","organisation":"Org",""" +
-            """"cover":"cover.example","leftOut":true,"trackers":[5,7],"local":true,"unsure":true,"declared":true,""" +
+            """"cover":"cover.example","leftOut":true,"trackers":[5,7],"local":true,"unsure":true,"sureTrackers":[7],"declared":true,""" +
             """"kept":false},"blockedSdk":"com.example:sdk","blocked":true}"""
         assertEquals(expected, LogJson.line(segment))
     }

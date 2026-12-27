@@ -28,6 +28,7 @@ fuzz_target!(|data: &[u8]| {
                 assert!(!hello.name.is_empty() && hello.name.len() <= 253);
                 assert!(hello.name.bytes().all(|b| b.is_ascii_graphic() && !b.is_ascii_uppercase()));
                 assert!(initial.is_quic());
+                assert!(initial.code().is_some());
                 return;
             }
             ServerName::None => return,

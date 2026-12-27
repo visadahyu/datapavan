@@ -397,7 +397,8 @@ fn run_for(seed: u64, variant: Variant, length: u64) -> Run {
 }
 
 /// In every window of every app, the bytes in no state by why add up to its column of no state, as the
-/// Kotlin reader requires of a snapshot.
+/// Kotlin reader requires of a snapshot; and what its destinations say was sent in the background, and with its
+/// notification, to those columns (ADR 0061: every flow of the model has its destination kept).
 fn check_whys(seed: u64, snapshot: &Snapshot) {
     for app in &snapshot.apps {
         for (window, columns) in app.bytes.iter().enumerate() {
@@ -407,6 +408,18 @@ fn check_whys(seed: u64, snapshot: &Snapshot) {
             assert_eq!(
                 whys, columns[0],
                 "seed {seed}, app {:?}, window {window}: whys",
+                app.uid
+            );
+        }
+        for window in 0..OFF {
+            let away = app.places.iter().fold([0, 0], |[b, n], place| {
+                [b + place.away[window][0], n + place.away[window][1]]
+            });
+            let columns = app.bytes[window];
+            assert_eq!(
+                away,
+                [columns[3][0], columns[2][0]],
+                "seed {seed}, app {:?}, window {window}: sent while not used",
                 app.uid
             );
         }

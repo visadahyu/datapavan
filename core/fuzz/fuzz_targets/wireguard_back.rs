@@ -1,9 +1,9 @@
 //! Fuzzing of what W7's back path reads (`datapavan_net::wireguard::swap`): any packet a `WireGuard` server,
 //! or anyone behind it, can have the tunnel decrypt, and any packet an app sends into it. What is read lies
 //! inside the input; a swap that is made reads back with the addresses it was given, its ports or echo
-//! identifier kept, and an error's quote reads back with the addresses given for it. An MSS clamped reads back
-//! no larger than its bound, with the segment's checksum still right where it was right, and nothing is read or
-//! written past the packet.
+//! identifier kept, and an error's quote reads back with the addresses given for it, and in option B's
+//! prototype with the source port given for it. An MSS clamped reads back no larger than its bound, with the
+//! segment's checksum still right where it was right, and nothing is read or written past the packet.
 #![no_main]
 
 use datapavan_net::packet;
@@ -125,6 +125,23 @@ fuzz_target!(|data: &[u8]| {
                         );
                     }
                     other => panic!("an error swapped reads as {other:?}"),
+                }
+            }
+            // Option B's prototype gives the quote the app's own port back before the swap, where its flow left from a
+            // port of the engine's choosing: the quote then reads back with that port, the rest as before.
+            #[cfg(feature = "standins-b")]
+            {
+                let mut ported = data.to_vec();
+                if swap::quoted_source_port(&mut ported, &error, 51_000).is_some()
+                    && swap::swap_error(&mut ported, &error, tun(v4), (tun(v4), error.to.ip())).is_some()
+                {
+                    match swap::read(&ported) {
+                        Back::Error(again) => assert_eq!(
+                            (again.from, again.to),
+                            (std::net::SocketAddr::new(tun(v4), 51_000), error.to)
+                        ),
+                        other => panic!("an error given its port reads as {other:?}"),
+                    }
                 }
             }
         }

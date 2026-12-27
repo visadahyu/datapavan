@@ -420,6 +420,14 @@ lab_gates() {
     # check of a run, each of its expectations broken once, and its scripts' syntax.
     python3 -I "$ROOT/lab/sensor-log/check_ops.py" --self-test
     bash -n "$ROOT/lab/sensor-log/build-ops.sh"
+    # Option B's runs (ADR 0058, point 9; BH8; .github/workflows/standins-spike.yml): the check of a run, each of its
+    # expectations broken once, its scripts' syntax, and the workflow's jobs as its driver names them.
+    echo "== Lab: option B's runs are judged by a check whose every expectation can fail"
+    python3 -I "$ROOT/lab/android10-dns/b_check.py" --self-test
+    bash -n "$ROOT/lab/android10-dns/b-run.sh"
+    bash -n "$ROOT/lab/android10-dns/lib.sh"
+    bash -n "$ROOT/lab/android10-dns/b-job.sh"
+    "$ROOT/lab/android10-dns/b-job.sh" matrix all | python3 -I -m json.tool >/dev/null
     # BH3's build: whose each use was, as the product's log tells it (run.sh --record), each expectation broken once.
     python3 -I "$ROOT/lab/sensor-log/check_record.py" --self-test
     # What a question to Android costs its system process (lab/owner-descriptors): the measurement on a made-up phone,
@@ -556,6 +564,12 @@ rust_gates() {
     # suite runs with them, since their hooks sit where every flow's bytes are counted.
     cargo clippy -p datapavan-net --all-targets --locked --features lab-trace -- -D warnings
     cargo clippy -p datapavan-network-jni --all-targets --locked --features lab-trace -- -D warnings
+    # Option B's prototype (ADR 0058, point 9; core/net/src/engine/standins_b.rs and the JNI crate's entry), which only
+    # the lab's debug build turns on (-Pdatapavan.standInsB=true): linted and tested here, alone and with the trace, as
+    # a lab build may carry both.
+    cargo clippy -p datapavan-net --all-targets --locked --features standins-b -- -D warnings
+    cargo clippy -p datapavan-network-jni --all-targets --locked --features standins-b -- -D warnings
+    cargo clippy -p datapavan-network-jni --all-targets --locked --features lab-trace,standins-b -- -D warnings
     # For Android through cargo-ndk, as Gradle builds the library: since W7, GotaTun's aws-lc-sys compiles C
     # for the target, which needs the NDK's clang (ADR 0035). The NDK is the version the app builds with.
     local ndk
@@ -564,10 +578,13 @@ rust_gates() {
     for abi in arm64-v8a armeabi-v7a x86_64; do
         cargo ndk -t "$abi" --platform 29 clippy --workspace --all-targets --locked -- -D warnings
         cargo ndk -t "$abi" --platform 29 clippy -p datapavan-network-jni --all-targets --locked --features lab-trace -- -D warnings
+        cargo ndk -t "$abi" --platform 29 clippy -p datapavan-network-jni --all-targets --locked --features standins-b -- -D warnings
     done
     cargo test --workspace --locked
     cargo test -p datapavan-net --locked --features lab-trace
     cargo test -p datapavan-network-jni --locked --features lab-trace
+    cargo test -p datapavan-net --locked --features standins-b
+    cargo test -p datapavan-network-jni --locked --features standins-b
     # The fuzz crate has a lockfile of its own, which a new dependency of the engine must reach too
     # (CI's fuzz run, 2026-11-12: nix came in and only the workspace's lockfile had it).
     (cd "$ROOT/core/fuzz" && cargo metadata --locked --format-version 1 >/dev/null)
@@ -576,6 +593,9 @@ rust_gates() {
     # check is enough; the sanitizers and cargo-fuzz stay in CI.
     echo "== Rust: the fuzz targets build against the engine"
     (cd "$ROOT/core/fuzz" && cargo check --locked --bins --quiet)
+    # The fuzz crate builds the engine with option B's prototype by default (its stand-in map's target checks the floor
+    # there); without it, the targets must build against main's engine too.
+    (cd "$ROOT/core/fuzz" && cargo check --locked --bins --quiet --no-default-features)
     # Basic's native code (core/jni) holds no network crate (ADR 0045, decision 9): Android keeps an app
     # without INTERNET off the network, and this keeps the code from even trying. Read whole: under
     # pipefail, a grep that stops reading early fails the pipe.

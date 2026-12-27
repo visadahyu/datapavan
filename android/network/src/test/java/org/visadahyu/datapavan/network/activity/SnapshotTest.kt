@@ -74,6 +74,13 @@ class SnapshotTest {
         assertEquals("www.example.com" to "", web.name to web.dnsName)
         assertEquals(0L to 0, web.asn to web.network)
         assertEquals(listOf(1_000L, 1_000L, 1_000L, 1_000L, 900L, 1_000L), web.bytes)
+        // Version 9: of the thousand, what was sent in the background and with the notification; neither the hundred in use nor the
+        // four hundred not told yet. With one destination, the app's own columns.
+        for (window in listOf(Snapshot.TEN_MINUTES, Snapshot.HOUR, Snapshot.SINCE_SCREEN_ON)) {
+            assertEquals(300L to 200L, web.sentInBackground(window) to web.sentWithNotification(window))
+            assertEquals(300L to 200L, app.up(window, AppState.BACKGROUND) to app.up(window, AppState.NOTIFICATION))
+        }
+        assertEquals("a flow of no app has no state", List(6) { 0L }, encrypted.away)
         assertNull(web.proxy)
 
         // Version 4: a destination through a SOCKS5 proxy its bytes declared (ADR 0052); version 5: as "Now" shows it
@@ -84,9 +91,9 @@ class SnapshotTest {
         assertEquals(
             org.visadahyu.datapavan.network.log.LogRecord.Proxy(
                 org.visadahyu.datapavan.network.log.LogRecord.PROXY_SOCKS5, password = true,
-                proxyName = "proxy.example.net", organisation = "Hetzner Online GmbH", trackers = listOf(312),
-                // A snapshot's proxy block is the log's of version 7, which always says whether it is local.
-                local = false,
+                proxyName = "proxy.example.net", organisation = "Hetzner Online GmbH", trackers = listOf(49, 312),
+                // A snapshot's proxy block is the log's, which says whether it is local (version 7) and which trackers the app gave (9).
+                local = false, sureTrackers = listOf(312),
             ),
             proxied.proxy,
         )
@@ -95,6 +102,8 @@ class SnapshotTest {
         // Version 8: no app kept a connection open.
         assertEquals(List(3) { null }, listOf(encrypted, web, proxied).map { it.kept })
         assertEquals(emptyList<Any>(), snapshot.apps.flatMap { it.keptAlone } + snapshot.keptOff)
+        // Version 10: nor kept sending.
+        assertEquals(List(18) { null }, snapshot.apps.flatMap { it.sending + it.sendingAway })
     }
 
     /** Version 8 (DESIGN §13.3, BH7): what is said of connections kept open, at each of its three places, as the engine writes it. */
@@ -116,6 +125,14 @@ class SnapshotTest {
             ),
             snapshot.keptOff,
         )
+        // Version 10: after what the app kept open, the times in which it kept sending, in the first two of the three windows.
+        val away = Snapshot.Sending(seconds = 31, packets = 155, bytes = 9_000, background = 20, notification = 11, times = 1)
+        assertEquals(
+            listOf(Snapshot.Sending(42, 336, 24_000, 0, 0, 2), Snapshot.Sending(600, 4_800, 360_000, 0, 0, 3), null),
+            app.sending,
+        )
+        assertEquals(listOf(away, away, null), app.sendingAway)
+        assertEquals("two apps are not the same with another", listOf(false, false), listOf(app.copy(sending = app.sendingAway), app.copy(sendingAway = app.sending)).map { it == app })
         // The last block: its flags, its times, the seconds and the connections, the rhythm, the bytes.
         val last = kept.size - (1 + 8 + 8 + 3 * 4 + 8 + 8)
         val buffer = { bytes: ByteArray -> java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN) }
@@ -131,13 +148,31 @@ class SnapshotTest {
         assertNull("ended as it began", with { buffer(it).putLong(last + 1, 700_000) })
         // The byte before the destination's own says 1 or 0, and no other.
         val block = 1 + 8 + 8 + 3 * 4 + 8 + 8
-        val said = kept.size - block - (4 + 5 + 1) - block - (4 + 5 + 1 + "a.example".length) - 2 - block - 5 - AFTER - block - 1
+        val ended = kept.size - block - (4 + 5 + 1) - block - (4 + 5 + 1 + "a.example".length) - 2
+        val sending = ended - 6 - 4 * 24
+        val said = sending - block - 5 - 1 - 4 - block - 1
         assertEquals(1, kept[said].toInt())
         assertNull("said twice", with { it[said] = 2 })
         assertEquals("two apps are not the same with another statement", false, app == app.copy(keptAlone = emptyList()))
         assertNull("for no time", with { buffer(it).putInt(last + 1 + 16, 0) })
         assertNull("on no connection", with { buffer(it).putInt(last + 1 + 16 + 4, 0) })
         assertNull("no such route", with { it[last - 1 - 5] = 4 })
+        // What the app kept sending, first of all and then of the times it was not used in: a byte, then seconds, packets, bytes, in the
+        // background, with its notification, and how many.
+        val told = { at: Int, value: Int -> with { buffer(it).putInt(sending + 1 + 4 * at, value) }?.apps?.single()?.sending?.first() }
+        assertEquals(42 to 336L, told(0, 42)?.run { seconds to packets })
+        assertEquals("more than an Int holds", 0xffffffffL to 0xfffffffeL, told(1, -1)?.packets?.to(told(2, -2)?.bytes))
+        assertEquals("all of it in the background", 42, told(3, 42)?.background)
+        assertNull("more in the background than it lasted", told(3, 43))
+        assertNull("more with its notification", told(4, 43))
+        assertNull("less than nothing", told(3, -1))
+        assertNull("no time at all", told(0, 0))
+        assertNull("no packet", told(1, 0))
+        assertNull("not itself among them", told(5, 0))
+        assertNull("said twice", with { it[sending] = 2 })
+        val second = sending + 1 + 24
+        assertNull("both together more than it lasted", with { buffer(it).putInt(second + 1 + 4 * 3, 21) })
+        assertNull("in use throughout, among those not", with { buffer(it).putInt(second + 1 + 4 * 3, 0).putInt(second + 1 + 4 * 4, 0) })
         assertNull("a number beside no tunnel", with { it[last - 1 - 4] = 9 })
         for (length in 0..kept.size) if (length < kept.size) assertNull(Snapshot.parse(kept.copyOf(length)))
         for (at in kept.indices) for (value in listOf(0, 1, 2, 4, 16, 0x7f, 0x80, 0xff)) with { it[at] = value.toByte() }
@@ -239,6 +274,37 @@ class SnapshotTest {
         assertEquals(t + 1_000, Snapshot.parse(fixture.copyOf().also { buffer(it).putLong(offFrom, t + 1_000) })?.offFrom)
     }
 
+    /**
+     * Version 9 (ADR 0061): each window's two numbers of what was sent while the app was not used are read in their own places; one
+     * that is more than was sent, both together more, or below nought, is refused.
+     */
+    @Test
+    fun readsWhatWasSentAwayAndRefusesMoreThanWasSent() {
+        val buffer = { bytes: ByteArray -> java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN) }
+        val away = checkNotNull(Snapshot.parse(kept)).apps.single().destinations.single()
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L, 6L) to listOf(1L, 0L, 2L, 1L, 0L, 4L), away.bytes to away.away)
+        assertEquals(listOf(1L, 2L, 0L), (0..2).map(away::sentInBackground))
+        assertEquals(listOf(0L, 1L, 4L), (0..2).map(away::sentWithNotification))
+        // The first app's destination, of no app: 50 bytes sent in each window, none of them in a state.
+        val first = 1 + 8 + 1 + 8 + 1 + 3 * 8 + 4
+        val at = first + 4 + 1 + 1 + Snapshot.WINDOWS * Snapshot.COLUMNS * 2 * 8 + 2 + destinationsOf(0) - 7 - 6 * 8
+        val with = { window: Int, background: Long, notification: Long ->
+            val bytes = fixture.copyOf()
+            buffer(bytes).putLong(at + window * 16, background).putLong(at + window * 16 + 8, notification)
+            Snapshot.parse(bytes)?.apps?.get(0)?.destinations?.single()?.away
+        }
+        for (window in 0..2) {
+            assertEquals(listOf(20L, 30L), with(window, 20, 30)?.subList(window * 2, window * 2 + 2))
+            assertEquals(50L, with(window, 50, 0)?.get(window * 2))
+            assertNull("more than was sent", with(window, 51, 0))
+            assertNull("more than was sent", with(window, 0, 51))
+            assertNull("together more than was sent", with(window, 20, 31))
+            assertNull("less than nothing", with(window, -1, 0))
+            assertNull("less than nothing", with(window, 0, -1))
+            assertNull("a sum past its type", with(window, Long.MAX_VALUE, Long.MAX_VALUE))
+        }
+    }
+
     /** A snapshot that lists one UID twice is refused (nit 10): the view keys its rows by UID. */
     @Test
     fun refusesAUidListedTwice() {
@@ -309,7 +375,7 @@ class SnapshotTest {
         val snapshot = checkNotNull(Snapshot.parse(fixture))
         return snapshot.apps[app].destinations.sumOf { d ->
             5 + 1 + d.address.address.size + 2 + 4 + 1 +
-                listOf(d.name, d.dnsName, d.resolver, d.organisation).sumOf { 1 + it.toByteArray().size } + 6 * 8 + 5 +
+                listOf(d.name, d.dnsName, d.resolver, d.organisation).sumOf { 1 + it.toByteArray().size } + 12 * 8 + 5 +
                 proxyBytes(d.proxy) + 1
         }
     }
@@ -345,12 +411,18 @@ class SnapshotTest {
         assertNull("version 5", Snapshot.parse(fixture.copyOf().also { it[0] = 5 }))
         assertNull("version 6", Snapshot.parse(fixture.copyOf().also { it[0] = 6 }))
         assertNull("version 7", Snapshot.parse(fixture.copyOf().also { it[0] = 7 }))
-        assertNull(Snapshot.parse(fixture.copyOf().also { it[0] = 9 }))
+        assertNull("version 8", Snapshot.parse(fixture.copyOf().also { it[0] = 8 }))
+        assertNull("version 9", Snapshot.parse(fixture.copyOf().also { it[0] = 9 }))
+        assertNull("version 10", Snapshot.parse(fixture.copyOf().also { it[0] = 10 }))
+        assertNull(Snapshot.parse(fixture.copyOf().also { it[0] = 12 }))
         assertNull("no engine runs", Snapshot.parse(ByteArray(0)))
     }
 
     private companion object {
-        /** After an app's destinations: its tunnel's number, and the count of what is said of its connections kept open (version 8). */
-        const val AFTER = 4 + 1
+        /**
+         * After an app's destinations: its tunnel's number, the count of what is said of its connections kept open (version 8), and for each
+         * of three windows two bytes, 0 where it did not keep sending (version 10).
+         */
+        const val AFTER = 4 + 1 + 6
     }
 }

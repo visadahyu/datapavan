@@ -20,9 +20,13 @@
 //! **By packet, for each app at once.** The flows of an app share its count, so that nothing is added up as a flow ends and
 //! a packet counted after that end is in both counts alike. The next engine goes on with the same count
 //! ([`super::Handover`]); a clear of the live view sets it to nought where it stands.
+//!
+//! What passes through each app ([`super::passing`]) is held here too, since every flow of an app has its count at hand.
 
 use super::lock;
+use super::passing::{Line, Passing, Turn, Way};
 use std::collections::HashMap;
+use std::net::IpAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -34,6 +38,8 @@ const CUT: u64 = 1_500;
 pub(super) struct AppCount {
     down: AtomicU64,
     up: AtomicU64,
+    /// What passes through it, once it had a connection that is followed.
+    passing: Mutex<Option<Box<Passing>>>,
 }
 
 /// What a packet is, for its two counts: which headers Android adds to a large piece of it. Its arithmetic saturates: a packet is
@@ -154,9 +160,47 @@ impl Counted {
         apps.retain(|_, app| {
             app.down.store(0, Ordering::Relaxed);
             app.up.store(0, Ordering::Relaxed);
+            if let Some(passing) = lock(&app.passing).as_mut() {
+                passing.clear();
+            }
             Arc::strong_count(app) > 1
         });
         self.placed.store(0, Ordering::Relaxed);
+    }
+
+    /// Looks at what passed through each app until `now`, in milliseconds since 1970, and lets go what no minute counted has
+    /// any more, with the key of an app that has no connection either.
+    pub(super) fn look(&self, now: u64) {
+        for app in lock(&self.apps).values() {
+            let mut held = lock(&app.passing);
+            let Some(passing) = held.as_mut() else {
+                continue;
+            };
+            passing.moves_on(now);
+            passing.look(now);
+            if passing.is_empty() && Arc::strong_count(app) == 1 {
+                *held = None;
+            }
+        }
+    }
+
+    /// What passed through each app in the last [`super::passing::WINDOW`] minutes, for the lab, beside the lines of `lab-kept`:
+    /// `passes UID PLACES ARRIVED PASSED HELLOS`.
+    #[cfg(feature = "lab-trace")]
+    pub(super) fn lab(&self, now: u64) -> String {
+        use std::fmt::Write;
+        let mut lines = String::new();
+        for (uid, app) in lock(&self.apps).iter() {
+            let said = lock(&app.passing).as_mut().and_then(|p| p.lab(now));
+            if let (Some(uid), Some(said)) = (uid, said) {
+                let _ = writeln!(
+                    lines,
+                    "passes {uid} {} {} {} {}",
+                    said.places, said.arrived, said.passed, said.hellos
+                );
+            }
+        }
+        lines
     }
 
     pub(super) fn now(&self) -> CountedNow {
@@ -170,7 +214,7 @@ impl Counted {
                 )
             })
             .collect();
-        apps.sort_unstable();
+        crate::sort(&mut apps);
         CountedNow {
             placed: self.placed.load(Ordering::Relaxed),
             apps,
@@ -179,6 +223,77 @@ impl Counted {
 }
 
 impl AppCount {
+    /// Does `act` to what passes through the app.
+    fn passing(&self, act: &mut dyn FnMut(&mut Passing)) {
+        act(lock(&self.passing).get_or_insert_with(Box::default));
+    }
+
+    /// A connection of the app's to `address` begins, named `name` if by a DNS answer.
+    pub(super) fn begins(&self, name: Option<&str>, address: IpAddr) -> Arc<Line> {
+        let mut line = Line::default();
+        self.passing(&mut |passing| line = passing.begins(name, address));
+        Arc::new(line)
+    }
+
+    /// One did not open at `now`, in milliseconds since 1970.
+    pub(super) fn tried(&self, name: Option<&str>, address: IpAddr, now: u64) {
+        self.passing(&mut |passing| {
+            passing.moves_on(now);
+            passing.tried(name, address);
+        });
+    }
+
+    /// Its connection `line` carried `bytes` of the app's one way at `now`.
+    pub(super) fn passes(&self, line: &Arc<Line>, (now, bytes): (u64, usize), way: Way) {
+        if let Some(turn) = line.count(now, bytes, way) {
+            self.turned(line, way, turn, now);
+        }
+    }
+
+    #[cold]
+    #[inline(never)]
+    fn turned(&self, line: &Arc<Line>, way: Way, turn: Turn, now: u64) {
+        self.passing(&mut |passing| passing.turned(line, way, turn, now));
+    }
+
+    /// The hello of its connection `line` named it `name`.
+    pub(super) fn names(&self, line: &Line, name: &str) {
+        self.passing(&mut |passing| passing.names(line, name));
+    }
+
+    /// Its connection `line` sent a first hello whose code is `code`.
+    pub(super) fn greets(&self, line: &Line, code: u64) {
+        self.passing(&mut |passing| passing.greets(line, code));
+    }
+
+    /// Its connection `line` ended.
+    pub(super) fn ends(&self, line: &Line, now: u64) {
+        self.passing(&mut |passing| {
+            passing.moves_on(now);
+            passing.ends(line);
+        });
+    }
+
+    /// What passed through it in the last minutes.
+    #[cfg(test)]
+    pub(super) fn passed(&self, now: u64) -> super::passing::Through {
+        let mut passed = super::passing::Through::default();
+        self.passing(&mut |passing| passed = passing.now(now));
+        passed
+    }
+
+    /// How many places, codes and bursts are held of it.
+    #[cfg(test)]
+    pub(super) fn held(&self) -> (usize, usize, usize) {
+        lock(&self.passing).as_ref().map_or((0, 0, 0), |p| p.held())
+    }
+
+    /// Whether anything of what passed through it, its key included, is held.
+    #[cfg(test)]
+    pub(super) fn follows(&self) -> bool {
+        lock(&self.passing).is_some()
+    }
+
     /// A packet of `length` bytes that the tunnel gave the app.
     pub(super) fn received(&self, length: usize) {
         self.down.fetch_add(length as u64, Ordering::Relaxed);

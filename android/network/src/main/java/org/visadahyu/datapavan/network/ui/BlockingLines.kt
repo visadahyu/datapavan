@@ -261,6 +261,18 @@ internal fun historyBlocking(
     return HistoryBlocking(app, units(blocked, tallies, { name(it, hidden) }, company, allowed, hidden), kept)
 }
 
+/**
+ * Whether tracker blocking refuses an SDK, by its Maven coordinates, in the app [uid] of [packages] now: it is on and not paused, the
+ * app has no hour in which trackers are allowed, and none of the rows it blocks there is allowed (the comparison of an app's days,
+ * which kinds of destination leave where the user let through what was blocked before; ADR 0061, decision 4).
+ */
+internal fun blockedNow(view: BlockingView, uid: Int, packages: List<String>): (String) -> Boolean {
+    val facts = view.facts
+    if (facts == null || !view.on || view.pausedUntil != null || packages.any { it in view.appsAllowed }) return { false }
+    val allowed = view.entriesAllowed.filter { it.first in packages }.map { it.second }.toSet()
+    return { sdk -> facts.table.ofSdk(sdk).filter { facts.blocks(uid, it) }.let { rows -> rows.isNotEmpty() && rows.none { it.host in allowed } } }
+}
+
 /** A row's name as the screens set it in a sentence: isolated, names in their own direction, hosts left to right. */
 @Composable
 internal fun namedText(named: Named): String = when (named) {
