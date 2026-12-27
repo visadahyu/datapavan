@@ -241,8 +241,8 @@ default.** Where the user has both, the log speaks, and the baseline while the l
 for each of **two stretches of 30 days that count,** this one and the one before; the older goes when a stretch ends. So
 "the most since [date]" stays true, and one very large day, as after a phone's restore, is forgotten after 30 to 60 such
 days. It also holds **today's totals so far,** so that a stop of the tunnel in the middle of a day does not make two
-days of it; they join the stretch when the day is over. That is at most ten numbers an app for each stretch and ten for
-today, and for the phone the dates of the stretches and of today and the number of days learned, in all and by kind.
+days of it; they join the stretch when the day is over. That is at most ten numbers an app for each stretch, ten for what it
+sent today and ten for what it may have sent today besides ("As built in 0.3.0"), and for the phone the dates of the stretches and of today and the number of days learned, in all and by kind.
 **No time of day, no destination, no day-by-day series.** "Start again" deletes all of it. It is sealed, kept, wiped and
 deleted as ADR 0046 decision 4 says, and never kept under the profile. A death of the process loses what was not yet
 written, so a most can be too low and a later mark one too many. A search of a phone with it learns, for each app, what
@@ -383,7 +383,7 @@ With the acceptance («Yes, accept all»):
 - **A few counters on the hot path and a few kilobytes per app,** inside the existing budgets, held by the memory gate,
   W2's bar and BH11's paired battery run.
 - **More words held to ADR 0025's list,** in eight languages, and in the comprehension test of March 2027.
-- **The baseline grows from one number per app** to at most ten for each of two stretches of 30 days and ten for today
+- **The baseline grows from one number per app** to at most ten for each of two stretches of 30 days and twenty for today
   (at most eleven until the amendment of 2026-12-23), only for users who turn it on, never under the profile.
 - **The split depends on the tracker list's coverage** and on names being seen; ECH and an app's own DNS weaken it.
 - **Nothing here is a ground truth.** The research lane's measurements decide whether a later record may say more.
@@ -500,7 +500,8 @@ for that alone,** and is with the research lane.
 ## As built in 0.3.0 (2026-12-27)
 
 Where the build says a thing more exactly than the decisions above, or found that their words would not hold. Nothing here
-widens what is shown, kept or marked.
+widens what is shown, kept or marked, but for the ten numbers of what an app may have sent today, which the baseline holds until the day
+ends.
 
 - **Decision 1.** The bytes are kept by place and state, not by kind, since a kind is told only when a view is read, by the
   tracker list of that moment: 1.1 MB at the most, 1.7 with decision 3's counts. Received packets are not counted, since no
@@ -518,8 +519,19 @@ widens what is shown, kept or marked.
   `MOST_BITS` is still stated for up to 29 seconds at each of its edges, where a window holds part of it alone.
 - **Decision 4.** The marked day must itself count, with its six hours; until then the page says so. A day that is over is
   judged by the days kept before it, not by those after it. The six hours are whole hours, added up.
-- **The baseline** keeps ten numbers an app for each stretch and ten for today, and, while a hold lasts, the counted days left of
-  it alone. What had no state joins the most as its day ends. It marks today only. A tracker that is still blocked in an app
+- **Where a name came from marks nothing** (found by the build's review of 2026-12-27). What only a DNS answer names as a tracker, and
+  what has no name at all in a WireGuard tunnel, where no hello is read, counts in the total alone, in no kind and not as off the list. By
+  what it may have gone to it is kept beside them: on another day it silences a mark, on the day itself it makes none, and "nothing" is
+  not said where that is all there was. An app's lookups can silence a kind for another app and never bring a mark on it; the total goes
+  on. An app that itself begins to send with no name outside a tunnel can still be marked off the list.
+- **No first send to a kind is marked** where blocking refused the app anything on the day or on one that it is compared with: a pause of
+  blocking, or an hour's allowance, would be its cause. A day above a most, and the total, go on; the app's row in "Now" says the blocking
+  too.
+- **An app that is outside the VPN now** has no mark today and no number of days. A copy of an app under another Android user is not
+  compared. A day of the log whose key never opens again counts as one that was not kept; one of which a part is lost does not count.
+- **The baseline** keeps ten numbers an app for each stretch, ten for what it sent today and ten for what it may have sent today besides,
+  and today's hours, from 0 to 6, so that a day in which the process ended counts by its hours; and, while a hold lasts, the counted days left of
+  it alone. What may have been, and what had no state, joins the most as its day ends. It marks today only. A tracker that is still blocked in an app
   holds that app's kinds, not its total, since what blocking kept back would read as a first send later.
 - **The notice** counts marks since the maintainer's decision of 2026-12-27, the largest alone and within a bound that each phone
   holds for itself (ADR 0046, decision 4). Decision 4's "only once their rate was measured on a phone in daily use" is no longer so.

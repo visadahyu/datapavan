@@ -219,12 +219,13 @@ from Google Play does not ask for the permission.
   day can show it too, by when it connected. With "Keep nothing on this phone", only this screen-on session's, in
   memory, and nothing while the screen is off.
 - **A baseline for each app, only if you turn it on** (off until you do; never with "Keep nothing on this phone"): at
-  most forty numbers for each app: the most it sent in one day in the background, in all and to each kind of destination,
-  for the last 30 days or so and as many again for the 30 before; and until the day ends, ten for what it sent today and
-  ten for what it may have sent. No time of day
-  and no destination, only the dates those stretches began, how many days were counted, and today's counted hours; and, for
-  an app that came back into the firewall, had a tracker blocked, or whose destinations were not kept, how many of the next
-  seven such days are left before it is compared again. The older 30 days go when the
+  most ten numbers for each app, the most it sent in one day in the background, in all and to each kind of destination,
+  for the last 30 days or so and as many again for the 30 before. For today, until the day ends, ten more for what it sent
+  in the background, and ten for what it may have sent there: while Datapavan could not tell whether you were using it, or
+  to a place that no connection named. No time of day and no destination, only the dates those stretches began, how many
+  days were counted, how many of today's hours count, up to six, and since when each kind of destination is counted, where
+  the tracker list changed; and, for an app that came back into the firewall, had a tracker blocked, or whose destinations
+  were not kept, how many of the next seven counted days are left. The older 30 days go when the
   newer are over, and "Start again" deletes everything. It is encrypted under a key that opens only while the phone is
   unlocked, so that "Now" can say when an app sent more than on the days before.
 - **The home-screen widget, only if you put one there** (from 0.3.0; never with "Keep nothing on this phone"): Datapavan keeps
@@ -232,9 +233,13 @@ from Google Play does not ask for the permission.
   whether Datapavan's VPN is on, how many apps you were not using sent data, and how much. It names no app.
 - **The days with a mark, only if you let the notice count marks** (from 0.3.0, off until you do; never with "Keep nothing on
   this phone"): for 28 days, on which days an app was marked for sending far more than before, so that the notice can leave
-  that app out, or stop counting marks. It is encrypted as the baseline is, and deleting the log deletes it too.
+  that app out, or stop counting marks. A day older than that is deleted while the VPN is off too: about every six hours if
+  you keep a connection log, else when Datapavan's network part next starts. On a locked phone, which cannot open the file,
+  it is deleted whole 28 days after the last day was written into it. It is encrypted as the baseline is, and deleting the
+  log deletes it too.
 - **For comparing an app's days, in the connection log** (from 0.3.0, only if you keep it for 7 days or more): for each
-  day that is over, each app's sums of that day by kind of destination, and which trackers were blocked in it, made from
+  day that is over, each app's sums of that day by kind of destination, with what may have gone to each, and which trackers were
+  blocked in it, made from
   its records and gone with them. If you keep the log for 30 days, it also holds how many whole hours of a day Datapavan's
   VPN ran and could tell which app was in use, not which hours, and that an app came back into the firewall on that day.
   All of it is encrypted as the records are, and goes with its day.

@@ -375,10 +375,11 @@ with usage access. The history comes from one of two places:
 - **A minimal baseline, by the user's choice,** offered in the settings and off by default, so that flags work with a
   shorter retention or with none. It holds, for each app, the most it sent in the background in one day, in all and to
   each kind of destination, for this stretch of 30 days that count and for the one before, and today's totals so far: at
-  most ten numbers for each stretch and ten for today ([ADR 0061](0061-traffic-shapes-and-the-destination-split.md),
-  decision 4, as amended on 2026-12-23; one number per app until 2026-12-15, at most eleven until that day). It holds no
+  most ten numbers for each stretch, ten for what it sent today and ten for what it may have sent today besides ([ADR 0061](0061-traffic-shapes-and-the-destination-split.md),
+  decision 4, as amended on 2026-12-23, and "As built in 0.3.0"; one number per app until 2026-12-15, at most eleven until that day). It holds no
   time of day, no date for the app, no destination and no day-by-day series; for the phone, the dates of its stretches
-  and of today, and how many days it has learned. A stretch's end drops the older one. With it, flag 2 reads "From 3
+  and of today, how many days it has learned and how many of today's hours count; and of an app that is held back, the counted days left of
+  it. A stretch's end drops the older one. With it, flag 2 reads "From 3
   November until yesterday, at most 3 MB in a day", and an app with nothing yet, after the learning days, gives flag 1.
   "Start again" deletes it all. It is kept apart from the log, in Advanced's private storage, sealed with a Keystore key
   that works only while the phone is unlocked (as ADR 0037's private key does); what a locked period adds waits in
@@ -429,7 +430,9 @@ use could only have shown that they come too often, never that they come seldom 
   history, and the uses of the microphone and the cameras are never touched by it.
 
 For this it keeps, for 28 days, on which days an app had such a flag (at most four days an app and six for the phone), sealed under
-a key of its own, gone with the log's wipe and never kept under the inspection profile. It follows the summary's rules (hidden on the lock screen, local only, no colour, no
+a key of its own, gone with the log's wipe and never kept under the inspection profile. Days older than that go at the process's start and
+by the log's job, with no wake-up of their own; on a locked phone the file goes whole by when a day was last written into it. The yes is
+taken only where the phone's Keystore keeps the file, and a file that looked at a day after today begins anew. It follows the summary's rules (hidden on the lock screen, local only, no colour, no
 badge), opens "Now" behind Advanced's own lock, and never exists under the inspection profile. Its one other input is
 the uses of the microphone and the cameras while the screen was off, each once, and one that a phone call began or cut only hours later (ADR
 0060, decision 3, amended 2026-12-25); nothing else feeds it. It comes as the phone is unlocked and goes once "Now" showed what it counts; its
