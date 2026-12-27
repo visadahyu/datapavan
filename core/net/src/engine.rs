@@ -1323,10 +1323,11 @@ impl Shared {
     fn clear_activity(&self) {
         let now = self.clock.wall_ms();
         lock(&self.activity).counts.clear(now);
-        self.counted.clear();
+        // The codes first: one counted in between goes with the numbers, and none stays among them that no connection ends.
         for live in lock(&self.live).values() {
             live.bytes.forgets();
         }
+        self.counted.clear();
         self.clear_blocked();
         self.counters.forget_kinds();
         self.forget_names();
