@@ -1,8 +1,8 @@
 //! What the live view "Now" draws (ADR 0046, decision 2 (d)), as the engine hands it to the network part's Kotlin
 //! side once a second while the view is open: each app's bytes by its state in each window, and the
-//! destinations it reached, from memory only. Version 8, little-endian:
+//! destinations it reached, from memory only. Version 9, little-endian:
 //!
-//! - version (8), when it was taken (milliseconds since 1970, UTC), what the latest reading of the
+//! - version (9), when it was taken (milliseconds since 1970, UTC), what the latest reading of the
 //!   states knew (0 none came yet, 1 the states, 2 nothing: the network part has no usage access, 3 nothing: Android
 //!   gave no events, as before the first unlock after a restart), the end of what was told, the screen
 //!   (0 off, 1 on, 2 not known), when it last came on (0 not known), the window "while the screen was
@@ -21,7 +21,8 @@
 //!   its address (length 4 or 16, then the bytes) and port, the AS number (0 none) and what its
 //!   owner is, then its name, the DNS name beside it where the two differ, the known resolver and the
 //!   organisation behind its network, each a length byte and UTF-8, and its bytes up and down for each
-//!   window: 6 numbers; then its route, as the log writes it: a byte (0 directly, 1 through the tool, 2
+//!   window: 6 numbers, and of those sent, the ones sent while the app was in the background and while its notification could
+//!   show, for each window: 6 more; then its route, as the log writes it: a byte (0 directly, 1 through the tool, 2
 //!   through a `WireGuard` tunnel, 3 through the network's own proxy) and the tunnel's number (u32, 0 for none); then its proxy, as the log writes it
 //!   (`log::push_proxy`, a byte 0 for none); then a byte, 1 where the app kept a connection to it open while it was not in
 //!   use, and what is said of that ([`Kept`]), else 0;
@@ -48,7 +49,8 @@
 //! shown here only; version 6 (the proxy record's unit B) the proxy block of the log's version 7, with its local flag
 //! (its unsure flag is the log's alone: "Now" shows a flow as it is); version 7 (the proxy record's unit S2) the route 3,
 //! through the network's own proxy, in the same shape; version 8 (DESIGN §13.3, BH7) the connections kept open while their app
-//! was not in use. Both sides ship in one build, so the Kotlin side reads version 8 only.
+//! was not in use; version 9 (BH6, ADR 0061) what was sent to each destination while its app was not used. Both sides ship in
+//! one build, so the Kotlin side reads version 9 only.
 
 use crate::engine::{Flow, Network, Via};
 use crate::log::{
@@ -57,10 +59,13 @@ use crate::log::{
 use crate::states::{Known, Placed, Screen};
 
 /// The version of the snapshot.
-pub const VERSION: u8 = 8;
+pub const VERSION: u8 = 9;
 
 /// Bytes up and down.
 pub type Ways = [u64; 2];
+
+/// Bytes sent while the app was not used: in the background, then while its notification could show.
+pub type Away = [u64; 2];
 
 /// The windows of an app's bytes: the last 10 minutes, the last hour, since the screen came on, while the
 /// screen was off.
@@ -172,6 +177,8 @@ pub struct PlaceNow {
     pub organisation: Option<(Network, String)>,
     /// Its bytes up and down, by window.
     pub bytes: [Ways; 3],
+    /// Of those sent, the ones sent while the app was not used, by window: never more than were sent.
+    pub away: [Away; 3],
     /// Whether it is an app's own proxy's first hop that "Now" shows only for its window, its app's first hops not
     /// being logged (ADR 0052, R2): the engine decides it, so that the screens say so without the rule.
     pub shown_only: bool,
@@ -236,7 +243,7 @@ pub fn encode(snapshot: &Snapshot) -> Vec<u8> {
             push_text(&mut out, flow.dns_name.as_deref());
             push_text(&mut out, flow.resolver.as_deref());
             push_text(&mut out, place.organisation.as_ref().map(|o| o.1.as_str()));
-            for ways in place.bytes {
+            for ways in place.bytes.into_iter().chain(place.away) {
                 push_ways(&mut out, ways);
             }
             push_via(&mut out, flow.via);
@@ -323,6 +330,7 @@ mod tests {
                 "Edgecast".into(),
             )),
             bytes: [[1, 2], [3, 4], [5, 6]],
+            away: [[1, 0], [2, 1], [0, 4]],
             shown_only: false,
             kept: None,
         }
@@ -401,7 +409,8 @@ mod tests {
             expected.push(u8::try_from(text.len()).unwrap_or(0));
             expected.extend_from_slice(text.as_bytes());
         }
-        for value in [1u64, 2, 3, 4, 5, 6] {
+        // Version 9: of what was sent in each window, what was sent in the background, then with the notification.
+        for value in [1u64, 2, 3, 4, 5, 6, 1, 0, 2, 1, 0, 4] {
             expected.extend_from_slice(&value.to_le_bytes());
         }
         // Version 3: the destination's route, directly; version 4: its proxy, none; version 8: nothing kept open; then the
@@ -438,7 +447,7 @@ mod tests {
         proxied.apps[0].places[0].flow.via = crate::engine::Via::NetworkProxy;
         let out = encode(&proxied);
         assert_eq!(out[route..route + 5], [3, 0, 0, 0, 0]);
-        assert_eq!((out[0], out.len()), (8, expected.len()));
+        assert_eq!((out[0], out.len()), (9, expected.len()));
     }
 
     /// Version 8 (BH7): what is said of a connection kept open, at each of its three places, field by field.
@@ -584,7 +593,7 @@ mod tests {
         };
         let mut text = String::from(
             "# The network part's live view with connections kept open: a snapshot as the engine writes it\n\
-             # (core/net/src/snapshot.rs, version 8), in hex. Written by its test\n\
+             # (core/net/src/snapshot.rs, version 9), in hex. Written by its test\n\
              # the_kotlin_sides_kept_fixture_is_what_the_engine_writes, which fails when the engine writes otherwise;\n\
              # run it with DATAPAVAN_WRITE_FIXTURE=1 to write it anew. Read by SnapshotTest. Not edited by hand.\n",
         );

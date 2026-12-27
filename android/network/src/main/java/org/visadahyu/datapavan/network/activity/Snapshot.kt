@@ -7,11 +7,11 @@ import org.visadahyu.datapavan.network.log.AppState
 
 /**
  * What the live view "Now" draws (ADR 0046, decision 2 (d)), as the engine hands it over
- * ([org.visadahyu.datapavan.network.Engine.nativeActivity]; core/net/src/snapshot.rs, version 8): each app
+ * ([org.visadahyu.datapavan.network.Engine.nativeActivity]; core/net/src/snapshot.rs, version 9): each app
  * that sent or received in a window, with its bytes by state, those in no state by why, the window while
  * the screen was off, the destinations it reached with each one's route and proxy, and the WireGuard tunnel it went
  * through with its destinations not kept (W7); and what is said of the connections that apps kept open while they were not in
- * use (DESIGN §13.3, BH7). From the engine's memory only; nothing of it is kept. Both sides ship in one build, so earlier versions
+ * use (DESIGN §13.3, BH7); and what was sent to each destination while its app was not used (ADR 0061). From the engine's memory only; nothing of it is kept. Both sides ship in one build, so earlier versions
  * are refused.
  */
 data class Snapshot(
@@ -148,16 +148,28 @@ data class Snapshot(
         val shownOnly: Boolean = false,
         /** What is said of a connection to it that the app kept open; null for nothing. */
         val kept: Kept? = null,
-    )
+        /**
+         * Of what was sent to it, what was sent while the app was in the background and while its notification could show, in the
+         * same windows: 6 numbers (version 9; ADR 0061). The rest of [bytes] was sent in use, in no state, or is not told yet.
+         */
+        val away: List<Long> = List(6) { 0L },
+    ) {
+        /** What was sent to it while the app was in the background, in [window]. */
+        fun sentInBackground(window: Int): Long = away[window * 2]
+
+        /** What was sent to it while the app's notification could show, in [window]. */
+        fun sentWithNotification(window: Int): Long = away[window * 2 + 1]
+    }
 
     companion object {
         /**
+         * Version 9 (BH6, ADR 0061): after each destination's bytes, what was sent to it while its app was not used, by window.
          * Version 8 (DESIGN §13.3, BH7): after each destination, after each app and at the end, what is said of the
          * connections kept open. In version 7 (the proxy record's unit S2) a flow's route may be the network's own proxy
          * (LogRecord.VIA_NETWORK_PROXY), with the shape of version 6 (unit B), whose proxy block's flags are as the log's
          * version 7 writes them.
          */
-        const val VERSION: Byte = 8
+        const val VERSION: Byte = 9
 
         const val NOTHING_YET = 0
         const val STATES = 1
@@ -290,6 +302,12 @@ data class Snapshot(
             val resolver = text(b)
             val organisation = text(b)
             val bytes = List(6) { b.long }
+            val away = List(6) { b.long }
+            // Parts of what was sent, never more than it. Told one after the other, so that no sum passes its type.
+            for (window in 0..2) {
+                val sent = bytes[window * 2]
+                require(away[window * 2] in 0..sent && away[window * 2 + 1] in 0..sent - away[window * 2])
+            }
             val (via, tunnel) = route(b)
             // The proxy block is the log's of version 7 (`log::push_proxy`), its local flag included.
             val proxy = org.visadahyu.datapavan.network.log.LogRecord.Proxy.read(b, org.visadahyu.datapavan.network.log.LogRecord.VERSION_7)
@@ -310,7 +328,7 @@ data class Snapshot(
             require(said in 0..1)
             return Destination(
                 protocol, namedBy, ech, dns, flags and 1 != 0, address, port, asn, network,
-                name, dnsName, resolver, organisation, bytes, via, tunnel, proxy, shownOnly, if (said == 1) kept(b) else null,
+                name, dnsName, resolver, organisation, bytes, via, tunnel, proxy, shownOnly, if (said == 1) kept(b) else null, away,
             )
         }
 

@@ -74,6 +74,13 @@ class SnapshotTest {
         assertEquals("www.example.com" to "", web.name to web.dnsName)
         assertEquals(0L to 0, web.asn to web.network)
         assertEquals(listOf(1_000L, 1_000L, 1_000L, 1_000L, 900L, 1_000L), web.bytes)
+        // Version 9: of the thousand, what was sent in the background and with the notification; neither the hundred in use nor the
+        // four hundred not told yet. With one destination, the app's own columns.
+        for (window in listOf(Snapshot.TEN_MINUTES, Snapshot.HOUR, Snapshot.SINCE_SCREEN_ON)) {
+            assertEquals(300L to 200L, web.sentInBackground(window) to web.sentWithNotification(window))
+            assertEquals(300L to 200L, app.up(window, AppState.BACKGROUND) to app.up(window, AppState.NOTIFICATION))
+        }
+        assertEquals("a flow of no app has no state", List(6) { 0L }, encrypted.away)
         assertNull(web.proxy)
 
         // Version 4: a destination through a SOCKS5 proxy its bytes declared (ADR 0052); version 5: as "Now" shows it
@@ -239,6 +246,37 @@ class SnapshotTest {
         assertEquals(t + 1_000, Snapshot.parse(fixture.copyOf().also { buffer(it).putLong(offFrom, t + 1_000) })?.offFrom)
     }
 
+    /**
+     * Version 9 (ADR 0061): each window's two numbers of what was sent while the app was not used are read in their own places; one
+     * that is more than was sent, both together more, or below nought, is refused.
+     */
+    @Test
+    fun readsWhatWasSentAwayAndRefusesMoreThanWasSent() {
+        val buffer = { bytes: ByteArray -> java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN) }
+        val away = checkNotNull(Snapshot.parse(kept)).apps.single().destinations.single()
+        assertEquals(listOf(1L, 2L, 3L, 4L, 5L, 6L) to listOf(1L, 0L, 2L, 1L, 0L, 4L), away.bytes to away.away)
+        assertEquals(listOf(1L, 2L, 0L), (0..2).map(away::sentInBackground))
+        assertEquals(listOf(0L, 1L, 4L), (0..2).map(away::sentWithNotification))
+        // The first app's destination, of no app: 50 bytes sent in each window, none of them in a state.
+        val first = 1 + 8 + 1 + 8 + 1 + 3 * 8 + 4
+        val at = first + 4 + 1 + 1 + Snapshot.WINDOWS * Snapshot.COLUMNS * 2 * 8 + 2 + destinationsOf(0) - 7 - 6 * 8
+        val with = { window: Int, background: Long, notification: Long ->
+            val bytes = fixture.copyOf()
+            buffer(bytes).putLong(at + window * 16, background).putLong(at + window * 16 + 8, notification)
+            Snapshot.parse(bytes)?.apps?.get(0)?.destinations?.single()?.away
+        }
+        for (window in 0..2) {
+            assertEquals(listOf(20L, 30L), with(window, 20, 30)?.subList(window * 2, window * 2 + 2))
+            assertEquals(50L, with(window, 50, 0)?.get(window * 2))
+            assertNull("more than was sent", with(window, 51, 0))
+            assertNull("more than was sent", with(window, 0, 51))
+            assertNull("together more than was sent", with(window, 20, 31))
+            assertNull("less than nothing", with(window, -1, 0))
+            assertNull("less than nothing", with(window, 0, -1))
+            assertNull("a sum past its type", with(window, Long.MAX_VALUE, Long.MAX_VALUE))
+        }
+    }
+
     /** A snapshot that lists one UID twice is refused (nit 10): the view keys its rows by UID. */
     @Test
     fun refusesAUidListedTwice() {
@@ -309,7 +347,7 @@ class SnapshotTest {
         val snapshot = checkNotNull(Snapshot.parse(fixture))
         return snapshot.apps[app].destinations.sumOf { d ->
             5 + 1 + d.address.address.size + 2 + 4 + 1 +
-                listOf(d.name, d.dnsName, d.resolver, d.organisation).sumOf { 1 + it.toByteArray().size } + 6 * 8 + 5 +
+                listOf(d.name, d.dnsName, d.resolver, d.organisation).sumOf { 1 + it.toByteArray().size } + 12 * 8 + 5 +
                 proxyBytes(d.proxy) + 1
         }
     }
@@ -345,7 +383,8 @@ class SnapshotTest {
         assertNull("version 5", Snapshot.parse(fixture.copyOf().also { it[0] = 5 }))
         assertNull("version 6", Snapshot.parse(fixture.copyOf().also { it[0] = 6 }))
         assertNull("version 7", Snapshot.parse(fixture.copyOf().also { it[0] = 7 }))
-        assertNull(Snapshot.parse(fixture.copyOf().also { it[0] = 9 }))
+        assertNull("version 8", Snapshot.parse(fixture.copyOf().also { it[0] = 8 }))
+        assertNull(Snapshot.parse(fixture.copyOf().also { it[0] = 10 }))
         assertNull("no engine runs", Snapshot.parse(ByteArray(0)))
     }
 

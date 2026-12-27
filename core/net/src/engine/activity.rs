@@ -2716,6 +2716,13 @@ pub(super) mod tests {
             activity
                 .counts
                 .count(Some(UID), T / 1000, [10, 0, 0, 0], IN_USE, Seen::Flow(&hop));
+            activity.counts.count(
+                Some(UID),
+                T / 1000,
+                [7, 0, 0, 0],
+                BACKGROUND,
+                Seen::Flow(&hop),
+            );
             activity
                 .counts
                 .end(Some(UID), hop.clone(), clock.since_boot(), false);
@@ -2737,6 +2744,13 @@ pub(super) mod tests {
             full(&next),
             Some(true),
             "the window goes on in the next engine"
+        );
+        let view = next.shared.now_view(clock.wall_ms());
+        let place = view.apps.iter().flat_map(|app| &app.places).next();
+        assert_eq!(
+            place.map(|p| (p.bytes[1], p.away[1])),
+            Some(([17, 0], [7, 0])),
+            "with what was sent to it while the app was not used"
         );
         clock.pass(9 * 60_000);
         assert_eq!(full(&next), Some(false), "and ends there");
