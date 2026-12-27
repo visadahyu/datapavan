@@ -112,6 +112,13 @@ object Stores {
     val BASELINE_KEY = Store("network-baseline", Place.KEY, Owner.NETWORK, Fate.PROFILE, advancedOnly = true)
 
     /**
+     * How often the opt-in notice spoke of marks: the days of the last 28 on which an app was marked and on which one was counted, sealed as the baseline
+     * is (network/summary/NoticeMarks.kt). There only while the notice counts marks.
+     */
+    val NOTICE_DAYS = Store("notice-days", Place.NO_BACKUP, Owner.NETWORK, Fate.PROFILE, advancedOnly = true)
+    val NOTICE_DAYS_KEY = Store("network-notice-days", Place.KEY, Owner.NETWORK, Fate.PROFILE, advancedOnly = true)
+
+    /**
      * The network part's six small settings in one file sealed under key A (W9, part 3b; ADR 0047's threat 3):
      * `network.SealedSettings`, one section per store below whose name it bears ([CHAIN], [LEFT_OUT], [BLOCKING],
      * [NETWORK_PROXY], [DNS], [LOGGED_PROXIES]), each with that store's fate; those six entries are also the plain
@@ -167,7 +174,7 @@ object Stores {
     val all: List<Store> = listOf(
         JOURNAL, SENSOR_REVIEW, TRACKER_SCAN, SETTINGS, DATAPACK, PROFILE, PROFILE_LOCK, PANIC, PANIC_LOCK, RECORD, RECORD_LOCK, SETUP, SETUP_LOCK,
         WIPE_AUDIT, WIPE_NETWORK, WIPE_SWEEP,
-        LOG_DB, LOG_PREFS, LOG_KEY, BASELINE, BASELINE_KEY, SEALED_SETTINGS, SETTINGS_LOST, CHAIN, CHAIN_KEY, TUNNELS, TUNNELS_KEY_A, TUNNELS_KEY_B, LOGGED_PROXIES, LEFT_OUT,
+        LOG_DB, LOG_PREFS, LOG_KEY, BASELINE, BASELINE_KEY, NOTICE_DAYS, NOTICE_DAYS_KEY, SEALED_SETTINGS, SETTINGS_LOST, CHAIN, CHAIN_KEY, TUNNELS, TUNNELS_KEY_A, TUNNELS_KEY_B, LOGGED_PROXIES, LEFT_OUT,
         BLOCKING, NETWORK_PROXY, DNS, NOW_SCREEN, NETWORK_STATE, QR_CAPTURE, LOCK, LOCK_KEY,
         ATTESTATION_LAB, NETWORK_LAB, DNS_LAB, TUNNEL_KEY_PROBE, LAB_INPUT, LOG_MODEL_PREFS, LOG_MODEL_DB, LOG_MODEL_KEY,
         TUNNELS_PROBE_KEY,

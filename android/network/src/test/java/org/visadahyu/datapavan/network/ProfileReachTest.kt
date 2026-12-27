@@ -103,7 +103,8 @@ class ProfileReachTest {
         val receive = process.substringAfter("private class ScreenWatch").substringAfter("override fun onReceive(").substringBefore("\n        }\n")
         assertTrue(receive, "val off = offMissed(on, screenFlow.value.on) || !on" in receive && "\n            if (off) PastDays.current.forget()\n" in receive)
         val log = source("log/ConnectionLog.kt")
-        assertTrue("the process's log", "PastDays.current::forget)" in log.substringAfter("fun of(context: Context): ConnectionLog"))
+        assertTrue("the process's log", "{ forgetDays(app) })" in log.substringAfter("fun of(context: Context): ConnectionLog"))
+        assertTrue("PastDays.current.forget()" in log.substringAfter("private fun forgetDays(").substringBefore("\n        }\n"))
         assertTrue("a choice", "forgetRead()" in log.substringAfter("var retentionDays: Int").substringBefore("worker.execute("))
         assertTrue("a wipe", "forgetRead()" in log.substringAfter("private fun wipeNow(): Boolean {").substringBefore("context.deleteDatabase"))
         assertTrue("the profile, turned on", "log.retentionDays = 0" in process.substringAfter("internal fun logFollows("))
@@ -139,6 +140,23 @@ class ProfileReachTest {
         assertTrue("an app removed", "if (intent.action == Intent.ACTION_PACKAGE_REMOVED) org.visadahyu.datapavan.network.activity.BaselineStore" in service)
         // Of a key that works only on an unlocked phone, and in a file and under an alias of its own.
         assertTrue("KeystoreWrap(Stores.BASELINE_KEY.name, unlockedOnly = true)" in source("activity/BaselineStore.kt"))
+    }
+
+    /**
+     * The days on which the opt-in notice spoke of marks (ADR 0046, decision 4) go with the yes to it, the profile and every wipe, and with what
+     * the days were told by: the baseline, or the log where no baseline is kept. What waits to be looked at goes with the live view.
+     */
+    @Test
+    fun theNoticesDaysGoWithEverythingTheyAreOf() {
+        fun source(name: String) = File("src/main/java/org/visadahyu/datapavan/network/$name").readText()
+        val process = source("NetworkProcess.kt")
+        assertTrue("NoticeMarks.of(context).let { if (on) it.forget() }" in process.substringAfter("fun apply(").substringBefore("\n    }\n"))
+        assertTrue("NoticeMarks.of(context).forget()" in process.substringAfter("fun wipeIfPending(").substringBefore("Wipe.done(context, Stores.WIPE_NETWORK)"))
+        assertTrue("NoticeMarks.of(context).clear()" in process.substringAfter("fun forgetLive(").substringBefore("\n    }\n"))
+        assertTrue("if (!BaselineStore.of(context).on) NoticeMarks.of(context).forget()" in source("log/ConnectionLog.kt").substringAfter("private fun forgetDays(").substringBefore("\n        }\n"))
+        assertTrue("NoticeMarks.of(context).forget()" in source("activity/BaselineStore.kt").substringAfter("override fun forgetShown() {").substringBefore("\n        }\n"))
+        assertTrue("if (!on) org.visadahyu.datapavan.network.summary.NoticeMarks.of(this).forget()" in source("setup/SetupActivity.kt").substringAfter("onMarks = { on ->").substringBefore("readFacts()"))
+        assertTrue("KeystoreWrap(Stores.NOTICE_DAYS_KEY.name, unlockedOnly = true)" in source("summary/NoticeMarks.kt"))
     }
 
     /**

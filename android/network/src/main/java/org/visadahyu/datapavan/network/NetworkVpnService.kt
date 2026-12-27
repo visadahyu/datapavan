@@ -2178,7 +2178,7 @@ class NetworkVpnService : VpnService() {
             // Only once the log has worked it out: the summary's own reading at the screen's coming on may be before that.
             outside = { more ->
                 summary.again()
-                sensors?.let { events.unlocked(more, it.new()) }
+                events.unlocked(more)
             },
         )
         DayMarks.current.begin()
@@ -3239,6 +3239,7 @@ class NetworkVpnService : VpnService() {
             .any { it.id == org.visadahyu.datapavan.network.summary.SummaryNotice.ID }
         val answers = org.visadahyu.datapavan.setup.Setup.read(this)
         writer.println("summary ${answers.summary.name.lowercase()} shown $shown sensors ${if (answers.sensors) "on" else "off"}")
+        writer.println("marks ${if (answers.marks) "on" else "off"} new ${org.visadahyu.datapavan.network.summary.NoticeMarks.of(this).new}")
         writer.println("events ${if (answers.events) "on" else "off"} new ${sensors?.new() ?: "-"} reach ${org.visadahyu.datapavan.network.summary.EventsNotice.reach(this).name.lowercase()}")
         // The encrypted resolver's state (W8, part 1), which names its ways: debug builds alone come here, a release build
         // returned above with [ServiceDump.releaseLines].

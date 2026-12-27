@@ -17,7 +17,7 @@ package org.visadahyu.datapavan.network.activity;
  * kept did.
  *
  * <p>In Java, and with nothing but Java's own library, so that Kotlin calls it and the research lane's apps, which are
- * built without Gradle, compile this same file with the stricter sets of values that they count beside {@link #S1}.
+ * built without Gradle, compile this same file with another set of values that they count beside {@link #S1} and {@link #S3}.
  * {@link Compared} calls it.
  */
 public final class SendMarks {
@@ -96,6 +96,12 @@ public final class SendMarks {
 
     /** The marks beside an app, as accepted on 2026-12-23, with the repair. */
     public static final Values S1 = new Values("S1", FIRST_TRACKER, FIRST_LEAST, MARGIN, ABOVE_LEAST, true);
+
+    /**
+     * What the opt-in notice takes of them, the strictest set of the research lane's plan (the maintainer, 2026-12-27): a first send to
+     * a tracker or anywhere else of 1 MB, and a day above three times the most and 5 MB above it. Each day that it marks {@link #S1} marks too.
+     */
+    public static final Values S3 = new Values("S3", MB, MB, 3, 5 * MB, false);
 
     /** Whether the number at {@code place} is a kind of tracker's. */
     public static boolean tracker(int place) {

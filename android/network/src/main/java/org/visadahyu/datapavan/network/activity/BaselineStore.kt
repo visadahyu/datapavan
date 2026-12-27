@@ -18,6 +18,7 @@ import org.visadahyu.datapavan.network.log.LogClock
 import org.visadahyu.datapavan.network.log.LogRecord
 import org.visadahyu.datapavan.network.proxy.ProxyChoice
 import org.visadahyu.datapavan.network.proxy.ProxyContext
+import org.visadahyu.datapavan.network.summary.NoticeMarks
 import org.visadahyu.datapavan.network.tunnel.KeystoreWrap
 import org.visadahyu.datapavan.network.tunnel.Opened
 import org.visadahyu.datapavan.network.tunnel.Wrap
@@ -60,7 +61,7 @@ internal class BaselineStore(
         /** Milliseconds since the phone started. */
         fun elapsed(): Long
 
-        /** What a screen shows of the days goes. */
+        /** What a screen shows of the days goes, and what the opt-in notice knows of them. */
         fun forgetShown()
     }
 
@@ -94,7 +95,7 @@ internal class BaselineStore(
     private fun today(): Long = clock.dayOf(clock.now())
 
     /** Takes a batch of the log's records, as the engine makes it. Any thread. */
-    fun take(batch: ByteArray) = take { LogRecord.batch(batch).map { it.first } }
+    fun take(batch: ByteArray): Unit = take { LogRecord.batch(batch).map { it.first } }
 
     internal fun take(records: () -> List<LogRecord>) {
         if (on) later {
@@ -232,9 +233,11 @@ internal class BaselineStore(
     }
 
     /** What waits goes, with the engine's live view: under the profile at each screen-off and screen-on, and at a wipe. Done when it returns. */
-    fun clear() = synchronized(seen) {
-        seen.clear()
-        epoch++
+    fun clear() {
+        synchronized(seen) {
+            seen.clear()
+            epoch++
+        }
     }
 
     private fun later(task: () -> Unit) = worker.execute {
@@ -280,7 +283,11 @@ internal class BaselineStore(
 
         override fun elapsed(): Long = SystemClock.elapsedRealtime()
 
-        override fun forgetShown() = PastDays.current.forget()
+        override fun forgetShown() {
+            PastDays.current.forget()
+            // Nor does the notice go on counting by what is not there any more.
+            NoticeMarks.of(context).forget()
+        }
     }
 
     companion object {

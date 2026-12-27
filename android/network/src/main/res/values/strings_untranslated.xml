@@ -224,4 +224,19 @@
     <string name="baseline_again">Start again</string>
     <string name="baseline_begun">The numbers are deleted. Datapavan begins anew.</string>
     <string name="baseline_refused">Datapavan could not keep these numbers on this phone now, so this stays off.</string>
+
+    <!--
+        The opt-in notice (events_notice, setup_events_what) can count these marks too: a choice of its own below that of the microphone and the
+        cameras, on the set-up checklist only, off until turned on (ADR 0046, decision 4). The channel's name in Android's settings, once it is on.
+        "The notice": that one. ADR 0025's list of words holds.
+    -->
+    <string name="events_channel_marks">Events to look at</string>
+    <string name="setup_marks_title">Marks in the same notice</string>
+    <string name="setup_marks_what">The notice can also count the apps that sent far more in the background on a day than on their other days. It takes only the largest of these marks: a first send of 1 MB or more, or a day above three times the most before and at least 5 MB above it. It names no app and no kind of destination.</string>
+    <string name="setup_marks_bound">It counts no mark before 30 days that count. It then leaves out an app that had such marks on 3 of the last 28 days. If the marks of the others still come on more than 4 of the last 28 days, it counts none at all. Both end by themselves as the days pass. Uses of the microphone and the cameras are not touched by this.</string>
+    <string name="setup_marks_kept">For this Datapavan keeps, for 28 days, on which days an app had such a mark. Deleting the log deletes this too.</string>
+    <string name="setup_marks_switch">Count these marks in the notice</string>
+    <!-- "Each app's largest days": the name of a setting, baseline_switch. -->
+    <string name="setup_marks_needs">There are no marks without records for 30 days, or each app\'s largest days kept. You choose either in the settings of the connection log.</string>
+    <string name="setup_marks_stopped">The notice counts no marks now, since they came on more than 4 of the last 28 days. Marks still show in \"Now\" and in each app\'s history. The notice counts them again by itself once enough days have passed.</string>
 </resources>

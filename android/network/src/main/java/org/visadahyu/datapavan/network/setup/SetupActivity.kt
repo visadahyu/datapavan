@@ -435,6 +435,13 @@ class SetupActivity : ComponentActivity() {
             EventsNotice.follow(this)
             readFacts()
         },
+        onMarks = { on ->
+            Setup.update(this) { it.copy(marks = on && !Profile.on(this)) }
+            // Each yes begins with nothing kept of a one before.
+            if (!on) org.visadahyu.datapavan.network.summary.NoticeMarks.of(this).forget()
+            EventsNotice.follow(this)
+            readFacts()
+        },
         onEventsSettings = {
             val channel = EventsNotice.reach(this) == Checklist.Reach.CHANNEL_OFF
             PhoneFacts.open(this, if (channel) PhoneFacts.eventsSettings(this) else PhoneFacts.notificationSettings(this))

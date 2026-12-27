@@ -67,6 +67,12 @@ object Steps {
     /** Whether the notice of the uses of the microphone and the cameras may be posted: only after the user turned it on, never under the profile. */
     fun eventsShown(progress: SetupProgress, profile: ProfileValue): Boolean = progress.events && profile == ProfileValue.OFF
 
+    /** Whether that notice also counts the days marked in what apps sent: a yes of its own, since who agreed to the one has not agreed to the other. */
+    fun marksShown(progress: SetupProgress, profile: ProfileValue): Boolean = progress.marks && profile == ProfileValue.OFF
+
+    /** Whether there is a notice at all. */
+    fun noticeShown(progress: SetupProgress, profile: ProfileValue): Boolean = eventsShown(progress, profile) || marksShown(progress, profile)
+
     /**
      * Whether the question of step 2 is answered: until it is, the tiles behave as under the profile and a tap opens
      * onboarding (the audit's major 7; ADR 0047 decision 1, the safer error).

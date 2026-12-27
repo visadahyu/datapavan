@@ -101,6 +101,10 @@ object Checklist {
         /** Whether the user turned on the notice of their uses, and whether Android shows it. */
         val events: Boolean = false,
         val eventsReach: Reach = Reach.SHOWS,
+        /** Whether that notice also counts the days marked in what apps sent, whether anything marks days, and whether too many came. */
+        val marks: Boolean = false,
+        val marksHistory: Boolean = false,
+        val marksStopped: Boolean = false,
     )
 
     data class Item(val kind: Kind, val state: State)
@@ -193,10 +197,21 @@ object Checklist {
         else -> R.string.setup_always_on_off
     }
 
-    /** What stands under the notice's switch while the notice cannot show, with the way to Android's page for it; null where it can. */
+    /**
+     * What stands under the switch of the marks in the notice: that there are none without a history of the days; or that too many came, and the
+     * notice counts none for now, while the app shows them all the same. Null where there is nothing to say.
+     */
+    fun marksWords(facts: Facts): Int? = when {
+        facts.profile -> null
+        !facts.marksHistory -> R.string.setup_marks_needs
+        facts.marks && facts.marksStopped -> R.string.setup_marks_stopped
+        else -> null
+    }
+
+    /** What stands under the notice's switches while the notice cannot show, with the way to Android's page for it; null where it can. */
     fun eventsWords(facts: Facts): Int? = when {
         facts.profile -> R.string.setup_events_profile
-        !facts.events || facts.eventsReach == Reach.SHOWS -> null
+        !facts.events && !facts.marks || facts.eventsReach == Reach.SHOWS -> null
         facts.eventsReach == Reach.NOT_ALLOWED -> R.string.setup_events_needs_notifications
         else -> R.string.setup_events_channel_off
     }

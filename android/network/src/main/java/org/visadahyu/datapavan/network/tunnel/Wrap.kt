@@ -43,9 +43,9 @@ interface Wrap {
     /**
      * What of a configuration a wrap holds, or the store's state (slot 0), or the network part's small settings, which
      * [org.visadahyu.datapavan.network.SealedSettings] seals under key A too (W9, part 3b); or a file sealed whole under a key of its
-     * own ([org.visadahyu.datapavan.network.SealedFile]), the baseline's.
+     * own ([org.visadahyu.datapavan.network.SealedFile]), the baseline's and the notice's days.
      */
-    enum class Part(val label: String) { NAME("name"), TEXT("text"), STATE("state"), SETTINGS("settings"), BASELINE("baseline") }
+    enum class Part(val label: String) { NAME("name"), TEXT("text"), STATE("state"), SETTINGS("settings"), BASELINE("baseline"), NOTICE_DAYS("notice days") }
 }
 
 /** What an unwrap gave. */
@@ -233,7 +233,7 @@ class KeystoreWrap(private val alias: String, private val unlockedOnly: Boolean 
 fun associated(slot: Int, part: Wrap.Part): ByteArray {
     val text = when (part) {
         Wrap.Part.NAME, Wrap.Part.TEXT, Wrap.Part.STATE -> "datapavan-network tunnel ${part.label}"
-        Wrap.Part.SETTINGS, Wrap.Part.BASELINE -> "datapavan-network ${part.label}"
+        Wrap.Part.SETTINGS, Wrap.Part.BASELINE, Wrap.Part.NOTICE_DAYS -> "datapavan-network ${part.label}"
     }
     val label = text.toByteArray(Charsets.US_ASCII)
     return ByteBuffer.allocate(label.size + 1 + 4).put(label).put(TunnelStore.VERSION).putInt(slot).array()

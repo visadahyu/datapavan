@@ -25,6 +25,7 @@ import org.visadahyu.datapavan.network.proxy.LoggedApps
 import org.visadahyu.datapavan.network.proxy.ThroughProxy
 import org.visadahyu.datapavan.network.sensors.SensorWatch
 import org.visadahyu.datapavan.network.summary.EventsNotice
+import org.visadahyu.datapavan.network.summary.NoticeMarks
 import org.visadahyu.datapavan.network.tunnel.TunnelStore
 import org.visadahyu.datapavan.safety.PanicPin
 import org.visadahyu.datapavan.safety.Profile
@@ -210,6 +211,7 @@ object NetworkProcess {
         SensorWatch.current?.clear()
         DayMarks.current.forget()
         BaselineStore.of(context).clear()
+        NoticeMarks.of(context).clear()
         PastDays.current.forget()
         NetworkVpnService.forgetStranger()
         forgetsFlow.update { it + 1 }
@@ -270,7 +272,7 @@ object NetworkProcess {
             // The log switch goes off as retention does (W9, part 3; decision 4: turning the profile off restores
             // nothing); its effective value is off under the profile whatever is stored.
             if (chain.logDestinations) chain.logDestinations = false
-            // Nor either yes on what shows of the sensors outside the app: turned off again, nothing shows that was not asked for anew.
+            // Nor any yes on what shows of the sensors and of marks outside the app: turned off again, nothing shows that was not asked for anew.
             Setup.read(context).let { if (it != it.underProfile()) Setup.update(context, SetupProgress::underProfile) }
         }
         // The running engine is handed the switch's effective value at once, the chain otherwise as it was (the audit's
@@ -285,6 +287,8 @@ object NetworkProcess {
         DayMarks.current.forget()
         // Nor is the baseline kept there, and turned off again, nothing is kept that was not asked for anew: it is on where its file is.
         BaselineStore.of(context).let { if (on) it.wipe() else it.settle() }
+        // And the days on which the opt-in notice spoke of marks, whose yes went above.
+        NoticeMarks.of(context).let { if (on) it.forget() }
         try {
             TunnelStore.of(context).setProfile(on)
         } catch (e: java.security.GeneralSecurityException) {
@@ -352,6 +356,7 @@ object NetworkProcess {
             ScreenProtection.finishTasks(context)
             wipeLog(ConnectionLog.of(context))
             BaselineStore.of(context).wipe()
+            NoticeMarks.of(context).forget()
             // The sealed settings whole first (W9, part 3b), before key A goes with the configurations: each store's own
             // wipe below then finds its section empty, and nothing is sealed again under a key made anew. Every change
             // is refused until key A is gone, so that no write between seals under the key the wipe deletes (W9 parts 3

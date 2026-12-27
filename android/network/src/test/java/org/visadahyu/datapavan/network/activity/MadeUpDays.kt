@@ -8,10 +8,8 @@ import org.visadahyu.datapavan.network.activity.SendMarks.Values
  * among the test resources, from the research lane; no phone was read).
  */
 internal object MadeUpDays {
-    private const val MB = 1_000_000L
-
-    /** The product's set, and the research lane's two stricter ones, by which the file's marks were made too. */
-    val SETS = listOf(SendMarks.S1, Values("S2", 10_000, 100_000, 3, 5 * MB, true), Values("S3", MB, MB, 3, 5 * MB, false))
+    /** The marks' set, one of the research lane's between, and the notice's, by which the file's marks were made too. */
+    val SETS = listOf(SendMarks.S1, Values("S2", 10_000, 100_000, 3, 5_000_000, true), SendMarks.S3)
 
     class App(
         val number: Int,

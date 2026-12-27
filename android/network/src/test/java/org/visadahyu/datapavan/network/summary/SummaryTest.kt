@@ -189,10 +189,15 @@ class SummaryTest {
         summary.has("val sensors = SensorWatch.current?.line()?.takeIf { Steps.sensorsShown(progress, profile, allowed) }", "Summary.parts(line, sensors)")
         assertEquals("asked of the log in that one place", 1, Regex("SensorWatch\\.current").findAll(summary).count())
         val notice = source("summary/EventsNotice.kt")
-        notice.has("if (!more || !wanted(context) || reach(context) != Reach.SHOWS) return", "QuietNotice.post(", "if (watch.new() == 0) cancel(context)")
-        notice.has("private fun wanted(context: Context) = Steps.eventsShown(Setup.read(context), Profile.value(context))")
+        notice.has("if (owed || more && Steps.eventsShown(Setup.read(context), Profile.value(context))) post()", "if (number == 0 || !wanted(context) || reach(context) != Reach.SHOWS) return", "QuietNotice.post(")
+        // The marks are found a while after the unlock: on a phone that is locked again by then nothing is posted.
+        notice.has("NetworkProcess.screen.value.on && context.getSystemService(KeyguardManager::class.java)?.isKeyguardLocked != true", "if (!grown) looked() else if (open) post() else owed = true")
+        notice.has("fun looked() { if (number(context) == 0) cancel(context) }")
+        notice.has("uses = SensorWatch.current?.new()?.takeIf { Steps.eventsShown(progress, profile) }", "marks = NoticeMarks.of(context).new.takeIf { Steps.marksShown(progress, profile) }")
+        assertEquals("each input is asked for in that one place", listOf(1, 1), listOf("SensorWatch\\.current", "\\.new\\.takeIf").map { Regex(it).findAll(notice).count() })
+        notice.has("private fun wanted(context: Context) = Steps.noticeShown(Setup.read(context), Profile.value(context))")
         assertEquals("posted in one place", 1, Regex("QuietNotice\\.post\\(").findAll(notice).count())
-        source("NetworkVpnService.kt").has("outside = { more ->", "summary.again()", "events.unlocked(more, it.new())")
+        source("NetworkVpnService.kt").has("outside = { more ->", "summary.again()", "events.unlocked(more)")
         source("summary/QuietNotice.kt").has(
             "NotificationManager.IMPORTANCE_LOW", "setShowBadge(false)", "setSound(null, null)", "enableVibration(false)", "lockscreenVisibility = Notification.VISIBILITY_SECRET",
             ".setVisibility(Notification.VISIBILITY_SECRET)", ".setLocalOnly(true)", ".setOnlyAlertOnce(true)", ".setNumber(0)",

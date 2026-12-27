@@ -6,8 +6,14 @@ import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import org.visadahyu.datapavan.network.NetworkProcess
 import org.visadahyu.datapavan.network.R
+import org.visadahyu.datapavan.network.blocking.BlockingSettings
+import org.visadahyu.datapavan.network.blocking.BlockingState
 import org.visadahyu.datapavan.network.log.ConnectionLog
+import org.visadahyu.datapavan.network.proxy.ProxyContext
+import org.visadahyu.datapavan.network.summary.NoticeDays
+import org.visadahyu.datapavan.network.summary.NoticeMarks
 import org.visadahyu.datapavan.network.ui.BlockingView
 import org.visadahyu.datapavan.network.ui.blockedNow
 import org.visadahyu.datapavan.safety.Profile
@@ -26,9 +32,9 @@ internal class PastReader(
     private val list: () -> Kinds.Trackers?,
     /** The company group of an app's packages, by their signing. */
     private val groupOf: (List<String>) -> String?,
+    private val held: PastDays = PastDays.current,
 ) : AutoCloseable {
     private val thread = Executors.newSingleThreadExecutor { Thread(it, "network-days") }.asCoroutineDispatcher()
-    private val held = PastDays.current
     private val baseline = BaselineStore.of(context)
 
     /** Why the app's days cannot be compared at all, or that they are being read. */
@@ -85,6 +91,47 @@ internal class PastReader(
             }
         }
         (baseline.read() as? BaselineStore.Reading.Kept)?.baseline?.let { of -> of.marked(::app).map { Compared.Marked(it.key, it.value, null) } }.orEmpty()
+    }
+
+    /**
+     * The days after [after] as the opt-in notice counts their marks ([SendMarks.S3]), by the history that speaks in "Now" too: with the log each
+     * day up to today, no further back than the notice's bound looks, and at the first look yesterday and today; with the baseline those that ended
+     * since it was written, and today. On the calling thread, and only while the screen is on; nothing that was read is held after it.
+     */
+    fun forNotice(after: Long): NoticeMarks.Look {
+        val log = ConnectionLog.of(context)
+        val long = log.retentionDays >= ConnectionLog.KEPT_TO_COMPARE
+        if (Profile.on(context) || !long && !baseline.on) return NoticeMarks.Look.None
+        if (list() == null) return NoticeMarks.Look.Closed
+        if (long) {
+            val read = keptDays { NetworkProcess.screen.value.on }
+            held.forget()
+            if (read !is PastDays.Reading.Days) return NoticeMarks.Look.Closed
+            if (!baseline.on || speaks(read)) {
+                val first = if (after == Long.MIN_VALUE) read.today - 1 else maxOf(after + 1, read.today - NoticeDays.DAYS)
+                val days = (first..read.today).map { day -> NoticeMarks.Day(day, read.days[day]?.counts == true, Compared.markedOn(day, read.today, read.days, SendMarks.S3, ::app)) }
+                return NoticeMarks.Look.Days(read.today, days, yesterday = true, before = Compared.counted(first, read.days))
+            }
+        }
+        return when (val read = baseline.read()) {
+            BaselineStore.Reading.Off -> NoticeMarks.Look.None
+            BaselineStore.Reading.Closed -> NoticeMarks.Look.Closed
+            is BaselineStore.Reading.Kept -> {
+                val days = (read.ended + read.baseline).map { NoticeMarks.Day(it.today, it.counts, markedForNotice(it), it.learned) }
+                NoticeMarks.Look.Days(read.baseline.today, days, yesterday = false, before = 0)
+            }
+        }
+    }
+
+    /** The apps marked by the notice's amounts on the day of a baseline. */
+    fun markedForNotice(of: Baseline): Set<Int> = of.marked(::app, SendMarks.S3).keys
+
+    /** An app by what the network part knows of tools and of blocking itself, where no screen has read it. */
+    private fun app(uid: Int): Compared.App {
+        val settings = BlockingSettings.of(context)
+        val now = System.currentTimeMillis()
+        val blocking = BlockingView(settings.on, BlockingState.facts.value, emptyList(), settings.appsAllowed(now), settings.entriesAllowed(), settings.pausedUntil(now))
+        return app(uid, ProxyContext.state.value.let { uid in it.carriers || uid == it.pacHandler }, blocking)
     }
 
     private fun keptDays(wanted: () -> Boolean): PastDays.Reading {

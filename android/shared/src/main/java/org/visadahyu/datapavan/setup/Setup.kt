@@ -30,7 +30,8 @@ enum class SummaryChoice(internal val word: String) { UNASKED("unasked"), ON("on
 /**
  * Where Advanced's onboarding stands (W9, part 2): the steps passed, and the answers on what shows outside the app: the summary's, and
  * each a yes of its own, off until given and never kept under ADR 0047's profile, [sensors], whether the summary says for how long the
- * microphone and the cameras were in use, and [events], whether a notice counts their uses (ADR 0060, decision 3). The questions' own
+ * microphone and the cameras were in use, [events], whether a notice counts their uses (ADR 0060, decision 3), and [marks], whether that notice
+ * counts the days marked in what apps sent (ADR 0046, decision 4). The questions' own
  * answers live where they always do (the profile's file, the log's retention); this holds only what has no other home. The
  * onboarding is [done] once its last step is passed, which the audit's launcher reads to open it at Advanced's first
  * start, and which N5's hold of an unattended start reads (ADR 0047, decision 7). "Set up again" replays the steps in
@@ -43,11 +44,12 @@ data class SetupProgress(
     val again: Set<SetupStep>? = null,
     val sensors: Boolean = false,
     val events: Boolean = false,
+    val marks: Boolean = false,
 ) {
     val done: Boolean get() = SetupStep.START in seen
 
-    /** What the profile keeps of it once it is turned on: neither yes on the sensors, so that turning it off shows nothing by itself. */
-    fun underProfile(): SetupProgress = copy(sensors = false, events = false)
+    /** What the profile keeps of it once it is turned on: no yes on the sensors nor on the marks, so that turning it off shows nothing by itself. */
+    fun underProfile(): SetupProgress = copy(sensors = false, events = false, marks = false)
 
     /**
      * The progress once a wipe's share in the network part ran, of every kind (N5; the review's E2): the start step
@@ -61,7 +63,7 @@ data class SetupProgress(
         val NEW = SetupProgress(emptySet(), SummaryChoice.UNASKED)
 
         /**
-         * The file's lines: `seen=what,profile,...`, `summary=on|off|unasked`; once said yes to, `sensors=on` and `events=on`; and, while
+         * The file's lines: `seen=what,profile,...`, `summary=on|off|unasked`; once said yes to, `sensors=on`, `events=on` and `marks=on`; and, while
          * a replay runs, `again=...`. Anything else reads as not seen, and as no yes.
          */
         fun decode(bytes: ByteArray?): SetupProgress {
@@ -69,7 +71,7 @@ data class SetupProgress(
             fun value(key: String) = lines.firstOrNull { it.startsWith("$key=") }?.substringAfter('=')
             fun steps(text: String?) = text?.split(',')?.mapNotNull { word -> SetupStep.entries.firstOrNull { it.word == word } }?.toSet()
             val summary = SummaryChoice.entries.firstOrNull { it.word == value("summary") } ?: SummaryChoice.UNASKED
-            return SetupProgress(steps(value("seen")).orEmpty(), summary, steps(value("again")), value("sensors") == "on", value("events") == "on")
+            return SetupProgress(steps(value("seen")).orEmpty(), summary, steps(value("again")), value("sensors") == "on", value("events") == "on", value("marks") == "on")
         }
 
         fun encode(progress: SetupProgress): ByteArray {
@@ -79,6 +81,7 @@ data class SetupProgress(
                     "summary=" + progress.summary.word + "\n" +
                     (if (progress.sensors) "sensors=on\n" else "") +
                     (if (progress.events) "events=on\n" else "") +
+                    (if (progress.marks) "marks=on\n" else "") +
                     progress.again?.let { "again=" + steps(it) + "\n" }.orEmpty()
                 ).toByteArray(Charsets.US_ASCII)
         }

@@ -13,7 +13,7 @@ import org.visadahyu.datapavan.network.tunnel.Wrap
 
 /**
  * One small file sealed whole under a key of its own ([Wrap]), as [SealedSettings] seals the settings: written beside the old one,
- * flushed, and renamed into place. Its caller has one thread for it.
+ * flushed, and renamed into place, so that it can be read meanwhile. Its caller writes it from one thread.
  */
 internal class SealedFile(private val file: File, private val wrap: Wrap, private val part: Wrap.Part, private val disk: TunnelStore.Disk = TunnelStore.Disk.SYNCED) {
     private val fresh = File(file.parentFile, "${file.name}.new")

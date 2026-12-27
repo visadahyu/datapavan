@@ -80,6 +80,7 @@ import org.visadahyu.datapavan.network.proxy.ProxyChoice
 import org.visadahyu.datapavan.network.sensors.SensorKind
 import org.visadahyu.datapavan.network.sensors.SensorWatch
 import org.visadahyu.datapavan.network.summary.EventsNotice
+import org.visadahyu.datapavan.network.summary.NoticeMarks
 import org.visadahyu.datapavan.setup.Setup
 
 /**
@@ -493,6 +494,11 @@ class NowActivity : ComponentActivity() {
             groups.putAll(grouped)
             marked.value = read.associateBy { it.uid }
             markedAt = SystemClock.elapsedRealtime()
+            // The rows say them now, or the names below the rows: the notice of them goes.
+            if (history.value == null) {
+                NoticeMarks.of(this@NowActivity).looked()
+                EventsNotice.current?.looked()
+            }
         }
     }
 
@@ -546,7 +552,7 @@ class NowActivity : ComponentActivity() {
     private fun sawSensors(events: Int) {
         val watch = SensorWatch.current ?: return
         watch.looked(events)
-        EventsNotice.current?.looked(watch)
+        EventsNotice.current?.looked()
     }
 
     /** A paused view keeps its copy, and so does one beneath a history; but not what a phone call touched, once that is an hour past. */

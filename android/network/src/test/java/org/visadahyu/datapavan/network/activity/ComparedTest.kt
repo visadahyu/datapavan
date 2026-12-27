@@ -285,6 +285,17 @@ class ComparedTest {
         assertEquals(emptyList<Compared.Marked>(), Compared.marked(today, Days(today, hours = { if (it >= today - 1) 5 else 24 }).send(today, 200_000).held()) { error("asked") })
     }
 
+    /** The apps marked on one day by the opt-in notice's amounts: a first send from 1 MB, and a day above three times the most and 5 MB above it; none on a day that does not count. */
+    @Test
+    fun theNoticesMarksAreTheStrictestOfOneDay() {
+        val days = Days(today).send(today, 999_999, uid = 10_001).send(today, 1_000_000, uid = 10_002).send(ago(3), 3_000_000, uid = 10_003).send(today, 9_000_001, uid = 10_003)
+            .send(ago(3), 3_000_000, uid = 10_004).send(today, 9_000_000, uid = 10_004).send(ago(1), 1_000_000, uid = 10_005).send(today, 9_000_000, uid = 20_006).send(today, 9_000_000, uid = null)
+        fun on(day: Long, of: Days = days) = Compared.markedOn(day, today, of.held(), SendMarks.S3) { Compared.App(it, 0) }
+        assertEquals(setOf(10_002, 10_003), on(today))
+        assertEquals(setOf(10_005), on(ago(1)))
+        assertEquals(emptySet<Int>(), on(today, Days(today, hours = { if (it == today) 5 else 24 }).send(today, 9_000_000)))
+    }
+
     /** What is held of a day says what its sums do, every number of every state, in less room. */
     @Test
     fun aDayIsHeldWhole() {

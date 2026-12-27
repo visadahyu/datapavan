@@ -132,8 +132,13 @@ internal data class Compared(
             }
         }
 
-        /** The app's [day] beside the ones before it, among the [days] kept; [today] is the last of them. */
-        fun of(day: Long, today: Long, days: Map<Long, HeldDay>, app: App): Compared {
+        /** The apps marked on one [day] by [values], as [marked] asks of them. */
+        fun markedOn(day: Long, today: Long, days: Map<Long, HeldDay>, values: SendMarks.Values, app: (Int) -> App): Set<Int> = days[day]?.takeIf { it.counts }?.apps.orEmpty()
+            .filter { (uid, sent) -> Split.hasStates(uid) && sent.at(State.BACKGROUND, SendMarks.TOTAL) > 0 }.keys.filterNotNull()
+            .filterTo(HashSet()) { uid -> of(day, today, days, app(uid), values).marks != 0 }
+
+        /** The app's [day] beside the ones before it, among the [days] kept, marked by [values]; [today] is the last of them. */
+        fun of(day: Long, today: Long, days: Map<Long, HeldDay>, app: App, values: SendMarks.Values = SendMarks.S1): Compared {
             val judged = days[day]
             // Records older than the installation are another app's, which held the number (the build's audit, m7).
             val from = maxOf(day - (SendMarks.LOG_DAYS - 1), app.installed ?: Long.MIN_VALUE)
@@ -177,7 +182,7 @@ internal data class Compared(
                 day = day,
                 over = day < today,
                 beside = beside,
-                marks = SendMarks.judge(LongArray(SendMarks.NUMBERS) { beside[it].sent }, LongArray(SendMarks.NUMBERS) { beside[it].most }, held, SendMarks.S1),
+                marks = SendMarks.judge(LongArray(SendMarks.NUMBERS) { beside[it].sent }, LongArray(SendMarks.NUMBERS) { beside[it].most }, held, values),
                 counted = counted(day, days),
                 own = seen,
                 ownKinds = ownKinds,
