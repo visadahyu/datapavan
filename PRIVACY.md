@@ -191,8 +191,8 @@ from Google Play does not ask for the permission.
   for each app and the last 15 minutes, how many places it had connections to, how often what arrived on one was followed
   at once by something leaving on another, and how many kinds of encrypted greeting were open at once: places and
   greetings only as codes made with a random key, and none of these counts is shown to anyone or written. If you keep a
-  connection log for 30 days, "Now" and an app's history compare the app's days in memory; what was read of earlier days
-  goes when the screen goes off. And it keeps in memory, for each app and place, when small exchanges passed on the app's connections while it was not on your
+  connection log for 7 days or more, an app's history sets the app's days beside each other in memory, and with 30 days it
+  and "Now" mark some; what was read of earlier days goes when the screen goes off. And it keeps in memory, for each app and place, when small exchanges passed on the app's connections while it was not on your
   screen, with their sizes, and when each app was last on your screen, could show its notification or ran a service, so
   that "Now" can say that an app kept a connection open, for how long, until when and at what rhythm. For apps whose
   destinations are left out, it does so for each connection, with no place; for a circumvention tool, never. What ended
@@ -219,9 +219,14 @@ from Google Play does not ask for the permission.
 - **A baseline for each app, only if you turn it on** (off until you do; never with "Keep nothing on this phone"): at
   most ten numbers for each app, the most it sent in one day in the background, in all and to each kind of destination,
   for the last 30 days or so and as many again for the 30 before; and ten more for what it sent today. No time of day
-  and no destination, only the dates those stretches began and how many days were counted. The older 30 days go when the
+  and no destination, only the dates those stretches began, how many days were counted, and today's counted hours; and, for
+  an app that came back into the firewall, had a tracker blocked, or whose destinations were not kept, how many of the next
+  seven such days are left before it is compared again. The older 30 days go when the
   newer are over, and "Start again" deletes everything. It is encrypted under a key that opens only while the phone is
   unlocked, so that "Now" can say when an app sent more than on the days before.
+- **The home-screen widget, only if you put one there** (from 0.3.0; never with "Keep nothing on this phone"): Datapavan keeps
+  nothing for it, but your home screen is another app and gets what the widget shows, as does whoever looks at the phone:
+  whether Datapavan's VPN is on, how many apps you were not using sent data, and how much. It names no app.
 - **The days with a mark, only if you let the notice count marks** (from 0.3.0, off until you do; never with "Keep nothing on
   this phone"): for 28 days, on which days an app was marked for sending far more than before, so that the notice can leave
   that app out, or stop counting marks. It is encrypted as the baseline is, and deleting the log deletes it too.
