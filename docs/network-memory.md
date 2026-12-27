@@ -24,14 +24,19 @@ shard), and on a real phone (`scripts/network-memory.sh`). The network part runs
   - `alone`: the service alone, 60 s after the screen closed, unforced. The read 15 s after it, as the check took it
     until W9 part 4, caught a passing peak: by then the garbage collector had turned 4.7 MB of the Java heap and 2 MB of
     `.art` pages from dirty to clean, and on the former 2 GB AVD the native heap gave 5 MB back only between 15 and
-    60 s. On the 4 GB AVD those 5 MB stay until the forced trim (the record below);
+    60 s. On the 4 GB AVD those 5 MB stay until the forced trim (the record below). Since 2026-12-26 it is read once none
+    of the resolver's threads is left ("A name asked before the read" below);
   - `load`: 5 s after a fixed workload ends, with "Now" open: 16 connections at once from the shell, through the
     tunnel, to the check's own test server, 4 MB each, 64 MB in all. Every flow must bring its whole answer, and each
     flow's bytes and time are kept in `workload.tsv`;
-  - `after`: 60 s after "Now" and the network screen closed, once the workload ended;
+  - `after`: 60 s after "Now" and the network screen closed, once the workload ended, and as `alone` once none of the
+    resolver's threads is left;
   - `trim`: 10 s after a forced `am send-trim-memory <pid> RUNNING_LOW`, reported apart with the command's own words
     and never gated. The app handles `onTrimMemory` only from `TRIM_MEMORY_UI_HIDDEN` up ("Freed pages given back"
     below), so the forced `RUNNING_LOW` still shows what Android's own trim could free, a best case no phone promises.
+    What the Java heap loses between `after` and `trim` is by all appearances not the trim's: `dumpsys meminfo` has the
+    app collect its heap once the figures are taken (AOSP's `ActivityThread.dumpMemInfo`), so the read at `after` frees
+    it (1.2 MB of its regions in the median, 1.9 in the cycles of "A name asked before the read", 2026-12-26).
 - **The audit's process,** whose code pages the network process shares: at `alone` and `after` its screen is in front
   and its process alive, read with `pidof`, and recorded in `audit.tsv`; a cycle in any other state fails.
 - **Five cycles,** each from a force-stop; the medians across them and their spread (range and MAD). One process read
@@ -40,20 +45,71 @@ shard), and on a real phone (`scripts/network-memory.sh`). The network part runs
   (57 to 63 MB at `open`, against 27 to 29): freed Java heap of the network part's start, and a look at 5 s came before
   ART gave the pages back (BH1; "The screen-open bursts' cause" below). Since the wait at `open`, a burst is left only
   where the heap still holds them when the wait ends (steady, or at its bound). A cycle whose `open` reads more than 1.5
-  times the run's median at `alone`
-  is such a burst (the ratio is 1.0 to 1.2 otherwise, 2.2 or more in a burst). On an emulator its cycle runs once more,
-  at most two a run, and the cycle run in its place is kept whatever it reads; `reruns.txt` and the verdicts say which,
-  and `reruns.tsv` keeps the burst's reads. The reference is the run's median at `alone`, not the other cycles' median
-  at `open`, which three bursts of five would make a burst itself. Not on a phone, whose screen-open holds its GPU's
-  buffers too (the A40's is three times its `alone`) and whose verdicts gate nothing.
+  times the run's median at `alone`, and whose Java heap still held more than 2 MB beyond its size when the wait ended,
+  is such a burst (the ratio was 1.0 to 1.2 otherwise, 2.2 or more in a burst). The heap's part of the rule is of
+  2026-12-26: since the app gives its freed pages back, `alone` is 8 MB lower and an ordinary cycle's ratio 1.48 to 1.61
+  on Android 15, so that by the ratio alone two ordinary cycles were thrown out and run again in each of 29 runs. On an
+  emulator a burst's cycle runs once more, at most two a run, and the cycle run in its place is kept whatever it reads;
+  `reruns.txt` and the verdicts say which, and `reruns.tsv` keeps the burst's reads. The reference is the run's median at
+  `alone`, not the other cycles' median at `open`, which three bursts of five would make a burst itself. Not on a phone,
+  whose screen-open holds its GPU's buffers too (the A40's is three times its `alone`) and whose verdicts gate nothing.
 
 The results of a run go to `build/network-memory/<time>-release/`: `cycles.tsv` (every value), `summary.tsv`,
-`report.md`, `verdicts.txt`, `audit.tsv`, `trim.txt`, `workload.tsv`, `reruns.txt` and `reruns.tsv` when a cycle ran
-again, `env.tsv` (the commit, the APK, the image's `ro.build.fingerprint`, the emulator's version, read from the SDK
+`report.md`, `verdicts.txt`, `audit.tsv`, `trim.txt`, `workload.tsv`, `quiet.tsv` (the looks before `alone` and
+`after`), `reruns.txt` and `reruns.tsv` when a cycle ran again, `env.tsv` (the commit, the APK, the image's
+`ro.build.fingerprint`, the emulator's version, read from the SDK
 emulator's `source.properties` (`Pkg.Revision`, `Pkg.BuildId`) or else from `emulator -version`, with the first lines
-of both as `emulator_said` when it could not be read, the device's memory and screen) and every
-dump. CI writes the report and the verdicts to the job's summary and keeps the folder as the artifact `network-memory`
-for 90 days.
+of both as `emulator_said` when it could not be read, the device's memory and screen), every
+dump, and the names of the process's threads at each (`dumps/cycle<N>-<point>.threads`). CI writes the report and the
+verdicts to the job's summary and keeps the folder as the artifact `network-memory` for 90 days.
+
+### A name asked before the read
+
+2026-12-26, after CI run 51879649557, where the return after the load failed with `after` 3.4 MB over `alone` in two of
+the five cycles and 2.9 in a third, on code whose next run passed. Read from the kept dumps of 29 runs since 2026-12-24
+(Android 15, 203 cycles; the same on 12 and 14, 160 cycles).
+
+**What it is.** `after` stands 1.3 MB over `alone` in a quiet cycle (0.8 to 1.8) and 2.9 (1.8 to 3.6) where the network
+process had just been at work for something outside it. Four parts rise together, against the quiet cycle's medians: the
+thread stacks by 0.6 MB, the native heap by 0.5, the Java heap's regions by 0.5 and its large objects by 0.1; 0.3 MB of
+the Java heap's rise and 0.4 of the native heap's are live. All 22 cycles that rose by 2.6 MB or more are of this kind.
+
+- **From outside:** every cycle starts the process anew, three minutes after the last, but the work comes by the phone's
+  clock: in 18 of the 22 cycles read between 1,000 and 1,100 s of uptime, in none of the 24 between 1,200 and 1,300 or the
+  30 between 1,700 and 1,900, and again from 1,900 s on. So the cycle's place in the run goes with it (the first, sixth and
+  seventh), and the workload's speed, the runner's and the time between the reads do not.
+- **For a minute:** where the stacks were high and the heap had been collected since, so that the work was some 55 s old,
+  the stacks fell by 0.3 to 0.5 MB in the next 10 s in five cycles of eight.
+- **By the code** that is a name asked through the encrypted resolver: `Exchanger`'s threads (`network-dns`, a cached
+  pool) end 60 s after their last exchange, the TLS connection is closed after 60 s idle, OkHttp's own threads a minute
+  after that, and what a handshake leaves in the Java heap stays until the next collection. No other pool of the process
+  that works with the screens closed keeps its threads for a minute and then ends them. The dumps name no thread, so this
+  last step is read, not seen; nor do they say which app asked. Since then each read keeps the names of the threads.
+
+It is no leak: it does not grow with the cycles or the load, and goes within two minutes, what the heap holds uncollected
+at the next collection. Only the stacks of the pool's idle threads could go sooner without giving up the connection that
+the next name uses, by a shorter life of those threads; that is not built.
+
+**What the check does.** The return after the load compares two reads of one process, so both are taken in one state. After
+the 60 s, the threads' names are read from `/proc`, which runs nothing in the process:
+
+- none of the resolver's threads: read;
+- some, up to 65 s after the close: their last exchange may have ended before the app gave its freed pages back, 5 s after
+  the close, which then took what it left: look again each second, and read once they have ended;
+- some still at 65 s: an exchange came after the give-back, and nothing has collected what it left. The network screen is
+  opened and closed again, as a user does, the app gives its pages back again, and the read comes 60 s after that; at most
+  three times a read and six a run (about 70 s each), then it is read as it is, with a warning.
+
+No cycle is left out for what it reads, no bound moved, and between the close and the read nothing frees memory but the
+app's own give-back. Every look is in `quiet.tsv` and the report. On a phone, whose apps ask names all the time and
+whose verdicts gate nothing, the screen is not opened again. A list with no thread in it fails the run on an emulator, and
+a run whose `open`, just after the start's own work on those threads, shows none of them warns that the wait is blind.
+
+A leak still fails: with the first five cycles of the 29 runs, whose dumps were raised at `after`, none is red as it is, 27
+are with 1.5 MB a cycle more, and all with 2 MB; and a leak of the resolver's own threads ends in the warning and the high
+read (the self-tests). What remains is the minute after that, with the connection and OkHttp's threads: 2.0 MB over
+`alone` (1.0 to 2.3), under the bound of 2.6. At `alone`, by its stacks, most cycles hold the same from the start's own
+exchanges.
 
 ### The wait at `open`
 
@@ -108,6 +164,10 @@ earlier runs on 10 and 17:
 - **Android 10** (F.2, QSR1): 1.1 to 5.7 MB held at 5 s in 4 of 10 cycles, the other six 0 or under; those four wait
   until given back or steady, not yet measured.
 - **Android 17** (`dp-api37-16k`): 0 or under in all 20 cycles of F.2 and 0.2.1's runs: read at once.
+
+**Seen on 2026-12-26:** a look has the app collect its Java heap, as every `dumpsys meminfo` does (above). So "given back by
+the next look" is, at least in part, the look's own doing, and how long a heap would hold the pages with nobody looking is
+not measured by these numbers. The read at `open` is what it was: the heap once collected.
 
 **The baseline is still like for like.** It was read at 5 s without the wait. A cycle without a burst is now read at
 the same moment, after one more `dumpsys` (about 1 s), and the median of five was not moved by the baseline's 6 bursts

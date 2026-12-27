@@ -374,8 +374,8 @@ stop_emulator() {
 boot() {
     local avd=$1 port
     for port in $(seq 5700 2 5798); do
-        adb devices | grep -q "^emulator-$port[[:space:]]" && continue
-        ss -ltn 2>/dev/null | grep -qE "[:.]($port|$((port + 1)))[[:space:]]" && continue
+        adb devices | grep_whole -q "^emulator-$port[[:space:]]" && continue
+        ss -ltn 2>/dev/null | grep_whole -qE "[:.]($port|$((port + 1)))[[:space:]]" && continue
         break
     done
     export ANDROID_SERIAL=emulator-$port

@@ -105,7 +105,7 @@ owner_do() {
 # `dumpsys wifi` (2026-12-09, seen on dp-api29).
 # Android 10's `dumpsys wifi` writes the joined network's SSID without quotes, which wifi_status reads too since
 # 2026-12-09 (seen on dp-api29: Wi-Fi was joined behind the recorder and the default network, and wifi_again still failed).
-wifi_connected() { wifi_status | tr -d '\r' | grep -q 'Wifi is connected to "AndroidWifi"'; }
+wifi_connected() { wifi_status | tr -d '\r' | grep_whole -q 'Wifi is connected to "AndroidWifi"'; }
 wifi_enabled() {
     local status
     status=$(wifi_status 2>/dev/null | tr -d '\r') || return 1
@@ -440,7 +440,7 @@ if sdk_below 30; then
     echo "ok: Android 10: no fake-TLS proxy inferred; its flow is kept as an ordinary one, with the cover name"
 else
     proxied "$TELEGRAM_UID" "$PROXYLAB_PORT_MTG" "mtproto inferred on - - cover\.proxylab\.test .*"
-    if grep -E "^tcp [^ ]+ ${HOST//./\\.}:$PROXYLAB_PORT_MTG $TELEGRAM_UID " <<<"$(dump | sed -n 's/^ *flow //p')" | grep -q "cover\.proxylab\.test"; then
+    if grep -E "^tcp [^ ]+ ${HOST//./\\.}:$PROXYLAB_PORT_MTG $TELEGRAM_UID " <<<"$(dump | sed -n 's/^ *flow //p')" | grep_whole -q "cover\.proxylab\.test"; then
         fail "the fake-TLS cover named Telegram's flow"
     fi
 fi
@@ -957,7 +957,7 @@ PY
     addresses=$(dump | sed -n 's/^ *flow //p' | awk -v uid="$APP_UID" '$1 == "tcp" && $4 == uid && $3 ~ /:80$/ { print $3 }' | sort -u)
     ours=""
     for target in $refused; do
-        { [ "$target" = example.com:80 ] || grep -qxF "$target" <<<"$addresses"; } && ours=$target
+        { [ "$target" = example.com:80 ] || grep_whole -qxF "$target" <<<"$addresses"; } && ours=$target
     done
     [ -n "$ours" ] || fail "the recorder refused no CONNECT to example.com's port 80 before the forwarded request: refused ${refused:-none}, the fixture's flows to port 80 ${addresses:-none}"
     [ "$(forwarded)" -gt "$forwarded_before" ] || fail "the engine counts no flow forwarded: $(forwarded) after $forwarded_before"

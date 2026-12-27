@@ -92,7 +92,7 @@ adb shell settings put secure font_weight_adjustment 0
 # the change lands, and an app started meanwhile comes up in the language before and is then recreated in the new one,
 # while it is being captured (CI, run 45384033081: the Spanish summary dumped in German, its text mid-fade, so that its
 # contrast read 1.11:1).
-holds_language() { adb shell cmd locale get-app-locales "$PKG" | tr -d '\r' | grep -qF "are [$1]"; }
+holds_language() { adb shell cmd locale get-app-locales "$PKG" | tr -d '\r' | grep_whole -qF "are [$1]"; }
 set_language() {
     # Below Android 13 the app follows the phone's own English (above).
     if [ -z "$OWN_LANGUAGES" ]; then
