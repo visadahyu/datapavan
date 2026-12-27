@@ -2778,7 +2778,7 @@ pub(super) mod tests {
             // Another app that sent so for half a minute.
             for second in T / 1000..T / 1000 + 30 {
                 let mut mark = Mark::new(second, [0; 4]);
-                mark.sent(50 | 50 << 32);
+                mark.sent(0x32 | (0x32 << 32));
                 activity.counts.count_mark(
                     Some(UID + 1),
                     (mark, None),
