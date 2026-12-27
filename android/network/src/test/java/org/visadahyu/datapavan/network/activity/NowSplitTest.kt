@@ -183,10 +183,12 @@ class NowSplitTest {
         val inferred = LogRecord.Proxy(LogRecord.PROXY_MTPROTO, trackers = listOf(2))
         assertEquals("5 B to advertising trackers", lines(place("a.adverts.example", 5, 5, by = dns, proxy = inferred)).first())
         assertEquals(listOf(notKept), lines(place("a.adverts.example", 5, 5, by = dns, proxy = inferred, shownOnly = true)))
+        assertEquals("left out, with no address", listOf(notKept), lines(place("", 5, 5, by = unknown, proxy = inferred.copy(leftOut = true), address = "0.0.0.0")))
         // A plain request's server is shown, and counts, as any destination does; and so does a tool's own that "Now" shows for its window.
         val request = LogRecord.Proxy(LogRecord.PROXY_FORWARD, trackers = listOf(1))
         assertEquals("5 B to advertising trackers", lines(place("a.adverts.example", 5, 5, by = dns, proxy = request)).first())
         assertEquals(listOf("5 B to advertising trackers"), lines(place("a.adverts.example", 5, 5, shownOnly = true)))
+        assertEquals("but Android's setting is a proxy, by its own name", listOf("5 B to analytics trackers"), lines(place("a.adverts.example", 5, 5, by = dns, proxy = request.copy(setting = true, sureTrackers = listOf(1)))))
     }
 
     /** With no list no kind is told on any row; the view says once that it could not be read, and at its end what the split cannot see. */

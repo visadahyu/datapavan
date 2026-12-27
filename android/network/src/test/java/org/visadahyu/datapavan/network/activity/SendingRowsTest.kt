@@ -85,6 +85,7 @@ class SendingRowsTest {
         val others = app(sending(3_000, times = 5), three)
         assertEquals("It did so 3 times while you were not using it, all of the time or part of it. This is the longest of those.", now(others)[2])
         assertEquals("It did so 5 times. This is the longest.", page(others)[2])
+        assertEquals("It did so 2 times. This is the longest.", now(app(sending(370, background = 370, times = 2)))[2])
         assertFalse(now(app(sending(370, background = 370))).any { "did so" in it })
     }
 
