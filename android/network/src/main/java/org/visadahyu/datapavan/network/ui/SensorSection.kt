@@ -79,6 +79,16 @@ private fun whileOff(line: ScreenOffLine): List<Say> {
     return listOfNotNull(used ?: Say(R.string.sensors_off, SensorLine.span(line.minutes)), silent, Say(R.string.now_sensors_calls))
 }
 
+/** That the microphone or a camera is in use now; null where it is not, or where Android does not tell it. */
+internal fun inUseNow(now: SensorSnapshot, kind: SensorKind): Say? {
+    val (sees, inUse) = if (kind == SensorKind.MICROPHONE) now.seesMicrophone to now.microphone else now.seesCameras to now.cameras
+    return when (inUse.takeIf { sees }) {
+        SensorSnapshot.InUse.SILENCED -> Say(R.string.sensors_now_silenced)
+        SensorSnapshot.InUse.YES -> Say(R.string.sensors_now)
+        SensorSnapshot.InUse.NO, null -> null
+    }
+}
+
 private fun sensorLines(now: SensorSnapshot, kind: SensorKind, phone: SensorUses.Phone): List<Say> {
     val (sees, inUse) = if (kind == SensorKind.MICROPHONE) now.seesMicrophone to now.microphone else now.seesCameras to now.cameras
     if (!sees) return listOf(Say(R.string.sensors_not_told))
@@ -87,11 +97,7 @@ private fun sensorLines(now: SensorSnapshot, kind: SensorKind, phone: SensorUses
     // A use without its times is in no count, and a younger log may leave one out: then nothing says that none was seen.
     val none = if (now.showsAll(kind) && now.beside.none { it.kind == kind }) R.string.sensors_none_since else R.string.sensors_none_shown
     return listOfNotNull(
-        when (inUse) {
-            SensorSnapshot.InUse.NO -> null
-            SensorSnapshot.InUse.SILENCED -> Say(R.string.sensors_now_silenced)
-            SensorSnapshot.InUse.YES -> Say(R.string.sensors_now)
-        },
+        inUseNow(now, kind),
         when {
             // One that runs and is not counted yet, having begun in a call, is told by the line above.
             count == 0 -> Say(none, since).takeIf { inUse == SensorSnapshot.InUse.NO }
@@ -107,8 +113,8 @@ private fun sensorLines(now: SensorSnapshot, kind: SensorKind, phone: SensorUses
 internal fun SensorSection(view: SensorsView, only: Set<String>?) {
     val section = sensorRows(view, only)
     // Looked at once a part of it stands on the screen. That it was placed says nothing of that: a list makes a row ready before it comes
-    // there, and in "Now" the section is a part of the first row, which can be longer than the screen: names without an answer, times
-    // without the VPN and what ended while the screen was off all stand above it.
+    // there, and in "Now" the section is a part of the first row, which can be longer than the screen: names without an answer
+    // stand above it.
     var stood by remember { mutableStateOf(false) }
     if (only == null && stood) view.now?.let { now -> LaunchedEffect(now.events, view.seen) { view.actions.onSeen(now.events) } }
     Column(Modifier.testTag("now-sensors").onGloballyPositioned { if (!stood) stood = it.boundsInWindow().height > 0 }, verticalArrangement = Arrangement.spacedBy(4.dp)) {

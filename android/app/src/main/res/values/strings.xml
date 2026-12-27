@@ -1273,8 +1273,8 @@
     <string name="record_show_steps">Show the steps</string>
     <string name="record_if_you_stop">If you stop before the end, do the last steps all the same: they turn off again what you turned on.</string>
     <string name="record_phone_title">On the phone</string>
-    <!-- "Build number": Android's name of a line on the page about the phone. -->
-    <string name="record_phone_1">On the phone, open Android\'s settings and then the page about the phone. Tap \"Build number\" seven times. Enter the phone\'s code if it asks.</string>
+    <!-- %1$s: "Build number", Android's name of a line on the page about the phone, as this phone writes it. -->
+    <string name="record_phone_1">On the phone, open Android\'s settings and then the page about the phone. Tap \"%1$s\" seven times. Enter the phone\'s code if it asks.</string>
     <string name="record_phone_1_other">On some phones another line does this, such as the one with the version of the maker\'s own system.</string>
     <!-- %1$s: "Developer options", %2$s: "USB debugging", as the phone names them. -->
     <string name="record_phone_2">Open \"%1$s\" and turn on \"%2$s\".</string>
@@ -1294,7 +1294,8 @@
     <string name="record_linux">Linux: open a terminal in the folder. With your system\'s own package, leave out the \"./\" at the start of the line.</string>
     <string name="record_type_windows">On Windows, type this line:</string>
     <string name="record_type_other">On a Mac or on Linux, type this line:</string>
-    <string name="record_asks">The first time, the phone asks whether to allow USB debugging. Leave \"Always allow from this computer\" empty and tap \"Allow\". Then type the line again.</string>
+    <!-- The question Android shows then. %1$s: "Always allow from this computer", a box to tick; %2$s: "Allow", its button. -->
+    <string name="record_asks">The first time, the phone asks whether to allow USB debugging. Leave \"%1$s\" empty and tap \"%2$s\". Then type the line again.</string>
     <string name="record_silent">No answer on the computer means that it worked. Lines with the word \"daemon\" may come first. They are no error. Then come back here.</string>
     <string name="record_check">Check now</string>
     <string name="record_trouble">If the computer shows an error</string>
@@ -1308,8 +1309,8 @@
     <string name="record_no_devices">\"no devices\": try another cable, since some only charge. On Windows, the phone may need a USB driver from its maker.</string>
     <string name="record_more_devices">\"more than one device\": unplug other phones, and close any program on the computer that imitates a phone.</string>
     <string name="record_undo_title">Now turn USB debugging off again</string>
-    <!-- %1$s: "Developer options". "Revoke USB debugging authorizations": Android's name of a line there. -->
-    <string name="record_undo_1">In \"%1$s\", tap \"Revoke USB debugging authorizations\". Then no computer keeps the right to control the phone.</string>
+    <!-- %1$s: "Developer options"; %2$s: "Revoke USB debugging authorizations", Android's name of a line there. -->
+    <string name="record_undo_1">In \"%1$s\", tap \"%2$s\". Then no computer keeps the right to control the phone.</string>
     <string name="record_undo_2">Turn Auto Blocker on again.</string>
     <string name="record_undo_2_maker">Set the maker\'s switch back to what it was.</string>
     <!-- %1$s: "Developer options", %2$s: "USB debugging". -->
@@ -1445,4 +1446,16 @@
     <string name="android_label_unused_app_setting">Pause app activity if unused</string>
     <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
     <string name="android_label_restricted_settings">Allow restricted settings</string>
+    <!-- Android's own label: Settings' build_number at android-15.0.0_r36. -->
+    <string name="android_label_build_number">Build number</string>
+    <!-- Android's own label: SettingsLib's clear_adb_keys at android-15.0.0_r36. -->
+    <string name="android_label_revoke_usb">Revoke USB debugging authorizations</string>
+    <!-- Android's own label: SettingsLib's clear_adb_keys at android-17.0.0_r1. -->
+    <string name="android_label_revoke_usb_api37">Revoke adb debugging authorizations</string>
+    <!-- Android's own label: SystemUI's usb_debugging_always at android-15.0.0_r36. -->
+    <string name="android_label_usb_always">Always allow from this computer</string>
+    <!-- Android's own label: SystemUI's usb_debugging_always at android-17.0.0_r1. -->
+    <string name="android_label_usb_always_api37">Always allow from this computer</string>
+    <!-- Android's own label: SystemUI's usb_debugging_allow at android-15.0.0_r36. -->
+    <string name="android_label_usb_allow">Allow</string>
 </resources>

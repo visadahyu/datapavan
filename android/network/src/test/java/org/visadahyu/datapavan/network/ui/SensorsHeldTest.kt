@@ -289,12 +289,16 @@ class SensorsHeldTest {
         assertFalse("onPlaced" in section)
     }
 
-    /** In "Now" the section is one call, above the choice of the window and of the sort, and named by no app of the list. */
+    /**
+     * In "Now" the section is one call, straight after the line on names, so that what runs now is on the first screen: above the pause,
+     * the facts with the times without the VPN, and the choice of the window; and it is named by no app of the list.
+     */
     @Test
     fun theSectionStandsAboveTheChoiceOfTheWindow() {
         val now = File("src/main/java/org/visadahyu/datapavan/network/ui/NowScreen.kt").readText()
         assertEquals(1, Regex("\\bSensorSection\\(").findAll(now).count())
-        assertTrue(now.indexOf("SensorSection(") in now.indexOf("now-pause")..now.indexOf("                WindowChoice(window"))
+        val order = listOf("                Names(view)\n", "SensorSection(", "now-pause", "                Facts(view, snapshot", "                WindowChoice(window").map(now::indexOf)
+        assertTrue("$order", order.first() > 0 && order == order.sorted())
         assertEquals("one list of what ended while the screen was off, with apps' names", 1, Regex("\\bKeptWhileOff\\(").findAll(now).count())
         assertTrue("it stands below the apps' rows, never beside the section", now.indexOf("KeptWhileOff(view, keys.mapNotNull(byUid::get))") in now.indexOf("items(keys, key = ") until now.indexOf("item { OutsideApps("))
         assertTrue("its limits are among those of the view", "cannot_see_sensors" in now && "cannot_see_on_phone" in now)

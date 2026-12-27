@@ -126,6 +126,9 @@ internal fun sensorPage(view: SensorsView, asked: SensorsAsked, open: Boolean): 
     add(Part.Title(Say(if (microphone) R.string.sensors_microphone else R.string.sensors_cameras)))
     line(R.string.sensor_safety)
     line(R.string.sensor_safety_other_ways)
+    // Whether it is in use now stands right under them, where it is looked for (the maintainer, 2026-12-27): "Now"'s own line, which
+    // names nobody. Not on the page of one app, where it would read as that app's, nor on a day kept.
+    if (asked.only == null && asked.day == null && view.running == true) view.now?.let { inUseNow(it, asked.kind) }?.let { add(Part.Line(it)) }
     add(Part.Button(Press.BACK, Say(R.string.history_back)))
     // Names that were learned stay on their uses once the record is not read any more: then too the page does not say that Datapavan cannot tell.
     val named = view.record || SensorUses.named(view.now?.takeIf { asked.day == null }, view.day?.records.orEmpty().takeIf { asked.day != null }, asked.kind)

@@ -935,56 +935,6 @@
     <string name="number_signs_airplane">Режим полёта отключает мобильную связь телефона, пока он включён. Если включён Wi-Fi, звонки по Wi-Fi всё ещё могут идти через вашего оператора: выключите и Wi-Fi.</string>
     <string name="number_signs_limits">Ни одно обычное приложение не может увидеть, что находится на вашей SIM-карте, что она делает и что ваш номер перенесли. Datapavan тоже не может.</string>
     <string name="number_sources">Источники к каждой части — в веб-версии этой страницы: %1$s</string>
-    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
-    <string name="android_label_usage_access">Доступ к данным об использовании</string>
-    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
-    <string name="android_label_usage_access_api36">Данные об использовании приложений</string>
-    <!-- Android's own label: Settings' permit_usage_access at android-15.0.0_r36. -->
-    <string name="android_label_permit_usage_access">Разрешить доступ</string>
-    <!-- Android's own label: Settings' permit_usage_access at android-16.0.0_r4. -->
-    <string name="android_label_permit_usage_access_api36">Разрешить доступ к статистике использования</string>
-    <!-- Android's own label: SettingsLib's install_other_apps at android-15.0.0_r36. -->
-    <string name="android_label_install_unknown_apps">Установка неизвестных приложений</string>
-    <!-- Android's own label: SettingsLib's install_other_apps at android-17.0.0_r1. -->
-    <string name="android_label_install_unknown_apps_api37">Установка неизвестных приложений</string>
-    <!-- Android's own label: Settings' manage_device_admin at android-15.0.0_r36. -->
-    <string name="android_label_device_admin">Приложения администратора устройства</string>
-    <!-- Android's own label: Settings' manage_device_admin at android-16.0.0_r4. -->
-    <string name="android_label_device_admin_api36">Администратор устройства</string>
-    <!-- Android's own label: Settings' manage_device_admin at android-17.0.0_r1. -->
-    <string name="android_label_device_admin_api37">Администрирование устройства</string>
-    <!-- Android's own label: Settings' accessibility_settings at android-15.0.0_r36. -->
-    <string name="android_label_accessibility">Спец. возможности</string>
-    <!-- Android's own label: Settings' accessibility_settings at android-16.0.0_r4. -->
-    <string name="android_label_accessibility_api36">Специальные возможности</string>
-    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
-    <string name="android_label_battery_optimisation">Экономия заряда батареи</string>
-    <!-- Android's own label: SettingsLib's development_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_developer_options">Для разработчиков</string>
-    <!-- Android's own label: SettingsLib's enable_adb at android-15.0.0_r36. -->
-    <string name="android_label_usb_debugging">Отладка по USB</string>
-    <!-- Android's own label: SettingsLib's enable_adb_wireless at android-15.0.0_r36. -->
-    <string name="android_label_wireless_debugging">Отладка по Wi-Fi</string>
-    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_encryption_credentials">Шифрование и учетные данные</string>
-    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-17.0.0_r1. -->
-    <string name="android_label_encryption_credentials_api37">Шифрование и учетные данные</string>
-    <!-- Android's own label: Settings' disable_text at android-15.0.0_r36. -->
-    <string name="android_label_disable">Отключить</string>
-    <!-- Android's own label: Settings' system_alert_window_settings at android-15.0.0_r36. -->
-    <string name="android_label_overlay">Поверх других приложений</string>
-    <!-- Android's own label: Settings' system_alert_window_settings at android-16.0.0_r4. -->
-    <string name="android_label_overlay_api36">Поверх других приложений</string>
-    <!-- Android's own label: Settings' manage_external_storage_title at android-15.0.0_r36. -->
-    <string name="android_label_all_files_access">Доступ ко всем файлам</string>
-    <!-- Android's own label: Settings' manage_notification_access_title at android-15.0.0_r36. -->
-    <string name="android_label_notification_access">Чтение уведомлений, управление ими и ответы на них</string>
-    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
-    <string name="android_label_vpn">VPN</string>
-    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
-    <string name="android_label_unused_app_setting">Приостановить работу в неактивный период</string>
-    <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
-    <string name="android_label_restricted_settings">Разрешить доступ к настройкам</string>
 
     <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-27; the comments on each stand in values/strings.xml. -->
     <string name="push_title">Push-сообщения и батарея</string>
@@ -1100,7 +1050,7 @@
     <string name="record_show_steps">Показать шаги</string>
     <string name="record_if_you_stop">Если вы остановитесь, не дойдя до конца, всё равно выполните последние шаги: они снова выключают то, что вы включили.</string>
     <string name="record_phone_title">На телефоне</string>
-    <string name="record_phone_1">На телефоне откройте настройки Android, а затем страницу со сведениями о телефоне. Семь раз нажмите «Номер сборки». Введите код телефона, если он его запросит.</string>
+    <string name="record_phone_1">На телефоне откройте настройки Android, а затем страницу со сведениями о телефоне. Семь раз нажмите «%1$s». Введите код телефона, если он его запросит.</string>
     <string name="record_phone_1_other">На некоторых телефонах для этого служит другая строка, например та, где указана версия собственной системы производителя.</string>
     <string name="record_phone_2">Откройте «%1$s» и включите «%2$s».</string>
     <string name="record_samsung">На телефоне Samsung пункт «%1$s» может быть серым. Тогда сначала выключите Auto Blocker в настройках, в разделе безопасности. Последние шаги включают его снова.</string>
@@ -1117,7 +1067,7 @@
     <string name="record_linux">Linux: откройте терминал в папке. Если используете пакет своей системы, уберите «./» в начале строки.</string>
     <string name="record_type_windows">В Windows введите эту строку:</string>
     <string name="record_type_other">На Mac или в Linux введите эту строку:</string>
-    <string name="record_asks">В первый раз телефон спросит, разрешить ли отладку по USB. Не ставьте флажок «Всегда разрешать отладку с этого компьютера» и нажмите «Разрешить». Затем введите строку ещё раз.</string>
+    <string name="record_asks">В первый раз телефон спросит, разрешить ли отладку по USB. Не ставьте флажок «%1$s» и нажмите «%2$s». Затем введите строку ещё раз.</string>
     <string name="record_silent">Если компьютер ничего не отвечает, значит, всё получилось. Сначала могут появиться строки со словом «daemon». Это не ошибка. Затем вернитесь сюда.</string>
     <string name="record_check">Проверить сейчас</string>
     <string name="record_trouble">Если компьютер показывает ошибку</string>
@@ -1130,7 +1080,7 @@
     <string name="record_no_devices">«no devices»: попробуйте другой кабель, так как некоторые только заряжают. В Windows телефону может понадобиться USB-драйвер от его производителя.</string>
     <string name="record_more_devices">«more than one device»: отключите другие телефоны и закройте на компьютере все программы, которые имитируют телефон.</string>
     <string name="record_undo_title">Теперь снова выключите отладку по USB</string>
-    <string name="record_undo_1">В «%1$s» нажмите «Отозвать доступ для отладки по USB». Тогда ни у одного компьютера не останется права управлять телефоном.</string>
+    <string name="record_undo_1">В «%1$s» нажмите «%2$s». Тогда ни у одного компьютера не останется права управлять телефоном.</string>
     <string name="record_undo_2">Снова включите Auto Blocker.</string>
     <string name="record_undo_2_maker">Верните переключатель производителя в прежнее положение.</string>
     <string name="record_undo_3">Выключите «%1$s» вверху этой страницы настроек. При этом выключится и «%2$s». Затем отсоедините телефон.</string>
@@ -1196,4 +1146,66 @@
     <string name="now_microphone">Микрофон сейчас используется.</string>
     <string name="now_camera">Камера сейчас используется.</string>
     <string name="now_not_by_whom">Какое приложение это использует, здесь не видно.</string>
+    <!-- Android's own label: Settings' usage_access at android-15.0.0_r36. -->
+    <string name="android_label_usage_access">Доступ к данным об использовании</string>
+    <!-- Android's own label: Settings' usage_access at android-16.0.0_r4. -->
+    <string name="android_label_usage_access_api36">Данные об использовании приложений</string>
+    <!-- Android's own label: Settings' permit_usage_access at android-15.0.0_r36. -->
+    <string name="android_label_permit_usage_access">Разрешить доступ</string>
+    <!-- Android's own label: Settings' permit_usage_access at android-16.0.0_r4. -->
+    <string name="android_label_permit_usage_access_api36">Разрешить доступ к статистике использования</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-15.0.0_r36. -->
+    <string name="android_label_install_unknown_apps">Установка неизвестных приложений</string>
+    <!-- Android's own label: SettingsLib's install_other_apps at android-17.0.0_r1. -->
+    <string name="android_label_install_unknown_apps_api37">Установка неизвестных приложений</string>
+    <!-- Android's own label: Settings' manage_device_admin at android-15.0.0_r36. -->
+    <string name="android_label_device_admin">Приложения администратора устройства</string>
+    <!-- Android's own label: Settings' manage_device_admin at android-16.0.0_r4. -->
+    <string name="android_label_device_admin_api36">Администратор устройства</string>
+    <!-- Android's own label: Settings' manage_device_admin at android-17.0.0_r1. -->
+    <string name="android_label_device_admin_api37">Администрирование устройства</string>
+    <!-- Android's own label: Settings' accessibility_settings at android-15.0.0_r36. -->
+    <string name="android_label_accessibility">Спец. возможности</string>
+    <!-- Android's own label: Settings' accessibility_settings at android-16.0.0_r4. -->
+    <string name="android_label_accessibility_api36">Специальные возможности</string>
+    <!-- Android's own label: Settings' high_power_apps at android-15.0.0_r36. -->
+    <string name="android_label_battery_optimisation">Экономия заряда батареи</string>
+    <!-- Android's own label: SettingsLib's development_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_developer_options">Для разработчиков</string>
+    <!-- Android's own label: SettingsLib's enable_adb at android-15.0.0_r36. -->
+    <string name="android_label_usb_debugging">Отладка по USB</string>
+    <!-- Android's own label: SettingsLib's enable_adb_wireless at android-15.0.0_r36. -->
+    <string name="android_label_wireless_debugging">Отладка по Wi-Fi</string>
+    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_encryption_credentials">Шифрование и учетные данные</string>
+    <!-- Android's own label: Settings' encryption_and_credential_settings_title at android-17.0.0_r1. -->
+    <string name="android_label_encryption_credentials_api37">Шифрование и учетные данные</string>
+    <!-- Android's own label: Settings' disable_text at android-15.0.0_r36. -->
+    <string name="android_label_disable">Отключить</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-15.0.0_r36. -->
+    <string name="android_label_overlay">Поверх других приложений</string>
+    <!-- Android's own label: Settings' system_alert_window_settings at android-16.0.0_r4. -->
+    <string name="android_label_overlay_api36">Поверх других приложений</string>
+    <!-- Android's own label: Settings' manage_external_storage_title at android-15.0.0_r36. -->
+    <string name="android_label_all_files_access">Доступ ко всем файлам</string>
+    <!-- Android's own label: Settings' manage_notification_access_title at android-15.0.0_r36. -->
+    <string name="android_label_notification_access">Чтение уведомлений, управление ими и ответы на них</string>
+    <!-- Android's own label: Settings' vpn_settings_title at android-15.0.0_r36. -->
+    <string name="android_label_vpn">VPN</string>
+    <!-- Android's own label: Settings' unused_apps_switch at android-15.0.0_r36. -->
+    <string name="android_label_unused_app_setting">Приостановить работу в неактивный период</string>
+    <!-- Android's own label: Settings' app_restricted_settings_lockscreen_title at android-15.0.0_r36. -->
+    <string name="android_label_restricted_settings">Разрешить доступ к настройкам</string>
+    <!-- Android's own label: Settings' build_number at android-15.0.0_r36. -->
+    <string name="android_label_build_number">Номер сборки</string>
+    <!-- Android's own label: SettingsLib's clear_adb_keys at android-15.0.0_r36. -->
+    <string name="android_label_revoke_usb">Отозвать доступ для отладки по USB</string>
+    <!-- Android's own label: SettingsLib's clear_adb_keys at android-17.0.0_r1. -->
+    <string name="android_label_revoke_usb_api37">Запретить доступ к отладке с помощью adb</string>
+    <!-- Android's own label: SystemUI's usb_debugging_always at android-15.0.0_r36. -->
+    <string name="android_label_usb_always">Всегда разрешать отладку с этого компьютера</string>
+    <!-- Android's own label: SystemUI's usb_debugging_always at android-17.0.0_r1. -->
+    <string name="android_label_usb_always_api37">Всегда разрешать отладку с этого компьютера</string>
+    <!-- Android's own label: SystemUI's usb_debugging_allow at android-15.0.0_r36. -->
+    <string name="android_label_usb_allow">Разрешить</string>
 </resources>

@@ -5,7 +5,8 @@
 #   maker     aosp, for any phone, or a maker as Build.MANUFACTURER gives it, in lower case;
 #   api       the Android versions it holds for: 29- (29 and later), 30-30 (Android 11 only), 31-35;
 #   package   a package name, which must be a system app: for an aosp row, Settings (com.android.settings, which also
-#             holds SettingsLib's strings) or the permission controller (Google's or AOSP's);
+#             holds SettingsLib's strings), SystemUI (com.android.systemui) or the permission controller (Google's or
+#             AOSP's);
 #   type      the resource type, string;
 #   name      the resource's name in that package;
 #   verified  the model and build of a device whose screen showed the label under that name, or -; a maker's row always
@@ -40,6 +41,10 @@ private_dns_automatic	aosp	29-	com.android.settings	string	private_dns_mode_oppo
 always_on_vpn	aosp	29-	com.android.settings	string	vpn_menu_lockdown	-	aosp:settings@android-10.0.0_r47..android-17.0.0_r1
 lockdown_vpn	aosp	29-	com.android.settings	string	vpn_require_connection	-	aosp:settings@android-10.0.0_r47..android-17.0.0_r1
 screen_lock	aosp	29-	com.android.settings	string	unlock_set_unlock_launch_picker_title	-	aosp:settings@android-10.0.0_r47..android-17.0.0_r1
+build_number	aosp	29-	com.android.settings	string	build_number	-	aosp:settings@android-10.0.0_r47..android-17.0.0_r1
+revoke_usb	aosp	29-	com.android.settings	string	clear_adb_keys	-	aosp:settingslib@android-10.0.0_r47..android-17.0.0_r1
+usb_always	aosp	29-	com.android.systemui	string	usb_debugging_always	-	aosp:systemui@android-10.0.0_r47..android-17.0.0_r1
+usb_allow	aosp	29-	com.android.systemui	string	usb_debugging_allow	-	aosp:systemui@android-10.0.0_r47..android-17.0.0_r1
 # Samsung, read on a Galaxy A40 (SM-A405FN, One UI 3, Android 11, build A405FNXXU4CWC3) on 2026-11-22: its Settings keep
 # AOSP's names, and the screen showed the text read through them, in English, for these ten.
 usage_access	samsung	30-30	com.android.settings	string	usage_access	SM-A405FN A405FNXXU4CWC3	device
