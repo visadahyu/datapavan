@@ -73,6 +73,19 @@ STOPPED_SAYS="B RUN STOPPED"
 # shellcheck source=lab/android10-dns/lib.sh
 . "$ROOT/lab/android10-dns/lib.sh"
 
+# Every command on the device ends, and one that does not says which it was: in run 52090211580 one in experiment 6's profile
+# case never came back while the engine went on for 41 minutes, and the job ended by its time without a word.
+adb() {
+    local status=0
+    if [ "${1:-}" != shell ]; then
+        command adb "$@"
+        return
+    fi
+    timeout -k 5 "${ADB_BOUND:-180}" adb "$@" || status=$?
+    [ "$status" != 124 ] && [ "$status" != 137 ] || echo "no end after ${ADB_BOUND:-180} s: adb $*" >&2
+    return "$status"
+}
+
 APK_NAMED=android/app/build-advanced/outputs/apk/debug/app-debug.apk
 WB=$WORKLOAD.b
 WC=$WORKLOAD.c
