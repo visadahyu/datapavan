@@ -21,7 +21,9 @@
 - Amended by the maintainer on 2026-12-23, after the review of the sealed history: one record a day for all that has no time,
   only for a day the log ran six hours or more of; a recorder's pieces as one use; what still ran as a day ended; and what the
   history promises about calls, which is the sensor log's alone (decisions 3, 7 and 8; «بله، با تکمیل ها», "yes, with the
-  additions"; the section "Amended by the maintainer on 2026-12-23").
+  additions"; the section "Amended by the maintainer on 2026-12-23"). And the same day by [ADR
+  0061](0061-traffic-shapes-and-the-destination-split.md)'s amendment, by the maintainer: no screen puts an app's bytes
+  beside a session, and the microphone's page says what Datapavan cannot tell (decisions 3 and 6).
 - Amended on 2026-12-25, with the build of the sealed history: the day's one record says of each app whether it was an
   accessibility service, the assistant or the keyboard, and no other reason; and what a day's list of apps can tell beside the
   connection log (decisions 3, 7 and 8; the section "Amended on 2026-12-25", which the maintainer reads before it is merged).
@@ -218,7 +220,9 @@ edges a call's, stands with no time beside the others; until the log holds six h
 use has two groups of apps, those active then and those that can use the sensor at any time, each with how it came to the phone,
 in no order that is claimed; the words are "may", never "probably" nor "most likely first", until the order is measured. No app is
 named in "Now" itself, only on the pages "Microphone" and "Cameras". On Android 10 and 11 the network part is told when a call
-rings, runs or ends, never the number.
+rings, runs or ends, never the number. **No
+screen puts an app's bytes beside a session** (added 2026-12-23, ADR 0061, decision 3a): each candidate opens that app's
+own page and history, as a tap on an app does, the same for every candidate. The sensor log still reads no traffic.
 
 **In the history,** only with the user's retention, sealed as ADR 0037's records are, under the same day keys (the points on
 calls as amended on 2026-12-23; the text of 2026-12-15 kept a count and minutes for each day, that of 2026-12-22 a row for
@@ -523,10 +527,12 @@ ADR 0047 decision 6 stands as it is.
 ### 6. What the view cannot see, said on the view
 
 "What this view cannot see" (ADR 0046, decision 5) adds, in plain words: which app records is inferred, unless the
-optional mode names it from Android's record; wake-word listening and the system's own recordings are not seen; on
-some phones face unlock and the torch use a camera; a call is the phone's own call, told from Android's audio mode, which
+optional mode names it from Android's record; wake-word listening and the system's own recordings are not seen; on some
+phones face unlock and the torch use a camera; a call is the phone's own call, told from Android's audio mode, which
 only the phone's call stack can set to a call, and a call through an app shows as any other use, with its times and the
-apps that may have recorded (amended 2026-12-21; decision 8's limits).
+apps that may have recorded (amended 2026-12-21; decision 8's limits). And on the microphone's page (added 2026-12-23,
+ADR 0061, decision 3a): "Datapavan cannot tell whether sound was sent. It sees how much an app sends, never what, and a
+recording can be sent later."
 
 ### 7. How it is checked before it ships
 

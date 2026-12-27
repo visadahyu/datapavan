@@ -11,7 +11,10 @@
   (bytes by kind of destination and the rhythm statement in "Now", the flags by kind, the baseline of at most eleven
   numbers), both accepted by the maintainer that day; and on 2026-12-19 by ADR 0060's amendment of that day, by the
   maintainer (decision 5's bullet on use on the device: the clipboard's last read); and on 2026-12-22 by its amendment of
-  that day (the same bullet, on Android's history, and the next one, on when an app is named).
+  that day (the same bullet, on Android's history, and the next one, on when an app is named); and on 2026-12-23 by ADR
+  0061's amendment of that day, by the maintainer (decision 2 (d), an upload that is kept up; decision 4, the flags'
+  words, what is marked, the days that count, the baseline of two stretches of 30 days, and the flag notice, which does
+  not count flags yet; decisions 5 and 6).
 - Amended by the maintainer on 2026-12-23: decision 2 (a), what the line says where no app sent; on 2026-12-24, from that
   change's review, when it says nothing.
 - Amended on 2026-12-25 with DESIGN §13.3's BH7: decision 2 (d), a connection that an app kept open while it was not in use,
@@ -216,9 +219,9 @@ and go as the panel closes ([VPN.md](../VPN.md), "Onboarding, the checklist and 
   instead; and where several trackers of one company share one broad signature, one mark names the company
   (settled by the maintainer on 2026-11-19; "How it is built", part 3, gives how a tracker's company is found);
 - the flags of decision 4 beside the app they concern;
-- per app and state, its bytes sent by kind of destination, and a steady upload stated by its rhythm and size only
-  ([ADR 0061](0061-traffic-shapes-and-the-destination-split.md), decisions 2 and 3); and the sensor log's sessions with
-  their candidates ([ADR 0060](0060-sensor-log-and-the-usb-grant.md));
+- per app and state, its bytes sent by kind of destination, and an upload that is kept up, stated by its rate and size
+  only ([ADR 0061](0061-traffic-shapes-and-the-destination-split.md), decisions 2 and 3); and, with no bytes beside
+  them, the sensor log's sessions with their candidates ([ADR 0060](0060-sensor-log-and-the-usb-grant.md));
 - that the app kept a connection open while it was not in use, under its destination: how long, until when, its rhythm or that
   the server began some of it, and its bytes, by the engine's rule
   ([the record](../spikes/2026-12-bh7-own-connection.md)); that the user was not using the app is said only where its
@@ -353,50 +356,58 @@ follow ADR 0025's list in every language: absolute numbers first, no word that j
 
 **Two flags, stated as facts, whose words show only inside the app:**
 
-1. **An app's first background send:** "First time in the 30 days Datapavan keeps: [app] sent [X] while you were not
-   using it."
-2. **A volume far above the app's own usual:** "[App] sent [X] while you were not using it. On the other days
-   Datapavan keeps, it sent at most [Y] in a day."
+1. **An app's first background send:** "Sent in the background today: 240 KB. On the other days kept, 22 of them long enough
+   to compare, Datapavan saw it send nothing in the background."
+2. **A volume far above the app's own most:** "Sent in the background today: 8 MB. On the other days kept, 22 of them long
+   enough to compare, at most 3 MB in a day."
 
-Both compare the app only with itself. They need at least seven days of history, and the lab run may set more. The
-history comes from one of two places:
+Beside each, where there were any: "While its notification could show, it sent up to 500 MB in a day. While you used it,
+up to 3 MB in a day." (Amended 2026-12-23 by [ADR 0061](0061-traffic-shapes-and-the-destination-split.md), decision 4,
+which has every sentence, the amounts from which a flag is marked and the rules. The words of 2026-11-14, "while you
+were not using it", left out what the app sent while its notification could show, and so could be false.)
 
-- **The log,** when the user keeps it for seven days or more. Nothing else is kept for the flags.
-- **A minimal baseline, by the user's choice,** offered in the settings and off by default, so that flags work with
-  a shorter retention or with none. It holds one number per app: the most the app sent in the background in one
-  day, before today. It holds no time, no date for the app, no destination and no day-by-day series; the only date
-  is when the user turned it on, for the seven days of learning. Since [ADR
-  0061](0061-traffic-shapes-and-the-destination-split.md) it holds at most eleven numbers per app: that most, and the
-  most it sent in the background in one day to each kind of destination; still no time, no destination and no series. Today's total stays in memory and replaces the
-  number at midnight if larger. With it, flag 2 reads "Before today, the most it sent in one day while you were
-  not using it was [Y]", and an app with no number yet, after the learning days, gives flag 1. It is kept apart
-  from the log, in Advanced's private storage, sealed with a Keystore key that works only while the phone is unlocked
-  (as ADR 0037's private key does); what a locked period adds waits in memory and is written at the next unlock.
-  An app's number is deleted when the app is removed. The baseline is wiped with the log ("Delete the log now",
-  the panic wipe of ADR 0040), its key with it, is never kept under the inspection profile, and is deleted when the
-  user turns that profile on.
+Both compare the app only with itself. They need seven days that count besides today: six hours or more of the network part
+with usage access. The history comes from one of two places:
+
+- **The log,** when the user keeps it for 30 days; one of seven holds six besides today, and the screen that offers it
+  says so. Beside it only a sealed mark for each day that counts is kept for the flags (ADR 0037, decision 1).
+- **A minimal baseline, by the user's choice,** offered in the settings and off by default, so that flags work with a
+  shorter retention or with none. It holds, for each app, the most it sent in the background in one day, in all and to
+  each kind of destination, for this stretch of 30 days that count and for the one before, and today's totals so far: at
+  most ten numbers for each stretch and ten for today ([ADR 0061](0061-traffic-shapes-and-the-destination-split.md),
+  decision 4, as amended on 2026-12-23; one number per app until 2026-12-15, at most eleven until that day). It holds no
+  time of day, no date for the app, no destination and no day-by-day series; for the phone, the dates of its stretches
+  and of today, and how many days it has learned. A stretch's end drops the older one. With it, flag 2 reads "From 3
+  November until today, at most 3 MB in a day", and an app with nothing yet, after the learning days, gives flag 1.
+  "Start again" deletes it all. It is kept apart from the log, in Advanced's private storage, sealed with a Keystore key
+  that works only while the phone is unlocked (as ADR 0037's private key does); what a locked period adds waits in
+  memory and is written at the next unlock. An app's numbers are deleted when the app is removed. The baseline is wiped
+  with the log ("Delete the log now", the panic wipe of ADR 0040), its key with it, is never kept under the inspection
+  profile, and is deleted when the user turns that profile on.
 
 **Why this baseline is acceptable where a full one was not.** The full baseline set aside earlier would have kept,
 past the user's retention and without asking, which apps sent in the background, when, and how much, day by day: a
 timeline of the phone's use. A search of a phone with the minimal baseline learns, for each installed app that has
-sent in the background since the user turned it on, the size of its largest day, and when the user turned it on.
-It learns no time, no destination and no pattern; with ADR 0061's numbers, also which kinds of destination each app
-reached in the background. The app list already shows which apps are installed, and
+sent in the background, the size of its largest day in each of the last two stretches of 30 days that count, what it sent
+today, and when the stretches began. It learns no time of day, no destination and no pattern; with ADR 0061's numbers, also
+which kinds of destination each app reached in the background. The app list already shows which apps are installed, and
 Android's own data-usage screen already shows each app's background data for the last month to anyone who unlocks
 the phone (ADR 0022). So the baseline adds almost nothing that a search finds elsewhere, and only for users who
 chose it.
 
 ADR 0061 adds two more flags of the same form, by kind of destination and on background bytes only: an app's first
 send to a kind in the days kept, and a day above its own most to a kind. They are flags like these two, beside the app
-and counted in the flag notice.
+and counted in the flag notice as these are.
 
 Set aside: comparing with other apps or with lab ranges per kind of app. Those ranges need their own ADR first (ADR
-0025, point 5). With neither the log for seven days nor the baseline, there are no flags, and the view says why and
+0025, point 5). With neither the log for 30 days nor the baseline, there are no flags, and the view says why and
 how to have them.
 
-The thresholds (the floor of what counts as sending, the grace period, how many days, how far above) come from a
-lab run recorded in `docs/spikes/` before they ship: W3's ten-app session and an idle night on the A40 and the
-emulators, the same lab W8 plans for proxy-like behaviour. Every flag on that session is explained in the notes.
+The floor of what counts as sending in "Now" and the summary, and the grace period, come from a lab run recorded in
+`docs/spikes/` before they ship. How many days, from what amount and how far above start as choices, by ADR 0061's
+names, and are fixed by weeks on a phone in daily use, since ten apps and one night hold no weeks (amended 2026-12-23).
+The lab run: W3's ten-app session and an idle night on the A40 and the emulators, the same lab W8 plans for proxy-like
+behaviour. Every flag on that session is explained in the notes.
 
 **No flag reaches the summary, the widget or the tile.** They show neutral counts, never a count of flags, in no
 warning colour. This keeps ADR 0025's reason: a notification about one app, mostly wrong, teaches people to ignore
@@ -404,7 +415,8 @@ it or to remove what they need.
 
 **A flag notice, only if the user turns it on.** A separate setting, off by default, lets a new flag raise a silent
 notification on a channel of its own: a count only, with no app and no destination named, for example "1 event to
-look at. Tap to see it." It follows the summary's rules (hidden on the lock screen, local only, no colour, no
+look at. Tap to see it." One app is one event a day, whatever flags it raises. **It does not count flags yet** (amended
+2026-12-23): until their rate was measured on a phone in daily use, it counts its other input alone, and says so. It follows the summary's rules (hidden on the lock screen, local only, no colour, no
 badge), opens "Now" behind Advanced's own lock, and never exists under the inspection profile. Its one other input is
 the uses of the microphone and the cameras while the screen was off, each once, and one that a phone call began or cut only hours later (ADR
 0060, decision 3, amended 2026-12-25); nothing else feeds it. It comes as the phone is unlocked and goes once "Now" showed what it counts; its
@@ -445,12 +457,15 @@ A short section "What this view cannot see" sits at the end of "Now", in plain w
   the system's own recordings are not seen; on some phones face unlock and the torch use a camera; a call is the phone's
   own call, told from Android's audio mode, which only the phone's call stack can set to a call, and a call through an
   app shows as any other use (ADR 0060, amended 2026-12-21).
-- **An upload's rhythm and size do not say what it carries;** a tracker reached under a name Datapavan cannot read, or
+- **An upload's rate and size do not say what it carries;** a tracker reached under a name Datapavan cannot read, or
   through the app's own servers, counts as another destination (ADR 0061).
 - **A connection kept open is stated by a rule that misses some.** It takes ten unbroken minutes and small exchanges at a
   steady rhythm, or some that the server began. Data every few seconds, larger pieces, uneven times of the app's own, and
   QUIC are not told, and an app can easily stay out. The time counts from the VPN's start, the app's last use, or data that
   passed again after a longer pause, so it can be shorter than the whole.
+- **What an app sends while its notification could show is in no flag,** so an app that runs a service all day has
+  nothing to compare. An upload you started can go on after you leave the app, and then counts as sent in the background
+  (ADR 0061, amended 2026-12-23).
 - **Some apps cannot be told apart.** Apps that share one UID count together (ADR 0022). Keyboards, live
   wallpapers and other services that the system binds have no activity of their own: a keyboard is counted "in use"
   while the screen is on, since it may be shown, and "in the background" while the screen is off (ADR 0025's
@@ -503,10 +518,10 @@ On the emulators with Android 10, 11, 15 and 17, by script, with debug builds' s
 5. Chained apps' destinations do not appear in "Now" while the switch is off.
 6. Without usage access, and before the first unlock after a restart, flows show without a state and the summary says nothing of the traffic:
    it is off, but for the sensor log's line where the user turned that on, which needs no usage access (amended 2026-12-25).
-7. The minimal baseline: off by default; with it on and retention "none", flags appear after the learning days;
-   its file holds at most eleven numbers per app (ADR 0061) and no destination or time; it cannot be read while the phone is locked; it is
-   gone after the log's wipe, after an app's removal (that app's number), and when the inspection profile is turned
-   on.
+7. The minimal baseline: off by default; with it on and retention "none", flags appear after the learning days; its file
+   holds at most the numbers of ADR 0061 decision 4 and no destination or time of day; it cannot be read while the phone
+   is locked; it is gone after the log's wipe, after an app's removal (that app's numbers), and when the inspection
+   profile is turned on.
 8. Battery: the paired A40 measurement of decision 2, and W9's window on the A56 with the summary on; the widget's
    own paired measurement before 0.2.1.
 9. The new screens pass the accessibility check in all eight languages and both pseudo-locales

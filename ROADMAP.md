@@ -277,6 +277,11 @@ signing and its publication follow. On 2026-12-23 the maintainer accepted [ADR
 0066](docs/decisions/0066-android-10s-lost-descriptors.md), on what is still asked of an Android 10 that loses
 descriptors.
 
+On 2026-12-23 the maintainer accepted an amendment of
+[ADR 0061](docs/decisions/0061-traffic-shapes-and-the-destination-split.md): when a change in what an app sends is marked, an
+upload that is "kept up" in place of a steady rhythm, and no sentence that joins the microphone to what an app sent. Its
+amounts stay open until a phone in daily use and real calls are measured; nothing of it is built.
+
 The items, in order:
 
 - A connection log per app: domain, IP, organisation, bytes, time, foreground or background.
@@ -289,7 +294,7 @@ The items, in order:
 - Apps that keep their own always-on connection instead of the system push service are flagged.
 - An optional advanced mode, granted once over USB, reads Android's own record of each app's last use of the microphone and cameras, and of each app's last read of the clipboard (its time, never what it held; the amendment of 2026-12-19), and names the app where that record rules out every other; Android's history of that use, which the same permission can open on Android 11 to 16 to an app built for it, is not read, and the build refuses the means (the amendment of 2026-12-22) ([ADR 0060](docs/decisions/0060-sensor-log-and-the-usb-grant.md)).
 - Cross-checks report contradictions: our sensor log against Android's record, and Android's per-app data accounting against what the VPN saw.
-- Changes in behaviour: what each app sends is compared with its own past on the device, and what differs is stated as a fact on its page, never as a warning; a steady upload is stated by its rhythm and size, for example many small packets a second while the microphone was in use, never by what it may carry. Because a learned baseline only detects change, uploads are also split by destination (analytics, advertising and the other kinds of tracker, the app's own company, and other destinations, not on the tracker list; [ADR 0061](docs/decisions/0061-traffic-shapes-and-the-destination-split.md)) and, in the guided check only, compared with lab reference measurements. Ranges for kinds of app come from the project's lab ([docs/LAB.md](docs/LAB.md)): measured on its own phones, published with every run, and compared with a user's guided check, which can be repeated; their ADR ([ADR 0028](docs/decisions/0028-ranges-for-kinds-of-app-from-the-lab.md), accepted 2026-12-15) ships no range until the lab's phones, its pilot and its legal review exist, and leaves reports from users to ADR 0016's own procedure.
+- Changes in behaviour: what each app sends is compared with its own past on the device, and what differs is stated as a fact on its page, never as a warning; an upload that is kept up is stated by its rate and size, for example about 8 small packets a second for some minutes, never by what it may carry nor beside the microphone's use. Because a learned baseline only detects change, uploads are also split by destination (analytics, advertising and the other kinds of tracker, the app's own company, and other destinations, not on the tracker list; [ADR 0061](docs/decisions/0061-traffic-shapes-and-the-destination-split.md)) and, in the guided check only, compared with lab reference measurements. Ranges for kinds of app come from the project's lab ([docs/LAB.md](docs/LAB.md)): measured on its own phones, published with every run, and compared with a user's guided check, which can be repeated; their ADR ([ADR 0028](docs/decisions/0028-ranges-for-kinds-of-app-from-the-lab.md), accepted 2026-12-15) ships no range until the lab's phones, its pilot and its legal review exist, and leaves reports from users to ADR 0016's own procedure.
 
 - A Quick Settings tile that turns the local VPN on and off, and an optional widget that shows only its
   state and the date of the last check, never a count of problems.

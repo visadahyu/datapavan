@@ -4,7 +4,9 @@
 - Date: 2026-11-09
 - Amended on 2026-12-15 by [ADR 0060](0060-sensor-log-and-the-usb-grant.md), accepted by the maintainer that day:
   decision 7, a second kind of record, the sensor log's; and on 2026-12-23, by the same ADR's amendment of that day: a day's
-  one record for all of it that has no time; and on 2026-12-25, by its amendment of that day: three reasons in that record.
+  one record for all of it that has no time; and on 2026-12-25, by its amendment of that day: three reasons in that record;
+  and on 2026-12-23 too, by [ADR 0061](0061-traffic-shapes-and-the-destination-split.md)'s amendment, by the maintainer: decision 1, a mark
+  for each day that counts for the flags.
 
 ## Context
 
@@ -111,6 +113,9 @@ Option 3.
      held and the live flows' open segments, as any record not yet handed to the log is. When the network part
      stops, it reads once more, and what is still not told is written as "not told". A clock set back by a second
      or more writes what waits at once. ADR 0046's "How it is built" gives the rules.
+   - **A mark for each day that counts** (added 2026-12-23, ADR 0061, decision 4): that the network part ran six hours
+     or more of the day with usage access, and nothing else. It is the flags' own, apart from decision 7's record of the
+     day, sealed as a record is, and goes with its day, at a wipe and at retention "none". Not built yet.
 2. **Keys.** At the first record of a day the network part draws a 256-bit day key, keeps it in memory for that
    day, and stores it only wrapped with the Keystore public key (RSA-OAEP). At midnight the old day key is cleared
    from memory (best effort: the JVM may hold copies); a process that sleeps through midnight clears it at its

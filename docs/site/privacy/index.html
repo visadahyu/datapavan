@@ -299,8 +299,8 @@ grant (ADR 0060); and 2026-12-21, with what the sensor log counts as a call: you
 and 2026-12-22, with what the time of a last use means, when Datapavan Advanced names the app that used the
 microphone or a camera, and what the permission granted over USB can open to an app built for it, which Datapavan is
 not (ADR 0060); and 2026-12-23, with the number of the release that brings what is marked &ldquo;from 0.3.0&rdquo; below, called
-0.2.2 here until that day: 0.2.2 is now a smaller update that comes first and has none of it; and the same day, with
-what the sensor log keeps of a day with calls, and that the connection log can show what your phone app and Google
+0.2.2 here until that day: 0.2.2 is now a smaller update that comes first and has none of it; and the same day, with the
+numbers the baseline for each app holds (ADR 0061), with what the sensor log keeps of a day with calls, and that the connection log can show what your phone app and Google
 Play services send around a call (ADR 0060); and 2026-12-24, with what 0.2.2 changes in Datapavan Advanced: when a
 resolver&rsquo;s key is fetched, which names can go past the encrypted ways, what the summary says of data sent with no
 app&rsquo;s name, what of it goes through your default WireGuard configuration, what changes on Android 10, what stays in
@@ -503,9 +503,14 @@ Google Play services may connect as you call or are called; and an app in a day&
 day can show it too, by when it connected. With &ldquo;Keep nothing on this phone&rdquo;, only this screen-on session&rsquo;s, in
 memory, and nothing while the screen is off.</li>
 <li><strong>A baseline for each app, only if you turn it on</strong> (off until you do; never with &ldquo;Keep nothing on this phone&rdquo;): at
-most eleven numbers for each app, the most it sent in one day while you were not using it, in all and to each kind of
-destination, with no time, no destination and only the date you turned it on, encrypted under a key that opens only
-while the phone is unlocked, so that &ldquo;Now&rdquo; can say when an app sent more than on the other days Datapavan keeps.</li>
+most ten numbers for each app, the most it sent in one day in the background, in all and to each kind of destination,
+for the last 30 days or so and as many again for the 30 before; and ten more for what it sent today. No time of day
+and no destination, only the dates those stretches began and how many days were counted. The older 30 days go when the
+newer are over, and &ldquo;Start again&rdquo; deletes everything. It is encrypted under a key that opens only while the phone is
+unlocked, so that &ldquo;Now&rdquo; can say when an app sent more than on the days before. If you keep the connection log, it also
+holds a mark for each day on which Datapavan&rsquo;s VPN ran for six hours or more and could tell which app was in use, gone
+with that day. For an app you take back into the firewall, or out of your tool or a tunnel, it keeps the day you did
+so until seven days were counted.</li>
 <li><strong>Your circumvention tool&rsquo;s settings:</strong> whether apps go through it and which ones, the tool&rsquo;s host and port, and
 the user name and password Datapavan made for it, which are encrypted under a key that Android&rsquo;s keystore protects.
 Since 0.2.0 the user name is 12 random letters and digits made with the password, so that your tool&rsquo;s own settings,
