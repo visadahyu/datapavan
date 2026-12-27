@@ -24,7 +24,7 @@
 //! What passes through each app ([`super::passing`]) is held here too, since every flow of an app has its count at hand.
 
 use super::lock;
-use super::passing::{Line, Passing, Turn, Way};
+use super::passing::{Line, Passing, Way};
 use std::collections::HashMap;
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -244,16 +244,18 @@ impl AppCount {
     }
 
     /// Its connection `line` carried `bytes` of the app's one way at `now`.
+    #[inline]
     pub(super) fn passes(&self, line: &Arc<Line>, (now, bytes): (u64, usize), way: Way) {
-        if let Some(turn) = line.count(now, bytes, way) {
-            self.turned(line, way, turn, now);
+        if !line.has(now, way) {
+            self.follows(line, (now, bytes), way);
         }
     }
 
-    #[cold]
     #[inline(never)]
-    fn turned(&self, line: &Arc<Line>, way: Way, turn: Turn, now: u64) {
-        self.passing(&mut |passing| passing.turned(line, way, turn, now));
+    fn follows(&self, line: &Arc<Line>, (now, bytes): (u64, usize), way: Way) {
+        if let Some(turn) = line.count(now, bytes, way) {
+            self.passing(&mut |passing| passing.turned(line, way, turn, now));
+        }
     }
 
     /// The hello of its connection `line` named it `name`.
@@ -290,7 +292,7 @@ impl AppCount {
 
     /// Whether anything of what passed through it, its key included, is held.
     #[cfg(test)]
-    pub(super) fn follows(&self) -> bool {
+    pub(super) fn followed(&self) -> bool {
         lock(&self.passing).is_some()
     }
 
