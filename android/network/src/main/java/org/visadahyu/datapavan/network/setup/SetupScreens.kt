@@ -188,7 +188,8 @@ internal fun SensorsQuestion(profile: Boolean, summary: Boolean, wanted: Boolean
 
 /**
  * The notice of the uses of the microphone and the cameras (ADR 0046, decision 4), on the checklist alone: never asked at onboarding, off until
- * turned on, and with the way to Android's page where Android does not show it.
+ * turned on, and with the way to Android's page where Android does not show it. Below it, whether the same notice counts the days marked in what apps
+ * sent: a yes of its own, with the bound that each phone holds ([org.visadahyu.datapavan.network.summary.NoticeDays]) said before it.
  */
 @Composable
 private fun EventsQuestion(facts: Checklist.Facts, actions: ChecklistActions) {
@@ -197,6 +198,10 @@ private fun EventsQuestion(facts: Checklist.Facts, actions: ChecklistActions) {
         Note(stringResource(R.string.setup_events_what))
         Note(stringResource(R.string.setup_events_who))
         Choice(R.string.setup_events_switch, "setup-events-switch", on = facts.events && !facts.profile, enabled = !facts.profile, actions.onEvents)
+        Text(stringResource(R.string.setup_marks_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+        for (words in MARKS_WORDS) Note(stringResource(words))
+        Choice(R.string.setup_marks_switch, "setup-marks-switch", on = facts.marks && !facts.profile, enabled = !facts.profile, actions.onMarks)
+        Checklist.marksWords(facts)?.let { Note(stringResource(it)) }
         val words = Checklist.eventsWords(facts) ?: return@Column
         Note(stringResource(words))
         if (!facts.profile) OutlinedButton(onClick = actions.onEventsSettings, modifier = Modifier.testTag("setup-events-settings")) {
@@ -204,6 +209,9 @@ private fun EventsQuestion(facts: Checklist.Facts, actions: ChecklistActions) {
         }
     }
 }
+
+/** What is said before the switch of the marks in the notice: what it counts, when it stops by itself, and what is kept for that. */
+internal val MARKS_WORDS = listOf(R.string.setup_marks_what, R.string.setup_marks_bound, R.string.setup_marks_kept)
 
 /** What is said before the switch of the summary's line on the sensors, in its order. */
 internal val SENSORS_WORDS = listOf(R.string.setup_sensors_what, R.string.setup_sensors_who, R.string.setup_sensors_noticed, R.string.setup_sensors_gone)
@@ -412,6 +420,7 @@ internal class ChecklistActions(
     val onSummary: (Boolean) -> Unit,
     val onSensors: (Boolean) -> Unit,
     val onEvents: (Boolean) -> Unit,
+    val onMarks: (Boolean) -> Unit,
     val onEventsSettings: () -> Unit,
     val onLocalNetwork: () -> Unit,
     val onPrivateDns: () -> Unit,

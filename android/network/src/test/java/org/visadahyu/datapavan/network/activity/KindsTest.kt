@@ -140,6 +140,42 @@ class KindsTest {
     }
 
     /**
+     * What tells each kind that is compared, by its place: a change of a tracker changes the kinds that it states, those of the trackers that
+     * share its name, and what every tracker decides, a kind left open, the app's own company and "not on the list"; no other. One of the companies' tables
+     * changes all.
+     */
+    @Test
+    fun aChangeOfTheListIsOfTheKindsItTellsOtherwise() {
+        fun row(id: Int, kinds: String, signature: String, website: String = "https://a.example") = "$id\tName\t$kinds\t$website\tcode\t$signature"
+        val rows = listOf(
+            row(1, "Analytics", "one\\.example"), row(2, "Location", "two\\.example"), row(3, "", "three\\.example"), row(4, "Analytics,Profiling", "four\\.example|five\\.example"),
+            row(5, "Identification", "five\\.example"), row(6, "Advertisement", ""),
+        )
+        fun of(rows: List<String>, companies: String = "x") = Kinds.byPlace("# id\n" + rows.joinToString("\n"), listOf(companies.toByteArray()))
+        val before = of(rows)
+        fun changed(after: List<Long>) = before.indices.filter { before[it] != after[it] }.map { it + 1 }
+        fun with(at: Int, row: String) = changed(of(rows.toMutableList().also { it[at] = row }))
+        val always = listOf(SendMarks.NO_STATED_KIND, SendMarks.SAME_COMPANY, SendMarks.OFF_LIST)
+        assertEquals(SendMarks.NUMBERS - 1, before.size)
+        assertEquals("the same list in another order", emptyList<Int>(), changed(of(rows.reversed())))
+        assertEquals("a name and the signature of the app's code tell no kind", emptyList<Int>(), with(0, rows[0].replace("Name", "Other").replace("code", "other")))
+        assertEquals(listOf(SendMarks.LOCATION) + always, with(1, row(2, "Location", "two\\.example|more\\.example")))
+        assertEquals("another website is of another company", listOf(SendMarks.LOCATION) + always, with(1, row(2, "Location", "two\\.example", "https://b.example")))
+        assertEquals(listOf(SendMarks.LOCATION, SendMarks.CRASH_REPORTING) + always, with(1, row(2, "Crash reporting", "two\\.example")))
+        assertEquals("the list leaves the kind open", always, with(2, row(3, "", "more\\.example")))
+        assertEquals(
+            "one that shares a name", listOf(SendMarks.ANALYTICS, SendMarks.PROFILING, SendMarks.IDENTIFICATION) + always, with(4, row(5, "Identification", "five\\.example|six\\.example")),
+        )
+        assertEquals("with no signature it tells nothing", emptyList<Int>(), with(5, row(6, "Location", "")))
+        assertEquals((1 until SendMarks.NUMBERS).toList(), changed(of(rows, companies = "y")))
+        val own = File("../../data/exodus/trackers.tsv").readText()
+        // The review's minor 4: a host that a tracker of a stated kind and one of none both match, by two signatures, is left open once the first leaves the list.
+        val overlap = listOf(row(1, "Analytics", "ads\\.example"), row(2, "", "\\.example"))
+        assertTrue(SendMarks.NO_STATED_KIND - 1 in before.indices.filter { of(overlap)[it] != of(overlap.drop(1))[it] })
+        assertEquals("the list as it is, the last three being of all of it", SendMarks.NUMBERS - 3, Kinds.byPlace(own, emptyList()).toSet().size)
+    }
+
+    /**
      * The list as it is: every word it has for a kind is one of the six here, so that a new one is noticed when the list is; and each
      * alternative gives the kinds that all its trackers state, counted here by another way.
      */

@@ -147,6 +147,9 @@ private class FaultyWrap(private val inner: KeyWrap) : KeyWrap {
     }
 
     override fun exists(): Boolean = inner.exists()
+
+    /** The key pair is gone, and with it what it wrapped, as where a phone's Keystore lost it: the next wrap makes another. */
+    fun lose() = inner.destroy()
 }
 
 private class Run(private val context: Context, private val seed: Long, private val steps: Int, private val state: AtomicReference<String>) {
@@ -321,6 +324,7 @@ private class Run(private val context: Context, private val seed: Long, private 
                 note("end")
                 readAll()
                 checkFile()
+                lostPair()
                 pastDay()
             } catch (e: Violation) {
                 return "log-model failed seed $seed at the end: ${e.message} | last: ${trail.joinToString("; ")}"
@@ -821,6 +825,37 @@ private class Run(private val context: Context, private val seed: Long, private 
     }
 
     // Checks.
+
+    /**
+     * The log's key pair is lost and another made, last but one of all: no day of before opens again. Until there is another the days are only
+     * closed; from then on each is as one that was not kept, and closes none of the others, and one with records under both counts for nothing.
+     */
+    private fun lostPair() {
+        if (retention == 0) return
+        log.close()
+        pastFailures += log.failures
+        wrap.lose()
+        log = newLog()
+        log.beside = null
+        val before = (firstKept()..today()).filter { log.stored().first[it] != null }
+        fun sums(day: Long, count: Long) = log.sums(day, "3".repeat(64)) { IdCount(count) }
+        for (day in before) sums(day, 1)?.let { throw Violation("day $day added up to $it with no key pair") }
+        val record = Expected(nextId++, APPS[0], clock.now, today(), sure = true, failuresBefore = failures)
+        log.write(encode(listOf(record)))
+        log.settle(SETTLE)
+        for (day in firstKept()..today()) {
+            val want = if (day == today()) IdCount(1).also { it.take(LogRecord.batch(encode(listOf(record))).map { of -> of.first }) }.apps() else emptyMap()
+            val got = sums(day, 1) ?: throw Violation("day $day does not open, and no other did")
+            if (got.apps != want || got.returned.isNotEmpty() || (day in before && got.hours != 0)) throw Violation("day $day, whose key is lost, added up to $got")
+        }
+        // The rest of the model is of a log with one key pair.
+        log.wipe()
+        log.settle(SETTLE)
+        expected.clear()
+        expectedSensors.clear()
+        expectedDayRows.clear()
+        sumRows.clear()
+    }
 
     /** What the file still holds of a day past retention, as an expiry that failed leaves it, is not read by anyone: put back by hand, last of all. */
     private fun pastDay() {

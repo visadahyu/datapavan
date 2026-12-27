@@ -39,6 +39,11 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
   background on that day, and at most on the other days, in all and to each kind of tracker. It marks a day on which the app first
   sent to a kind, or sent far more than before. "Now" says which apps are marked. Datapavan compares after seven days, and the page
   says from what amount on a day is marked and what never is.
+  - Without such a log, Datapavan can keep each app's largest days instead: a few numbers, no time of day and no destination. Off
+    until you turn it on.
+  - The quiet notice can count the largest of these marks, by a switch of its own. It names no app. Where marks come too often on
+    your phone, it leaves out the app they come from, or stops counting them, and says so.
+- Advanced: **a widget for the home screen,** with the summary's counts and no app's name. Whoever sees your home screen can read it.
 - Advanced: **that an app kept sending,** mostly in small packets: for how long, how many a second and how fast. It tells how the
   app sent and never what: calls send this way too. The numbers behind it are not checked on real calls yet, so it can miss some.
 - **Android's record of last use,** in Basic and Advanced, but not in Basic on Google Play (ADR 0060, decision 4). Android keeps a

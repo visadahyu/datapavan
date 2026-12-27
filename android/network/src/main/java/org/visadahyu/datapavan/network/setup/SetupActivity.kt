@@ -105,6 +105,9 @@ class SetupActivity : ComponentActivity() {
     private var search by mutableStateOf<ToolSearch?>(null)
     private var guides by mutableStateOf<List<GuideLink>>(emptyList())
     private var facts by mutableStateOf<Checklist.Facts?>(null)
+
+    /** Whether this phone could not keep what the marks in the notice need, as the user last turned them on. */
+    private var marksRefused = false
     private var battery by mutableStateOf<List<BatteryGuides.Step>>(emptyList())
     private var start by mutableStateOf(StartView())
 
@@ -395,7 +398,7 @@ class SetupActivity : ComponentActivity() {
         lifecycleScope.launch {
             val read = withContext(Dispatchers.IO) { PhoneFacts.read(this@SetupActivity, search) }
             val steps = withContext(Dispatchers.IO) { batteryGuide() }
-            facts = read
+            facts = read.copy(marksRefused = marksRefused)
             battery = steps
             retentionDays = ConnectionLog.of(this@SetupActivity).retentionDays
         }
@@ -434,6 +437,18 @@ class SetupActivity : ComponentActivity() {
             Setup.update(this) { it.copy(events = on && !Profile.on(this)) }
             EventsNotice.follow(this)
             readFacts()
+        },
+        onMarks = { on ->
+            val marks = org.visadahyu.datapavan.network.summary.NoticeMarks.of(this)
+            fun take(yes: Boolean) {
+                marksRefused = on && !yes
+                Setup.update(this) { it.copy(marks = yes && !Profile.on(this)) }
+                // Each yes begins with nothing kept of a one before.
+                if (!yes) marks.forget()
+                EventsNotice.follow(this)
+                readFacts()
+            }
+            if (on) marks.keeps { kept -> runOnUiThread { take(kept) } } else take(false)
         },
         onEventsSettings = {
             val channel = EventsNotice.reach(this) == Checklist.Reach.CHANNEL_OFF

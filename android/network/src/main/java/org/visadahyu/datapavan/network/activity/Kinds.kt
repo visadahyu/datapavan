@@ -11,7 +11,7 @@ import org.visadahyu.datapavan.network.log.LogRecord
  * does. So here only a name that the connection itself sent, or asked its proxy for, says surely where it went, and a DNS
  * answer's name beside it says nothing. An address keeps the last name that any app's lookup gave it (core/net/src/names.rs):
  * where a DNS answer's name is all there is, its kind is told as such ([Told.byDns]) and is not among the [Told.sure] ones, by
- * which days are compared, or another app's lookup could make this one a sender to trackers. An organisation's name is no name
+ * which a day is marked, or another app's lookup could make this one a sender to trackers ([DayCounter] says what becomes of it). An organisation's name is no name
  * seen. The address itself counts only where the connection sent no name.
  *
  * **Which kinds a match has.** Several trackers can share one alternative of the list's signatures, as seven of Facebook's share
@@ -34,8 +34,14 @@ internal object Kinds {
         LEFT_OPEN,
         SAME_COMPANY,
         OTHER,
-        NO_NAME,
+        NO_NAME;
+
+        /** Whether it is said of a tracker, the app's own company's included. */
+        val tracker: Boolean get() = this < OTHER
     }
+
+    /** Every kind that a tracker can have: of what may have gone to any. */
+    val ANY_TRACKER: Set<Kind> = Kind.entries.filterTo(HashSet()) { it.tracker }
 
     /**
      * The list, as a caller holds it: the trackers that match a host (`host<TAB>port`, as the engine's library takes them), any
@@ -49,6 +55,8 @@ internal object Kinds {
         val groupOf: (Match) -> String?,
         /** Which tables these are, with the rule that reads them ([RULE]), as a SHA-256 in hex: sums made by others are made anew. */
         val lists: String,
+        /** The same of each kind that is compared ([Kinds.byPlace]), for numbers that cannot be made anew ([Baseline]). */
+        val byPlace: List<Long> = List(SendMarks.NUMBERS - 1) { 0 },
     )
 
     /**
@@ -75,8 +83,31 @@ internal object Kinds {
         digest().joinToString("") { "%02x".format(it) }
     }
 
+    /**
+     * By what each of the nine kinds that are compared is told, in the order of [SendMarks]' places: a number that is another once anything
+     * of it is. For a kind of tracker that is each tracker that states it, with its network signature and its website, and each that shares
+     * an alternative with one of them, since such a one can take the kind away; for [Kind.LEFT_OPEN], the app's own company and what is not on
+     * the list, every one: a host that one tracker with a kind and one with none both match, by two signatures, is left open once the first
+     * is not on the list any more. The [companies]' tables are part of all, since they can turn a tracker of any kind into one of the app's
+     * own company.
+     */
+    fun byPlace(table: String, companies: List<ByteArray>): List<Long> {
+        val rows = table.lineSequence().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }.filter { it.size >= 6 && it[5].isNotEmpty() }.toList()
+        val stated = byId(table)
+        val sharing = rows.flatMap { row -> row[5].split('|').map { it to row } }.groupBy({ it.first }, { it.second }).values
+        fun kinds(row: List<String>) = row[0].toIntOrNull()?.let(stated::get).orEmpty()
+        fun told(place: Int): Collection<List<String>> = when (place) {
+            in SendMarks.FIRST_KIND until SendMarks.LAST_KIND -> Kind.entries[place - 1].let { kind -> sharing.filter { rows -> rows.any { kind in kinds(it) } }.flatten().toSet() }
+            else -> rows
+        }
+        return (SendMarks.FIRST_KIND until SendMarks.NUMBERS).map { place ->
+            val lines = told(place).map { row -> listOf(row[0], row[2], row[3], row[5]).joinToString("\t") }.distinct().sorted()
+            lists(listOf(lines.joinToString("\n").toByteArray()) + companies).take(16).toULong(16).toLong()
+        }
+    }
+
     /** The rule of this file and of [Split.went], one more with each change that moves bytes from one kind to another. */
-    private const val RULE: Byte = 2
+    private const val RULE: Byte = 4
 
     /** The kinds the table (`exodus/trackers.tsv`, six columns) states of each tracker, by its id; one with a word unknown here has the others. */
     fun byId(table: String): Map<Int, Set<Kind>> = table.lineSequence()
@@ -128,6 +159,17 @@ internal object Kinds {
      */
     fun ofKept(ids: List<Int>, appGroup: String?, trackers: Trackers): Set<Kind> =
         of(ids.mapNotNull { id -> trackers.byId(id)?.copy(alternative = "") }, appGroup, trackers)
+
+    /**
+     * Every kind that a flow can have reached of which only some of [ids] are true, which of them not known ([Split.Went.Proxied.untold]):
+     * those of each by itself, and [Kind.LEFT_OPEN], which several of them together can come to. Where there are as many as a record
+     * holds, others were left out of it, and it can be any kind of tracker.
+     */
+    fun possible(ids: List<Int>, appGroup: String?, trackers: Trackers): Set<Kind> = when {
+        ids.size >= LogRecord.Proxy.MAX_TRACKERS -> ANY_TRACKER
+        ids.size > 1 -> ids.flatMapTo(hashSetOf(Kind.LEFT_OPEN)) { ofKept(listOf(it), appGroup, trackers) }
+        else -> ofKept(ids, appGroup, trackers)
+    }
 
     private fun of(matches: List<Match>, appGroup: String?, trackers: Trackers): Set<Kind> {
         if (matches.isEmpty()) return emptySet()

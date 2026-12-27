@@ -261,6 +261,9 @@ part, and so no connection log, which fits ADR 0031: it stays without the VPN.
   `startActivityAndCollapse` [doc; the `Intent` form throws for an app that targets 34]. A long press opens "Now" through
   an activity exported for `ACTION_QS_TILE_PREFERENCES`, which SystemUI resolves in the tile's package; it reads nothing
   of its intent.
+- The home-screen widget's receiver, `.widget.NowWidget` (ADR 0046, decision 2 (b), from 0.3.0): `exported="true"`, as widget
+  receivers are. It reads nothing of an intent and only draws Advanced's own numbers anew. It is off until the inspection
+  profile's question was answered No.
 - AndroidX's `ProfileInstallReceiver`, guarded by `DUMP`, as in Basic.
 
 ### The network part does not request

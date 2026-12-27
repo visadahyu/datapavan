@@ -36,19 +36,30 @@ internal object SendingRows {
         return lines(said, tool, if (alone) R.plurals.sending_more else R.plurals.sending_more_away)
     }
 
-    /** On the app's own page, its history: always, whatever its state, under the time that "Now" shows. Nothing where it did not. */
-    fun page(app: Snapshot.App, window: Int, tool: Boolean): List<SendingSay> {
+    /**
+     * On the app's own page, its history: always, whatever its state, under the time that "Now" shows. Nothing where it did not. What went
+     * on for longer than that time [lasts], in seconds, began before it, and says so: else the two would read as a mistake.
+     */
+    fun page(app: Snapshot.App, window: Int, tool: Boolean, lasts: Long?): List<SendingSay> {
         val said = app.sending.getOrNull(window) ?: return emptyList()
         val time = when (window) {
             Snapshot.TEN_MINUTES -> R.string.now_window_ten
             Snapshot.HOUR -> R.string.now_window_hour
             else -> R.string.now_window_screen
         }
-        return listOf(SendingSay(time, heading = true)) + lines(said, tool, R.plurals.sending_more)
+        return listOf(SendingSay(time, heading = true)) +
+            lines(said, tool, R.plurals.sending_more, if (lasts != null && said.seconds > lasts) R.string.sending_kept_into else R.string.sending_kept)
     }
 
-    private fun lines(said: Snapshot.Sending, tool: Boolean, @PluralsRes more: Int): List<SendingSay> = listOfNotNull(
-        SendingSay(R.string.sending_kept, said.seconds, listOf(nearest(said.packets, said.seconds), nearest(said.bytes * 8, said.seconds * 1_000L))),
+    /** How long a [window] of "Now" lasts, in seconds; null for one since the screen came on, while it is off. */
+    fun lasts(snapshot: Snapshot, window: Int): Long? = when (window) {
+        Snapshot.TEN_MINUTES -> 600
+        Snapshot.HOUR -> 3_600
+        else -> snapshot.screenOnSince.takeIf { it > 0 }?.let { (snapshot.taken - it) / 1_000 }
+    }
+
+    private fun lines(said: Snapshot.Sending, tool: Boolean, @PluralsRes more: Int, @StringRes kept: Int = R.string.sending_kept): List<SendingSay> = listOfNotNull(
+        SendingSay(kept, said.seconds, listOf(nearest(said.packets, said.seconds), nearest(said.bytes * 8, said.seconds * 1_000L))),
         SendingSay(R.string.sending_background, said.background).takeIf { said.background > 0 },
         SendingSay(R.string.sending_notification, said.notification).takeIf { said.notification > 0 },
         SendingSay(0, many = more, times = said.times).takeIf { said.times > 1 },

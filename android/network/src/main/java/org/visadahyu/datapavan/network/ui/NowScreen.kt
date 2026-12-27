@@ -116,6 +116,8 @@ internal data class NowView(
     val push: Map<String, PushApp> = emptyMap(),
     /** The apps marked today or yesterday, by UID, each beside its own other days (BH5; ADR 0061, decision 4). */
     val marked: Map<Int, Compared.Marked> = emptyMap(),
+    /** Whether the other days could not be opened, so that no app is marked. */
+    val marksClosed: Boolean = false,
     /**
      * What each app sent while it was not used, by the kinds of its destinations, in each of the three windows ([Split.now]; ADR 0061,
      * decision 2), made with the snapshot; null while no list of trackers was read.
@@ -385,6 +387,7 @@ private fun NowList(
             val rows = keys.filterTo(HashSet()) { it in byUid }
             val names = marked.associate { it.uid to label(view.names[it.uid], it.uid) }
             MarkedQuiet(MarkRows.quiet(marked, rows) { names.getValue(it) }, onMarked)
+            if (view.marksClosed) Text(stringResource(R.string.now_marks_closed), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("now-marks-closed"))
         }
         // Below the apps, of whom it speaks: beside the section on the microphone and the cameras, which tells of the same time with the
         // screen off, its names would read as the answer to who recorded (ADR 0060; the maintainer, 2026-12-26).

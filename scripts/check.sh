@@ -189,6 +189,8 @@ data_gates() {
     python3 -I "$ROOT/scripts/check-translations.py" || red "$LINENO"
     # The emulator checks read "Now" from the screen with now-screen.py, which must see a row's places.
     python3 -I "$ROOT/scripts/now-screen.py" --self-test || red "$LINENO"
+    # What verify-sends.sh sends and reads: the hello that names a place, and the sentences found by their strings.
+    python3 -I "$ROOT/scripts/sends-lab.py" --self-test || red "$LINENO"
     # How long the emulator's Wi-Fi stood still while the proxies check made a request, on made-up answers.
     python3 -I "$ROOT/scripts/proxy-measure/way.py" --self-test || red "$LINENO"
     # The speed budget's verdict for direct apps' names (ADR 0039), on made-up numbers: the measure itself needs the

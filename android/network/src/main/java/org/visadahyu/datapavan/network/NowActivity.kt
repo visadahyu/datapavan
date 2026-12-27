@@ -80,6 +80,7 @@ import org.visadahyu.datapavan.network.proxy.ProxyChoice
 import org.visadahyu.datapavan.network.sensors.SensorKind
 import org.visadahyu.datapavan.network.sensors.SensorWatch
 import org.visadahyu.datapavan.network.summary.EventsNotice
+import org.visadahyu.datapavan.network.summary.NoticeMarks
 import org.visadahyu.datapavan.setup.Setup
 
 /**
@@ -122,6 +123,9 @@ class NowActivity : ComponentActivity() {
     /** The apps marked today or yesterday, by UID ([refreshMarks]), when they were read, and the reading under way. */
     private val marked = mutableStateOf<Map<Int, Compared.Marked>>(emptyMap())
     private var markedAt: Long? = null
+
+    /** Whether the days by which apps are marked could not be opened then. */
+    private val marksClosed = mutableStateOf(false)
     private var marking: Job? = null
 
     /** Whether the network's own proxy asked the engine for a password, read with each snapshot (S2). */
@@ -310,6 +314,7 @@ class NowActivity : ComponentActivity() {
                         companies = companies,
                         push = push,
                         marked = marked.value,
+                        marksClosed = marksClosed.value,
                         splits = splits.value,
                         only = only.value,
                         window = window.intValue,
@@ -399,7 +404,7 @@ class NowActivity : ComponentActivity() {
                     val page = sensors.view.asked != null
                     if (open) turnDay()
                     // What was read of the other days went while the history stayed: a retention chosen beside it, on a divided screen.
-                    if (open) history.value?.let { if (it.past == null && it.day != null) readPast(it.app.uid, it.days[it.index], it.tool) }
+                    if (open) history.value?.let { if (it.past == null && (it.day != null || it.days.isEmpty())) readPast(it.app.uid, it.days.getOrNull(it.index), it.tool) }
                     if (open && history.value == null && !page && (!paused.value || snapshot.value == null)) refresh()
                     if (open && history.value == null && !page && (!paused.value || markedAt == null)) refreshMarks()
                     if (open && history.value?.let { !paused.value || it.sending == null } == true) refreshSending()
@@ -469,6 +474,7 @@ class NowActivity : ComponentActivity() {
     private fun dropMarks() {
         marking?.cancel()
         marked.value = emptyMap()
+        marksClosed.value = false
         markedAt = null
     }
 
@@ -484,15 +490,21 @@ class NowActivity : ComponentActivity() {
         marking = lifecycleScope.launch {
             val read = pastReader.marked({ choice.isTool(it) || it == choice.pacHandler }, blocked) ?: return@launch
             val (named, grouped) = withContext(worker) {
-                val named = read.map { it.uid }.filter { it !in known }.associateWith(appNames::of)
+                val named = read.apps.map { it.uid }.filter { it !in known }.associateWith(appNames::of)
                 named to named.mapValues { (_, app) -> groupOf(app) }
             }
             // Never into a view whose days went meanwhile, or that left the screen.
             if (PastDays.current.clears.value != clears || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
             names.putAll(named)
             groups.putAll(grouped)
-            marked.value = read.associateBy { it.uid }
+            marked.value = read.apps.associateBy { it.uid }
+            marksClosed.value = read.closed
             markedAt = SystemClock.elapsedRealtime()
+            // The rows say them now, or the names below the rows: the notice of them goes.
+            if (history.value == null && !read.closed) {
+                NoticeMarks.of(this@NowActivity).looked()
+                EventsNotice.current?.looked()
+            }
         }
     }
 
@@ -546,7 +558,7 @@ class NowActivity : ComponentActivity() {
     private fun sawSensors(events: Int) {
         val watch = SensorWatch.current ?: return
         watch.looked(events)
-        EventsNotice.current?.looked(watch)
+        EventsNotice.current?.looked()
     }
 
     /** A paused view keeps its copy, and so does one beneath a history; but not what a phone call touched, once that is an hour past. */
@@ -745,7 +757,7 @@ class NowActivity : ComponentActivity() {
 
     /** What the page of [app] says of it, if it kept sending; empty for an app that is not in "Now". */
     private fun sendingOf(app: Snapshot.App?): List<SendingSay> =
-        app?.let { SendingRows.page(it, window.intValue, opensAsTool(it, choices.value)) }.orEmpty()
+        app?.let { SendingRows.page(it, window.intValue, opensAsTool(it, choices.value), snapshot.value?.let { now -> SendingRows.lasts(now, window.intValue) }) }.orEmpty()
 
     /**
      * The user's choice for one app as it stands, off the main thread (unit C): the app UIDs the hand-over gives the
@@ -902,18 +914,7 @@ class NowActivity : ComponentActivity() {
     private fun groupOf(app: AppNames.Named): String? = groupOfPackages(app.packages)
 
     /** The same of the packages alone (any thread but the main one). */
-    private fun groupOfPackages(packages: List<String>): String? {
-        val table = companies ?: return null
-        return table.groupOfApp(
-            packages.map { name ->
-                name to try {
-                    appSigning(packageManager.getPackageInfo(name, PackageManager.GET_SIGNING_CERTIFICATES))
-                } catch (e: PackageManager.NameNotFoundException) {
-                    null
-                }
-            },
-        )
-    }
+    private fun groupOfPackages(packages: List<String>): String? = groupOf(packageManager, packages)
 
     /**
      * The company group for the kinds of an app's destinations: for an SDK Runtime's number, whose package is Android's own, that
@@ -956,8 +957,7 @@ class NowActivity : ComponentActivity() {
                             org.visadahyu.datapavan.network.ui.toolHostsHidden(tool, chosen.toolChosen(uid), chosen.switchOn),
                         ),
                         proxiesSeen = seen,
-                        leftOut = uid != null && uid == org.visadahyu.datapavan.network.owner.Owners.toolOut ||
-                            named.packages.any { it in (NetworkVpnService.leftOutNow.value?.apps ?: LeftOut.of(this@NowActivity).apps) },
+                        leftOut = LeftOut.holds(this@NowActivity, uid, named.packages),
                         past = if (Split.hasStates(uid)) pastReader.before() else null,
                     ),
                     readBlocking(),
@@ -971,7 +971,8 @@ class NowActivity : ComponentActivity() {
             // What the page says already, or what the rows did: the same app opened again at midnight, and a view whose updates are paused.
             val sending = history.value?.takeIf { it.app.uid == uid }?.sending ?: snapshot.value?.let { now -> sendingOf(now.apps.find { it.uid == uid }) }
             history.value = shown.copy(sending = sending)
-            if (shown.days.isNotEmpty()) showDay(index.coerceIn(0, shown.days.size - 1))
+            // With no day kept, today beside the baseline, where there is one.
+            if (shown.days.isNotEmpty()) showDay(index.coerceIn(0, shown.days.size - 1)) else readPast(uid, null, tool)
         }
     }
 
@@ -1016,9 +1017,9 @@ class NowActivity : ComponentActivity() {
 
     /**
      * Reads the days before [day] for the history of the app [uid] ([tool]: whether it is a circumvention tool), which can take a
-     * while the first time: the day itself shows meanwhile.
+     * while the first time: the day itself shows meanwhile. Null for today where the log keeps no day.
      */
-    private fun readPast(uid: Int?, day: Long, tool: Boolean) {
+    private fun readPast(uid: Int?, day: Long?, tool: Boolean) {
         if (uid == null || !Split.hasStates(uid)) return
         val clears = PastDays.current.clears.value
         lifecycleScope.launch {
@@ -1130,8 +1131,28 @@ class NowActivity : ComponentActivity() {
             val list = String(table, Charsets.UTF_8)
             trackersById = TrackerMarks.byId(list)
             kindsById = Kinds.byId(list)
-            listsNow = Kinds.lists(listOf(table) + listOf(Owners.ENTITIES_PATH, Owners.PUBLISHERS_PATH, PUBLISHER_SOURCES).map { text(it).orEmpty().toByteArray() })
-            return Engine.nativeTrackers(table).also { trackersLoaded = it.isNotEmpty() }
+            val owned = listOf(Owners.ENTITIES_PATH, Owners.PUBLISHERS_PATH, PUBLISHER_SOURCES).map { text(it).orEmpty().toByteArray() }
+            val byPlace = Kinds.byPlace(list, owned)
+            // The lists' own numbers last: a day counted meanwhile is told by the older ones, and made anew, never the other way round.
+            return Engine.nativeTrackers(table).also {
+                listsNow = Kinds.lists(listOf(table) + owned)
+                byPlaceNow = byPlace
+                trackersLoaded = it.isNotEmpty()
+            }
+        }
+
+        /** The company group of the app of [packages], by their signing, where the owners' table knows it (any thread but the main one). */
+        internal fun groupOf(manager: PackageManager, packages: List<String>): String? {
+            val table = companies ?: return null
+            return table.groupOfApp(
+                packages.map { name ->
+                    name to try {
+                        appSigning(manager.getPackageInfo(name, PackageManager.GET_SIGNING_CERTIFICATES))
+                    } catch (e: PackageManager.NameNotFoundException) {
+                        null
+                    }
+                },
+            )
         }
 
         /** Each tracker of the same table by its εxodus id, for the marks the engine kept of a proxied flow (ADR 0052). */
@@ -1146,6 +1167,10 @@ class NowActivity : ComponentActivity() {
         @Volatile
         private var listsNow = ""
 
+        /** The same of each kind that is compared ([Kinds.byPlace]). */
+        @Volatile
+        private var byPlaceNow: List<Long> = emptyList()
+
         /**
          * The list by which destinations are told apart by kind ([Kinds]), or null while none was read: then nothing is said of
          * kinds, since every destination would look as if it were not on the list. It answers for any number of hosts.
@@ -1159,6 +1184,7 @@ class NowActivity : ComponentActivity() {
                 kindsOf = { kinds[it].orEmpty() },
                 groupOf = { owners?.groupOfWebsite(it.website) },
                 lists = listsNow,
+                byPlace = byPlaceNow,
             )
         }
 

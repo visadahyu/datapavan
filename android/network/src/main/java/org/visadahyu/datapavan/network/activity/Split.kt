@@ -46,8 +46,11 @@ internal data class Split(val parts: List<Part>) {
          * Through a proxy of the app's own, the destination left out: the trackers that the app itself gave, by their ids
          * ([LogRecord.Proxy.sureTrackers]). The engine keeps others of it too, by a DNS answer's name for the proxy's address, which
          * another app's lookup can have given, by the proxy's own address or by its cover: none of them says where this went.
+         * [untold] are the ids of a record that does not say which of them the app gave: it may have gone to any of them, or to none.
          */
-        data class Proxied(val trackers: List<Int>) : Went
+        data class Proxied(val trackers: List<Int>, val untold: List<Int> = emptyList()) : Went {
+            constructor(proxy: LogRecord.Proxy) : this(proxy.sureTrackers.orEmpty(), if (proxy.sureTrackers == null) proxy.trackers else emptyList())
+        }
         data object ThroughTool : Went
         data class ThroughTunnel(val number: Long) : Went
 
@@ -62,7 +65,7 @@ internal data class Split(val parts: List<Part>) {
         /** Where [entry]'s bytes went, its app being a circumvention tool ([tool]) or not. */
         fun went(entry: History.Entry, tool: Boolean): Went = when (History.leftOut(entry, tool)) {
             null -> Went.To(Kinds.asked(entry.namedBy, entry.name, entry.address, entry.port, entry.proxy))
-            History.LeftOut.PROXY -> Went.Proxied(entry.proxy?.sureTrackers.orEmpty())
+            History.LeftOut.PROXY -> entry.proxy?.let { Went.Proxied(it) } ?: Went.Proxied(emptyList())
             History.LeftOut.THROUGH_TOOL -> Went.ThroughTool
             History.LeftOut.TUNNEL -> Went.ThroughTunnel(entry.tunnel)
             History.LeftOut.DIRECT, History.LeftOut.TOOL_SERVERS, History.LeftOut.NO_ROUTE -> Went.NotKept
@@ -76,7 +79,7 @@ internal data class Split(val parts: List<Part>) {
             val proxy = place.proxy ?: return Went.To(Kinds.asked(place.namedBy, place.name, place.address.hostAddress.orEmpty(), place.port))
             // One that says where it went, but for a plain request, which goes to its own server unless Android's setting names that.
             val asks = proxy.declared && (proxy.kind != LogRecord.PROXY_FORWARD || proxy.setting)
-            if (proxy.leftOut || place.shownOnly || asks && proxy.askedPort < 0) return Went.Proxied(proxy.sureTrackers)
+            if (proxy.leftOut || place.shownOnly || asks && proxy.askedPort < 0) return Went.Proxied(proxy)
             return Went.To(Kinds.asked(place.namedBy, place.name, place.address.hostAddress.orEmpty(), place.port, proxy))
         }
 
@@ -85,9 +88,13 @@ internal data class Split(val parts: List<Part>) {
 
         /**
          * Whether an app's states say when the user was not using it: not those of flows Android named no app for, nor those of
-         * an SDK Runtime's number, which reads as in the background while its app is on the screen.
+         * an SDK Runtime's number, which reads as in the background while its app is on the screen; nor those of a copy of an app under
+         * another [user], as a maker's dual app, whose use Android tells this one nothing of, so that it reads so always.
          */
-        fun hasStates(uid: Int?): Boolean = uid != null && ProxyChoice.appOf(uid) == uid
+        fun hasStates(uid: Int?, user: Int = OWN_USER): Boolean = uid != null && ProxyChoice.appOf(uid) == uid && uid / ProxyChoice.PER_USER_RANGE == user
+
+        /** The user whose apps the VPN serves. */
+        private val OWN_USER = android.os.Process.myUid() / ProxyChoice.PER_USER_RANGE
 
         /** The split of [entries], of the app [uid] and its company group [appGroup]. */
         fun of(entries: List<History.Entry>, uid: Int?, tool: Boolean, appGroup: String?, trackers: Kinds.Trackers): Split {

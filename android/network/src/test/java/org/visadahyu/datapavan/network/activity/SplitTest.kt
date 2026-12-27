@@ -201,6 +201,8 @@ class SplitTest {
             assertEquals(listOf("Sent 7 B, received 14 B", "Of what was sent:", "7 B to analytics trackers"), said(day).take(3))
         }
         assertTrue(Split.hasStates(MadeUpList.APP) && Split.hasStates(1_000) && !Split.hasStates(20_123) && !Split.hasStates(1_020_123) && !Split.hasStates(null))
+        assertFalse("a copy of an app under another user, whose use Android does not tell (the review's minor 11)", Split.hasStates(1_010_123))
+        assertTrue("where that user is the VPN's own", Split.hasStates(1_010_123, user = 10) && !Split.hasStates(MadeUpList.APP, user = 10))
     }
 
     /** With no list read, no kind is told, and never that a place is not on it; a day on which the app sent nothing has no split. */

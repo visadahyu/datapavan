@@ -133,6 +133,8 @@ private fun ProfileScreen(activity: ComponentActivity) {
                 },
                 onTurnOff = { Profile.set(activity, false) },
             )
+            // The home-screen widget cannot be added now, and one that was shows the app's mark alone (ADR 0047, decision 3).
+            if (on) Text(stringResource(R.string.widget_remove), style = MaterialTheme.typography.bodyMedium)
             if (on) WipeButton(advanced = true) { Wipe.start(activity, Wipe.Kind.FULL) }
             // Turned off, the retention is asked again (W9, part 2; ADR 0047, decision 4): the log keeps nothing until then.
             var retentionAsked by remember(on) { mutableStateOf(org.visadahyu.datapavan.network.log.ConnectionLog.of(activity).retentionAsked) }

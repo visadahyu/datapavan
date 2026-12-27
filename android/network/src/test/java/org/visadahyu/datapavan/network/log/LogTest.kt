@@ -156,10 +156,11 @@ class LogTest {
         val told = { bytes: ByteArray -> (LogRecord.parse(bytes) as LogRecord.Segment).proxy?.let { it.trackers to it.sureTrackers } }
         assertEquals(listOf(49, 312) to listOf(312), told(hidden))
         assertEquals("sure of none", listOf(49, 312) to emptyList<Int>(), told(before9(hidden)))
+        assertEquals("nothing to say of none", emptyList<Int>(), (LogRecord.parse(EngineRecords.records[15].second.copyOf().also { it[0] = 8 }) as LogRecord.Segment).proxy?.sureTrackers)
         for (version in 6..8) {
             val older = { bytes: ByteArray -> bytes.copyOf().also { it[0] = version.toByte() } }
             assertNull("the bit in version $version", LogRecord.parse(older(hidden)))
-            assertEquals("version $version", listOf(49, 312) to emptyList<Int>(), told(older(before9(hidden))))
+            assertEquals("version $version never said", listOf(49, 312) to null, told(older(before9(hidden))))
         }
     }
 

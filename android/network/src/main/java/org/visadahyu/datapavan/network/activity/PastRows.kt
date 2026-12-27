@@ -9,7 +9,7 @@ internal sealed interface PastView {
     /** Nothing is compared, and [why]. */
     data class Not(@StringRes val why: Int) : PastView
 
-    /** The day beside the ones before it, by a log that keeps its records for [retentionDays]. */
+    /** The day beside the ones before it, by a log that keeps its records for [retentionDays], or today's by the baseline ([Compared.since]), which marks days whatever the log keeps. */
     data class Read(val compared: Compared, val retentionDays: Int) : PastView
 
     companion object {
@@ -48,9 +48,12 @@ internal object MarkRows {
     /** An app marked that has no row in the time shown: its name, and the day of its history that opens, today's or the one before. */
     data class Quiet(val uid: Int, val name: String, val index: Int)
 
-    /** Under the bytes on an app's row: what is marked today, in its history's own words, and that it was marked yesterday, whose words stand there. */
+    /**
+     * Under the bytes on an app's row: what is marked today, in its history's own words, and beside it that Datapavan blocked connections of the
+     * app on the days it speaks of, since a pause of that can be the cause; and that it was marked yesterday, whose words stand there.
+     */
     fun row(marked: Compared.Marked): List<PastSay> =
-        marked.today?.let { of -> of.marked.flatMap { PastRows.place(of, it, compares = true) } }.orEmpty() +
+        marked.today?.let { of -> of.marked.flatMap { PastRows.place(of, it, compares = true) } + listOfNotNull(PastRows.blocked(of)) }.orEmpty() +
             listOfNotNull(marked.yesterday?.let { PastSay(R.string.now_marked_yesterday) })
 
     /**
@@ -79,7 +82,7 @@ internal object PastRows {
     /** What stands under the title. */
     fun says(view: PastView): List<PastSay> = when (view) {
         is PastView.Not -> listOf(PastSay(view.why))
-        is PastView.Read -> says(view.compared, view.retentionDays >= ConnectionLog.KEPT_TO_COMPARE)
+        is PastView.Read -> says(view.compared, view.compared.since != null || view.retentionDays >= ConnectionLog.KEPT_TO_COMPARE)
     }
 
     /** [compares]: whether the log keeps its records long enough for any day to be marked. */
@@ -95,27 +98,62 @@ internal object PastRows {
         }
         addAll(whyNot(of, compares))
         if (compares && of.markable && !of.over) add(PastSay(R.string.past_bound, sizes = listOf(SendMarks.bound(of.beside[SendMarks.TOTAL].most, SendMarks.S1))))
-        if (of.blocked) add(PastSay(R.string.past_blocked))
+        if (of.blocked) {
+            add(PastSay(R.string.past_blocked))
+            if (compares && !of.carries) add(PastSay(R.string.past_blocked_first))
+        }
         if (of.unnamed) add(PastSay(R.string.past_unnamed))
         of.updated?.let { add(PastSay(R.string.past_updated, date = it)) }
+        if (of.since != null) {
+            add(PastSay(R.string.past_not_compared))
+            add(PastSay(R.string.past_since_unnamed))
+        }
+        // By the log too: a day counts with six hours, and the first one began in the middle.
+        add(PastSay(R.string.past_unseen))
         add(PastSay(R.string.past_means))
+        if (any { it.words in MAY }) add(PastSay(R.string.past_may_means))
         if (compares && !of.carries) add(PastSay(R.string.past_rule))
         add(PastSay(R.string.past_limits))
         if (!of.over) add(PastSay(R.string.past_lag))
     }
 
+    /** The lines of what may have gone to a kind, which [R.string.past_may_means] explains. */
+    private val MAY = setOf(R.string.past_today_may, R.string.past_that_day_may, R.string.past_may, R.string.past_before_may)
+
+    /** That blocking refused the app something on the days compared: by the baseline, which does not know it apart, why its kinds are held. */
+    fun blocked(of: Compared): PastSay? = when {
+        of.blocked -> PastSay(R.string.past_blocked)
+        of.since != null && of.leftOut -> PastSay(R.string.past_since_kinds_held)
+        else -> null
+    }
+
     /**
      * What was sent to one [place] of the ten, and beside it the most on another day, or that Datapavan saw nothing sent there; then
-     * what was sent there in the other states, wherever there was any, so that "nothing" is never read as more than it says. The
-     * number of days stands in it only where they are enough: else it would tell of days on which Datapavan did not see the app.
+     * what was sent there in the other states, wherever there was any, so that "nothing" is never read as more than it says. Of a kind it
+     * is what the connections themselves said, and beside it, on either side, what may have gone there by no name that says it: where that is
+     * all there was on the other days, "nothing" is not said of them (the build's review of 2026-12-27, major 1). The number of days stands
+     * in it only where they are enough: else it would tell of days on which Datapavan did not see the app.
      */
     fun place(of: Compared, place: Int, compares: Boolean): List<PastSay> = buildList {
         val beside = of.beside[place]
         val total = place == SendMarks.TOTAL
         add(PastSay((if (of.over) THAT_DAY else TODAY)[place], sizes = listOf(beside.sent)))
+        if (beside.besides > 0) {
+            val words = if (total) (if (of.over) R.string.past_that_day_no_state else R.string.past_today_no_state) else if (of.over) R.string.past_that_day_may else R.string.past_today_may
+            add(PastSay(words, sizes = listOf(beside.besides)))
+        }
         if (!of.others) return@buildList
+        if (of.since != null) {
+            val first = of.since[place]?.takeIf { !of.carries }
+            add(PastSay(sinceWords(beside.background > 0, total, first != null), sizes = listOfNotNull(beside.background.takeIf { it > 0 }), date = first))
+            return@buildList
+        }
         val days = (if (total) of.own else of.ownKinds).takeIf { compares && !of.carries && it >= SendMarks.DAYS_TO_COMPARE }
-        add(PastSay(besideWords(of.over, beside.background > 0, total, days != null), days, listOfNotNull(beside.background.takeIf { it > 0 })))
+        if (beside.background > 0 || beside.maybe == 0L) {
+            add(PastSay(besideWords(of.over, beside.background > 0, total, days != null), days, listOfNotNull(beside.background.takeIf { it > 0 })))
+        }
+        // Of a kind alone: the total has every byte.
+        if (beside.maybe > 0) add(PastSay(if (of.over) R.string.past_before_may else R.string.past_may, sizes = listOf(beside.maybe)))
         fun other(bytes: Long, inAll: Int, there: Int) {
             if (bytes > 0) add(PastSay(if (total) inAll else there, sizes = listOf(bytes)))
         }
@@ -134,6 +172,13 @@ internal object PastRows {
         else -> if (over) R.string.past_before_nothing_there_short else R.string.past_nothing_there_short
     }
 
+    /** The same by the baseline, which knows no number of days for the most that it holds, but since when: said where it can be compared. */
+    private fun sinceWords(any: Boolean, total: Boolean, dated: Boolean): Int = when {
+        any -> if (dated) R.string.past_since_most else R.string.past_since_most_short
+        total -> if (dated) R.string.past_since_nothing else R.string.past_since_nothing_short
+        else -> if (dated) R.string.past_since_nothing_there else R.string.past_since_nothing_there_short
+    }
+
     /** Why nothing of the day is marked, or none of its kinds: every reason that holds, so that a missing mark is not read as one that says something. */
     private fun whyNot(of: Compared, compares: Boolean): List<PastSay> = buildList {
         if (of.carries) {
@@ -144,15 +189,21 @@ internal object PastRows {
             add(PastSay(R.string.past_needs_30))
             return@buildList
         }
+        if (of.out) {
+            add(PastSay(R.string.past_out))
+            return@buildList
+        }
         val learning = of.counted < SendMarks.DAYS_TO_COMPARE
         val held = !learning && of.own < SendMarks.DAYS_TO_COMPARE
         if (learning) add(PastSay(R.plurals.past_learning, of.counted))
-        if (learning || held || !of.counts) add(PastSay(R.string.past_counts))
+        val anew = of.since != null && of.relisted != null && !learning && !held
+        if (learning || held || !of.counts || anew) add(PastSay(R.string.past_counts))
         if (held) add(PastSay(R.string.past_held))
         if (!of.counts) add(PastSay(if (of.over) R.string.past_day_not else R.string.past_today_not_yet))
         if (!learning && !held) {
-            if (of.leftOut) add(PastSay(R.string.past_kinds_held))
+            if (of.leftOut) add(PastSay(if (of.since == null) R.string.past_kinds_held else R.string.past_since_kinds_held))
             if (of.unblocked) add(PastSay(R.string.past_kinds_blocked))
+            if (anew) add(PastSay(R.string.past_since_new_list, date = of.relisted))
         }
     }
 }

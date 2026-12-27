@@ -46,6 +46,12 @@ internal sealed interface DayRecord {
         val leftOut: Long = 0,
         /** The SDKs, by their Maven coordinates, whose connections tracker blocking refused. */
         val blocked: Set<String> = emptySet(),
+        /**
+         * What it may have sent in the background, or with no state told, to each kind, beside what it surely sent there: a DNS answer
+         * alone named a tracker, no name was read in a tunnel, or a record from before version 9 of the engine's names trackers of a flow and
+         * does not say whether the app itself gave them. Those bytes are in the totals.
+         */
+        val maybe: List<Long> = NOTHING,
     ) {
         /** What it sent in [state], in all (0) or to one kind of destination. */
         fun at(state: State, number: Int): Long = sent[state.ordinal * NUMBERS + number]
@@ -64,7 +70,7 @@ internal sealed interface DayRecord {
         is Sums -> {
             val names = apps.mapValues { (_, app) -> app.blocked.sorted().map { it.toByteArray(Charsets.UTF_8) } }
             val size = HASH + 4 + 4 + 4 * returned.size + 4 + apps.entries.sumOf { (uid, app) ->
-                4 + 8 + 8 + 8 * app.sent.count { it != 0L } + 4 + names.getValue(uid).sumOf { 1 + it.size }
+                4 + 8 + 8 + 8 * numbers(app).count { it != 0L } + 4 + names.getValue(uid).sumOf { 1 + it.size }
             }
             val b = head(SUMS, size)
             require(lists.length == 2 * HASH && hours >= 0)
@@ -73,10 +79,11 @@ internal sealed interface DayRecord {
             b.putInt(apps.size)
             for ((uid, app) in apps.entries.sortedBy { it.key ?: NO_APP }) {
                 require(uid == null || uid >= 0)
-                require(app.sent.size == ALL && app.sent.all { it >= 0 } && app.leftOut >= 0)
+                val numbers = numbers(app)
+                require(app.sent.size == ALL && app.maybe.size == NUMBERS && numbers.all { it >= 0 } && app.leftOut >= 0)
                 b.putInt(uid ?: NO_APP).putLong(app.leftOut)
-                b.putLong(app.sent.withIndex().sumOf { (at, bytes) -> if (bytes == 0L) 0L else 1L shl at })
-                for (bytes in app.sent) if (bytes != 0L) b.putLong(bytes)
+                b.putLong(numbers.withIndex().sumOf { (at, bytes) -> if (bytes == 0L) 0L else 1L shl at })
+                for (bytes in numbers) if (bytes != 0L) b.putLong(bytes)
                 b.putInt(app.blocked.size)
                 for (name in names.getValue(uid)) {
                     require(name.size <= TEXT)
@@ -99,8 +106,14 @@ internal sealed interface DayRecord {
          */
         const val NUMBERS = 10
 
-        /** All of an app's numbers. */
+        /** All that an app sent, by its state. */
         val ALL = NUMBERS * State.entries.size
+
+        /** No bytes to any kind. */
+        val NOTHING = List(NUMBERS) { 0L }
+
+        /** An app's numbers as they are written: those of each state, and behind them what it may have sent. */
+        private fun numbers(app: App): List<Long> = app.sent + app.maybe
 
         private const val HOUR: Byte = 1
         private const val RETURNED: Byte = 2
@@ -145,10 +158,10 @@ internal sealed interface DayRecord {
         private fun app(b: ByteBuffer): App {
             val leftOut = b.long
             val there = b.long
-            require(leftOut >= 0 && there ushr ALL == 0L)
-            val sent = List(ALL) { at -> if (there and (1L shl at) == 0L) 0L else b.long.also { require(it > 0) } }
+            require(leftOut >= 0 && there ushr (ALL + NUMBERS) == 0L)
+            val numbers = List(ALL + NUMBERS) { at -> if (there and (1L shl at) == 0L) 0L else b.long.also { require(it > 0) } }
             val blocked = List(count(b)) { String(ByteArray(b.get().toInt() and 0xff).also { b.get(it) }, Charsets.UTF_8) }
-            return App(sent, leftOut, blocked.toSet().also { require(it.size == blocked.size) })
+            return App(numbers.take(ALL), leftOut, blocked.toSet().also { require(it.size == blocked.size) }, numbers.drop(ALL))
         }
 
         private fun head(kind: Byte, more: Int): ByteBuffer = ByteBuffer.allocate(3 + more).order(ByteOrder.LITTLE_ENDIAN).put(MARK).put(VERSION).put(kind)

@@ -1358,6 +1358,8 @@ class NetworkVpnService : VpnService() {
                     intent.data?.schemeSpecificPart?.let { accessChanges.forget(it) }
                 }
                 if (!active) return
+                // An app's numbers go with the app.
+                if (intent.action == Intent.ACTION_PACKAGE_REMOVED) org.visadahyu.datapavan.network.activity.BaselineStore.of(this@NetworkVpnService).settle()
                 applyRoutes()
                 // A tool installed anew has another UID.
                 ownersTurn()
@@ -2187,13 +2189,14 @@ class NetworkVpnService : VpnService() {
         // be left out (ADR 0066, decision 5).
         ownersTurn()
         summary.start()
+        org.visadahyu.datapavan.network.widget.Widget.start(this)
         events.start()
         val watch = org.visadahyu.datapavan.network.sensors.SensorWatch(
             SensorSpike.phone(org.visadahyu.datapavan.network.sensors.AndroidPhone(this)), pieces = SensorSpike.pieces(),
             // Only once the log has worked it out: the summary's own reading at the screen's coming on may be before that.
             outside = { more ->
                 summary.again()
-                sensors?.let { events.unlocked(more, it.new()) }
+                events.unlocked(more)
             },
         )
         DayMarks.current.begin()
@@ -2852,6 +2855,8 @@ class NetworkVpnService : VpnService() {
         leftOutside = null
         noteOutside()
         Engine.nativeStop()
+        // With the engine's last batch: the process may end now.
+        org.visadahyu.datapavan.network.activity.BaselineStore.of(this).settle()
         // The encrypted resolver's connections go with the run, closed off the main thread: the engine is gone.
         exchanger.stop()
         // Stopping the engine forgot its tunnels: the next start sets them again.
@@ -2899,6 +2904,7 @@ class NetworkVpnService : VpnService() {
         namesWereOut = false
         if (live === this) live = null
         summary.stop()
+        org.visadahyu.datapavan.network.widget.Widget.stop(this)
         events.stop()
     }
 
@@ -3188,9 +3194,12 @@ class NetworkVpnService : VpnService() {
         }
     }
 
-    /** Called by the engine with a batch of finished records for the connection log (ADR 0037). */
+    /** Called by the engine with a batch of finished records for the connection log (ADR 0037), and for the baseline where it is on (ADR 0061, decision 4). */
     @Suppress("unused")
-    fun logRecords(batch: ByteArray) = ConnectionLog.of(this).write(batch)
+    fun logRecords(batch: ByteArray) {
+        ConnectionLog.of(this).write(batch)
+        org.visadahyu.datapavan.network.activity.BaselineStore.of(this).take(batch)
+    }
 
     /**
      * Called by the engine, from its thread, when it would have the apps' states read: a flow opened, or
@@ -3286,6 +3295,7 @@ class NetworkVpnService : VpnService() {
             .any { it.id == org.visadahyu.datapavan.network.summary.SummaryNotice.ID }
         val answers = org.visadahyu.datapavan.setup.Setup.read(this)
         writer.println("summary ${answers.summary.name.lowercase()} shown $shown sensors ${if (answers.sensors) "on" else "off"}")
+        writer.println("marks ${if (answers.marks) "on" else "off"} new ${org.visadahyu.datapavan.network.summary.NoticeMarks.of(this).new}")
         writer.println("events ${if (answers.events) "on" else "off"} new ${sensors?.new() ?: "-"} reach ${org.visadahyu.datapavan.network.summary.EventsNotice.reach(this).name.lowercase()}")
         // The encrypted resolver's state (W8, part 1), which names its ways: debug builds alone come here, a release build
         // returned above with [ServiceDump.releaseLines].
@@ -4540,13 +4550,15 @@ class NetworkVpnService : VpnService() {
      * writes a test record dated day N, `log-put-day N` writes one even past retention (as if put back by
      * hand), `log-retention N` sets retention, `log-raw` (in [dump]) prints the rows by day as the file
      * holds them, `log-wipe` wipes the log, and `log-model SEED STEPS` starts the log's model test
-     * ([org.visadahyu.datapavan.network.log.LogModel]), whose result `log-model-result` prints.
+     * ([org.visadahyu.datapavan.network.log.LogModel]), whose result `log-model-result` prints. For scripts/verify-sends.sh, `log-sends` and
+     * `log-fill` (with `log-fill-result`) put made-up days into it ([org.visadahyu.datapavan.network.log.LogFill]).
      */
     private fun debugLog(log: ConnectionLog, args: List<String>, writer: PrintWriter) {
         fun after(command: String) = args.indexOf(command).takeIf { it >= 0 }?.let { args.getOrNull(it + 1)?.toLongOrNull() }
         val day = after("log-day")
         val testDay = after("log-test-day") ?: after("log-put-day")
         val retention = after("log-retention")?.toInt()
+        org.visadahyu.datapavan.network.log.LogFill.answer(log, args)?.let(writer::println)
         when {
             "log-wipe" in args -> {
                 val done = java.util.concurrent.CountDownLatch(1)

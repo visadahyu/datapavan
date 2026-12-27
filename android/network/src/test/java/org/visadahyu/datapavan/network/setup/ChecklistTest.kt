@@ -7,6 +7,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.network.PrivateDns
 import org.visadahyu.datapavan.network.R
+import org.visadahyu.datapavan.network.activity.SendMarks
+import org.visadahyu.datapavan.network.summary.NoticeDays
 import org.visadahyu.datapavan.setup.SummaryChoice
 
 /** The setup checklist's rules (W9, part 2): each item's state from the phone's facts, and what it says. */
@@ -72,6 +74,40 @@ class ChecklistTest {
         assertTrue("a screen reader reads the switch alone", strings.getValue(R.string.setup_events_switch).let { "notice" in it && "microphone" in it })
         val onboarding = File("src/main/java/org/visadahyu/datapavan/network/setup/SetupScreens.kt").readText().substringAfter("internal fun ProfileStep(").substringBefore("\n}\n")
         assertFalse("never asked at onboarding", "EventsQuestion" in onboarding)
+    }
+
+    /**
+     * Under the switch of the marks in the notice: that there are none without a history of the days, whether it is on or not; and once too many
+     * came, that the notice counts none and the app shows them all the same. Before the switch stand the amounts and the bound, by their own numbers.
+     */
+    @Test
+    fun the_marks_in_the_notice_say_what_they_need_and_when_they_stop() {
+        val strings = english()
+        fun words(marks: Boolean, history: Boolean, stopped: Boolean, profile: Boolean = false) =
+            Checklist.marksWords(facts(profile = profile).copy(marks = marks, marksHistory = history, marksStopped = stopped))?.let(strings::getValue)
+        for (marks in listOf(false, true)) assertTrue(words(marks, history = false, stopped = false)!!.startsWith("There are no marks without records for 30 days, or each app\\'s largest days kept."))
+        assertEquals(null, words(marks = true, history = true, stopped = false))
+        assertEquals("off, it stopped nothing", null, words(marks = false, history = true, stopped = true))
+        assertEquals(null, words(marks = true, history = false, stopped = true, profile = true))
+        val refused = facts().copy(marksRefused = true, marksHistory = false)
+        assertEquals("the review's minor 8", "Datapavan could not keep on this phone what this needs, so it stays off.", Checklist.marksWords(refused)?.let(strings::getValue))
+        assertEquals("on, it was not refused", R.string.setup_marks_needs, Checklist.marksWords(refused.copy(marks = true)))
+        val stopped = words(marks = true, history = true, stopped = true)!!
+        assertTrue(stopped, "since they came on more than ${NoticeDays.MOST_DAYS} of the last ${NoticeDays.DAYS} days" in stopped)
+        assertTrue(stopped, "Marks still show in \\\"Now\\\" and in each app\\'s history." in stopped && "again by itself" in stopped)
+        val said = MARKS_WORDS.map(strings::getValue)
+        assertTrue(said[0], SendMarks.S3.firstTracker == 1_000_000L && SendMarks.S3.firstLeast == 1_000_000L && "a first send of 1 MB or more" in said[0])
+        assertTrue(said[0], SendMarks.S3.margin == 3 && SendMarks.S3.aboveLeast == 5_000_000L && "above three times the most before and at least 5 MB above it" in said[0])
+        assertTrue(said[0], "It names no app and no kind of destination." in said[0])
+        for (part in listOf("no mark before ${NoticeDays.LEARNED} days that count", "on ${NoticeDays.APPS_DAYS} of the last ${NoticeDays.DAYS} days", "on more than ${NoticeDays.MOST_DAYS} of the last ${NoticeDays.DAYS} days", "Uses of the microphone and the cameras are not touched by this")) {
+            assertTrue(part, part in said[1])
+        }
+        assertTrue(said[2], "keeps, for ${NoticeDays.DAYS} days, on which days an app had such a mark" in said[2])
+        // The notice that cannot show says so for either of the two.
+        assertEquals(R.string.setup_events_channel_off, Checklist.eventsWords(facts().copy(marks = true, eventsReach = Checklist.Reach.CHANNEL_OFF)))
+        for ((name, text) in strings.mapKeys { (id, _) -> R.string::class.java.fields.first { it.getInt(null) == id }.name }.filterKeys { it.startsWith("setup_marks_") || it == "events_channel_marks" }) {
+            for (word in listOf("suspicious", "unusual", "usual", "normal", "leak", "spy", "threat", "risk", "safe", "because", "warning", "alert")) assertFalse("$name: $word", Regex("\\b$word\\b").containsMatchIn(text.lowercase()))
+        }
     }
 
     /**

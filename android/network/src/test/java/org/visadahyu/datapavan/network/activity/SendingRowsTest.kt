@@ -37,7 +37,7 @@ class SendingRowsTest {
     )
 
     private fun now(app: Snapshot.App, tool: Boolean = false, window: Int = Snapshot.HOUR) = SendingRows.now(app, window, tool).map(::english)
-    private fun page(app: Snapshot.App, tool: Boolean = false, window: Int = Snapshot.HOUR) = SendingRows.page(app, window, tool).map(::english)
+    private fun page(app: Snapshot.App, tool: Boolean = false, window: Int = Snapshot.HOUR, lasts: Long? = 3_600) = SendingRows.page(app, window, tool, lasts).map(::english)
 
     private val kept = "It kept sending for 6 min, mostly in small packets: about 8 a second, 24 kbit/s."
     private val limits = "This tells how the app sent, not what. Calls send this way too, and so do some live connections."
@@ -73,7 +73,19 @@ class SendingRowsTest {
     fun thePageSaysOfWhichTimeItIs() {
         val app = app(null).copy(sending = List(3) { sending(370) })
         assertEquals(listOf("The last 10 minutes", "The last hour", "Since the screen came on"), (0..2).map { page(app, window = it).first() })
-        assertEquals(listOf(true, false, false), SendingRows.page(app, Snapshot.HOUR, false).map { it.heading })
+        assertEquals(listOf(true, false, false), SendingRows.page(app, Snapshot.HOUR, false, 3_600).map { it.heading })
+    }
+
+    /** The review's minor 10: what went on for longer than the time it stands under began before it, and says so. */
+    @Test
+    fun whatBeganBeforeTheTimeSaysSo() {
+        fun first(seconds: Int, lasts: Long?) = page(app(sending(seconds)), lasts = lasts)[1].substringBefore(", mostly")
+        assertEquals("It kept sending for 45 min, into this time", first(2_700, 600))
+        assertEquals(List(3) { "It kept sending for 10 min" }, listOf(first(600, 600), first(600, 3_600), first(600, null)))
+        assertEquals("the row in Now has no such heading", "It kept sending for 45 min", now(app(sending(2_700, background = 60))).first().substringBefore(", mostly"))
+        val of = Snapshot(taken = 100_000, known = Snapshot.STATES, toldUntil = 0, screen = Snapshot.SCREEN_ON, screenOnSince = 70_000, offFrom = 0, offUntil = 0, apps = emptyList(), keptOff = emptyList())
+        assertEquals(listOf<Long?>(600, 3_600, 30), listOf(Snapshot.TEN_MINUTES, Snapshot.HOUR, Snapshot.SINCE_SCREEN_ON).map { SendingRows.lasts(of, it) })
+        assertEquals("not known since when", null, SendingRows.lasts(of.copy(screenOnSince = 0), Snapshot.SINCE_SCREEN_ON))
     }
 
     /** How many there were, where more than one; "the longest" of those that the row tells of, where another was in use throughout. */
@@ -130,7 +142,7 @@ class SendingRowsTest {
         )
         inOrder(source("HistoryScreen").substringAfter("internal fun HistoryScreen("), "R.string.history_intro", "SendingLines(view.sending.orEmpty(), ", "LockFacts(view)", "PastLines(it)")
         val now = File("src/main/java/org/visadahyu/datapavan/network/NowActivity.kt").readText()
-        assertTrue("SendingRows.page(it, window.intValue, opensAsTool(it, choices.value))" in now)
+        assertTrue("SendingRows.page(it, window.intValue, opensAsTool(it, choices.value), snapshot.value?.let { now -> SendingRows.lasts(now, window.intValue) })" in now)
         assertTrue("Split.now(app, now.known, window, group, matches, trackers)" in now)
     }
 
@@ -138,7 +150,7 @@ class SendingRowsTest {
     @Test
     fun noWordNamesWhatItMayCarry() {
         val said = Regex("<(string|plurals) name=\"((?:cannot_see_)?sending[a-z_]*)\">(.*?)</\\1>", RegexOption.DOT_MATCHES_ALL).findAll(texts).toList()
-        assertEquals(8, said.size)
+        assertEquals(9, said.size)
         val never = listOf(
             "voice", "audio", "sound", "video", "speech", "talk", "talking", "microphone", "recording", "stream", "streaming", "like", "call", "steady", "evenly", "rhythm",
             "suspicious", "unusual", "abnormal", "excessive", "leak", "spy", "spying", "secret", "secretly", "malicious", "threat", "risk", "normal", "expected", "safe", "constantly",

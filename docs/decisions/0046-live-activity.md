@@ -188,7 +188,8 @@ choose that profile and off for those who do. It is not shown before onboarding 
 screen-on, its floor 0 until the lab run sets it with "Now"'s, and its battery cost measured in that lab run's paired A40
 windows; a user who turns the profile off later finds the summary off, and its switch on the setup checklist.
 
-**(b) An optional home-screen widget, in 0.2.1,** after the lab run, with the same counts and sizes, and the network
+**(b) An optional home-screen widget, in 0.2.1** (built 2026-12-27 for 0.3.0, its battery cost not measured yet; a tap opens "Now"),
+after the lab run, with the same counts and sizes, and the network
 part's state. No colour, no badge, no
 app name. It is drawn with `RemoteViews`, so no new library (Compose's Glance would be one). It is declared for the
 home screen only, never for the lock screen. Its receiver is exported, as widget receivers are, accepts nothing from
@@ -415,13 +416,26 @@ it or to remove what they need.
 
 **A flag notice, only if the user turns it on.** A separate setting, off by default, lets a new flag raise a silent
 notification on a channel of its own: a count only, with no app and no destination named, for example "1 event to
-look at. Tap to see it." One app is one event a day, whatever flags it raises. **It does not count flags yet** (amended
-2026-12-23): until their rate was measured on a phone in daily use, it counts its other input alone, and says so. It follows the summary's rules (hidden on the lock screen, local only, no colour, no
+look at. Tap to see it." One app is one event a day, whatever flags it raises. **It counts flags by a yes of their own, and each phone limits itself** (amended by the
+maintainer on 2026-12-27, in place of 2026-12-23's "not until their rate was measured on a phone in daily use": one phone in daily
+use could only have shown that they come too often, never that they come seldom enough, and nothing of other people's phones):
+- it takes the largest flags alone: a first send of 1 MB or more, or a day above three times the most before and at least 5 MB
+  above it; those shown in the app stay as ADR 0061 has them;
+- it counts none before 30 days that count;
+- an app with such flags on three of the last 28 days is left out. This rule comes first, or one app could silence the notice about
+  all others;
+- once flags still counted came on more than four of the last 28 days, it counts none, and the switch says so. Both end by
+  themselves as the days pass. Two apps that work together can bring this about: the flags still show in "Now" and in each app's
+  history, and the uses of the microphone and the cameras are never touched by it.
+
+For this it keeps, for 28 days, on which days an app had such a flag (at most four days an app and six for the phone), sealed under
+a key of its own, gone with the log's wipe and never kept under the inspection profile. It follows the summary's rules (hidden on the lock screen, local only, no colour, no
 badge), opens "Now" behind Advanced's own lock, and never exists under the inspection profile. Its one other input is
 the uses of the microphone and the cameras while the screen was off, each once, and one that a phone call began or cut only hours later (ADR
 0060, decision 3, amended 2026-12-25); nothing else feeds it. It comes as the phone is unlocked and goes once "Now" showed what it counts; its
-channel is there only while it is on. Built first with that input alone, "Microphone and camera events" by its channel's name: whether the flags
-join it, or get a switch and a channel of their own, is decided with them, since who agreed to the one has not agreed to the other. The words avoid
+channel is there only while it is on. Built first with that input alone, "Microphone and camera events" by its channel's name: the flags
+join it by a switch of their own below the first (2026-12-27), since who agreed to the one has not agreed to the other, and its channel is then
+called "Events to look at". The words avoid
 "unusual", which ADR 0025's list rules out.
 
 **What this changes in ADR 0025.** Decision 1 is amended for Advanced's live surfaces, and only so far as this:

@@ -35,6 +35,10 @@ class LeftOut private constructor(private val prefs: SharedPreferences, private 
          */
         fun of(context: Context) = over(SealedSettings.of(context).section(Stores.LEFT_OUT), context.packageName)
 
+        /** Whether the app that holds [uid], of these [packages], is outside the tunnel now: as the tunnel last had them, else by the user's list. */
+        internal fun holds(context: Context, uid: Int?, packages: Collection<String>): Boolean =
+            uid != null && uid == org.visadahyu.datapavan.network.owner.Owners.toolOut || packages.any { it in (NetworkVpnService.leftOutNow.value?.apps ?: of(context).apps) }
+
         /** The same over [disk], for the JVM tests too. */
         internal fun over(disk: SharedPreferences, self: String = "") = LeftOut(Frozen.leftOut ?: disk, self)
     }

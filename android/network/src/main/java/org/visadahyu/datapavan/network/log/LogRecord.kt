@@ -125,9 +125,9 @@ sealed interface LogRecord {
          * Those of [trackers] that the app itself gave (the highest bit of an id, version 9): by the destination it asked its proxy
          * for, by its hello, or, of a proxy that was inferred, by the address it connected to. The others are known by a DNS answer's
          * name alone, which another app's lookup can have given, or by the proxy's own address or its cover. So days are compared by
-         * these alone. Empty for a record before version 9, which never said, as where there is none.
+         * these alone. Null for a record before version 9 that has [trackers], which never said it of any.
          */
-        val sureTrackers: List<Int> = emptyList(),
+        val sureTrackers: List<Int>? = emptyList(),
     ) {
         /** Whether it was read from the connection: SOCKS or an HTTP proxy; else inferred. */
         val declared: Boolean get() = kind <= PROXY_FORWARD
@@ -171,7 +171,7 @@ sealed interface LogRecord {
                     kind, setting = flags and 1 != 0, password = flags and 2 != 0, outsideMaker = flags and 4 != 0,
                     asked = asked, askedPort = port, proxyName = proxyName, organisation = organisation, cover = cover,
                     leftOut = flags and 16 != 0,
-                    trackers = written.map { it and Int.MAX_VALUE }, sureTrackers = written.filter { it < 0 }.map { it and Int.MAX_VALUE },
+                    trackers = written.map { it and Int.MAX_VALUE }, sureTrackers = if (version >= VERSION_9 || marks == 0) written.filter { it < 0 }.map { it and Int.MAX_VALUE } else null,
                     local = if (version >= VERSION_7) flags and 32 != 0 else null, unsure = unsure,
                 )
             }

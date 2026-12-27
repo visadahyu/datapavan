@@ -57,6 +57,8 @@
     -->
     <!-- %1$s: a length of time, such as 45 seconds or 6 min; %2$s: a number of packets, such as 8; %3$s: a number, such as 24. -->
     <string name="sending_kept">It kept sending for %1$s, mostly in small packets: about %2$s a second, %3$s kbit/s.</string>
+    <!-- The same under the name of a time, such as "The last 10 minutes", where it began before that time. -->
+    <string name="sending_kept_into">It kept sending for %1$s, into this time, mostly in small packets: about %2$s a second, %3$s kbit/s.</string>
     <!-- %1$s in both: a length of time, a part of the one before or all of it. -->
     <string name="sending_background">For %1$s of that time it was in the background.</string>
     <string name="sending_notification">For %1$s of that time its notification could show.</string>
@@ -84,28 +86,39 @@
     <string name="past_marked">Marked today</string>
     <string name="past_marked_day">Marked on this day</string>
     <string name="past_means">In the background means: you were not using the app, and it had no running service whose notification could show.</string>
-    <!-- %1$s in each: a size, such as 240 KB. The first is all that was sent, the others what went to one kind of destination, as the split names them. -->
+    <!-- %1$s in each: a size, such as 240 KB. The first is all that was sent, the others what went to one kind of destination, by the name
+        or address that the app's own connection gave: the split counts what a DNS answer alone names so too, and says it in other words. -->
     <string name="past_today">Sent in the background today: %1$s.</string>
-    <string name="past_today_analytics">Sent to analytics trackers in the background today: %1$s.</string>
-    <string name="past_today_advertising">Sent to advertising trackers in the background today: %1$s.</string>
-    <string name="past_today_profiling">Sent to profiling trackers in the background today: %1$s.</string>
-    <string name="past_today_identification">Sent to identification trackers in the background today: %1$s.</string>
-    <string name="past_today_location">Sent to location trackers in the background today: %1$s.</string>
-    <string name="past_today_crash">Sent to crash reporting trackers in the background today: %1$s.</string>
-    <string name="past_today_no_kind">Sent in the background today to trackers whose kind the list leaves open: %1$s.</string>
-    <string name="past_today_same_company">Sent in the background today to trackers of the app\'s own company: %1$s.</string>
-    <string name="past_today_off">Sent in the background today to places not on the tracker list, or whose name the connection itself did not say: %1$s.</string>
+    <string name="past_today_analytics">Sent to analytics trackers in the background today, by what the connections themselves said: %1$s.</string>
+    <string name="past_today_advertising">Sent to advertising trackers in the background today, by what the connections themselves said: %1$s.</string>
+    <string name="past_today_profiling">Sent to profiling trackers in the background today, by what the connections themselves said: %1$s.</string>
+    <string name="past_today_identification">Sent to identification trackers in the background today, by what the connections themselves said: %1$s.</string>
+    <string name="past_today_location">Sent to location trackers in the background today, by what the connections themselves said: %1$s.</string>
+    <string name="past_today_crash">Sent to crash reporting trackers in the background today, by what the connections themselves said: %1$s.</string>
+    <string name="past_today_no_kind">Sent in the background today to trackers whose kind the list leaves open, by what the connections themselves said: %1$s.</string>
+    <string name="past_today_same_company">Sent in the background today to trackers of the app\'s own company, by what the connections themselves said: %1$s.</string>
+    <string name="past_today_off">Sent in the background today to other places, as far as Datapavan could tell not on the tracker list: %1$s.</string>
     <!-- The same of an earlier day, which the page shows with its date above. -->
     <string name="past_that_day">Sent in the background on this day: %1$s.</string>
-    <string name="past_that_day_analytics">Sent to analytics trackers in the background on this day: %1$s.</string>
-    <string name="past_that_day_advertising">Sent to advertising trackers in the background on this day: %1$s.</string>
-    <string name="past_that_day_profiling">Sent to profiling trackers in the background on this day: %1$s.</string>
-    <string name="past_that_day_identification">Sent to identification trackers in the background on this day: %1$s.</string>
-    <string name="past_that_day_location">Sent to location trackers in the background on this day: %1$s.</string>
-    <string name="past_that_day_crash">Sent to crash reporting trackers in the background on this day: %1$s.</string>
-    <string name="past_that_day_no_kind">Sent in the background on this day to trackers whose kind the list leaves open: %1$s.</string>
-    <string name="past_that_day_same_company">Sent in the background on this day to trackers of the app\'s own company: %1$s.</string>
-    <string name="past_that_day_off">Sent in the background on this day to places not on the tracker list, or whose name the connection itself did not say: %1$s.</string>
+    <string name="past_that_day_analytics">Sent to analytics trackers in the background on this day, by what the connections themselves said: %1$s.</string>
+    <string name="past_that_day_advertising">Sent to advertising trackers in the background on this day, by what the connections themselves said: %1$s.</string>
+    <string name="past_that_day_profiling">Sent to profiling trackers in the background on this day, by what the connections themselves said: %1$s.</string>
+    <string name="past_that_day_identification">Sent to identification trackers in the background on this day, by what the connections themselves said: %1$s.</string>
+    <string name="past_that_day_location">Sent to location trackers in the background on this day, by what the connections themselves said: %1$s.</string>
+    <string name="past_that_day_crash">Sent to crash reporting trackers in the background on this day, by what the connections themselves said: %1$s.</string>
+    <string name="past_that_day_no_kind">Sent in the background on this day to trackers whose kind the list leaves open, by what the connections themselves said: %1$s.</string>
+    <string name="past_that_day_same_company">Sent in the background on this day to trackers of the app\'s own company, by what the connections themselves said: %1$s.</string>
+    <string name="past_that_day_off">Sent in the background on this day to other places, as far as Datapavan could tell not on the tracker list: %1$s.</string>
+    <!-- Directly under one of those: of all that was sent; or of one kind of destination, "them" being its trackers or places. %1$s: a size. -->
+    <string name="past_today_no_state">It also sent %1$s today while Datapavan could not tell whether you were using it.</string>
+    <string name="past_that_day_no_state">It also sent %1$s on this day while Datapavan could not tell whether you were using it.</string>
+    <string name="past_today_may">Another %1$s may have gone to them in the background today.</string>
+    <string name="past_that_day_may">Another %1$s may have gone to them in the background on this day.</string>
+    <!-- Of the other days; it stands in the place of "nothing" where that is all there was. %1$s: a size. -->
+    <string name="past_may">On the other days kept, up to %1$s in a day may have gone to them in the background.</string>
+    <string name="past_before_may">On the days kept before it, up to %1$s in a day may have gone to them in the background.</string>
+    <!-- What "may have gone" means in the four sentences before. -->
+    <string name="past_may_means">May have gone means: no connection itself said that it went there, or Datapavan could not tell whether you were using the app. Such an amount is not marked.</string>
     <!-- 
         Each follows one of the sentences above. %1$d: a number of days. %2$s, or %1$s where there is no number: a size. "Them": the
         trackers or places of the sentence before. "Nothing" is what Datapavan saw in that one state, never that the app sent nothing.
@@ -159,17 +172,43 @@
     <string name="past_day_not">This was not such a day, so nothing is marked on it.</string>
     <string name="past_kinds_held">On some of these days Datapavan did not keep where this app connected, so kinds of destination are not compared yet.</string>
     <string name="past_kinds_blocked">On some of these days Datapavan blocked trackers in this app, so kinds of destination are not compared yet.</string>
+    <string name="past_out">This app is outside the VPN now, so nothing is marked, and Datapavan cannot say on how many days it saw it.</string>
     <string name="past_tool">This app carries other apps\' traffic, so its days are not marked.</string>
-    <string name="past_needs_30">Datapavan marks days only when it keeps records for 30 days.</string>
-    <string name="past_no_log">Datapavan keeps no records, so it cannot compare days.</string>
+    <!-- "Each app's largest days": the name of a setting, baseline_switch. -->
+    <string name="past_needs_30">Datapavan marks days only when it keeps records for 30 days, or each app\'s largest days.</string>
+    <string name="past_no_log">Datapavan keeps nothing of other days, so it cannot compare them. It can keep records for 30 days, or each app\'s largest days: you choose it in the settings of the connection log.</string>
     <!-- Keep nothing on this phone: the name of a switch, profile_switch. -->
     <string name="past_keep_nothing">With Keep nothing on this phone on, days are not compared.</string>
     <string name="past_reading">Reading the other days.</string>
     <string name="past_closed">The other days cannot be opened now.</string>
+    <!--
+        The same comparison where Datapavan keeps no records for 30 days, but the user had it keep each app's largest days (baseline_switch): of
+        today alone. Each of the first three follows a sentence on today, as "On the other days kept" does. The date is the first day that the
+        numbers are of.
+    -->
+    <!-- %1$s: a date. -->
+    <string name="past_since_nothing">From %1$s until today, Datapavan saw it send nothing in the background.</string>
+    <string name="past_since_nothing_there">From %1$s until today, Datapavan saw it send them nothing in the background.</string>
+    <!-- %1$s: a size, such as 3 MB; %2$s: a date. -->
+    <string name="past_since_most">From %2$s until today, at most %1$s in a day.</string>
+    <!-- While they are not enough to compare with. %1$s: a size. -->
+    <string name="past_since_nothing_short">On the days before today, Datapavan saw it send nothing in the background.</string>
+    <string name="past_since_nothing_there_short">On the days before today, Datapavan saw it send them nothing in the background.</string>
+    <string name="past_since_most_short">On the days before today, at most %1$s in a day.</string>
+    <string name="past_not_compared">What it sends while you use it, or while its notification could show, is not in this comparison.</string>
+    <string name="past_since_unnamed">Nor is what Android named no app for.</string>
+    <!-- By the log and by the largest days alike. "These amounts": all those above it. -->
+    <string name="past_unseen">What it sent while the VPN was off, while the app was outside it, or before Datapavan began to keep this is not in these amounts.</string>
+    <!-- "Such", in the second: those of past_counts, which stands before it. -->
+    <string name="past_since_kinds_held">On some of these days Datapavan blocked trackers in this app, or did not keep where it connected. Kinds of destination are not compared yet.</string>
+    <!-- %1$s: a date. -->
+    <string name="past_since_new_list">On %1$s the tracker list changed. The kinds of destination that it changed are compared after 7 such days.</string>
     <!-- Beside the amounts. %1$s: a size, then a date. -->
     <string name="past_bound">Marked today above %1$s.</string>
     <string name="past_updated">The app was updated on %1$s.</string>
     <string name="past_blocked">On some of these days Datapavan blocked connections of this app.</string>
+    <!-- After the one before. -->
+    <string name="past_blocked_first">A first send to a kind of destination is then not marked: it can come from a pause of the blocking.</string>
     <string name="past_unnamed">Some connections of those days had no app\'s name, and could be this app\'s.</string>
     <string name="past_lag">What an open connection sends is added at least every 15 minutes.</string>
     <!-- What is marked, whole: the amounts are those of the rules. The seven kinds of tracker are "a tracker", all else "elsewhere". -->
@@ -182,9 +221,50 @@
     <string name="now_marked_yesterday">Marked yesterday. The app\'s history says what it sent that day.</string>
     <string name="now_marked_quiet">Marked, with nothing sent in this time</string>
     <string name="now_marked_tap">These apps were marked today or yesterday. Tap one to see in its history what it sent.</string>
-    <string name="cannot_see_marks">With a log of 30 days, Datapavan marks an app that sent far more in the background than on its other days. No mark says nothing about the app: its history says what is compared, and what is not.</string>
+    <!-- In the place of the marks. -->
+    <string name="now_marks_closed">Datapavan cannot open the other days now, so no app is marked.</string>
+    <string name="cannot_see_marks">With a log of 30 days, or with each app\'s largest days kept, Datapavan marks an app that sent far more in the background than on its other days. No mark says nothing about the app: its history says what is compared, and what is not.</string>
     <!-- Under the choice of how many days to keep records: what 30 days give and fewer do not, and at once what they cost. It advises nothing. -->
     <string name="log_30_compares">With 30 days, Datapavan can also mark a day on which an app sent more in the background than on the other days. Whoever can open Datapavan on this phone can then read 30 days of where each app connected.</string>
+    <!--
+        Below it, a choice of its own, off until turned on (ADR 0046, decision 4): what it gives, what it keeps and does not, and what
+        somebody who opens the phone then learns. "These numbers": those of baseline_kept.
+    -->
+    <string name="baseline_title">Each app\'s largest days</string>
+    <string name="baseline_what">Without records for 30 days, Datapavan can still mark a day on which an app sent far more in the background than on the days before.</string>
+    <string name="baseline_kept">For that it keeps a few numbers of each app: the most it sent in the background in one day, in all and to each kind of destination. It keeps them for the last 30 days that count, and for the 30 before those. It also keeps what the app sent in the background today, and what it may have, until the day ends.</string>
+    <string name="baseline_not_kept">It keeps no time of day and no destination. It does keep the date on which each 30 days began, how many days counted, and how many of today\'s hours do, up to six. Of an app that came back into the VPN, had a tracker blocked, or whose destinations were not kept, it keeps how many of the next 7 such days are left.</string>
+    <string name="baseline_cost">Whoever can open Datapavan on this phone can then read which kinds of trackers an app sent to, and the most it sent them in a day.</string>
+    <string name="baseline_today">A mark shows on its own day alone.</string>
+    <string name="baseline_switch">Keep each app\'s largest days</string>
+    <string name="baseline_again_what">Start again deletes all of these numbers and begins anew. Deleting the log does the same.</string>
+    <string name="baseline_again">Start again</string>
+    <string name="baseline_begun">The numbers are deleted. Datapavan begins anew.</string>
+    <string name="baseline_refused">Datapavan could not keep these numbers on this phone now, so this stays off.</string>
+
+    <!--
+        The opt-in notice (events_notice, setup_events_what) can count these marks too: a choice of its own below that of the microphone and the
+        cameras, on the set-up checklist only, off until turned on (ADR 0046, decision 4). The channel's name in Android's settings, once it is on.
+        "The notice": that one. ADR 0025's list of words holds.
+    -->
+    <string name="events_channel_marks">Events to look at</string>
+    <string name="setup_marks_title">Marks in the same notice</string>
+    <string name="setup_marks_what">The notice can also count the apps that sent far more in the background on a day than on their other days. It takes only the largest of these marks: a first send of 1 MB or more, or a day above three times the most before and at least 5 MB above it. It names no app and no kind of destination.</string>
+    <string name="setup_marks_bound">It counts no mark before 30 days that count. It then leaves out an app that had such marks on 3 of the last 28 days. If the marks of the others still come on more than 4 of the last 28 days, it counts none at all. Both end by themselves as the days pass. Uses of the microphone and the cameras are not touched by this.</string>
+    <string name="setup_marks_kept">For this Datapavan keeps, for 28 days, on which days an app had such a mark. Deleting the log deletes this too.</string>
+    <string name="setup_marks_switch">Count these marks in the notice</string>
+    <!-- "Each app's largest days": the name of a setting, baseline_switch. -->
+    <string name="setup_marks_needs">There are no marks without records for 30 days, or each app\'s largest days kept. You choose either in the settings of the connection log.</string>
+    <string name="setup_marks_refused">Datapavan could not keep on this phone what this needs, so it stays off.</string>
+    <string name="setup_marks_stopped">The notice counts no marks now, since they came on more than 4 of the last 28 days. Marks still show in \"Now\" and in each app\'s history. The notice counts them again by itself once enough days have passed.</string>
+
+    <!--
+        The home-screen widget (ADR 0046, decision 2 (b)). Its own words are the tile's (tile_on, tile_off) and the summary's (summary_ten_minutes and the
+        others). The first here stands in Android's list of widgets; the second under the switch Keep nothing on this phone, while it is on.
+    -->
+    <string name="widget_description">How many apps sent data while you were not using them, and how much. It names no app. Anyone who sees your home screen can read it.</string>
+    <string name="widget_remove">If you put Datapavan\'s widget on your home screen, it now shows only Datapavan\'s mark. Remove it yourself if you do not want it seen: no app can take it off your home screen.</string>
+
     <!--
         On an app's history, on Android 10 alone (ADR 0059, amended on 2026-12-27): Android there lets no app read another app's special
         access, and tells only that it changed. Never "allowed", "gained" or "turned on": what it became is not known, and a switch turned

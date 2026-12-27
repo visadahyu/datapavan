@@ -84,7 +84,7 @@ class ProfileReachTest {
         assertEquals(listOf("NetworkProcess.kt"), calls)
         val source = File("src/main/java/org/visadahyu/datapavan/network/NetworkProcess.kt").readText()
         val body = source.substringAfter("fun forgetLive(context: Context, goesOn: Boolean) {").substringBefore("\n    }")
-        assertTrue(body, "Engine.nativeClearActivity()" in body && "SensorWatch.current?.clear()" in body && "DayMarks.current.forget()" in body && "PastDays.current.forget()" in body)
+        assertTrue(body, "Engine.nativeClearActivity()" in body && "SensorWatch.current?.clear()" in body && "DayMarks.current.forget()" in body && "PastDays.current.forget()" in body && "BaselineStore.of(context).clear()" in body)
         assertTrue("the screen's clear", "forgetLive(context, goesOn = on)" in source.substringAfter("private fun clearScreen(").substringAfter("clear = {").substringBefore("raise ="))
         assertTrue("a wipe's", "forgetLive(context, goesOn = false)" in source.substringAfter("fun wipeIfPending"))
         val apply = source.substringAfter("fun apply(").substringBefore("\n    }\n")
@@ -103,7 +103,8 @@ class ProfileReachTest {
         val receive = process.substringAfter("private class ScreenWatch").substringAfter("override fun onReceive(").substringBefore("\n        }\n")
         assertTrue(receive, "val off = offMissed(on, screenFlow.value.on) || !on" in receive && "\n            if (off) PastDays.current.forget()\n" in receive)
         val log = source("log/ConnectionLog.kt")
-        assertTrue("the process's log", "PastDays.current::forget)" in log.substringAfter("fun of(context: Context): ConnectionLog"))
+        assertTrue("the process's log", "{ forgetDays(app) })" in log.substringAfter("fun of(context: Context): ConnectionLog"))
+        assertTrue("PastDays.current.forget()" in log.substringAfter("private fun forgetDays(").substringBefore("\n        }\n"))
         assertTrue("a choice", "forgetRead()" in log.substringAfter("var retentionDays: Int").substringBefore("worker.execute("))
         assertTrue("a wipe", "forgetRead()" in log.substringAfter("private fun wipeNow(): Boolean {").substringBefore("context.deleteDatabase"))
         assertTrue("the profile, turned on", "log.retentionDays = 0" in process.substringAfter("internal fun logFollows("))
@@ -117,6 +118,48 @@ class ProfileReachTest {
         assertEquals(2, Regex("if \\(PastDays\\.current\\.clears\\.value != clears \\|\\| ").findAll(now).count())
         assertTrue("PastDays.current.forget()" in now.substringAfter("private fun turnDay() {").substringBefore("\n    }\n"))
         assertTrue("PastDays.current.forget()" in now.substringAfter("override fun onDestroy() {").substringBefore("\n    }\n"))
+    }
+
+    /**
+     * The opt-in baseline (ADR 0046, decision 4; ADR 0047, decision 3): the profile turned on deletes it and its key, before anything else
+     * of the switch can fail, and turned off brings nothing back; a wipe takes it with the log, and so does "Delete the log now"; what waits is
+     * written as the screen goes off and as the tunnel stops, after the engine's last batch.
+     */
+    @Test
+    fun theProfileAndEveryWipeTakeTheBaseline() {
+        fun source(name: String) = File("src/main/java/org/visadahyu/datapavan/network/$name").readText()
+        fun inOrder(body: String, vararg parts: String) = parts.map { body.indexOf(it) }.let { at -> assertTrue("$at", at.all { it >= 0 } && at == at.sorted()) }
+        val process = source("NetworkProcess.kt")
+        inOrder(process.substringAfter("fun apply(").substringBefore("\n    }\n"), "DayMarks.current.forget()", "BaselineStore.of(context).let { if (on) it.wipe() else it.settle() }", "TunnelStore.of(context).setProfile(on)")
+        inOrder(process.substringAfter("fun wipeIfPending(").substringBefore("\n    }\n"), "wipeLog(ConnectionLog.of(context))", "BaselineStore.of(context).wipe()", "Wipe.done(context, Stores.WIPE_NETWORK)")
+        assertTrue("if (off) BaselineStore.of(context).screenOff()" in process.substringAfter("private class ScreenWatch"))
+        inOrder(source("MainActivity.kt").substringAfter("onDelete = {"), "log.wipe {", "days.startAgain {", "onBaseline = {")
+        val service = source("NetworkVpnService.kt")
+        inOrder(service.substringAfter("private fun close() {").substringBefore("\n    }\n"), "Engine.nativeStop()", "BaselineStore.of(this).settle()")
+        inOrder(service.substringAfter("fun logRecords(batch: ByteArray) {").substringBefore("\n    }\n"), "ConnectionLog.of(this).write(batch)", "BaselineStore.of(this).take(batch)")
+        assertTrue("an app removed", "if (intent.action == Intent.ACTION_PACKAGE_REMOVED) org.visadahyu.datapavan.network.activity.BaselineStore" in service)
+        // Of a key that works only on an unlocked phone, and in a file and under an alias of its own.
+        assertTrue("KeystoreWrap(Stores.BASELINE_KEY.name, unlockedOnly = true)" in source("activity/BaselineStore.kt"))
+    }
+
+    /**
+     * The days on which the opt-in notice spoke of marks (ADR 0046, decision 4) go with the yes to it, the profile and every wipe, and with what
+     * the days were told by: the baseline, or the log where no baseline is kept. What waits to be looked at goes with the live view.
+     */
+    @Test
+    fun theNoticesDaysGoWithEverythingTheyAreOf() {
+        fun source(name: String) = File("src/main/java/org/visadahyu/datapavan/network/$name").readText()
+        val process = source("NetworkProcess.kt")
+        assertTrue("NoticeMarks.of(context).let { if (on) it.forget() else it.expire() }" in process.substringAfter("fun apply(").substringBefore("\n    }\n"))
+        assertTrue("NoticeMarks.of(context).forget()" in process.substringAfter("fun wipeIfPending(").substringBefore("Wipe.done(context, Stores.WIPE_NETWORK)"))
+        assertTrue("NoticeMarks.of(context).clear()" in process.substringAfter("fun forgetLive(").substringBefore("\n    }\n"))
+        assertTrue("if (!BaselineStore.of(context).on) NoticeMarks.of(context).forget()" in source("log/ConnectionLog.kt").substringAfter("private fun forgetDays(").substringBefore("\n        }\n"))
+        assertTrue("NoticeMarks.of(context).forget()" in source("activity/BaselineStore.kt").substringAfter("override fun forgetShown() {").substringBefore("\n        }\n"))
+        assertTrue("if (!yes) marks.forget()" in source("setup/SetupActivity.kt").substringAfter("onMarks = { on ->").substringBefore("readFacts()"))
+        // The yes is taken only where the phone keeps what it needs; and the days grow old by the job that the log has, with no VPN (the review's minor 8 and major 4).
+        assertTrue("if (on) marks.keeps { kept -> runOnUiThread { take(kept) } } else take(false)" in source("setup/SetupActivity.kt"))
+        assertTrue("NoticeMarks.of(this).expire { ConnectionLog.of(this).expireAndWrite { jobFinished(params, false) } }" in source("log/LogExpiryJob.kt"))
+        assertTrue("KeystoreWrap(Stores.NOTICE_DAYS_KEY.name, unlockedOnly = true)" in source("summary/NoticeMarks.kt"))
     }
 
     /**

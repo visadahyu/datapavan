@@ -23,6 +23,10 @@ import org.visadahyu.datapavan.network.log.LogClock
 internal class DayMarks(private val clock: LogClock) : HeldRows {
     private val waiting = ArrayList<HeldRow>()
 
+    /** Told the same as the log is given, whatever the log keeps, where the user turned the baseline on. */
+    @Volatile
+    var baseline: BaselineStore? = null
+
     /** How many of [waiting] the log was given last. */
     private var given = 0
 
@@ -64,6 +68,7 @@ internal class DayMarks(private val clock: LogClock) : HeldRows {
             while (ms >= HOUR_MS) {
                 ms -= HOUR_MS
                 waiting += HeldRow(of, DayRecord.Hour.bytes(), forComparing = true)
+                baseline?.hour(of)
             }
             at = end
             counted = until
@@ -81,7 +86,10 @@ internal class DayMarks(private val clock: LogClock) : HeldRows {
     /** The apps [uids] came back into the VPN, today. */
     @Synchronized
     fun returned(uids: Collection<Int>) {
-        if (uids.isNotEmpty()) waiting += HeldRow(clock.dayOf(clock.now()), DayRecord.Returned(uids.toSet()).bytes(), forComparing = true)
+        if (uids.isEmpty()) return
+        val day = clock.dayOf(clock.now())
+        waiting += HeldRow(day, DayRecord.Returned(uids.toSet()).bytes(), forComparing = true)
+        baseline?.returned(day, uids.toSet())
     }
 
     @Synchronized
