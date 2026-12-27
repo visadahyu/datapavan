@@ -1404,6 +1404,22 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativePauseOn
     })
 }
 
+/// `Engine.nativeAskRelay()`: the running engine asks a pair of Oblivious `DoH` its own question where names are out
+/// ([`Engine::ask_relay`]); nothing when none runs.
+// SAFETY: exported under the JNI name of the Kotlin method `external fun nativeAskRelay()`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeAskRelay<'caller>(
+    unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+) {
+    entry(unowned_env, &mut |_env| -> Result<_, Error> {
+        if let Some(running) = engine().as_ref() {
+            running.ask_relay();
+        }
+        Ok(())
+    });
+}
+
 /// `Engine.nativeDnsStatus()`: the encrypted resolver's state ([`Engine::dns_status`]); `way off` when no engine
 /// runs. It names no lookup.
 // SAFETY: exported under the JNI name of the Kotlin method `external fun nativeDnsStatus(): String`.

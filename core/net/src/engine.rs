@@ -1749,6 +1749,12 @@ impl Engine {
         Arc::clone(&self.shared.resolver.pause)
     }
 
+    /// Has the engine ask a pair of Oblivious `DoH` its own question, which names nothing, where names are out with "Only
+    /// Oblivious `DoH`"; once at the most for each call, on the engine's own thread. This returns at once.
+    pub fn ask_relay(&self) {
+        self.shared.resolver.ask_wanted.notify_one();
+    }
+
     /// What Android says of the network beneath, for the encrypted resolver: whether it is behind a captive portal
     /// (`portal`: while it is, a reset holds a way only as long as a refusal), whether Android validated it
     /// (`validated`: when it becomes so after a portal, or first on a network, the holds of the encrypted ways go,
@@ -1759,7 +1765,7 @@ impl Engine {
 
     /// The encrypted resolver's state, one `key value` per line: `way` (`off`, `none`, the way that answered
     /// last, `fallback SECONDS`, `failing SECONDS`), `strict`, `only-odoh` (`on`, `off`, `paused SECONDS` left), `validated` and `portal` (as Android last said them),
-    /// `held`, and `answers` by way. It names no lookup.
+    /// `held`, `answers` by way, and `asked-itself`, how often [`Engine::ask_relay`] asked. It names no lookup.
     #[must_use]
     pub fn dns_status(&self) -> String {
         self.shared.resolver.status() + &self.shared.unnamed_status()
@@ -2091,6 +2097,7 @@ async fn run(
             _ = stop.changed() => break,
             Some(swap) = swaps.recv() => state.take_tunnel(swap, &mut buffer).await,
             () = state.shared.tunnels.changed.notified() => state.tunnels_changed(),
+            () = state.shared.resolver.ask_wanted.notified() => resolver::ask_while_out(&state.shared),
             read = state.tun.recv(&mut buffer) => {
                 let Ok(n) = read else { break };
                 if n == 0 {
