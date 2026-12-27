@@ -461,8 +461,8 @@ impl Upload {
     /// The wall clock was set back to the second `now`: what is made ends, and what comes begins anew, since no window goes over the
     /// two clocks.
     pub(super) fn set_back(&mut self, now: u64, session: Option<u32>) {
+        // Leaves no second waiting.
         self.stand(u64::MAX, session);
-        self.seconds.clear();
         self.end = 0;
         let now = u32::try_from(now).unwrap_or(u32::MAX);
         self.all.set_back(now);
@@ -777,6 +777,19 @@ mod tests {
             told[2][0].map(|said| (said.seconds, said.times)),
             Some((60, 1))
         );
+        // Into the minute before the second's end: it ends there, and is counted there. What was sent while the app was not used is
+        // told alike, there and by the second case.
+        for (now, times) in [(115, 2), (100, 1)] {
+            let mut upload = Upload::default();
+            for at in (0..80).chain(110..170) {
+                voice(&mut upload, at, BACKGROUND);
+            }
+            upload.set_back(T + now, Some(1));
+            let told = tells(&upload, now, Some(0));
+            assert_eq!(told[1][0].map(|said| said.times), Some(times), "{now}");
+            assert!(told.iter().all(|[all, away]| all == away), "{told:?}");
+            assert_eq!(upload.away.said.len(), upload.all.said.len());
+        }
         // By a day: none is left.
         let mut upload = begun();
         upload.set_back(T - 86_400, None);
@@ -797,6 +810,7 @@ mod tests {
         assert_eq!(of(&upload, 0), [Some((49, 2)), None], "in use throughout");
         upload.screen_on();
         assert_eq!(of(&upload, 60), [Some((49, 1)), None]);
+        assert_eq!(of(&upload, 148), [Some((49, 1)), None], "its last second");
         assert_eq!(of(&upload, 149), [None, None]);
         assert_eq!(tells(&upload, 149, None)[2], [None, None], "no such window");
     }
@@ -812,6 +826,12 @@ mod tests {
         }
         upload.stand(T + 40, None);
         assert!(upload.forget(minute(7_200), None), "it may go on");
+        upload.stand(T + 72, None);
+        assert!(upload.seconds.is_empty() && upload.all.said.is_empty());
+        assert!(
+            upload.forget(minute(72), None),
+            "its last window ended later"
+        );
         upload.stand(T + 200, None);
         assert!(upload.run.is_none() && upload.seconds.is_empty());
         assert!(upload.forget(minute(39), None), "its last minute");

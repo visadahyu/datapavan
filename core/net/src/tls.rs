@@ -413,6 +413,8 @@ pub(crate) mod tests {
             let other = of(suites, &extensions);
             assert!(other.is_some() && other != code, "{what}");
         }
+        let more = |kind| of(&SUITES, &[&plain[..], &[(kind, &[][..])]].concat());
+        assert_ne!(more(22), more(23), "an extension for another");
         let mut older = made(1, &SUITES, &plain);
         older[5] = 1;
         assert!(code_of_handshake(&older).is_some_and(|older| Some(older) != code));
