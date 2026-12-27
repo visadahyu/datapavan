@@ -300,12 +300,8 @@ fn ends(silence: u32, rhythm: Option<u32>) -> bool {
     times(100, silence) > longest(rhythm)
 }
 
-fn median(values: &mut [u64]) -> u32 {
-    if values.is_empty() {
-        return 0;
-    }
-    let middle = values.len() / 2;
-    let (_, &mut found, _) = values.select_nth_unstable(middle);
+fn median(values: &[u64]) -> u32 {
+    let found = crate::nth(values, values.len() / 2).unwrap_or(0);
     u32::try_from(found).unwrap_or(u32::MAX)
 }
 
@@ -840,12 +836,12 @@ impl List {
             if !goes_on && walked.is_none_or(|(_, seconds)| seconds < least) {
                 continue;
             }
-            let mut those: Vec<u64> = gaps
+            let those: Vec<u64> = gaps
                 .iter()
                 .filter(|gap| near(gap.seconds, top))
                 .map(|gap| gap.seconds.into())
                 .collect();
-            let found = median(&mut those);
+            let found = median(&those);
             rhythm = Some(found);
             close = gaps
                 .iter()

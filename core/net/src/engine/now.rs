@@ -1754,16 +1754,18 @@ fn wanted(
     view: &View,
     found: &HashMap<std::net::IpAddr, Option<(Network, String)>>,
 ) -> Vec<std::net::IpAddr> {
-    view.apps
+    let mut wanted: Vec<_> = view
+        .apps
         .values()
         .flat_map(|app| app.places.iter())
         .filter(|(flow, ..)| flow.named_by != NamedBy::Organisation)
         .map(|(flow, ..)| flow.destination.ip())
         .filter(|address| !found.contains_key(address))
-        .collect::<std::collections::BTreeSet<_>>()
-        .into_iter()
-        .take(LOOKUPS_PER_VIEW)
-        .collect()
+        .collect();
+    crate::sort(&mut wanted);
+    wanted.dedup();
+    wanted.truncate(LOOKUPS_PER_VIEW);
+    wanted
 }
 
 /// The live view as it is built: each app's bytes by window and column, and its destinations'.
