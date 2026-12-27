@@ -1,6 +1,6 @@
 # Distribution channels
 
-Status: Datapavan Basic and Datapavan Advanced 0.2.1, tagged on 2026-12-11, are out on GitHub Releases and the website since 2026-12-13, both as previews; Datapavan Basic 0.1.2, the first release for everyone, came out on 2026-11-07, after the pre-releases 0.1.0 and 0.1.1. F-Droid is asked after about 2027-01-28; IzzyOnDroid is not asked (below). [RELEASE.md](RELEASE.md) says how a
+Status: Datapavan Basic and Datapavan Advanced 0.2.2, tagged on 2026-12-26, are out on GitHub Releases and the website since 2026-12-27, both as previews, after 0.2.1 on 2026-12-13; Datapavan Basic 0.1.2, the first release for everyone, came out on 2026-11-07, after the pre-releases 0.1.0 and 0.1.1. F-Droid is asked after about 2027-01-28; IzzyOnDroid is not asked (below). [RELEASE.md](RELEASE.md) says how a
 release is made and signed; this file says where it goes and what each channel needs. From 0.2.0 a release holds two
 editions, Datapavan Basic and Datapavan Advanced, under one tag, each signed with an offline key of its own (ADR 0049).
 Every channel but Google Play carries the same APK of an edition, signed with that edition's key, so a user can move between them and
@@ -23,7 +23,7 @@ that Obtainium's default still finds them (the maintainer, 2026-11-30).
 Accrescent comes later, once it accepts new developers again. Google Play has Datapavan Basic under a package
 of its own, `org.visadahyu.datapavan.lite`, signed by Google ([ADR 0031](decisions/0031-datapavan-basic-on-google-play.md),
 [ADR 0045](decisions/0045-three-editions-of-one-app.md)), in a closed test since 2026-11-30: 0.1.3-ct1 first, then
-0.2.0-ct2 on 2026-12-09. Basic 0.2.2 comes to Google Play after it is out on the channels above (0.2.0 was tagged and never released).
+0.2.0-ct2 on 2026-12-09. Basic 0.2.2, out on the channels above, comes to Google Play later (0.2.0 was tagged and never released).
 
 ## GitHub Releases
 

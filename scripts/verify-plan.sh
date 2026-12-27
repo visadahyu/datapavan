@@ -68,7 +68,7 @@ tap() {
 enable_fixture_accessibility() {
     local streak=0
     for _ in $(seq 1 20); do
-        if adb shell dumpsys accessibility | grep -q "Enabled services:{.*$FIXTURE/"; then
+        if adb shell dumpsys accessibility | grep_whole -q "Enabled services:{.*$FIXTURE/"; then
             streak=$((streak + 1))
             [ "$streak" -ge 2 ] && return 0
         else

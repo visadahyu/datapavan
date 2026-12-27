@@ -55,7 +55,7 @@ if [ -z "$SPACE" ]; then
     echo "NOT RUN: Android $SDK made no private space here: $made"
     exit 0
 fi
-adb shell am start-user -w "$SPACE" </dev/null | tr -d '\r' | grep -q '^Success' || fail "the private space $SPACE did not start"
+adb shell am start-user -w "$SPACE" </dev/null | tr -d '\r' | grep_whole -q '^Success' || fail "the private space $SPACE did not start"
 grep -qE "UserInfo\{$SPACE:[^}]*\} running" <<<"$(adb shell pm list users </dev/null | tr -d '\r')" || fail "the private space $SPACE does not run"
 
 # Basic in both profiles, .a in the main profile alone and .b in the space alone. adb's install reaches every running
@@ -84,7 +84,7 @@ adb shell wm dismiss-keyguard </dev/null >/dev/null 2>&1 || true
 adb shell cmd locale set-app-locales "$BASIC" --locales en </dev/null >/dev/null 2>&1 || true
 
 # Whether the screen names the package $1: an app's page shows it under its name (between isolates, so not by its start).
-names() { dump_screen && adb shell cat "$DUMP" </dev/null 2>/dev/null | grep -qF "$1"; }
+names() { dump_screen && adb shell cat "$DUMP" </dev/null 2>/dev/null | grep_whole -qF "$1"; }
 # Basic in the user $1 opens the page of $2: true once it shows that page, false once it shows its summary instead.
 sees() {
     adb shell am force-stop --user "$1" "$BASIC" </dev/null

@@ -134,7 +134,7 @@ datapavan_size() {
         local line
         line=$(texts | plain | grep -m1 -E "^$LINE [0-9]" || true)
         [ -n "$line" ] && { echo "$line" | sed -E "s/^$LINE ([^:]+):.*/\1/"; return; }
-        texts | grep -q -E '^(Last opened|Not opened since|No network use)' && { echo 0; return; }
+        texts | grep_whole -q -E '^(Last opened|Not opened since|No network use)' && { echo 0; return; }
         swipe_up
     done
     return 1

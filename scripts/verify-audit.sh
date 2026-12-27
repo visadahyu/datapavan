@@ -135,7 +135,7 @@ nowhere_holding() {
 enable_fixture_accessibility() {
     local streak=0
     for _ in $(seq 1 20); do
-        if adb shell dumpsys accessibility | grep -q "Enabled services:{.*$FIXTURE/"; then
+        if adb shell dumpsys accessibility | grep_whole -q "Enabled services:{.*$FIXTURE/"; then
             streak=$((streak + 1))
             [ "$streak" -ge 2 ] && return 0
         else
@@ -247,7 +247,7 @@ else
 fi
 
 # Google Play services on: no capability is marked. Turned off: the advertising-ID class is.
-if adb shell pm list packages -e "$GMS" | tr -d '\r' | grep -q "^package:$GMS\$"; then
+if adb shell pm list packages -e "$GMS" | tr -d '\r' | grep_whole -q "^package:$GMS\$"; then
     if scroll_to "Needs a service this phone lacks"; then
         fail "a capability is marked although Google Play services is on"
     fi

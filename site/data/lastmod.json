@@ -1,15 +1,15 @@
 {
  "/": {
-  "date": "2026-12-24",
-  "sha256": "7b72cedd1df6ac58ec889dec214fea0f07d48f5855b35fc39abb3d3f747f96e9"
+  "date": "2026-12-27",
+  "sha256": "1cfe407ba4c18324ab64016d6f2e9d15a904629cdc77cfbec9b3ff513bc85c2e"
  },
  "/accessibility/": {
   "date": "2026-12-24",
   "sha256": "2f39fe34baadd7f8d3f1028b93fb178084146b1eeceb1707110e788cf984063d"
  },
  "/ar/": {
-  "date": "2026-12-24",
-  "sha256": "44a8a4c4b8e13222f5b77b0668673037092434287f84b90dff53f3978d21c0d4"
+  "date": "2026-12-27",
+  "sha256": "9e0f7a979950e0f85136e6dfed83a698d032b118687d75ced123f418e7b6357c"
  },
  "/ar/accessibility/": {
   "date": "2026-11-26",
@@ -20,8 +20,8 @@
   "sha256": "4fa607cbad4494a1971e91ee736b59248c7dc61ced22e7d3efd1b31b905c6f00"
  },
  "/ar/compare/": {
-  "date": "2026-12-23",
-  "sha256": "2be82eb39790646626d3d15b908fab16eff6e590f326795333d65ee520499af7"
+  "date": "2026-12-25",
+  "sha256": "20357d20b1804e6e6b515cf0fd798bced46f6d61ddeb901a68c34eddb2322f19"
  },
  "/ar/genuine-vpn/": {
   "date": "2026-12-23",
@@ -276,12 +276,12 @@
   "sha256": "a5ae44f87bd553715384f76da0e1bb6942675b6c3940eed2c785ba7a9336e877"
  },
  "/compare/": {
-  "date": "2026-12-23",
-  "sha256": "84b93d5d93ed76f49d90704469d63584f21a010f6c70be4501521f3e23015f91"
+  "date": "2026-12-25",
+  "sha256": "33bce3f4f592301626a5eddd687e3e981ece7b9664c0616b72b730158252358a"
  },
  "/de/": {
-  "date": "2026-12-24",
-  "sha256": "9c87bda84447b98d7a58635ca3c9c1817b1b5238c107a87920ae6a7b7188f17d"
+  "date": "2026-12-27",
+  "sha256": "d92c81af87fd9af6694a6b27cf9a64df2191f7bf7aa82de5822aefa15fc9871c"
  },
  "/de/accessibility/": {
   "date": "2026-11-26",
@@ -292,8 +292,8 @@
   "sha256": "665cc099917422a263408ee8e86bbef6a23a370dbf3a2bf15abc81b0ecaf37f7"
  },
  "/de/compare/": {
-  "date": "2026-12-23",
-  "sha256": "7bb78b88060f34fac163861001db97ee8b60d5f5c150120939bab96e57539b3e"
+  "date": "2026-12-25",
+  "sha256": "0c44fdec5bf9d6710599b64b64937231f41c7bf34240225a7d4a05b5284e34c1"
  },
  "/de/genuine-vpn/": {
   "date": "2026-12-23",
@@ -544,8 +544,8 @@
   "sha256": "3f502be5b61a8d64a9efce8caca354a0ee73d144913847c175e2ad9d71040630"
  },
  "/es/": {
-  "date": "2026-12-24",
-  "sha256": "e5f21998a51008766659e39faa798bd59914b2ef3fb566d8425d58b93b30fa19"
+  "date": "2026-12-27",
+  "sha256": "742f159df6763d2957afc6d0b02f44ebcb30f60f02c539628bdb78e65b243d03"
  },
  "/es/accessibility/": {
   "date": "2026-11-26",
@@ -556,8 +556,8 @@
   "sha256": "4a5b2d53c0086cf8c957776481697d86f7acaecf244c017f37793c44d10cc2ae"
  },
  "/es/compare/": {
-  "date": "2026-12-23",
-  "sha256": "01d13dfb1b5a7e4168445f3bd6096806ea261794f326960ba5d26a66f9c02888"
+  "date": "2026-12-25",
+  "sha256": "99cae9ba4435596d88bcf306c52b22a8fecaedbfae47b8b775456777e47806e1"
  },
  "/es/genuine-vpn/": {
   "date": "2026-12-23",
@@ -808,8 +808,8 @@
   "sha256": "f24df76cdc3464f6d8261d8eb3bcb946c8386868f93818d0ab7729de93ebe647"
  },
  "/fa/": {
-  "date": "2026-12-24",
-  "sha256": "d55d49e204659248ae45c534e8176a06007f85c2794c2dc30e80cb19d8967a55"
+  "date": "2026-12-27",
+  "sha256": "f89e60db24bbc4972830be307046f24c4e2deee6b4c2dfaefd7f66671d3e6f71"
  },
  "/fa/accessibility/": {
   "date": "2026-11-26",
@@ -820,8 +820,8 @@
   "sha256": "8e8cd0fad0923a895f42f580091552ce9d83c90a47419e305c176dc83c1858cf"
  },
  "/fa/compare/": {
-  "date": "2026-12-23",
-  "sha256": "48db38ee932d92f1ce428337d1b842ca4e9cb9f3a822db3120ed6c9457db09de"
+  "date": "2026-12-25",
+  "sha256": "39b482f36745ca87a47b4b4c78b7a88141f6850549ca81c83bdbead5493deb9e"
  },
  "/fa/genuine-vpn/": {
   "date": "2026-12-23",
@@ -1072,8 +1072,8 @@
   "sha256": "1749f3f6c0549510cadf39a9a172a27af771a90f8196d01acce9d42377222e47"
  },
  "/fr/": {
-  "date": "2026-12-24",
-  "sha256": "6bfa5064d64a2402054b79e84df18e10b627690a5e9e2d1d782705f363cd7917"
+  "date": "2026-12-27",
+  "sha256": "c74d1bd308b02e09494e54808ddf43bd61504b0bcc6ffe777daffc6379577899"
  },
  "/fr/accessibility/": {
   "date": "2026-11-26",
@@ -1084,8 +1084,8 @@
   "sha256": "e6a765c74098b7e7e6448956a2000297e179fb87dcb24425e8ab0d7c7f16f22e"
  },
  "/fr/compare/": {
-  "date": "2026-12-23",
-  "sha256": "c3688fde97938b7a09268bf1890ec6f890579cce1e24470aec318e2a28701ee9"
+  "date": "2026-12-25",
+  "sha256": "aa35245c6ce82c796292560995df2e99a4e4dbb57d15ae498af6604c71fff02e"
  },
  "/fr/genuine-vpn/": {
   "date": "2026-12-23",
@@ -1776,8 +1776,8 @@
   "sha256": "2284fd7b99017af7d2156a12b4419050c85372c473fa30a39ac2637e9144edc2"
  },
  "/ru/": {
-  "date": "2026-12-24",
-  "sha256": "ebde777db34ad6b7f4d514dea624e7a05a81857553465a27d9b1fdc9122bfe14"
+  "date": "2026-12-27",
+  "sha256": "1b5a7d1a641edeb23451b67d435e1a43a22cf5e8a675a61fd20163c1b87e945e"
  },
  "/ru/accessibility/": {
   "date": "2026-11-26",
@@ -1788,8 +1788,8 @@
   "sha256": "d5cfcff15bc621657f57b090cbe635bd105d3eda49653ca645b68f4570ab14a9"
  },
  "/ru/compare/": {
-  "date": "2026-12-23",
-  "sha256": "9ad93f5eebd0bc2c90cbb50bf29dc7868dd9bd8dfdee4be6c83a5daa461a090e"
+  "date": "2026-12-25",
+  "sha256": "7559e4c3efc32a7b8e18a024324fe6da16e865578791b44f9eea7aab80c226ae"
  },
  "/ru/genuine-vpn/": {
   "date": "2026-12-23",
@@ -2048,8 +2048,8 @@
   "sha256": "2acf9928ba762087982df216e12d260ec13645c2a16cd482de4af4e70d4eeb5a"
  },
  "/zh/": {
-  "date": "2026-12-24",
-  "sha256": "6e6ba1a190378e521f677742d272264b2219904b84d7dd9aeeaf0542241dc149"
+  "date": "2026-12-27",
+  "sha256": "0ce3d4f88a1a32305db35014b01a1e145b7757d300afe80ac988d1097544fbe8"
  },
  "/zh/accessibility/": {
   "date": "2026-11-26",
@@ -2060,8 +2060,8 @@
   "sha256": "cc2149a510800900737bfcdc355fc3c6274ed0114a298506385084e6bc209675"
  },
  "/zh/compare/": {
-  "date": "2026-12-23",
-  "sha256": "249d554d6db69c1360c0db325772fd9f4bafd1b17de13f0154c426f595ef3050"
+  "date": "2026-12-25",
+  "sha256": "e502d42f959bbc72b69550b95655bf5315a1320370b0925493ffca4c895d8c4a"
  },
  "/zh/genuine-vpn/": {
   "date": "2026-12-23",
