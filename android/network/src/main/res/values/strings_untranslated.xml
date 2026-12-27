@@ -63,13 +63,13 @@
     <string name="sending_background">For %1$s of that time it was in the background.</string>
     <string name="sending_notification">For %1$s of that time its notification could show.</string>
     <plurals name="sending_more">
-        <item quantity="one">It kept sending like this %1$d time. The longest is the one above.</item>
-        <item quantity="other">It kept sending like this %1$d times. The longest is the one above.</item>
+        <item quantity="one">It kept sending this way %1$d time. The longest is the one above.</item>
+        <item quantity="other">It kept sending this way %1$d times. The longest is the one above.</item>
     </plurals>
     <!-- In "Now", where the app also kept sending at a time when it was in use throughout, which the row does not tell of. -->
     <plurals name="sending_more_away">
-        <item quantity="one">It kept sending like this %1$d time while you were not using it, for all of the time or part of it. The longest of those is the one above.</item>
-        <item quantity="other">It kept sending like this %1$d times while you were not using it, for all of the time or part of it. The longest of those is the one above.</item>
+        <item quantity="one">It kept sending this way %1$d time while you were not using it, for all of the time or part of it. The longest of those is the one above.</item>
+        <item quantity="other">It kept sending this way %1$d times while you were not using it, for all of the time or part of it. The longest of those is the one above.</item>
     </plurals>
     <!-- On a circumvention tool, whose traffic holds that of the apps sent through it. -->
     <string name="sending_tool">These numbers include what other apps sent through this tool.</string>

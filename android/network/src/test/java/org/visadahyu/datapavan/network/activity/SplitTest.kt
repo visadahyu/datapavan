@@ -61,8 +61,8 @@ class SplitTest {
                 "Sent 5000 B and received 7 B while you were using it.",
                 "Of what it sent while you were using it:",
                 "5000 B to advertising trackers",
-                "Kinds of destination come from the εxodus list and the name Datapavan saw. A tracker reached under another name, or through the app's own servers, " +
-                    "counts as another destination.",
+                "Kinds of destination come from the tracker list of εxodus and the name Datapavan saw. A tracker reached under another name, or through the app's own servers, " +
+                    "counts with the destinations that are not on the list.",
             ),
             said(day),
         )

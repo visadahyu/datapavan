@@ -21,11 +21,14 @@ class PastRowsTest {
 
     private fun nameOf(of: Class<*>, id: Int): String? = of.fields.firstOrNull { it.type == Int::class.javaPrimitiveType && it.getInt(null) == id }?.name
 
+    /** A string as the user reads it, without the file's escapes. */
+    private fun plain(words: String) = words.replace("\\'", "'").replace("\\\"", "\"")
+
     /** The words of a line, a number of days standing only in plurals. */
     private fun english(say: PastSay): String {
         val words = if (say.number == null) strings.getValue(nameOf(R.string::class.java, say.words)!!) else plurals.getValue(nameOf(R.plurals::class.java, say.words)!!)
         val with = listOfNotNull(say.number?.toString()) + say.sizes.map { "$it B" } + listOfNotNull(say.date?.let { "day $it" })
-        return with.foldIndexed(words.replace("\\'", "'")) { i, text, value -> text.replace("%${i + 1}\$s", value).replace("%${i + 1}\$d", value) }.also { assertFalse(it, "%" in it) }
+        return with.foldIndexed(plain(words)) { i, text, value -> text.replace("%${i + 1}\$s", value).replace("%${i + 1}\$d", value) }.also { assertFalse(it, "%" in it) }
     }
 
     private fun said(of: Compared, retentionDays: Int = 30) = PastRows.says(PastView.Read(of, retentionDays)).map(::english)
@@ -53,8 +56,8 @@ class PastRowsTest {
     private val blocked = "On some of these days Datapavan blocked connections of this app."
     private val blockedFirst = "So a first send to a kind of destination is not marked: it may come only from a pause of the blocking."
     private val lag = "Today's amounts can be about 15 minutes behind."
-    private val rule = strings.getValue("past_rule")
-    private val limits = strings.getValue("past_limits")
+    private val rule = plain(strings.getValue("past_rule"))
+    private val limits = plain(strings.getValue("past_limits"))
 
     /** The page of a quiet app, whole: every amount with its state and its days, the app's own bound, and what a mark is and is not. */
     @Test
@@ -400,7 +403,7 @@ class PastRowsTest {
         val row = MarkRows.row(Compared.Marked(1, (kept(held = Baseline.Held(0, 3)) as PastView.Read).compared, null)).map(::english)
         assertEquals("on its row in Now too", "On some of these days Datapavan blocked trackers in this app, or did not keep where it connected. So its kinds of destination are not marked.", row.last())
         val relisted = said(kept(kinds = Baseline.Kind(0, 98, 2)))
-        assertEquals(listOf(counting, "On day 97 the tracker list changed. The kinds of destination that it changed are marked only after 7 such days."), relisted.subList(5, 7))
+        assertEquals(listOf(counting, "On day 97 the tracker list changed. The kinds of destination that it changed are marked only after 7 such days."), relisted.subList(6, 8))
         for (all in listOf(learning, kinds, relisted)) assertEquals("$all", 1, all.count { it.startsWith("A day counts") } + if (all == kinds) 1 else 0)
         assertEquals("On the days before today, at most 9 B in a day.", said(kept(learned = 3, most = 9))[1])
         val tool = said(kept(carries = true))

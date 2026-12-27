@@ -80,7 +80,7 @@ class SendingRowsTest {
     @Test
     fun whatBeganBeforeTheTimeSaysSo() {
         fun first(seconds: Int, lasts: Long?) = page(app(sending(seconds)), lasts = lasts)[1].substringBefore(", mostly")
-        assertEquals("It kept sending for 45 min, into this time", first(2_700, 600))
+        assertEquals("It kept sending for 45 min and began before this time.", page(app(sending(2_700)), lasts = 600)[1].substringBefore(" It sent mostly in small packets: about "))
         assertEquals(List(3) { "It kept sending for 10 min" }, listOf(first(600, 600), first(600, 3_600), first(600, null)))
         assertEquals("the row in Now has no such heading", "It kept sending for 45 min", now(app(sending(2_700, background = 60))).first().substringBefore(", mostly"))
         val of = Snapshot(taken = 100_000, known = Snapshot.STATES, toldUntil = 0, screen = Snapshot.SCREEN_ON, screenOnSince = 70_000, offFrom = 0, offUntil = 0, apps = emptyList(), keptOff = emptyList())
@@ -92,12 +92,12 @@ class SendingRowsTest {
     @Test
     fun howManyThereWere() {
         val three = sending(370, background = 370, times = 3)
-        assertEquals("It kept sending like this 3 times. The longest is the one above.", now(app(three))[2])
-        assertEquals("It kept sending like this 3 times. The longest is the one above.", page(app(three))[3])
+        assertEquals("It kept sending this way 3 times. The longest is the one above.", now(app(three))[2])
+        assertEquals("It kept sending this way 3 times. The longest is the one above.", page(app(three))[3])
         val others = app(sending(3_000, times = 5), three)
-        assertEquals("It kept sending like this 3 times while you were not using it, for all of the time or part of it. The longest of those is the one above.", now(others)[2])
-        assertEquals("It kept sending like this 5 times. The longest is the one above.", page(others)[2])
-        assertEquals("It kept sending like this 2 times. The longest is the one above.", now(app(sending(370, background = 370, times = 2)))[2])
+        assertEquals("It kept sending this way 3 times while you were not using it, for all of the time or part of it. The longest of those is the one above.", now(others)[2])
+        assertEquals("It kept sending this way 5 times. The longest is the one above.", page(others)[2])
+        assertEquals("It kept sending this way 2 times. The longest is the one above.", now(app(sending(370, background = 370, times = 2)))[2])
         assertFalse(now(app(sending(370, background = 370))).any { "did so" in it })
     }
 
@@ -131,14 +131,14 @@ class SendingRowsTest {
         assertEquals("about 6 a second, 128 kbit/s.", said(550, 1_595_000))
     }
 
-    /** The row in "Now" draws the split and this under the app's bytes and its marks; the page this alone, above its days. */
+    /** The row in "Now" draws the split and this under the app's bytes, and below them its marks, which are of today; the page this alone, above its days. */
     @Test
     fun theRowAndThePageDrawThem() {
         fun source(name: String) = File("src/main/java/org/visadahyu/datapavan/network/ui/$name.kt").readText()
         fun inOrder(body: String, vararg parts: String) = parts.map { body.indexOf(it) }.let { at -> assertTrue("$at", at.all { it >= 0 } && at == at.sorted()) }
         inOrder(
             source("NowScreen").substringAfter("private fun AppRow("),
-            "R.string.now_bytes_not_yet", "let(MarkRows::row)", "NowSplitLines(view.splits?.get(app.uid)?.getOrNull(window))", "SendingLines(SendingRows.now(app, window, tool), ", "Destinations(",
+            "R.string.now_bytes_not_yet", "NowSplitLines(view.splits?.get(app.uid)?.getOrNull(window))", "SendingLines(SendingRows.now(app, window, tool), ", "let(MarkRows::row)", "Destinations(",
         )
         inOrder(source("HistoryScreen").substringAfter("internal fun HistoryScreen("), "R.string.history_intro", "SendingLines(view.sending.orEmpty(), ", "LockFacts(view)", "PastLines(it)")
         val now = File("src/main/java/org/visadahyu/datapavan/network/NowActivity.kt").readText()
