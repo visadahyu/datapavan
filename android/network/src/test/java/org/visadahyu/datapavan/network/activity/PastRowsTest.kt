@@ -32,18 +32,18 @@ class PastRowsTest {
 
     private val nothing = Beside(0, 0, most = 0)
 
-    private fun beside(sent: Long, background: Long = 0, notification: Long = 0, inUse: Long = 0, noState: Long = 0, maybe: Long = 0) =
-        Beside(sent, background, notification, inUse, noState, maybe, background + noState + maybe)
+    private fun beside(sent: Long, background: Long = 0, notification: Long = 0, inUse: Long = 0, noState: Long = 0, maybe: Long = 0, besides: Long = 0) =
+        Beside(sent, background, notification, inUse, noState, maybe, background + noState + maybe, besides)
 
     /** An app seen on 22 days that count, with the numbers of [places]; marked by the rules themselves. */
     private fun compared(
         vararg places: Pair<Int, Beside>, over: Boolean = false, counted: Int = 22, own: Int = counted, ownKinds: Int = own, counts: Boolean = true, others: Boolean = true,
-        leftOut: Boolean = false, unblocked: Boolean = false, blocked: Boolean = false, unnamed: Boolean = false, carries: Boolean = false, updated: Long? = null,
+        leftOut: Boolean = false, unblocked: Boolean = false, blocked: Boolean = false, unnamed: Boolean = false, carries: Boolean = false, updated: Long? = null, out: Boolean = false,
     ): Compared {
         val beside = List(SendMarks.NUMBERS) { place -> places.toMap()[place] ?: nothing }
         val held = if (carries || !counts || own < 7) SendMarks.ALL_HELD else if (ownKinds < 7) SendMarks.KINDS_HELD else 0
         val marks = SendMarks.judge(LongArray(SendMarks.NUMBERS) { beside[it].sent }, LongArray(SendMarks.NUMBERS) { beside[it].most }, held, SendMarks.S1)
-        return Compared(100, over, beside, marks, counted, own, ownKinds, counts, others, leftOut, unblocked, blocked, unnamed, carries, updated)
+        return Compared(100, over, beside, marks, counted, own, ownKinds, counts, others, leftOut, unblocked, blocked, unnamed, carries, updated, out = out)
     }
 
     private val means = "In the background means: you were not using the app, and it had no running service whose notification could show."
@@ -59,10 +59,10 @@ class PastRowsTest {
             listOf(
                 "Sent in the background today: 9000 B.",
                 "On the other days kept, 22 of them long enough to compare, at most 3000000 B in a day.",
-                "Sent to analytics trackers in the background today: 9000 B.",
+                "Sent to analytics trackers in the background today, by what the connections themselves said: 9000 B.",
                 "On the other days kept, 22 of them long enough to compare, Datapavan saw it send them nothing in the background.",
                 "Marked today above 6000000 B.",
-                means, rule, limits, lag,
+                unseen, means, rule, limits, lag,
             ),
             said(compared(TOTAL to beside(9_000, 3_000_000), ANALYTICS to beside(9_000))),
         )
@@ -75,11 +75,11 @@ class PastRowsTest {
         assertEquals(
             listOf(
                 "Marked today",
-                "Sent to analytics trackers in the background today: 240000 B.",
+                "Sent to analytics trackers in the background today, by what the connections themselves said: 240000 B.",
                 "On the other days kept, 22 of them long enough to compare, at most 9000 B in a day.",
                 "Sent in the background today: 240000 B.",
                 "On the other days kept, 22 of them long enough to compare, at most 300000 B in a day.",
-                "Sent in the background today to places not on the tracker list, or whose name the connection itself did not say: 5 B.",
+                "Sent in the background today to other places, as far as Datapavan could tell not on the tracker list: 5 B.",
             ),
             lines.take(6),
         )
@@ -101,7 +101,7 @@ class PastRowsTest {
                 "While its notification could show, it sent up to 500000000 B in a day.",
                 "While you used it, it sent up to 3000000 B in a day.",
                 "On these days it also sent up to 70 B in a day while Datapavan could not tell whether you were using it.",
-                "Sent to analytics trackers in the background today: 8 B.",
+                "Sent to analytics trackers in the background today, by what the connections themselves said: 8 B.",
                 "On the other days kept, 22 of them long enough to compare, Datapavan saw it send them nothing in the background.",
                 "While its notification could show, it sent them up to 5 B in a day.",
                 "While you used it, it sent them up to 6 B in a day.",
@@ -112,17 +112,45 @@ class PastRowsTest {
         for (say in PastRows.place(compared(TOTAL to beside(1)), TOTAL, true).drop(2)) error("a state with nothing is said: ${english(say)}")
     }
 
-    /** Where the records of some of the days do not say whether the app sent to a kind, "nothing" is not said of it without that. */
+    /**
+     * What may have gone to a kind, which no connection itself says, is told on either side by itself, and in the place of "nothing" where that is
+     * all there was on the other days (the build's review, major 1); what it means is told once, wherever any of it stands.
+     */
     @Test
-    fun whatMayHaveGoneToAKindIsSaidBesideNothing() {
+    fun whatMayHaveGoneToAKindIsToldInThePlaceOfNothing() {
+        val sent = "Sent to analytics trackers in the background today, by what the connections themselves said: 240000 B."
+        val before = "On the other days kept, up to 300000 B in a day may have gone to them in the background."
+        val meaning = "May have gone means: no connection itself said that it went there, or Datapavan could not tell whether you were using the app. Such an amount is not marked."
+        fun place(beside: Beside, over: Boolean = false) = PastRows.place(compared(TOTAL to beside(240_000, 300_000), ANALYTICS to beside, over = over), ANALYTICS, true).map(::english)
+        assertEquals(listOf(sent, before), place(beside(240_000, maybe = 300_000)))
         assertEquals(
-            listOf(
-                "Sent to analytics trackers in the background today: 240000 B.",
-                "On the other days kept, 22 of them long enough to compare, Datapavan saw it send them nothing in the background.",
-                "On some of these days, up to 300000 B in a day went through a proxy of the app's own and could have gone to them. Datapavan did not note it then.",
-            ),
-            PastRows.place(compared(TOTAL to beside(240_000, 300_000), ANALYTICS to beside(240_000, maybe = 300_000)), ANALYTICS, true).map(::english),
+            listOf(sent, "Another 70 B may have gone to them in the background today.", "On the other days kept, 22 of them long enough to compare, at most 9 B in a day.", before, "While you used it, it sent them up to 6 B in a day."),
+            place(beside(240_000, 9, inUse = 6, maybe = 300_000, besides = 70)),
         )
+        assertEquals(
+            listOf("Sent to analytics trackers in the background on this day, by what the connections themselves said: 8 B.", "Another 7 B may have gone to them in the background on this day.", "On the days kept before it, up to 5 B in a day may have gone to them in the background."),
+            place(beside(8, maybe = 5, besides = 7), over = true),
+        )
+        val told = { beside: Beside -> said(compared(TOTAL to beside(240_000, 300_000), ANALYTICS to beside)).count { it == meaning } }
+        assertEquals(listOf(1, 1, 1, 0), listOf(beside(9, maybe = 5), beside(9, besides = 5), beside(9, maybe = 5, besides = 5), beside(9, 5)).map(told))
+    }
+
+    /** The review's minor 2: what was sent today with no state told stands beside what was sent in the background, in all too. */
+    @Test
+    fun whatHadNoStateOnTheDayIsToldBesideIt() {
+        assertEquals("It also sent 50000000 B today while Datapavan could not tell whether you were using it.", said(compared(TOTAL to beside(3_000, 9, besides = 50_000_000)))[1])
+        assertEquals("It also sent 50000000 B on this day while Datapavan could not tell whether you were using it.", said(compared(TOTAL to beside(3_000, 9, besides = 50_000_000), over = true))[1])
+        assertFalse(said(compared(TOTAL to beside(3_000, 9))).any { "could not tell whether" in it })
+    }
+
+    /** The review's minor 1: of an app that is outside the VPN now there is no number of days, no bound and no mark, and the reason. */
+    @Test
+    fun anAppOutsideTheVpnHasNoNumberOfDays() {
+        val lines = said(compared(TOTAL to beside(200_000), ANALYTICS to beside(5, 3), own = 0, out = true))
+        assertEquals("On the other days kept, Datapavan saw it send nothing in the background.", lines[1])
+        assertEquals("This app is outside the VPN now, so nothing is marked, and Datapavan cannot say on how many days it saw it.", lines[4])
+        assertFalse("$lines", lines.any { "22" in it || it.startsWith("Marked today") || it == counting || "fewer than 7" in it })
+        assertFalse(said(compared(TOTAL to beside(200_000))).any { "outside the VPN now" in it })
     }
 
     /** M5: an earlier day is compared with those before it and said so; what is of today alone is not said of it. */
@@ -134,9 +162,9 @@ class PastRowsTest {
                 "Marked on this day",
                 "Sent in the background on this day: 200000 B.",
                 "On the days kept before it, 22 of them long enough to compare, Datapavan saw it send nothing in the background.",
-                "Sent to analytics trackers in the background on this day: 5 B.",
+                "Sent to analytics trackers in the background on this day, by what the connections themselves said: 5 B.",
                 "On the days kept before it, 22 of them long enough to compare, at most 3 B in a day.",
-                means, rule, limits,
+                unseen, means, rule, limits,
             ),
             lines,
         )
@@ -178,7 +206,7 @@ class PastRowsTest {
             listOf(
                 "Marked today", "Sent in the background today: 200000 B.",
                 "On the other days kept, 22 of them long enough to compare, Datapavan saw it send nothing in the background.",
-                "Sent to analytics trackers in the background today: 200000 B.",
+                "Sent to analytics trackers in the background today, by what the connections themselves said: 200000 B.",
                 "On the other days kept, Datapavan saw it send them nothing in the background.",
                 leftOut, "Marked today above 99999 B.",
             ),
@@ -198,7 +226,7 @@ class PastRowsTest {
         assertEquals(
             listOf(
                 "Sent in the background today: 200000 B.", "On the other days kept, Datapavan saw it send nothing in the background.",
-                "Datapavan marks days only when it keeps records for 30 days, or each app's largest days.", means, limits, lag,
+                "Datapavan marks days only when it keeps records for 30 days, or each app's largest days.", unseen, means, limits, lag,
             ),
             week,
         )
@@ -218,7 +246,7 @@ class PastRowsTest {
         val today = compared(TOTAL to beside(240_000, 300_000), ANALYTICS to beside(240_000, 0, notification = 7))
         val yesterday = compared(TOTAL to beside(200_000), over = true)
         val analytics = listOf(
-            "Sent to analytics trackers in the background today: 240000 B.",
+            "Sent to analytics trackers in the background today, by what the connections themselves said: 240000 B.",
             "On the other days kept, 22 of them long enough to compare, Datapavan saw it send them nothing in the background.",
             "While its notification could show, it sent them up to 7 B in a day.",
         )
@@ -270,14 +298,12 @@ class PastRowsTest {
     }
 
     private val notCompared = "What it sends while you use it, or while its notification could show, is not in this comparison."
-    private val unseen = strings.getValue("past_since_unseen").replace("\\'", "'")
-    private val inOneGo = "A day counts when Datapavan's VPN ran for six hours or more in one go and could tell which app was in use."
 
     /** An app's today by the baseline, learned from [learned] days that count since day 60, a kind being learned since [kinds]. */
     private fun kept(learned: Int = 22, installed: Long? = null, held: Baseline.Held? = null, kinds: Baseline.Kind = Baseline.Kind(0, 60, 7), sent: Long = 240_000, most: Long = 0, counts: Boolean = true, carries: Boolean = false): PastView {
         fun ten(bytes: Long) = List(SendMarks.NUMBERS) { if (it == TOTAL || it == ANALYTICS) bytes else 0 }
         val of = Baseline(
-            Baseline.Stretch(60, learned, if (most == 0L) emptyMap() else mapOf(1 to ten(most))), null, 100, counts, mapOf(1 to ten(sent)),
+            Baseline.Stretch(60, learned, if (most == 0L) emptyMap() else mapOf(1 to ten(most))), null, 100, if (counts) 6 else 5, mapOf(1 to ten(sent)),
             List(Baseline.KINDS) { if (it == ANALYTICS - 1) kinds else Baseline.Kind(0, 60, minOf(learned, 7)) }, listOfNotNull(held).associateBy { 1 },
         )
         return PastView.Read(of.compared(Compared.App(1, installed, updated = 97, carries = carries)), 0)
@@ -290,8 +316,8 @@ class PastRowsTest {
             listOf(
                 "Marked today",
                 "Sent in the background today: 240000 B.", "From day 60 until today, Datapavan saw it send nothing in the background.",
-                "Sent to analytics trackers in the background today: 240000 B.", "From day 60 until today, Datapavan saw it send them nothing in the background.",
-                "Marked today above 99999 B.", "The app was updated on day 97.", notCompared, unseen, means, rule, limits, lag,
+                "Sent to analytics trackers in the background today, by what the connections themselves said: 240000 B.", "From day 60 until today, Datapavan saw it send them nothing in the background.",
+                "Marked today above 99999 B.", "The app was updated on day 97.", notCompared, unnamed, unseen, means, rule, limits, lag,
             ),
             PastRows.says(kept()).map(::english),
         )
@@ -299,6 +325,7 @@ class PastRowsTest {
         assertEquals("From day 60 until today, at most 3000000 B in a day.", more[2])
         assertEquals("a kind that was learned later", "From day 80 until today, Datapavan saw it send them nothing in the background.", PastRows.says(kept(kinds = Baseline.Kind(0, 80, 7))).map(::english)[4])
         assertFalse(more.any { "kept" in it && it != rule })
+        assertTrue(more.none { it == counting })
         val row = (kept() as PastView.Read).compared
         assertEquals(listOf("Sent in the background today: 240000 B.", "From day 60 until today, Datapavan saw it send nothing in the background."), MarkRows.row(Compared.Marked(1, row, null)).take(2).map(::english))
     }
@@ -310,15 +337,17 @@ class PastRowsTest {
         val short = "On the days before today, Datapavan saw it send nothing in the background."
         val learning = said(kept(learned = 3))
         assertEquals(listOf(short, "On the days before today, Datapavan saw it send them nothing in the background."), listOf(learning[1], learning[3]))
-        assertEquals(listOf("Datapavan compares after 7 days that count: 3 so far.", inOneGo), learning.subList(4, 6))
+        assertEquals(listOf("Datapavan compares after 7 days that count: 3 so far.", counting), learning.subList(4, 6))
         val held = "This app was installed, or came back into the VPN, fewer than 7 such days ago. Nothing is marked yet."
-        for (view in listOf(kept(installed = 96), kept(held = Baseline.Held(2, 0)))) assertEquals(listOf(short, inOneGo, held), said(view).let { listOf(it[1], it[4], it[5]) })
-        assertEquals(listOf(inOneGo, "Today is not such a day yet, so nothing is marked today."), said(kept(counts = false)).subList(4, 6))
+        for (view in listOf(kept(installed = 96), kept(held = Baseline.Held(2, 0)))) assertEquals(listOf(short, counting, held), said(view).let { listOf(it[1], it[4], it[5]) })
+        assertEquals(listOf(counting, "Today is not such a day yet, so nothing is marked today."), said(kept(counts = false)).subList(4, 6))
         val kinds = said(kept(held = Baseline.Held(0, 3)))
         assertEquals("the total is marked all the same", listOf("Marked today", "From day 60 until today, Datapavan saw it send nothing in the background."), listOf(kinds[0], kinds[2]))
         assertTrue("On some of these days Datapavan blocked trackers in this app, or did not keep where it connected. Kinds of destination are not compared yet." in kinds)
+        val row = MarkRows.row(Compared.Marked(1, (kept(held = Baseline.Held(0, 3)) as PastView.Read).compared, null)).map(::english)
+        assertEquals("on its row in Now too", "On some of these days Datapavan blocked trackers in this app, or did not keep where it connected. Kinds of destination are not compared yet.", row.last())
         val relisted = said(kept(kinds = Baseline.Kind(0, 98, 2)))
-        assertEquals(listOf(inOneGo, "On day 97 the tracker list changed. The kinds of destination that it changed are compared after 7 such days."), relisted.subList(5, 7))
+        assertEquals(listOf(counting, "On day 97 the tracker list changed. The kinds of destination that it changed are compared after 7 such days."), relisted.subList(5, 7))
         for (all in listOf(learning, kinds, relisted)) assertEquals("$all", 1, all.count { it.startsWith("A day counts") } + if (all == kinds) 1 else 0)
         assertEquals("On the days before today, at most 9 B in a day.", said(kept(learned = 3, most = 9))[1])
         val tool = said(kept(carries = true))
@@ -334,7 +363,8 @@ class PastRowsTest {
         val names = org.visadahyu.datapavan.network.ui.BASELINE_WORDS.map { nameOf(R.string::class.java, it)!! }
         assertEquals(listOf("baseline_what", "baseline_kept", "baseline_not_kept", "baseline_cost", "baseline_today"), names)
         val said = names.joinToString(" ") { strings.getValue(it) }
-        for (part in listOf("the most it sent in the background in one day", "for the last ${SendMarks.STRETCH_DAYS} days that count, and for the ${SendMarks.STRETCH_DAYS} before those", "no time of day and no destination", "Whoever can open Datapavan on this phone can then read")) assertTrue(part, part in said)
+        for (part in listOf("the most it sent in the background in one day", "for the last ${SendMarks.STRETCH_DAYS} days that count, and for the ${SendMarks.STRETCH_DAYS} before those", "no time of day and no destination", "how many of today\\'s hours do, up to six",
+            "Of an app that came back into the VPN, had a tracker blocked, or whose destinations were not kept, it keeps how many of the next ${SendMarks.DAYS_HELD} such days are left", "and what it may have, until the day ends", "Whoever can open Datapavan on this phone can then read")) assertTrue(part, part in said)
         val screen = File("src/main/java/org/visadahyu/datapavan/network/ui/NetworkScreen.kt").readText()
         assertTrue("if (!profile) baseline()" in screen)
         assertFalse(org.visadahyu.datapavan.network.ui.BaselineView().on)

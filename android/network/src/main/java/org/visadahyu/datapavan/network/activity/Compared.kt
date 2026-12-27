@@ -45,8 +45,12 @@ internal class HeldDay(val day: Long, sums: DayRecord.Sums) {
  *   for the kinds of destination, after the last day on which its destinations were left out, or a tracker blocked that is not
  *   any more. Fewer than seven, and nothing of it is marked.
  * - What was sent with no state told can have been sent in the background: on the other days it counts towards the most, so that it
- *   can silence a mark, and on the day itself it makes none. So with what a record from before version 9 leaves open: whether a kind
- *   of tracker was reached through a proxy of the app's own.
+ *   can silence a mark, and on the day itself it makes none. So with what may have gone to a kind and no name says for certain
+ *   ([DayRecord.App.maybe]).
+ * - **No first send to a kind is marked where tracker blocking refused the app anything** on the day or on one that it stands beside: ten
+ *   minutes' pause of it, or an hour's allowance of the app, is the user's own tap, and lets through what was held back all along (the
+ *   build's review of 2026-12-27, major 2). The total, and a day above the most, go on.
+ * - An app that is outside the VPN now has no mark today, nor a number of days: since when it is outside is not known.
  */
 internal data class Compared(
     val day: Long,
@@ -82,6 +86,8 @@ internal data class Compared(
      */
     val since: List<Long?>? = null,
     val relisted: Long? = null,
+    /** Whether the app is outside the VPN now, and nothing of the day says that it was not then. */
+    val out: Boolean = false,
 ) {
     /** One number: what was sent on the day in the background, and the most on a day before it, by the app's state. */
     data class Beside(
@@ -90,10 +96,12 @@ internal data class Compared(
         val notification: Long = 0,
         val inUse: Long = 0,
         val noState: Long = 0,
-        /** The most that may have gone there besides, in a day whose records do not say it. */
+        /** The most that may have gone there in a day besides, by no name that says it for certain. */
         val maybe: Long = 0,
         /** The most in a day over the background, no state and what may have gone there together: what a mark is judged by. */
         val most: Long,
+        /** What may have been sent there in the background on the day besides: with no state told, or by no name that says it for certain. */
+        val besides: Long = 0,
     )
 
     /** The places that are marked, in their order. */
@@ -110,6 +118,8 @@ internal data class Compared(
         val updated: Long? = null,
         /** Whether it is a circumvention tool or Android's own proxy, whose bytes are other apps' too. */
         val carries: Boolean = false,
+        /** Whether it is outside the VPN now. */
+        val out: Boolean = false,
         /** Whether an SDK, by its Maven coordinates, is blocked in the app now. */
         val blockedNow: (String) -> Boolean = { false },
     )
@@ -154,8 +164,9 @@ internal data class Compared(
             // Of a day that is over it is not known what was blocked then, but that something was says that blocking was on (M1).
             val blocking = day == today || judged?.blocking == true
             val freed = last { of -> of.apps[app.uid]?.blocked.orEmpty().any { !(blocking && app.blockedNow(it)) } }
-            val seen = countedSince(since)
-            fun countedAfter(hold: Long): Int = if (hold == Long.MIN_VALUE) seen else countedSince(maxOf(since, hold + 1))
+            val out = app.out && (day == today || then == null)
+            val seen = if (out) 0 else countedSince(since)
+            fun countedAfter(hold: Long): Int = if (hold == Long.MIN_VALUE || out) seen else countedSince(maxOf(since, hold + 1))
             val afterGone = countedAfter(gone)
             val afterFreed = countedAfter(freed)
             val ownKinds = minOf(afterGone, afterFreed)
@@ -165,6 +176,7 @@ internal data class Compared(
             val beside = List(SendMarks.NUMBERS) { at ->
                 Beside(
                     sent = then?.at(State.BACKGROUND, at) ?: 0,
+                    besides = then?.let { it.at(State.NONE, at) + it.maybe(at) } ?: 0,
                     background = most { it.at(State.BACKGROUND, at) },
                     notification = most { it.at(State.NOTIFICATION, at) },
                     inUse = most { it.at(State.IN_USE, at) },
@@ -178,6 +190,8 @@ internal data class Compared(
                 ownKinds < SendMarks.DAYS_TO_COMPARE -> SendMarks.KINDS_HELD
                 else -> 0
             }
+            val marks = SendMarks.judge(LongArray(SendMarks.NUMBERS) { beside[it].sent }, LongArray(SendMarks.NUMBERS) { beside[it].most }, held, values)
+            val blocked = upTo.any { it.apps[app.uid]?.blocked.orEmpty().isNotEmpty() }
             return Compared(
                 day = day,
                 over = day < today,
@@ -190,9 +204,10 @@ internal data class Compared(
                 others = before.isNotEmpty(),
                 leftOut = afterGone < SendMarks.DAYS_TO_COMPARE,
                 unblocked = afterFreed < SendMarks.DAYS_TO_COMPARE,
-                blocked = upTo.any { it.apps[app.uid]?.blocked.orEmpty().isNotEmpty() },
+                blocked = blocked,
                 unnamed = before.any { of -> of.apps[null]?.let { app -> State.entries.any { app.at(it, SendMarks.TOTAL) > 0 } } == true },
                 carries = app.carries,
+                out = out,
                 updated = app.updated?.takeIf { day - it in 0..SendMarks.DAYS_HELD },
             )
         }

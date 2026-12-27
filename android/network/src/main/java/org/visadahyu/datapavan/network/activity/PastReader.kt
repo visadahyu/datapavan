@@ -6,6 +6,7 @@ import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
+import org.visadahyu.datapavan.network.LeftOut
 import org.visadahyu.datapavan.network.NetworkProcess
 import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.blocking.BlockingSettings
@@ -160,7 +161,8 @@ internal class PastReader(
     private fun app(uid: Int, carries: Boolean, blocking: BlockingView): Compared.App {
         val installed = installed(uid)
         val log = ConnectionLog.of(context)
-        return Compared.App(uid, installed.first?.let(log::dayOf), installed.updated?.let(log::dayOf), carries, blockedNow(blocking, uid, installed.packages))
+        val out = LeftOut.holds(context, uid, installed.packages)
+        return Compared.App(uid, installed.first?.let(log::dayOf), installed.updated?.let(log::dayOf), carries, out, blockedNow(blocking, uid, installed.packages))
     }
 
     override fun close() = thread.close()

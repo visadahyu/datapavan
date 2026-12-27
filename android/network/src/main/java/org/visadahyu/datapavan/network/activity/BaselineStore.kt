@@ -33,7 +33,7 @@ import org.visadahyu.datapavan.safety.Stores
  * **On a locked phone nothing of it can be read:** the file is sealed under a key that works only on an unlocked one, and opened for each
  * reading and each writing alone. What came since it was written waits in this process's memory ([seen]) and joins it at the next writing
  * that opens it: with a batch of the log's records, a quarter of an hour after the last, as the screen goes off, and as the tunnel stops.
- * A death of the process loses what waits, and of a day that goes on, its hours: a day then counts for less than it was, never for more.
+ * A death of the process loses what waits: a day then counts for less than it was, never for more.
  *
  * One for the process ([of]), with a thread of its own.
  */
@@ -65,19 +65,8 @@ internal class BaselineStore(
         fun forgetShown()
     }
 
-    /** A day in this process: what it adds up to, and the hours in which the network part could tell the apps' states. */
-    private class Day(day: Long) {
-        val seen = Baseline.Seen(day)
-        var hours = 0
-
-        /** Whether some of its records could not be counted, no list of trackers being there: it does not count then. */
-        var missed = false
-
-        fun told(): Baseline.Seen = seen.also { it.counts = hours >= SendMarks.HOURS_TO_COUNT && !missed }
-    }
-
     /** What waits, by its local day; guards itself, [epoch] and nothing else. */
-    private val seen = HashMap<Long, Day>()
+    private val seen = HashMap<Long, Baseline.Seen>()
 
     /** One more whenever all that waits went: what a task under way brings from before is of no use any more. */
     private var epoch = 0
@@ -116,11 +105,14 @@ internal class BaselineStore(
         synchronized(seen) {
             if (epoch != began) return
             for (day in days.keys) if (trackers == null) of(day).missed = true
-            for ((day, apps) in counted) for ((uid, app) in apps) of(day).seen.take(checkNotNull(uid), app)
+            for ((day, apps) in counted) for ((uid, app) in apps) of(day).take(checkNotNull(uid), app)
         }
     }
 
-    private fun of(day: Long): Day = seen.getOrPut(day) { Day(day) }
+    private fun of(day: Long): Baseline.Seen = seen.getOrPut(day) { Baseline.Seen(day) }
+
+    /** What waits, as it is now: hours and returns come from other threads while it is read. */
+    private fun waiting(): List<Baseline.Seen> = synchronized(seen) { seen.values.map { it.copy() } }
 
     /** A whole hour of [day] in which the network part ran and could tell the apps' states ([DayMarks]). Any thread. */
     fun hour(day: Long) {
@@ -129,7 +121,7 @@ internal class BaselineStore(
 
     /** The apps [uids] came back into the VPN on [day]. Any thread. */
     fun returned(day: Long, uids: Set<Int>) {
-        if (on) synchronized(seen) { for (uid in uids) of(day).seen.app(uid).returned = true }
+        if (on) synchronized(seen) { for (uid in uids) of(day).app(uid).returned = true }
     }
 
     /** What a reading came to. */
@@ -147,7 +139,7 @@ internal class BaselineStore(
     /** The baseline as it stands now, with what waits. Off the main thread. */
     fun read(): Reading = await(Reading.Closed) {
         val ended = ArrayList<Baseline>()
-        if (!on) Reading.Off else whole(kept(), ended::add)?.let { Reading.Kept(it, ended) } ?: Reading.Closed
+        if (!on) Reading.Off else whole(kept(), waiting(), ended::add)?.let { Reading.Kept(it, ended) } ?: Reading.Closed
     }
 
     /** The file's baseline; one that can never be opened again, its key gone or the file damaged, begins anew. Null where it cannot be opened now. */
@@ -159,10 +151,9 @@ internal class BaselineStore(
 
     private fun begun(): Baseline? = phone.trackers()?.let { Baseline.begin(today(), it.byPlace) }
 
-    /** [kept] with what waits, and without the apps since removed: another one can have come to hold the number of one of them. */
-    private fun whole(kept: Baseline?, ends: (Baseline) -> Unit = {}): Baseline? {
+    /** [kept] with what [waits], and without the apps since removed: another one can have come to hold the number of one of them. */
+    private fun whole(kept: Baseline?, waits: List<Baseline.Seen>, ends: (Baseline) -> Unit): Baseline? {
         if (kept == null) return null
-        val waits = synchronized(seen) { seen.values.map { it.told() } }
         fun removed(uid: Int) = ProxyChoice.application(uid) && phone.installedAt(uid) == null
         return kept.without { uid -> removed(uid) || phone.installedAt(uid)?.let { clock.dayOf(it) > kept.today } == true }
             .with(waits, today(), phone.trackers()?.byPlace, ends).without(::removed)
@@ -177,7 +168,8 @@ internal class BaselineStore(
         if (!on) return
         val kept = kept() ?: return
         val over = ArrayList<Baseline>()
-        val next = whole(kept, over::add) ?: return
+        val waits = waiting()
+        val next = whole(kept, waits, over::add) ?: return
         if (next == kept || next.today != kept.today && !(ending && clock.now() - midnight() >= SETTLED_MS)) return
         over.forEach(ends)
         synchronized(seen) { if (epoch != began) return }
@@ -185,9 +177,21 @@ internal class BaselineStore(
         writtenAt = phone.elapsed()
         synchronized(seen) {
             if (epoch != began) return
-            seen.keys.removeAll { it != next.today }
-            // What the file has is not added again; what it has not, as the hours and what had no state, stays until the day ends.
-            seen[next.today]?.seen?.apps?.values?.forEach { it.background = Baseline.NOTHING }
+            for (day in waits) written(day, goesOn = day.day == next.today)
+        }
+    }
+
+    /**
+     * The file has what waited of a [day]: it is not added again. An hour or a return that came since stays, and of a day that [goesOn] what its
+     * holds add up from, until it ends. Under the lock.
+     */
+    private fun written(day: Baseline.Seen, goesOn: Boolean) {
+        if (!goesOn) seen.remove(day.day)
+        val live = seen[day.day] ?: return
+        live.hours -= day.hours
+        for (app in live.apps.values) {
+            app.background = Baseline.NOTHING
+            app.maybe = Baseline.NOTHING
         }
     }
 

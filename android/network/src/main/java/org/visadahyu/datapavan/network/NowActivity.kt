@@ -951,8 +951,7 @@ class NowActivity : ComponentActivity() {
                             org.visadahyu.datapavan.network.ui.toolHostsHidden(tool, chosen.toolChosen(uid), chosen.switchOn),
                         ),
                         proxiesSeen = seen,
-                        leftOut = uid != null && uid == org.visadahyu.datapavan.network.owner.Owners.toolOut ||
-                            named.packages.any { it in (NetworkVpnService.leftOutNow.value?.apps ?: LeftOut.of(this@NowActivity).apps) },
+                        leftOut = LeftOut.holds(this@NowActivity, uid, named.packages),
                         past = if (Split.hasStates(uid)) pastReader.before() else null,
                     ),
                     readBlocking(),

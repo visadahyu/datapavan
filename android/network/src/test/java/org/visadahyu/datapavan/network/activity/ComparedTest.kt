@@ -60,7 +60,7 @@ class ComparedTest {
 
     private fun Days.compared(
         day: Long = today, installed: Long? = 0, updated: Long? = null, carries: Boolean = false, blockedNow: Set<String> = emptySet(),
-    ) = Compared.of(day, today, held(), Compared.App(app, installed, updated, carries) { it in blockedNow })
+    ) = Compared.of(day, today, held(), Compared.App(app, installed, updated, carries, blockedNow = { it in blockedNow }))
 
     private fun Days.marks(day: Long = today, installed: Long? = 0, blockedNow: Set<String> = emptySet()) = compared(day, installed, blockedNow = blockedNow).marks
 
@@ -215,9 +215,6 @@ class ComparedTest {
         val off = phone(1).compared()
         assertEquals(listOf(0, 0, true, false), listOf(off.marks, off.ownKinds, off.unblocked, off.leftOut))
         assertEquals(0, phone(7).marks())
-        assertEquals("seven days after it", firstTracker, phone(8).marks())
-        // Still blocked, as before: what the app sends now goes to another.
-        assertEquals(firstTracker, phone(1).marks(blockedNow = setOf(sdk)))
         assertEquals("one of two let through", 0, phone(1).block(ago(2), "org.example:ads").marks(blockedNow = setOf(sdk)))
         // The total is compared all along, and the page says beside it that something was blocked.
         val total = phone(1).send(today, 200_000_000).compared()
@@ -229,9 +226,11 @@ class ComparedTest {
     @Test
     fun aDayThatIsOverIsHeldWhereNothingWasBlockedOnIt() {
         val sdk = "org.example:counts"
-        fun phone() = Days(today).send(ago(29), 50_000_000).block(ago(5), sdk).send(ago(2), 12_000, ANALYTICS)
+        // Above a most: a first send marks nothing beside a day with anything blocked.
+        fun phone() = Days(today).send(ago(29), 50_000_000).send(ago(29), 20_000, ANALYTICS).block(ago(5), sdk).send(ago(2), 1_100_000, ANALYTICS)
+        val above = SendMarks.above(ANALYTICS)
         assertEquals("on again since", 0, phone().marks(ago(2), blockedNow = setOf(sdk)))
-        assertEquals(firstTracker, phone().block(ago(2), "org.example:other", uid = 10_124).marks(ago(2), blockedNow = setOf(sdk)))
+        assertEquals(above, phone().block(ago(2), "org.example:other", uid = 10_124).marks(ago(2), blockedNow = setOf(sdk)))
         assertEquals("off now", 0, phone().block(ago(2), "org.example:other", uid = 10_124).marks(ago(2)))
     }
 
@@ -252,6 +251,33 @@ class ComparedTest {
     fun whatCarriesOthersTrafficIsNeverMarked() {
         val tool = Days(today).send(today, 9_000_000).compared(carries = true)
         assertEquals(listOf(0, 9_000_000L, false), listOf(tool.marks, tool.beside[TOTAL].sent, tool.markable))
+    }
+
+    /**
+     * The review's minor 1: an app that is outside the VPN now has no number of days and no mark today, since nothing says how long it has been
+     * out; a day on which it sent anything was one inside, and is judged as such.
+     */
+    @Test
+    fun anAppOutsideTheVpnHasNoDaysOfItsOwn() {
+        fun of(days: Days, day: Long, out: Boolean = true) = Compared.of(day, today, days.held(), Compared.App(app, 0, out = out))
+        val days = Days(today).send(ago(29), 5_000).send(ago(1), 9_000_000).send(today, 9_000_000)
+        assertEquals(listOf(true, 0, 0, 0, false, 9_000_000L), of(days, today).let { listOf(it.out, it.marks, it.own, it.ownKinds, it.markable, it.beside[TOTAL].sent) })
+        assertEquals(listOf(false, 28), of(days, ago(1)).let { listOf(it.out, it.own) })
+        assertTrue(of(days, ago(1)).marks != 0)
+        assertEquals("a day with nothing of it", listOf(true, 0), of(days, ago(2)).let { listOf(it.out, it.own) })
+        assertEquals(listOf(false, 27), of(days, ago(2), out = false).let { listOf(it.out, it.own) })
+        assertTrue(of(days, today, out = false).own == 29)
+    }
+
+    /** The review's minor 2: what had no state on the day itself, and what no name says for certain, is told beside what was sent in the background. */
+    @Test
+    fun whatMayHaveBeenOnTheDayIsTold() {
+        fun day(at: Long, vararg sent: Pair<Int, Long>, maybe: Long = 0) = HeldDay(at, DayRecord.Sums("", 24, emptySet(), mapOf(app to DayRecord.App(
+            List(DayRecord.ALL) { sent.toMap()[it] ?: 0L }, maybe = List(DayRecord.NUMBERS) { if (it == ANALYTICS) maybe else 0L },
+        ))))
+        val none = State.NONE.ordinal * DayRecord.NUMBERS
+        val of = Compared.of(today, today, mapOf(today to day(today, TOTAL to 3_000L, none + TOTAL to 50L, none + ANALYTICS to 20L, State.IN_USE.ordinal * DayRecord.NUMBERS to 7L, maybe = 4), ago(1) to day(ago(1))), Compared.App(app, 0))
+        assertEquals(listOf(3_000L, 50L, 24L, 0L), listOf(of.beside[TOTAL].sent, of.beside[TOTAL].besides, of.beside[ANALYTICS].besides, of.beside[OFF_LIST].besides))
     }
 
     /** What had no app's name on the other days could be this app's, in whatever state it is counted. */

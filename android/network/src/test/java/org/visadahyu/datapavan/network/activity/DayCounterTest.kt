@@ -60,8 +60,42 @@ class DayCounterTest {
         for (segment in listOf(byChance, onPurpose)) {
             val old = listOf(segment.name, segment.dnsName).filter { it.isNotEmpty() }.map { "$it\t443" }
             assertTrue("the old rule", MadeUpList.trackers.matching(old).values.flatten().any { it.name == "Counts" })
-            assertEquals(mapOf(total to 2_000_000L, offList to 2_000_000L), counted(listOf(segment)).numbers(State.BACKGROUND))
         }
+        assertEquals(mapOf(total to 2_000_000L, offList to 2_000_000L), counted(listOf(byChance)).numbers(State.BACKGROUND))
+        assertEquals("nor to other places, which it may not be", mapOf(total to 2_000_000L), counted(listOf(onPurpose)).numbers(State.BACKGROUND))
+    }
+
+    private fun Map<Int?, DayRecord.App>.maybe() = getValue(app).maybe.withIndex().filter { it.value != 0L }.associate { it.index to it.value }
+
+    /**
+     * A tracker that only a DNS answer names may have been reached, or a place off the list: the bytes are in the total alone, and beside it
+     * by what they may have gone to (the build's review, major 1). In the two states by which a day is judged; in the others they are in the
+     * total alone.
+     */
+    @Test
+    fun whatOnlyADnsAnswerNamedATrackerIsKeptByItself() {
+        fun day(state: Int, group: String? = null) = counted(listOf(MadeUpList.segment("a.counts.example", dns, 100, state)), group = group)
+        for ((state, told) in mapOf(AppState.BACKGROUND to State.BACKGROUND, AppState.LATE to State.NONE)) {
+            assertEquals(mapOf(total to 100L), day(state).numbers(told))
+            assertEquals(mapOf(analytics to 100L, offList to 100L), day(state).maybe())
+        }
+        assertEquals(mapOf(sameCompany to 100L, offList to 100L), day(AppState.BACKGROUND, group = "counting").maybe())
+        for ((state, told) in mapOf(AppState.NOTIFICATION to State.NOTIFICATION, AppState.IN_USE to State.IN_USE)) {
+            assertEquals(mapOf(total to 100L) to emptyMap<Int, Long>(), day(state).let { it.numbers(told) to it.maybe() })
+        }
+        val both = MadeUpList.segment("a.counts.example", dns, 100, address = "198.51.100.7")
+        assertEquals("its address is on the list", mapOf(total to 100L, 5 to 100L) to mapOf(analytics to 100L), counted(listOf(both)).let { it.numbers(State.BACKGROUND) to it.maybe() })
+        assertEquals("a name that is none of a tracker's", mapOf(total to 100L, offList to 100L) to emptyMap<Int, Long>(), counted(listOf(MadeUpList.segment("own.app.example", dns, 100))).let { it.numbers(State.BACKGROUND) to it.maybe() })
+    }
+
+    /** In a tunnel no hello is read, so what has no name there may have gone anywhere; outside one it has none because the connection gave none. */
+    @Test
+    fun whatHasNoNameInATunnelMayHaveGoneAnywhere() {
+        fun day(via: Int, address: String = "192.0.2.1", state: Int = AppState.BACKGROUND) = counted(listOf(MadeUpList.segment("", unknown, 100, state, via = via, tunnel = 5, address = address)))
+        assertEquals(mapOf(total to 100L) to (1..9).associateWith { 100L }, day(LogRecord.VIA_TUNNEL).let { it.numbers(State.BACKGROUND) to it.maybe() })
+        assertEquals(mapOf(total to 100L) to emptyMap<Int, Long>(), day(LogRecord.VIA_TUNNEL, state = AppState.IN_USE).let { it.numbers(State.IN_USE) to it.maybe() })
+        assertEquals("its address is on the list", mapOf(total to 100L, 5 to 100L) to emptyMap<Int, Long>(), day(LogRecord.VIA_TUNNEL, "198.51.100.7").let { it.numbers(State.BACKGROUND) to it.maybe() })
+        assertEquals(mapOf(total to 100L, offList to 100L) to emptyMap<Int, Long>(), day(LogRecord.VIA_DIRECT).let { it.numbers(State.BACKGROUND) to it.maybe() })
     }
 
     /** The app's own company is one number, and only for a tracker of it; the group is that of the app that sent. */
@@ -118,7 +152,6 @@ class DayCounterTest {
             listOf(MadeUpList.leftOut(100, LogRecord.VIA_DIRECT, state = state, proxy = LogRecord.Proxy(LogRecord.PROXY_SOCKS5, leftOut = true, trackers = trackers.toList(), sureTrackers = sure))),
             group = group,
         )
-        fun Map<Int?, DayRecord.App>.maybe() = getValue(app).maybe.withIndex().filter { it.value != 0L }.associate { it.index to it.value }
         assertEquals(mapOf(total to 100L, offList to 100L), day(1).numbers(State.BACKGROUND))
         assertEquals(mapOf(analytics to 100L), day(1).maybe())
         assertEquals("of the app's own company", mapOf(sameCompany to 100L), day(1, group = "counting").maybe())

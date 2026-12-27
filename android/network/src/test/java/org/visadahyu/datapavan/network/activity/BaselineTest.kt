@@ -27,11 +27,11 @@ class BaselineTest {
 
     /** A baseline from its first whole day, 0, on, brought day by day to the end of [day]: each day counts, and on it is seen what [on] says. */
     private fun learned(day: Long, counts: (Long) -> Boolean = { true }, on: Seen.() -> Unit = {}): Baseline =
-        (0..day).fold(Baseline.begin(-1, lists)) { of, at -> of.with(listOf(Seen(at, counts(at)).apply(on)), at, lists) }
+        (0..day).fold(Baseline.begin(-1, lists)) { of, at -> of.with(listOf(Seen(at, if (counts(at)) 6 else 5).apply(on)), at, lists) }
 
     /** The same one day later, which counts and on which is seen what [on] says. */
     private fun Baseline.next(counts: Boolean = true, lists: List<Long> = this@BaselineTest.lists, on: Seen.() -> Unit = {}): Baseline =
-        with(listOf(Seen(today + 1, counts).apply(on)), today + 1, lists)
+        with(listOf(Seen(today + 1, if (counts) 6 else 5).apply(on)), today + 1, lists)
 
     private fun Baseline.marks(installed: Long? = null, carries: Boolean = false) = compared(Compared.App(app, installed, carries = carries)).marks
 
@@ -47,7 +47,7 @@ class BaselineTest {
             val got = MadeUpDays.SETS.associateWith { IntArray(made.days.size) }
             var of = Baseline.begin(-1, lists)
             for (day in made.days.indices) {
-                val seen = Seen(day.toLong(), made.counts[day])
+                val seen = Seen(day.toLong(), if (made.counts[day]) 6 else 5)
                 made.days[day]?.let { seen.app(app).background = it.toList() }
                 of = of.with(listOf(seen), day.toLong(), lists)
                 if (day % 5 == 0) of = checkNotNull(Baseline.parse(of.bytes()))
@@ -82,7 +82,7 @@ class BaselineTest {
     /** Seven days that count besides today; a day that does not is no learning, and its bytes still count towards the most. */
     @Test
     fun sevenDaysThatCountAreNeeded() {
-        assertEquals(0 to 6, learned(6).with(listOf(Seen(6, true).sent(200_000)), 6, lists).let { it.marks() to it.learned })
+        assertEquals(0 to 6, learned(6).with(listOf(Seen(6, 6).sent(200_000)), 6, lists).let { it.marks() to it.learned })
         assertEquals(firstInAll to 7, learned(6).next { sent(200_000) }.let { it.marks() to it.learned })
         assertEquals("one of them does not count", 0 to 6, learned(6, counts = { it != 3L }).next { sent(200_000) }.let { it.marks() to it.learned })
         assertEquals("today does not yet", 0, learned(6).next(counts = false) { sent(200_000) }.marks())
@@ -94,7 +94,7 @@ class BaselineTest {
     /** The day on which it was turned on is not whole: it counts for nothing, and what was seen of it is in the most. */
     @Test
     fun theDayItBeganOnDoesNotCount() {
-        val begun = Baseline.begin(10, lists).with(listOf(Seen(10, true).sent(5)), 10, lists)
+        val begun = Baseline.begin(10, lists).with(listOf(Seen(10, 6).sent(5)), 10, lists)
         assertEquals(11L to 0, begun.first to begun.learned)
         assertEquals("no other day", false, begun.compared(Compared.App(app, null)).others)
         val next = begun.next()
@@ -169,14 +169,39 @@ class BaselineTest {
     /** What had no state told can have been sent in the background: it joins the most as its day ends, in one day with the rest, and is no part of what today is judged by. */
     @Test
     fun whatHadNoStateSilencesAMarkAndMakesNone() {
-        fun Seen.noState(bytes: Long) = also { it.app(app).noState = ten(OFF_LIST to bytes) }
+        fun Seen.noState(bytes: Long) = also { it.app(app).maybe = ten(OFF_LIST to bytes) }
         assertEquals(0, learned(9).next { noState(200_000) }.marks())
-        // What is seen of a day stays with this process until the day ends, and is handed in with the day after it.
-        fun after(on: Seen.() -> Unit) = learned(9).with((10L..12).map { Seen(it, true).apply(on) }, 12, lists)
+        fun after(on: Seen.() -> Unit) = (10L..12).fold(learned(9)) { of, at -> of.with(listOf(Seen(at, 6).apply(on)), at, lists) }
         assertEquals(firstInAll, after { if (day == 12L) sent(200_000) }.marks())
         assertEquals(0, after { if (day == 12L) sent(200_000) else if (day == 10L) noState(1) }.marks())
-        val both = after { if (day == 10L) sent(4).noState(30) else if (day == 11L) sent(20) else sent(1) }
-        assertEquals(34L, both.compared(Compared.App(app, null)).beside[TOTAL].most)
+        val both = after { if (day == 10L) sent(4).noState(30) else if (day == 11L) sent(20) else sent(1).noState(5) }.compared(Compared.App(app, null)).beside[TOTAL]
+        assertEquals("one day's together, never two days'", listOf(1L, 5L, 34L), listOf(both.sent, both.besides, both.most))
+        // It stands in the file until the day ends, and adds up there.
+        val cut = listOf(30L, 4L).fold(learned(9)) { of, bytes -> checkNotNull(Baseline.parse(of.with(listOf(Seen(10).noState(bytes)), 10, lists).bytes())) }
+        assertEquals(mapOf(app to ten(OFF_LIST to 34L)) to emptyMap<Int, List<Long>>(), cut.maybe to cut.next().maybe)
+        assertEquals(34L, cut.next().compared(Compared.App(app, null)).beside[TOTAL].most)
+        assertEquals(emptySet<Int>(), cut.without { it == app }.apps)
+    }
+
+    /** Today's hours add up over the writings to the six that it needs, and no further; a day of which some records could not be counted has none. */
+    @Test
+    fun todaysHoursAddUp() {
+        fun Baseline.more(hours: Int, missed: Boolean = false) = checkNotNull(Baseline.parse(with(listOf(Seen(today, hours, missed)), today, lists).bytes()))
+        val of = learned(9).next(counts = false)
+        assertEquals(listOf(5, 6, 6), listOf(of, of.more(1), of.more(1).more(9)).map { it.hours })
+        assertEquals(listOf(false, true), listOf(of, of.more(1)).map { it.counts })
+        assertEquals(0 to false, of.more(1).more(3, missed = true).let { it.hours to it.counts })
+        assertEquals("the next day begins with none", 1 to 11, of.more(1).with(listOf(Seen(11, 1)), 11, lists).let { it.hours to it.learned })
+    }
+
+    /** The review's minor 1: an app that is outside the VPN now is not marked, and has neither a number of days nor a day since which. */
+    @Test
+    fun anAppOutsideTheVpnIsNotCompared() {
+        val of = learned(9).next { sent(200_000) }
+        assertEquals(firstInAll, of.marks())
+        val out = of.compared(Compared.App(app, null, out = true))
+        assertEquals(listOf(0, 0, true, false), listOf(out.marks, out.own, out.out, out.markable))
+        assertEquals(setOf<Long?>(null), out.since!!.toSet())
     }
 
     /** Another list drops the numbers of the kinds that it changes, for every app and both stretches, and learns them anew from the next day on; the others stay. */
@@ -217,7 +242,7 @@ class BaselineTest {
         assertEquals(listOf(100L, 100L), listOf(far.today, far.first))
         assertTrue(far.kinds.all { it.first == 100L })
         // What was seen on days that the clock no longer knows joins the most, and makes no day.
-        val ahead = of.with(listOf(Seen(700, true).sent(77)), 21, lists)
+        val ahead = of.with(listOf(Seen(700, 6).sent(77)), 21, lists)
         assertEquals(Triple(21L, 21, 77L), Triple(ahead.today, ahead.learned, ahead.compared(Compared.App(app, null)).beside[TOTAL].most))
     }
 
@@ -226,7 +251,7 @@ class BaselineTest {
     fun whatComesLateJoinsTheMost() {
         val of = learned(30)
         assertEquals(30 to 30L, of.next().before?.counted to of.next().now.first)
-        val late = of.next().with(listOf(Seen(29, true).sent(5), Seen(31, true).sent(6)), 31, lists)
+        val late = of.next().with(listOf(Seen(29, 6).sent(5), Seen(31, 6).sent(6)), 31, lists)
         assertEquals(listOf(ten(OFF_LIST to 5L), null, ten(OFF_LIST to 6L)), listOf(late.before?.most?.get(app), late.now.most[app], late.sent[app]))
         assertEquals(31, late.learned)
         assertEquals(ten(OFF_LIST to 5L), learned(20).with(listOf(Seen(3).sent(5)), 20, lists).now.most[app])
@@ -236,7 +261,7 @@ class BaselineTest {
     @Test
     fun aDayThatEndsIsTold() {
         val ended = ArrayList<Baseline>()
-        learned(9).with(listOf(Seen(10, true).sent(200_000), Seen(12, true).sent(300_000)), 13, lists, ended::add)
+        learned(9).with(listOf(Seen(10, 6).sent(200_000), Seen(12, 6).sent(300_000)), 13, lists, ended::add)
         assertEquals(listOf(9L, 10L, 12L), ended.map { it.today })
         assertEquals("the second beside the first", listOf(0, firstInAll, 0), ended.map { it.marks() })
         assertEquals(listOf(9, 10, 11), ended.map { it.learned })
@@ -266,8 +291,8 @@ class BaselineTest {
     private val whole = Baseline(
         Stretch(20_000, 12, mapOf(app to ten(ANALYTICS to 240_000), 10_124 to ten(OFF_LIST to Long.MAX_VALUE))),
         Stretch(19_960, 30, mapOf(app to List(SendMarks.NUMBERS) { it + 1L })),
-        20_014, true, mapOf(app to ten(LOCATION to 7)), List(Baseline.KINDS) { Kind(-it.toLong(), 20_000L + it, minOf(it, 7)) },
-        mapOf(app to Held(0, Baseline.TODAY), 10_125 to Held(7, 0)),
+        20_014, 6, mapOf(app to ten(LOCATION to 7)), List(Baseline.KINDS) { Kind(-it.toLong(), 20_000L + it, minOf(it, 7)) },
+        mapOf(app to Held(0, Baseline.TODAY), 10_125 to Held(7, 0)), mapOf(app to ten(ANALYTICS to 9), 10_126 to ten(OFF_LIST to 3)),
     )
     private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
 
@@ -282,36 +307,37 @@ class BaselineTest {
         for (of in bytes) {
             for (size in 0 until of.size) assertNull("$size", Baseline.parse(of.copyOf(size)))
             assertNull("a byte over", Baseline.parse(of + 0))
-            assertNull("another version", Baseline.parse(of.copyOf().also { it[0] = 2 }))
+            assertNull("another version", Baseline.parse(of.copyOf().also { it[0] = 1 }))
         }
         val first = bytes[0]
         fun with(at: Int, code: Int) = Baseline.parse(first.copyOf().also { it[at] = code.toByte() })
-        assertNull("neither yes nor no", with(9, 2))
+        assertNull("more hours than a day needs", with(9, 7))
+        assertNull("neither yes nor no", with(19, 2))
         assertNull("more days than a stretch has", with(18, 31))
         assertNull("more than a comparison needs", with(1 + 8 + 1 + 9 + 1 + 9 + 16, 8))
         val apps = 1 + 8 + 1 + 9 + 1 + 9 + 9 * 17
         assertNull("more apps than bytes", with(apps + 3, 0x7f))
         assertNull("a UID below nought", with(apps + 7, 0x80))
         assertNull("held for longer than it can be", with(apps + 8, 8))
-        assertNull("a number there is no place for", with(apps + 13, 0x40))
-        assertNull("a number below nought", with(apps + 21, 0x80))
+        assertNull("a number there is no place for", with(apps + 15, 0x01))
+        assertNull("a number below nought", with(apps + 25, 0x80))
     }
 
     /**
-     * What the file holds, whole (ADR 0061, decision 4): at most ten numbers an app for each stretch and ten for today, and one more for a hold
-     * while it lasts; the dates of the stretches, of today and of a kind's learning, all of them days; and no time, destination or name.
+     * What the file holds, whole (ADR 0061, decision 4): at most ten numbers an app for each stretch, ten for today and ten for what may have been today, and one more for a hold
+     * while it lasts; how many of today's hours count, no further than six; the dates of the stretches, of today and of a kind's learning, all of them days; and no time, destination or name.
      */
     @Test
     fun theFileHasAPlaceForNothingElse() {
         fun fields(of: Class<*>) = of.declaredFields.map { it.name }.filterNot { it.startsWith("$") || it == "Companion" || it[0].isUpperCase() }.toSet()
-        assertEquals(setOf("now", "before", "today", "counts", "sent", "kinds", "held"), fields(Baseline::class.java))
+        assertEquals(setOf("now", "before", "today", "hours", "sent", "kinds", "held", "maybe"), fields(Baseline::class.java))
         assertEquals(setOf("first", "counted", "most"), fields(Stretch::class.java))
         assertEquals(setOf("list", "first", "learned"), fields(Kind::class.java))
         assertEquals(setOf("all", "kinds"), fields(Held::class.java))
         val phone = Baseline.begin(0, lists).bytes().size
         val full = List(SendMarks.NUMBERS) { 1L }
-        val most = Baseline(Stretch(0, 1, mapOf(app to full)), Stretch(0, 30, mapOf(app to full)), 0, true, mapOf(app to full), lists.map { Kind(it, 0, 0) }, mapOf(app to Held(7, 8)))
-        assertEquals("the older stretch's date and count, and of the app its UID, its hold and thirty numbers", phone + 9 + 4 + 2 + 4 + 30 * 8, most.bytes().size)
+        val most = Baseline(Stretch(0, 1, mapOf(app to full)), Stretch(0, 30, mapOf(app to full)), 0, 6, mapOf(app to full), lists.map { Kind(it, 0, 0) }, mapOf(app to Held(7, 8)), mapOf(app to full))
+        assertEquals("the older stretch's date and count, and of the app its UID, its hold and forty numbers", phone + 9 + 4 + 2 + 8 + 40 * 8, most.bytes().size)
         for (wrong in listOf<List<Long>>(listOf(-1), listOf(0, -5))) assertTrue(runCatching { most.copy(sent = mapOf(app to wrong)).bytes() }.isFailure)
         assertTrue(runCatching { most.copy(sent = mapOf(-1 to full)).bytes() }.isFailure)
     }

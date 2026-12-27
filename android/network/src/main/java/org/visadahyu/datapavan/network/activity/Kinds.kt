@@ -11,7 +11,7 @@ import org.visadahyu.datapavan.network.log.LogRecord
  * does. So here only a name that the connection itself sent, or asked its proxy for, says surely where it went, and a DNS
  * answer's name beside it says nothing. An address keeps the last name that any app's lookup gave it (core/net/src/names.rs):
  * where a DNS answer's name is all there is, its kind is told as such ([Told.byDns]) and is not among the [Told.sure] ones, by
- * which days are compared, or another app's lookup could make this one a sender to trackers. An organisation's name is no name
+ * which a day is marked, or another app's lookup could make this one a sender to trackers ([DayCounter] says what becomes of it). An organisation's name is no name
  * seen. The address itself counts only where the connection sent no name.
  *
  * **Which kinds a match has.** Several trackers can share one alternative of the list's signatures, as seven of Facebook's share
@@ -34,8 +34,14 @@ internal object Kinds {
         LEFT_OPEN,
         SAME_COMPANY,
         OTHER,
-        NO_NAME,
+        NO_NAME;
+
+        /** Whether it is said of a tracker, the app's own company's included. */
+        val tracker: Boolean get() = this < OTHER
     }
+
+    /** Every kind that a tracker can have: of what may have gone to any. */
+    val ANY_TRACKER: Set<Kind> = Kind.entries.filterTo(HashSet()) { it.tracker }
 
     /**
      * The list, as a caller holds it: the trackers that match a host (`host<TAB>port`, as the engine's library takes them), any
@@ -102,7 +108,7 @@ internal object Kinds {
     }
 
     /** The rule of this file and of [Split.went], one more with each change that moves bytes from one kind to another. */
-    private const val RULE: Byte = 3
+    private const val RULE: Byte = 4
 
     /** The kinds the table (`exodus/trackers.tsv`, six columns) states of each tracker, by its id; one with a word unknown here has the others. */
     fun byId(table: String): Map<Int, Set<Kind>> = table.lineSequence()
@@ -161,7 +167,7 @@ internal object Kinds {
      * holds, others were left out of it, and it can be any kind of tracker.
      */
     fun possible(ids: List<Int>, appGroup: String?, trackers: Trackers): Set<Kind> = when {
-        ids.size >= LogRecord.Proxy.MAX_TRACKERS -> Kind.entries.filterTo(HashSet()) { it < Kind.OTHER }
+        ids.size >= LogRecord.Proxy.MAX_TRACKERS -> ANY_TRACKER
         ids.size > 1 -> ids.flatMapTo(hashSetOf(Kind.LEFT_OPEN)) { ofKept(listOf(it), appGroup, trackers) }
         else -> ofKept(ids, appGroup, trackers)
     }

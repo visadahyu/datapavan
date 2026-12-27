@@ -99,9 +99,10 @@ class BaselineStoreTest {
     }
 
     private val path get() = File(folder.root, "baseline")
+    private var disk = TunnelStore.Disk { file, bytes -> file.writeBytes(bytes) }
 
     /** The process begins, with what the one before left on the disk. */
-    private fun process() = BaselineStore(SealedFile(path, key, Wrap.Part.BASELINE, TunnelStore.Disk { file, bytes -> file.writeBytes(bytes) }), clock, phone, AtOnce()).also { store = it }
+    private fun process() = BaselineStore(SealedFile(path, key, Wrap.Part.BASELINE, disk), clock, phone, AtOnce()).also { store = it }
 
     @Before
     fun begin() {
@@ -198,9 +199,9 @@ class BaselineStoreTest {
         assertEquals(100L to 32L, written()?.let { it.sent.getValue(app)[TOTAL] to it.now.most.getValue(app)[TOTAL] })
     }
 
-    /** Six hours make the day count, in this process: what a death of it leaves is the numbers written, never an hour too many. */
+    /** Six hours make the day count, whatever process they are of: a death of one takes what was not written, and never adds an hour. */
     @Test
-    fun aDayCountsBySixHoursOfOneProcess() {
+    fun aDayCountsBySixHours() {
         turnOn()
         now = at(day + 1, 12)
         hours(5, day + 1)
@@ -210,12 +211,41 @@ class BaselineStoreTest {
         store.settle()
         process()
         assertTrue("what was written stays", kept().counts)
+        // A phone that ends the process each night: its hours before and after are of one day.
         now = at(day + 2, 12)
         hours(5, day + 2)
         store.settle()
         process()
-        hours(5, day + 2)
-        assertEquals(false to 1, kept().let { it.counts to it.learned })
+        assertFalse(kept().counts)
+        hours(1, day + 2)
+        assertTrue(kept().counts)
+        store.settle()
+        store.settle()
+        process()
+        now = at(day + 3, 12)
+        hours(3, day + 3)
+        store.settle()
+        store.settle()
+        hours(2, day + 3)
+        assertEquals("each hour once", false to 2, kept().let { it.counts to it.learned })
+        hours(1, day + 3)
+        assertTrue(kept().counts)
+    }
+
+    /** What had no state, and what only a DNS answer named so, wait for the day's end in the file, as today's other numbers do: a phone that ends the process each night loses neither. */
+    @Test
+    fun whatMayHaveBeenOutlivesTheProcess() {
+        turnOn()
+        store.take { listOf(MadeUpList.segment("a.counts.example", 0, 400_000, start = now)) }
+        sends(30, state = AppState.LATE)
+        store.settle()
+        process()
+        store.take { listOf(MadeUpList.segment("a.counts.example", 0, 100_000, start = now)) }
+        store.settle()
+        process()
+        now = at(day + 1, 9)
+        store.settle()
+        assertEquals(500_030L to 500_030L, written()?.now?.most?.get(app)?.let { it[TOTAL] to it[ANALYTICS] })
     }
 
     /** A day ends in the file a quarter of an hour after its midnight, once its last records came, and not as the screen goes off; in what is read it ends at once. */
@@ -375,6 +405,35 @@ class BaselineStoreTest {
         assertEquals(emptyMap<Int, Baseline.Held>(), kept().held)
         marks.returned(listOf(10_124))
         assertEquals(mapOf(10_124 to Baseline.Held(7, 0)), kept().held)
+    }
+
+    /** An hour and a return that come while the file is written, from other threads, are of the next writing, and none is counted twice (the review's minor 12). */
+    @Test
+    fun whatComesWhileItIsWrittenIsNotLost() {
+        turnOn()
+        now = at(day + 1, 12)
+        var once = {}
+        disk = TunnelStore.Disk { file, bytes -> once().also { once = {} }; file.writeBytes(bytes) }
+        process()
+        hours(3, day + 1)
+        sends(5)
+        once = {
+            hours(2, day + 1)
+            hours(1, day + 2)
+            store.returned(day + 1, setOf(app))
+            store.returned(day + 2, setOf(10_124))
+        }
+        sends(7)
+        store.screenOff()
+        assertEquals(3 to 12L, written()?.let { it.hours to it.sent.getValue(app)[TOTAL] })
+        assertEquals(5, kept().hours)
+        // The next day began meanwhile: its hour and its return stay for it.
+        now = at(day + 2, 12)
+        hours(5, day + 2)
+        assertEquals(6 to mapOf(app to Baseline.Held(7, 0), 10_124 to Baseline.Held(7, 0)), kept().let { it.hours to it.held })
+        store.settle()
+        store.settle()
+        assertEquals(6 to 12L, written()?.let { it.hours to it.now.most.getValue(app)[TOTAL] })
     }
 
     /** While no list of trackers can be read, nothing is counted, and the day is none that counts: "nothing" would be of what was not looked at. */

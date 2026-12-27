@@ -47,8 +47,9 @@ internal sealed interface DayRecord {
         /** The SDKs, by their Maven coordinates, whose connections tracker blocking refused. */
         val blocked: Set<String> = emptySet(),
         /**
-         * What it may have sent in the background, or with no state told, to each kind of tracker: a record from before version 9 of
-         * the engine's names trackers of a flow and does not say whether the app itself gave them. Those bytes are in the totals.
+         * What it may have sent in the background, or with no state told, to each kind, beside what it surely sent there: a DNS answer
+         * alone named a tracker, no name was read in a tunnel, or a record from before version 9 of the engine's names trackers of a flow and
+         * does not say whether the app itself gave them. Those bytes are in the totals.
          */
         val maybe: List<Long> = NOTHING,
     ) {

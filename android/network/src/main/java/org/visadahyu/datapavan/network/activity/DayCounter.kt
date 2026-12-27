@@ -9,9 +9,13 @@ import org.visadahyu.datapavan.network.proxy.ProxyChoice
 
 /**
  * What each app sent on one day, in the numbers by which its days are compared (ADR 0061, decision 4), from the day's records as
- * the log reads them, a part at a time. Kinds are those that are sure ([Kinds.Told.sure]): a name that a DNS answer alone gave
- * counts as not on the list.
+ * the log reads them, a part at a time. Kinds are those that are sure ([Kinds.Told.sure]).
  *
+ * - **What only a DNS answer names as a tracker** is in the total and in no kind, since another app's lookup can have given the name; and
+ *   not off the list either, since it may be that tracker. What it may have gone to is kept by itself ([DayRecord.App.maybe]), and so is
+ *   what had no name at all in a WireGuard tunnel, where no hello is read. So a day on which the names come from elsewhere, as when the
+ *   user turns the tunnel on or off for an app, is no first send and no day above the most; an app's lookups can silence a kind for
+ *   another app, and never bring a mark on it (the build's review of 2026-12-27, major 1).
  * - What went through the user's tool or a tunnel with its destination left out is in the totals and in no kind, and is counted by
  *   itself ([DayRecord.App.leftOut]). A flow through a proxy of the app's own counts by the trackers the engine kept of it, and with
  *   none as not on the list: the app chooses its proxies, and must not be able to take its kinds out of every comparison by one.
@@ -65,9 +69,21 @@ internal class DayCounter(
         if (segment.blocked) app.blocked += segment.blockedSdk
         if (segment.up <= 0) return
         val group = uid?.let { groups.once(ProxyChoice.appOf(it), groupOf) }
+        // What it may have gone to besides, which the names do not say for certain.
+        var maybe = emptySet<Kind>()
         val kinds = when (went) {
-            is Split.Went.To -> Kinds.of(went.asked, matches, group, trackers).sure
-            is Split.Went.Proxied -> Kinds.ofKept(went.trackers, group, trackers).ifEmpty { setOf(Kind.NO_NAME) }
+            is Split.Went.To -> {
+                val told = Kinds.of(went.asked, matches, group, trackers)
+                val sure = told.sure.filter { it.tracker }.toSet()
+                val besides = if (!went.asked.named && sure.isEmpty() && segment.via == LogRecord.VIA_TUNNEL) Kinds.ANY_TRACKER else told.kinds.filter { it.tracker }.toSet() - sure
+                // With no tracker that is sure, it may as well have been off the list.
+                maybe = if (besides.isEmpty() || sure.isNotEmpty()) besides else besides + Kind.OTHER
+                if (besides.isEmpty()) told.sure else sure
+            }
+            is Split.Went.Proxied -> {
+                maybe = Kinds.possible(went.untold, group, trackers)
+                Kinds.ofKept(went.trackers, group, trackers).ifEmpty { setOf(Kind.NO_NAME) }
+            }
             // The last only of an app that the user sends through the tool or a tunnel, or of the tool.
             Split.Went.ThroughTool, is Split.Went.ThroughTunnel, Split.Went.NotKept -> {
                 app.leftOut += segment.up
@@ -77,9 +93,7 @@ internal class DayCounter(
         val state = if (Split.hasStates(uid)) stateOf(segment.state) else DayRecord.State.NONE
         for (number in kinds.mapTo(sortedSetOf(TOTAL)) { numberOf(it) }) app.sent[state.ordinal * DayRecord.NUMBERS + number] += segment.up
         // In the other two states it is no most that a day is judged by.
-        if (went is Split.Went.Proxied && (state == DayRecord.State.BACKGROUND || state == DayRecord.State.NONE)) {
-            for (kind in Kinds.possible(went.untold, group, trackers)) app.maybe[numberOf(kind)] += segment.up
-        }
+        if (state == DayRecord.State.BACKGROUND || state == DayRecord.State.NONE) for (kind in maybe) app.maybe[numberOf(kind)] += segment.up
     }
 
     override fun apps(): Map<Int?, DayRecord.App> = apps.mapValues { (_, app) -> DayRecord.App(app.sent.toList(), app.leftOut, app.blocked, app.maybe.toList()) }
