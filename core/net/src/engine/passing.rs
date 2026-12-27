@@ -70,9 +70,9 @@ pub(super) enum Way {
     Arrived,
 }
 
-/// The latest burst one way: when it began, by the wall clock's milliseconds in 32 bits, how long it has gone on, in 20 bits, and
-/// its bytes, in 12, held at their end; none where it has none. In one number, so that a count reads one and writes one. A burst
-/// longer than its 20 bits, 17 minutes, ends there.
+/// The latest burst one way: when it began, by the wall clock's milliseconds in 32 bits, how long it has gone on, and its bytes; none
+/// where it has none. Held in one number, so that a count reads one and writes one at the most: its latest moment in the high 32 bits,
+/// then its length in 20 and its bytes in 12, held at their end. One longer than its 20 bits, 17 minutes, ends there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Burst {
     start: u32,
@@ -86,15 +86,16 @@ const MOST: u32 = 0xfff;
 impl Burst {
     fn read(held: u64) -> Self {
         let rest = low(held);
+        let length = rest >> 12;
         Self {
-            start: low(held >> 32),
-            length: rest >> 12,
+            start: low(held >> 32).wrapping_sub(length),
+            length,
             bytes: rest & MOST,
         }
     }
 
     fn held(self) -> u64 {
-        u64::from(self.start) << 32 | u64::from(self.length << 12 | self.bytes)
+        u64::from(self.last()) << 32 | u64::from(self.length << 12 | self.bytes)
     }
 
     /// The burst after `bytes` more at `now`: this one, or a new one after a gap, or after a clock set back.
@@ -103,7 +104,7 @@ impl Burst {
         if self.goes_on(now) {
             Self {
                 start: self.start,
-                length: now.wrapping_sub(self.start).min(LONGEST),
+                length: now.wrapping_sub(self.start),
                 bytes: self.bytes.saturating_add(more).min(MOST),
             }
         } else {
@@ -121,7 +122,9 @@ impl Burst {
 
     /// Whether what comes at `now` is still of it.
     fn goes_on(self, now: u32) -> bool {
-        self.bytes > 0 && now.wrapping_sub(self.last()) <= GAP
+        self.bytes > 0
+            && now.wrapping_sub(self.last()) <= GAP
+            && now.wrapping_sub(self.start) <= LONGEST
     }
 
     fn counts(self) -> bool {
@@ -159,10 +162,21 @@ impl Line {
         }
     }
 
-    /// Counts `bytes` one way at `now`, in milliseconds by the wall clock: one load, a few comparisons and one store, since
-    /// every count is made on the engine's thread. What it changed that its app is told, seldom anything.
+    /// Counts `bytes` one way at `now`, in milliseconds by the wall clock. What it changed that its app is told, seldom anything.
+    /// Most counts come in the same millisecond as the one before, in a burst that has its [`LEAST`] bytes: they change nothing, and
+    /// cost one load and two comparisons.
+    #[inline]
     pub(super) fn count(&self, now: u64, bytes: usize, way: Way) -> Option<Turn> {
-        let now = low(now);
+        let held = self.burst(way).load(Ordering::Relaxed);
+        if held >> 32 == now & u64::from(u32::MAX) && held & u64::from(MOST) >= u64::from(LEAST) {
+            return None;
+        }
+        self.changes(low(now), bytes, way)
+    }
+
+    /// A count that is not of those: one load and one store, since every count is made on the engine's thread.
+    #[inline(never)]
+    fn changes(&self, now: u32, bytes: usize, way: Way) -> Option<Turn> {
         let at = self.burst(way);
         let was = Burst::read(at.load(Ordering::Relaxed));
         let is = was.and(now, bytes);
@@ -213,8 +227,8 @@ struct Waiting {
 }
 
 impl Waiting {
-    /// When it ended, or up to when it goes on: that is less than [`GAP`] ms ago, so that nothing looked at, [`DELAY`] ms old,
-    /// began after it.
+    /// When it ended, or up to when it goes on: that is at most [`GAP`] ms ago, so that nothing looked at, [`DELAY`] ms old, began
+    /// after it.
     fn ended(&self) -> Option<u32> {
         self.end.or_else(|| {
             let is = Burst::read(self.line.burst(self.way).load(Ordering::Relaxed));
@@ -962,7 +976,9 @@ mod tests {
                 ends.extend(turn.ended.map(Burst::last));
             }
         }
-        assert_eq!((begun, ends), (2, vec![low(T).wrapping_add(LONGEST)]));
+        // Its last moment is the last of these that its 20 bits hold.
+        let last = LONGEST - LONGEST % 20;
+        assert_eq!((begun, ends), (2, vec![low(T).wrapping_add(last)]));
         // As many bytes at once as its number holds, and more, are a burst; a few after a few tell the app nothing.
         let line = Line::default();
         for (i, bytes) in (0u64..).zip([4_095, 4_096, 8_192, 65_536]) {

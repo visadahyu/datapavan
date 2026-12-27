@@ -127,7 +127,8 @@ pub(crate) struct FlowBytes {
     /// server, the last in the two bits above the first's (`standing`). Moved into the mark as the next begins.
     spoke: AtomicU8,
     /// The packets with a payload that the app sent in the latest mark's second: how many in the low 32 bits, and of them the small
-    /// ones in the high ones (`sending`). In one number, so that a packet costs one addition; moved into the mark as `spoke` is.
+    /// ones in the high ones (`sending`). In one number, so that a packet costs one load and one store; moved into the mark as
+    /// `spoke` is.
     sent: AtomicU64,
     /// The second in which its first side closed, [`NO_SECOND`] while none has.
     closed: AtomicU64,
@@ -251,7 +252,8 @@ impl FlowBytes {
         self.passes(now, app, Way::Left);
     }
 
-    /// Follows what the flow carries, `app` bytes of the app's one way: one load, a few comparisons and one store.
+    /// Follows what the flow carries, `app` bytes of the app's one way: most often one load and two comparisons ([`Line::count`]).
+    #[inline]
     fn passes(&self, now: u64, app: usize, way: Way) {
         if app > 0
             && let Some(line) = &self.line
@@ -281,11 +283,15 @@ impl FlowBytes {
         }
     }
 
-    /// Counts a packet that the app sent with `payload` bytes, in the latest mark's second: a comparison or two and one addition.
+    /// Counts a packet that the app sent with `payload` bytes, in the latest mark's second: a comparison or two, one load and one
+    /// store. No addition in one step, which costs as much as all the rest: only the engine's thread writes it, as every count
+    /// ([`Shared::log_now`] holds that), and the others read.
     fn sends(&self, payload: usize) {
         if payload > 0 {
             let small = u64::from(payload <= SMALL) << 32;
-            self.sent.fetch_add(1 | small, Ordering::Relaxed);
+            let sent = self.sent.load(Ordering::Relaxed);
+            self.sent
+                .store(sent.wrapping_add(1 | small), Ordering::Relaxed);
         }
     }
 
