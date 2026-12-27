@@ -30,6 +30,7 @@ import java.io.File
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import org.visadahyu.datapavan.network.activity.DayMarks
 import org.visadahyu.datapavan.network.lock.Guarded
 import org.visadahyu.datapavan.network.lock.LockGate
 import org.visadahyu.datapavan.safety.ProtectedContent
@@ -607,7 +608,16 @@ class MainActivity : ComponentActivity() {
         leftOut.value = store.apps
         if (NetworkVpnService.running.value) {
             NetworkVpnService.leftOutChanged()
-        } else if (out && packageName in ChainSettings.of(this).apps) {
+        } else if (!out) {
+            // No tunnel has the list: the next one does, and the log is told now ([DayMarks]).
+            val uid = try {
+                packageManager.getPackageUid(packageName, 0)
+            } catch (e: PackageManager.NameNotFoundException) {
+                null
+            }
+            DayMarks.current.returned(listOfNotNull(uid))
+            ConnectionLog.of(this).last(DayMarks.current)
+        } else if (packageName in ChainSettings.of(this).apps) {
             changeChain { it.apps = it.apps - packageName }
         }
     }

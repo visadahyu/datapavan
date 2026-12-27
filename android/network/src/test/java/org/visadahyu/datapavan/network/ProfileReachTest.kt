@@ -84,7 +84,7 @@ class ProfileReachTest {
         assertEquals(listOf("NetworkProcess.kt"), calls)
         val source = File("src/main/java/org/visadahyu/datapavan/network/NetworkProcess.kt").readText()
         val body = source.substringAfter("fun forgetLive(context: Context, goesOn: Boolean) {").substringBefore("\n    }")
-        assertTrue(body, "Engine.nativeClearActivity()" in body && "SensorWatch.current?.clear()" in body)
+        assertTrue(body, "Engine.nativeClearActivity()" in body && "SensorWatch.current?.clear()" in body && "DayMarks.current.forget()" in body)
         assertTrue("the screen's clear", "forgetLive(context, goesOn = on)" in source.substringAfter("private fun clearScreen(").substringAfter("clear = {").substringBefore("raise ="))
         assertTrue("a wipe's", "forgetLive(context, goesOn = false)" in source.substringAfter("fun wipeIfPending"))
         assertTrue("and the switch, turned on", "SensorWatch.current?.follow(on)" in source.substringAfter("fun apply("))
@@ -105,8 +105,9 @@ class ProfileReachTest {
     }
 
     /**
-     * The connection log asks the running tunnel's sensor log for its rows, and at the stop has what is left: after the last
-     * reading of the usage events, which names the last recordings' apps, and before the engine's own last records.
+     * The connection log asks the running tunnel's sensor log and the days' marks for their rows, and at the stop has what is left:
+     * after the last reading of the usage events, which names the last recordings' apps and tells the last of the hours, and before
+     * the engine's own last records.
      */
     @Test
     fun theConnectionLogAsksTheSensorLogWhileTheTunnelRuns() {
@@ -115,10 +116,10 @@ class ProfileReachTest {
             val at = parts.map { body.indexOf(it) }
             assertTrue("$at", at.all { it >= 0 } && at == at.sorted())
         }
-        inOrder(source.substringAfter("private fun start(intent"), "it.start(states)", "ConnectionLog.of(this).beside = watch.rows", "states.start()")
+        inOrder(source.substringAfter("private fun start(intent"), "DayMarks.current.begin()", "it.start(states)", "HeldTogether(listOf(watch.rows, DayMarks.current)).also { ConnectionLog.of(this).beside = it }", "states.start()")
         inOrder(
             source.substringAfter("private fun close() {").substringBefore("\n    }\n"),
-            "tracker?.stop()", "it.stop()", "ConnectionLog.of(this).last(it.rows)", "Engine.nativeStop()",
+            "tracker?.stop()", "it.stop()", "DayMarks.current.took(LeftOut.of(this).apps, ::uidOfApp)", "besideLog?.let(ConnectionLog.of(this)::last)", "Engine.nativeStop()",
         )
     }
 

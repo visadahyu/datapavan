@@ -284,11 +284,15 @@ internal sealed interface SensorRecord {
 
 /**
  * A row the connection log writes beside the engine's records, filed under [day]: no app's, since it may name several.
- * [ofWholeDay], where it is a day's record, which comes once the day is over.
+ * [ofWholeDay], where it is a day's record, which comes once the day is over; [forComparing], where it serves the comparison of an
+ * app's days alone ([DayRecord]), for which the log must keep them for [ConnectionLog.KEPT_TO_COMPARE] days.
  */
-internal class HeldRow(val day: Long, val bytes: ByteArray, val ofWholeDay: Boolean = false)
+internal class HeldRow(val day: Long, val bytes: ByteArray, val ofWholeDay: Boolean = false, val forComparing: Boolean = false)
 
-/** Who holds rows for the connection log until it writes ([ConnectionLog.beside]): the sensor log. Asked on the log's own thread. */
+/**
+ * Who holds rows for the connection log until it writes ([ConnectionLog.beside]): the sensor log, and beside it the day's marks. Asked
+ * on the log's own thread.
+ */
 internal interface HeldRows {
     /** What is due now, held until it is [written]: asked again before that, it gives the same, and what fell due since. */
     fun due(): List<HeldRow>
@@ -298,4 +302,11 @@ internal interface HeldRows {
 
     /** The history was wiped, or begins to be kept: nothing of before now is to be written after. */
     fun forget()
+}
+
+/** Several that hold rows, as one: what they have due is written together or not at all. */
+internal class HeldTogether(private val all: List<HeldRows>) : HeldRows {
+    override fun due(): List<HeldRow> = all.flatMap { it.due() }
+    override fun written() = all.forEach { it.written() }
+    override fun forget() = all.forEach { it.forget() }
 }

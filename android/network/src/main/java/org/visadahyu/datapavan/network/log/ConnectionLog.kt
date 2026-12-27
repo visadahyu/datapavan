@@ -28,8 +28,9 @@ import kotlinx.coroutines.flow.asStateFlow
  * the days past retention, rows and keys together; the wipe deletes the database and the key pair.
  * Retention 0 writes nothing and keeps nothing.
  *
- * Beside them, under the same day keys, the sensor log's own records ([SensorRecord], ADR 0060 decision 3), which it asks
- * for before each batch ([beside]).
+ * Beside them, under the same day keys, the sensor log's own records ([SensorRecord], ADR 0060 decision 3) and those of the days
+ * themselves ([DayRecord], ADR 0061 decision 4), which it asks for before each batch ([beside]); and for each day that is over and
+ * was looked back at, what it adds up to ([sums]). Each reader passes over the others' kinds.
  *
  * Expiry does not wait for traffic: it runs when the process makes the log, when the tunnel starts,
  * when the screen opens, before every read, count and write, and from a job about every six hours
@@ -60,6 +61,9 @@ class ConnectionLog internal constructor(
     /** The first day kept when expiry last ran ([NOTHING_KEPT] for retention 0), or null: expiry runs again once that moves. */
     private var expiredBefore: Long? = null
     private var jobAsked = false
+
+    /** How many wipes there were: a day looked at before one is none of the log's after it. */
+    private var wipes = 0
     private val failed = AtomicInteger()
     private val skipped = AtomicInteger()
 
@@ -137,7 +141,7 @@ class ConnectionLog internal constructor(
     val skippedRecords: Int get() = skipped.get()
 
     /**
-     * Who else holds rows for the log while the tunnel runs, the sensor log's; null while it does not. Asked on the log's own
+     * Who else holds rows for the log while the tunnel runs, the sensor log's and the days' marks; null while it does not. Asked on the log's own
      * thread just before each of the engine's batches is written, never by a timer, so that its rows lie among the flows'
      * batches as the flows do.
      */
@@ -156,6 +160,10 @@ class ConnectionLog internal constructor(
     /** Debug builds: runs inside a batch's transaction before each record's row, so that a test can fail the database there. */
     @Volatile
     internal var beforeRecord: () -> Unit = {}
+
+    /** How many rows of a day one part of [sums] opens: some tenths of a second on an old phone, by an estimate. The log's model test has fewer. */
+    @Volatile
+    internal var partRows = 2_000
 
     /** Debug builds: [pastRetention] keeps records that retention has already passed, as if put back by hand. */
     internal fun write(batch: ByteArray, pastRetention: Boolean) {
@@ -245,10 +253,30 @@ class ConnectionLog internal constructor(
      * The records of [day] (days since 1970, local), or null when the day cannot be opened now: a locked
      * phone, or a failure. A day past retention has no records, whatever the file still holds.
      */
-    fun read(day: Long): List<LogRecord>? = onWorker(null, 30) { readNow(day, sensors = false, LogRecord::parse) }
+    fun read(day: Long): List<LogRecord>? = onWorker(null, 30) { readNow(day, Kind.FLOWS, LogRecord::parse) }
 
     /** The sensor log's records of [day], as [read] gives the engine's. */
-    internal fun sensors(day: Long): List<SensorRecord>? = onWorker(null, 30) { readNow(day, sensors = true, SensorRecord::parse) }
+    internal fun sensors(day: Long): List<SensorRecord>? = onWorker(null, 30) { readNow(day, Kind.SENSORS, SensorRecord::parse) }
+
+    /**
+     * What [day] adds up to, or null when it cannot be opened now. For a day that is over, the row that holds it is read, one use of
+     * the Keystore's key and one row, where there is one that was made by the same [lists] and nothing was written into the day since;
+     * else the day's records are counted ([counting]), and the row is kept beside them under the day's last key. A day of many
+     * records is read [partRows] at a time, so that the log's writes and other reads go between, and counted on the calling thread.
+     *
+     * A record that comes late has a new key ([insert]), so a row not under the day's last key is known to be too old by that alone.
+     */
+    internal fun sums(day: Long, lists: String, counting: () -> DayCount): DayRecord.Sums? {
+        val look = onWorker(null, 30) { lookNow(day, lists) } ?: return null
+        look.sums?.let { return it }
+        val count = counting()
+        while (look.after < look.last) {
+            val part = onWorker(null, 30) { partNow(look) } ?: return null
+            count.take(part.mapNotNull { bytes -> LogRecord.parse(bytes).also { if (it == null) skipped.incrementAndGet() } })
+        }
+        val made = DayRecord.Sums(lists, look.own.count { it == DayRecord.Hour }, look.own.filterIsInstance<DayRecord.Returned>().flatMapTo(sortedSetOf()) { it.uids }, count.apps())
+        return onWorker(null, 30) { made.takeIf { keepNow(look, it) } }
+    }
 
     /** Today, as days since 1970, in the phone's time zone now. */
     fun today(): Long = dayOf(clock.now())
@@ -273,8 +301,126 @@ class ConnectionLog internal constructor(
         database = null
     }
 
-    /** The records of [day] of one of the two kinds, by [parse]; the other kind's are passed over. */
-    private fun <T : Any> readNow(day: Long, sensors: Boolean, parse: (ByteArray) -> T?): List<T>? {
+    /** A look at a day for [sums]: what it adds up to, where that is known already; else what its parts are read by. */
+    private class Look(val day: Long, val wrapped: Map<Long, ByteArray>, val wipes: Int) {
+        /** The day's keys, unwrapped once each while it is read. */
+        val sealers = HashMap<Long, Sealer>()
+
+        /** The last of them, under which the sums are kept. */
+        val lastKey: Long = wrapped.keys.maxOrNull() ?: 0
+        var sums: DayRecord.Sums? = null
+
+        /** The rows still to be read: those behind the one, up to the other. */
+        var after = 0L
+        var last = 0L
+
+        /** What was met of the day's own rows, and which of them are sums that others take the place of. */
+        val own = ArrayList<DayRecord>()
+        val older = ArrayList<Long>()
+    }
+
+    private fun lookNow(day: Long, lists: String): Look? {
+        tidyOrCount()
+        val db = if (retentionDays == 0 || day < firstKept()) null else existing()?.readableDatabase
+        val wrapped = db?.rawQuery("SELECT id, wrapped FROM day_keys WHERE day = $day", null)?.use {
+            buildMap { while (it.moveToNext()) put(it.getLong(0), it.getBlob(1)) }
+        }
+        val look = Look(day, wrapped.orEmpty(), wipes)
+        // A key with no records is what a batch that failed left.
+        val any = db?.rawQuery("SELECT 1 FROM records WHERE day = $day LIMIT 1", null)?.use { it.moveToFirst() }
+        if (db == null || any != true) return look.also { it.sums = DayRecord.Sums(lists, 0, emptySet(), emptyMap()) }
+        val sealer = sealerOf(look, look.lastKey) ?: return null
+        val token = sealer.token(SUMS)
+        db.rawQuery("SELECT sealed FROM records WHERE day = $day AND app = x'${token.joinToString("") { "%02x".format(it) }}'", null).use {
+            while (it.moveToNext()) {
+                val kept = sealer.open(it.getBlob(0), token)?.let(DayRecord::parse) as? DayRecord.Sums
+                if (kept?.lists == lists) look.sums = kept
+            }
+        }
+        rowsOf(db, day)?.let { (first, last) ->
+            look.after = first - 1
+            look.last = last
+        }
+        return look
+    }
+
+    /** The first and the last row of [day], or null for a day that has none. */
+    private fun rowsOf(db: SQLiteDatabase, day: Long): Pair<Long, Long>? = db.rawQuery("SELECT MIN(id), MAX(id) FROM records WHERE day = $day", null).use {
+        if (it.moveToFirst() && !it.isNull(0)) it.getLong(0) to it.getLong(1) else null
+    }
+
+    /** The sealer of the key [id] of the day looked at, or null where it cannot be opened now. */
+    private fun sealerOf(look: Look, id: Long): Sealer? = look.sealers[id] ?: (
+        sealers[look.day]?.takeIf { keys[look.day]?.first == id } ?: look.wrapped[id]?.let(wrap::unwrap)?.let { key -> Sealer(key, look.day, id).also { key.fill(0) } }
+        )?.also { look.sealers[id] = it }
+
+    /**
+     * The engine's next records of the day looked at, opened, or null where a key cannot be opened now or a wipe came between. In the
+     * order of the rows, which is that of the table: `+day` keeps SQLite from the index, by which every part would sort the whole day anew.
+     */
+    private fun partNow(look: Look): List<ByteArray>? {
+        if (look.wipes != wipes) return null
+        val db = existing()?.readableDatabase
+        val records = ArrayList<ByteArray>()
+        var rows = 0
+        db?.rawQuery(
+            "SELECT id, key, app, sealed FROM records WHERE id > ${look.after} AND id <= ${look.last} AND +day = ${look.day} ORDER BY id LIMIT $partRows", null,
+        )?.use {
+            while (it.moveToNext()) {
+                rows++
+                look.after = it.getLong(0)
+                val opened = (sealerOf(look, it.getLong(1)) ?: return null).open(it.getBlob(3), it.getBlob(2))
+                if (opened == null) failure("A record did not open") else when (kindOf(opened)) {
+                    Kind.FLOWS -> records += opened
+                    Kind.SENSORS -> Unit
+                    Kind.DAYS -> {
+                        val own = DayRecord.parse(opened)
+                        if (own == null) skipped.incrementAndGet() else look.own += own
+                        if (own is DayRecord.Sums) look.older += look.after
+                    }
+                }
+            }
+        }
+        if (rows < partRows) look.after = look.last
+        return records
+    }
+
+    /**
+     * Keeps [sums] beside the records they were made from, in the place of older ones, where the day is over and nothing was written
+     * into it since the look; a failure is counted, and the sums are read all the same. False where the day is gone by now, by a wipe or
+     * its age.
+     */
+    private fun keepNow(look: Look, sums: DayRecord.Sums): Boolean {
+        tidyOrCount()
+        val db = existing()?.writableDatabase
+        if (db == null || look.wipes != wipes || retentionDays == 0 || look.day < firstKept()) return false
+        val key = db.rawQuery("SELECT MAX(id) FROM day_keys WHERE day = ${look.day}", null).use { if (it.moveToFirst()) it.getLong(0) else 0 }
+        if (look.day >= today() || key != look.lastKey || rowsOf(db, look.day)?.second != look.last) return true
+        val sealer = sealerOf(look, key) ?: return true
+        val bytes = sums.bytes()
+        if (bytes.size > MOST_SUMS) return true
+        try {
+            db.transaction {
+                for (id in look.older) delete("records", "id = $id", null)
+                insertRow(this, look.day, sealer, sealer.token(SUMS), bytes)
+            }
+        } catch (e: Exception) {
+            failure("A day's sums were not kept", e)
+        }
+        return true
+    }
+
+    /** Which of the log's three kinds of row a record is, by its first byte. */
+    private enum class Kind { FLOWS, SENSORS, DAYS }
+
+    private fun kindOf(record: ByteArray): Kind = when {
+        SensorRecord.isOne(record) -> Kind.SENSORS
+        DayRecord.isOne(record) -> Kind.DAYS
+        else -> Kind.FLOWS
+    }
+
+    /** The records of [day] of one [kind], by [parse]; the others' are passed over. */
+    private fun <T : Any> readNow(day: Long, kind: Kind, parse: (ByteArray) -> T?): List<T>? {
         tidyOrCount()
         if (retentionDays == 0 || day < firstKept()) return emptyList()
         val db = existing() ?: return emptyList()
@@ -293,7 +439,7 @@ class ConnectionLog internal constructor(
                     }
                 } ?: return null
                 val opened = sealer.open(it.getBlob(3), it.getBlob(2))
-                if (opened != null && SensorRecord.isOne(opened) != sensors) continue
+                if (opened != null && kindOf(opened) != kind) continue
                 val record = opened?.let(parse)
                 when {
                     opened == null -> failure("A record did not open")
@@ -318,11 +464,14 @@ class ConnectionLog internal constructor(
     /**
      * Writes the rows [beside] has due, together or not at all: those not written stay held, and come with the next batch. With
      * retention 0, and for days past it, they are dropped; and with a retention of a day every day's record is, the one of a
-     * tunnel that stops within its day too, so that what the choice says of it is true (ADR 0060, decision 3).
+     * tunnel that stops within its day too, so that what the choice says of it is true (ADR 0060, decision 3). What serves the
+     * comparison of days alone is dropped with any retention under [KEPT_TO_COMPARE].
      */
     private fun writeHeld(beside: HeldRows?, pastRetention: Boolean) {
         val held = beside?.due() ?: return
-        val kept = held.filter { (pastRetention || it.day >= firstKept()) && (retentionDays > 1 || !it.ofWholeDay) }
+        val kept = held.filter {
+            (pastRetention || it.day >= firstKept()) && (retentionDays > 1 || !it.ofWholeDay) && (retentionDays >= KEPT_TO_COMPARE || !it.forComparing)
+        }
         if (retentionDays > 0) insert(kept.map { Filed(null, it.bytes, it.day) })
         beside.written()
     }
@@ -338,17 +487,7 @@ class ConnectionLog internal constructor(
             for (record in records) {
                 val day = record.day
                 val sealer = byDay.getValue(day)
-                val token = sealer.token(record.record?.uid)
-                beforeRecord()
-                insertOrThrow(
-                    "records", null,
-                    ContentValues().apply {
-                        put("day", day)
-                        put("key", sealer.keyId)
-                        put("app", token)
-                        put("sealed", sealer.seal(record.bytes, token))
-                    },
-                )
+                insertRow(this, day, sealer, sealer.token(record.record?.uid), record.bytes)
             }
         }
         // A late record of an earlier day drew a key of its own; it does not stay in memory.
@@ -357,6 +496,19 @@ class ConnectionLog internal constructor(
             expiryJob(true)
             jobAsked = true
         }
+    }
+
+    private fun insertRow(db: SQLiteDatabase, day: Long, sealer: Sealer, token: ByteArray, bytes: ByteArray) {
+        beforeRecord()
+        db.insertOrThrow(
+            "records", null,
+            ContentValues().apply {
+                put("day", day)
+                put("key", sealer.keyId)
+                put("app", token)
+                put("sealed", sealer.seal(bytes, token))
+            },
+        )
     }
 
     /** The key for [day]: the one in memory, else a fresh one, stored only wrapped, its row committed. */
@@ -424,12 +576,13 @@ class ConnectionLog internal constructor(
         try {
             beside?.forget()
         } catch (e: Exception) {
-            failure("The sensor log did not forget what waited", e)
+            failure("What waited beside the log was not forgotten", e)
         }
     }
 
     /** Whether nothing is left: no file and no key pair. What waits to be written goes first, whatever becomes of the file. */
     private fun wipeNow(): Boolean {
+        wipes++
         forgetBeside()
         forgetKeys { true }
         database?.close()
@@ -533,7 +686,7 @@ class ConnectionLog internal constructor(
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
     }
 
-    /** A row to write: its bytes, the day it is filed under, and the engine's record; null for one of the sensor log's. */
+    /** A row to write: its bytes, the day it is filed under, and the engine's record; null for one held [beside]. */
     internal class Filed(val record: LogRecord?, val bytes: ByteArray, val day: Long)
 
     companion object {
@@ -547,6 +700,15 @@ class ConnectionLog internal constructor(
         private const val DEFAULT_RETENTION = 0
         private const val NOTHING_KEPT = Long.MIN_VALUE
         val RETENTION_CHOICES = listOf(0, 1, 7, 30)
+
+        /** How many days the log must keep for an app's days to be compared (ADR 0061, decision 4). */
+        const val KEPT_TO_COMPARE = 30
+
+        /** In the place of an app's UID in the token of a day's sums, by which they are found without the day's other rows: no UID is below nought. */
+        private const val SUMS = -2
+
+        /** The longest sums that are kept, well below what Android hands over of one row (2 MB): some three thousand apps with every number. */
+        private const val MOST_SUMS = 1_000_000
 
         // Holds only the application's context, which lives as long as the process.
         @SuppressLint("StaticFieldLeak")
@@ -583,4 +745,12 @@ class ConnectionLog internal constructor(
             }
         }
     }
+}
+
+/** Counts the records of one day for its sums ([ConnectionLog.sums]), told them a part at a time in the order they were written. */
+internal interface DayCount {
+    fun take(records: List<LogRecord>)
+
+    /** Each app's day, once every record was taken. */
+    fun apps(): Map<Int?, DayRecord.App>
 }

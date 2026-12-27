@@ -1,0 +1,164 @@
+package org.visadahyu.datapavan.network.activity
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.visadahyu.datapavan.network.log.AppState
+import org.visadahyu.datapavan.network.log.DayRecord
+import org.visadahyu.datapavan.network.log.DayRecord.State
+import org.visadahyu.datapavan.network.log.LogRecord
+
+/** What an app's day adds up to, by which its days are compared (ADR 0061, decision 4, with the build's audit of 2026-12-27). */
+class DayCounterTest {
+    private val dns = 0
+    private val tls = 1
+    private val unknown = 4
+    private val app = MadeUpList.APP
+
+    /** The places of an app's numbers. */
+    private val total = 0
+    private val analytics = 1
+    private val advertising = 2
+    private val leftOpen = 7
+    private val sameCompany = 8
+    private val offList = 9
+
+    private fun counted(vararg parts: List<LogRecord>, group: String? = null, installedAt: Long? = null): Map<Int?, DayRecord.App> =
+        DayCounter(MadeUpList.trackers, { uid -> group.takeIf { uid == app } }, { installedAt }).also { counter -> parts.forEach(counter::take) }.apps()
+
+    private fun Map<Int?, DayRecord.App>.numbers(state: State, uid: Int? = app) =
+        getValue(uid).let { of -> (0 until DayRecord.NUMBERS).associateWith { of.at(state, it) }.filterValues { it != 0L } }
+
+    /** Each state has its own ten numbers; the total has every byte once, and a tracker of two kinds counts under each. */
+    @Test
+    fun aDayIsTenNumbersForEachState() {
+        val day = counted(
+            listOf(
+                MadeUpList.segment("a.counts.example", tls, 100), MadeUpList.segment("a.two.example", tls, 20), MadeUpList.segment("own.app.example", tls, 3),
+                MadeUpList.segment("", unknown, 4), MadeUpList.segment("a.nokind.example", tls, 5), MadeUpList.segment("a.adverts.example", tls, 6, AppState.NOTIFICATION),
+                MadeUpList.segment("a.adverts.example", tls, 7, AppState.IN_USE), MadeUpList.segment("a.adverts.example", tls, 8, AppState.NO_ACCESS),
+                MadeUpList.segment("a.adverts.example", tls, 9, AppState.LATE), MadeUpList.segment("a.counts.example", tls, 50, uid = 10_124),
+                LogRecord.Lookups(app, 0, 1, 9, 900, 900, AppState.BACKGROUND),
+            ),
+        )
+        assertEquals(mapOf(total to 132L, analytics to 120L, 3 to 20L, leftOpen to 5L, offList to 7L), day.numbers(State.BACKGROUND))
+        assertEquals(mapOf(total to 6L, advertising to 6L), day.numbers(State.NOTIFICATION))
+        assertEquals(mapOf(total to 7L, advertising to 7L), day.numbers(State.IN_USE))
+        assertEquals("no state, whatever the reason", mapOf(total to 17L, advertising to 17L), day.numbers(State.NONE))
+        assertEquals(mapOf(total to 50L, analytics to 50L), day.numbers(State.BACKGROUND, 10_124))
+        assertEquals(setOf<Int?>(app, 10_124), day.keys)
+    }
+
+    /**
+     * The two sequences of the audit's C1. By every name on the row each makes the app one that sent 2 MB to analytics trackers; by
+     * what is sure of it, both days are the same as any other of the app's: not on the list, or no name.
+     */
+    @Test
+    fun anotherAppsLookupMakesNoAppASenderToTrackers() {
+        val byChance = MadeUpList.segment("own.app.example", tls, 2_000_000, dnsName = "a.counts.example")
+        val onPurpose = MadeUpList.segment("a.counts.example.evil.example", dns, 2_000_000)
+        for (segment in listOf(byChance, onPurpose)) {
+            val old = listOf(segment.name, segment.dnsName).filter { it.isNotEmpty() }.map { "$it\t443" }
+            assertTrue("the old rule", MadeUpList.trackers.matching(old).values.flatten().any { it.name == "Counts" })
+            assertEquals(mapOf(total to 2_000_000L, offList to 2_000_000L), counted(listOf(segment)).numbers(State.BACKGROUND))
+        }
+    }
+
+    /** The app's own company is one number, and only for a tracker of it; the group is that of the app that sent. */
+    @Test
+    fun trackersOfTheAppsOwnCompanyAreOneNumber() {
+        val records = listOf(MadeUpList.segment("a.counts.example", tls, 10), MadeUpList.segment("a.counts.example", tls, 10, uid = 10_124), MadeUpList.segment("a.counts.example", tls, 10, uid = 20_123))
+        val day = counted(records, group = "counting")
+        assertEquals(mapOf(total to 10L, sameCompany to 10L), day.numbers(State.BACKGROUND))
+        assertEquals(mapOf(total to 10L, analytics to 10L), day.numbers(State.BACKGROUND, 10_124))
+        assertEquals("an SDK Runtime's number is of the app whose code it runs", mapOf(total to 10L, sameCompany to 10L), day.numbers(State.NONE, 20_123))
+    }
+
+    /**
+     * What the user's switch left out is in the total, in no kind, and counted by itself; a flow through a proxy of the app's own is
+     * not, whose kinds are those of the trackers the engine kept, or not on the list (the audit's M8).
+     */
+    @Test
+    fun whatWasLeftOutHasNoKindAndAProxyOfTheAppsOwnHasOne() {
+        val proxy = LogRecord.Proxy(LogRecord.PROXY_SOCKS5, leftOut = true, trackers = listOf(1))
+        val day = counted(
+            listOf(
+                MadeUpList.leftOut(1), MadeUpList.leftOut(2, LogRecord.VIA_TUNNEL, 5), MadeUpList.leftOut(4, LogRecord.VIA_DIRECT),
+                MadeUpList.leftOut(100, LogRecord.VIA_DIRECT, proxy = proxy), MadeUpList.leftOut(200, LogRecord.VIA_DIRECT, proxy = proxy.copy(trackers = emptyList())),
+                MadeUpList.leftOut(400, LogRecord.VIA_DIRECT, proxy = proxy.copy(trackers = listOf(1, 2))),
+            ),
+        )
+        assertEquals(mapOf(total to 707L, analytics to 100L, leftOpen to 400L, offList to 200L), day.numbers(State.BACKGROUND))
+        assertEquals(7L, day.getValue(app).leftOut)
+    }
+
+    /** What tracker blocking refused is told by its SDK, an app that sent nothing for it included; what it did send counts (the audit's M1 and m1). */
+    @Test
+    fun whatWasBlockedIsToldByItsSdk() {
+        fun blocked(sdk: String, up: Long = 0, uid: Int = app) =
+            MadeUpList.segment("a.counts.example", tls, up, uid = uid, outcome = LogRecord.OUTCOME_BLOCKED, blockedSdk = sdk)
+        val day = counted(listOf(blocked("org.example:counts"), blocked("org.example:counts", up = 30), blocked("org.example:ads"), blocked("org.example:ads", uid = 10_124)))
+        assertEquals(setOf("org.example:counts", "org.example:ads"), day.getValue(app).blocked)
+        assertEquals(mapOf(total to 30L, analytics to 30L), day.numbers(State.BACKGROUND))
+        assertEquals(setOf("org.example:ads") to emptyMap<Int, Long>(), day.getValue(10_124).blocked to day.numbers(State.BACKGROUND, 10_124))
+    }
+
+    /** Records older than the app's installation are another app's, which held the number; one that starts with it is the app's (the audit's m7). */
+    @Test
+    fun recordsOlderThanTheAppAreAnothers() {
+        val records = listOf(MadeUpList.segment("a.counts.example", tls, 10, start = 999), MadeUpList.segment("own.app.example", tls, 5, start = 1_000))
+        assertEquals(mapOf(total to 5L, offList to 5L), counted(records, installedAt = 1_000).numbers(State.BACKGROUND))
+        assertEquals(15L, counted(records, installedAt = null).numbers(State.BACKGROUND)[total])
+        assertEquals("flows with no app's name have no installation", 10L, counted(listOf(MadeUpList.segment("a.counts.example", tls, 10, uid = null, start = 999)), installedAt = 1_000).numbers(State.NONE, null)[total])
+    }
+
+    /** Flows with no app's name, and an SDK Runtime's number, are never said to be in the background (the audit's m6). */
+    @Test
+    fun whatHasNoStateOfItsOwnIsNeverInTheBackground() {
+        for (uid in listOf(null, 20_123)) for (state in listOf(AppState.BACKGROUND, AppState.IN_USE, AppState.NOTIFICATION, AppState.NO_APP)) {
+            val day = counted(listOf(MadeUpList.segment("a.counts.example", tls, 10, state, uid)))
+            assertEquals(mapOf(total to 10L, analytics to 10L), day.numbers(State.NONE, uid))
+            for (other in State.entries - State.NONE) assertEquals(emptyMap<Int, Long>(), day.numbers(other, uid))
+        }
+    }
+
+    /**
+     * The day is read a part at a time and adds up to the same; each host is asked about once while the parts are near, any number of
+     * hosts in a day are answered for, and what is known of an app is asked once, an answer of nothing too.
+     */
+    @Test
+    fun aDayInPartsAddsUpToTheSame() {
+        val records = List(9_000) { MadeUpList.segment(if (it % 3 == 0) "h$it.counts.example" else "h${it % 100}.app.example", tls, 1) }
+        var (asked, uids) = 0 to 0
+        val counting = Kinds.Trackers({ hosts -> MadeUpList.trackers.matching(hosts).also { asked += hosts.size } }, MadeUpList.trackers.byId, MadeUpList.trackers.kindsOf, MadeUpList.trackers.groupOf, "")
+        for (size in listOf(9_000, 2_000, 7)) {
+            asked = 0
+            uids = 0
+            val counter = DayCounter(counting, { null.also { uids++ } }, { null.also { uids++ } })
+            records.chunked(size).forEach(counter::take)
+            assertEquals("$size", mapOf(total to 9_000L, analytics to 3_000L, offList to 6_000L), counter.apps().numbers(State.BACKGROUND))
+            assertTrue("$asked hosts asked in parts of $size", asked in 3_000..3_600)
+            assertEquals(2, uids)
+        }
+    }
+
+    /** A day of any number of hosts leaves few of them in memory: one that comes again after thousands of others is asked about again. */
+    @Test
+    fun fewHostsAreKeptWhileADayIsCounted() {
+        var asked = 0
+        val counting = MadeUpList.trackers.let { list -> Kinds.Trackers({ hosts -> list.matching(hosts).also { asked += hosts.size } }, list.byId, list.kindsOf, list.groupOf, "") }
+        val counter = DayCounter(counting, { null }, { null })
+        val records = List(5_000) { MadeUpList.segment("h$it.counts.example", tls, 1) }
+        (records + records.first()).chunked(1_000).forEach(counter::take)
+        assertEquals(5_001, asked)
+        assertEquals(mapOf(total to 5_001L, analytics to 5_001L), counter.apps().numbers(State.BACKGROUND))
+    }
+
+    /** What the counter gives is what a day's row holds. */
+    @Test
+    fun theSumsAreWrittenAndReadBack() {
+        val apps = counted(listOf(MadeUpList.segment("a.counts.example", tls, 10), MadeUpList.segment("a.counts.example", tls, 0, outcome = LogRecord.OUTCOME_BLOCKED, blockedSdk = "a:b"), MadeUpList.leftOut(3, uid = null)))
+        val sums = DayRecord.Sums(MadeUpList.trackers.lists, 6, emptySet(), apps)
+        assertEquals(sums, DayRecord.parse(sums.bytes()))
+    }
+}

@@ -31,8 +31,10 @@ import kotlin.random.Random
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.visadahyu.datapavan.network.activity.DayMarks
 import org.visadahyu.datapavan.network.activity.ProxyFacts
 import org.visadahyu.datapavan.network.log.ConnectionLog
+import org.visadahyu.datapavan.network.log.HeldTogether
 import org.visadahyu.datapavan.network.log.LogRecord
 
 /**
@@ -151,6 +153,9 @@ class NetworkVpnService : VpnService() {
 
     /** The sensor log's observer (ADR 0060, decision 1), beside [tracker], whose readings it follows. Main thread only. */
     private var sensors: org.visadahyu.datapavan.network.sensors.SensorWatch? = null
+
+    /** What the log asks for before each batch while the tunnel runs: the sensor log's rows and the days' marks. Main thread only. */
+    private var besideLog: HeldTogether? = null
 
     /**
      * The tunnel's MTU (ADR 0044, amended on 2026-12-22): the first hop's of the network beneath at the start, or the
@@ -549,6 +554,7 @@ class NetworkVpnService : VpnService() {
         val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
         if (out.any { it in chain.apps }) chain.apps = chain.apps - out
         leftOutTaken = now
+        DayMarks.current.took(now, ::uidOfApp)
         leftOutTurn = LeftOutTurn.NONE
         quiet = null
         publishLeftOut()
@@ -2173,11 +2179,12 @@ class NetworkVpnService : VpnService() {
                 sensors?.let { events.unlocked(more, it.new()) }
             },
         )
-        val states = org.visadahyu.datapavan.network.activity.StateTracker(this, watch) { Engine.nativeStates(it) }
+        DayMarks.current.begin()
+        val states = org.visadahyu.datapavan.network.activity.StateTracker(this, watch, DayMarks.current) { Engine.nativeStates(it) }
         tracker = states
         // The sensors first, so that they follow the tracker's first reading, which goes back to the phone's start.
         sensors = watch.also { it.start(states) }
-        ConnectionLog.of(this).beside = watch.rows
+        besideLog = HeldTogether(listOf(watch.rows, DayMarks.current)).also { ConnectionLog.of(this).beside = it }
         states.start()
         // Read again now that the tunnel is the process's default network: Android's own setting for "Now".
         publishProxyContext()
@@ -2812,8 +2819,11 @@ class NetworkVpnService : VpnService() {
         tracker = null
         sensors?.let {
             it.stop()
-            ConnectionLog.of(this).last(it.rows)
+            // A change of the list that waited for the next start: the next tunnel has it, and what this one had is not known then.
+            DayMarks.current.took(LeftOut.of(this).apps, ::uidOfApp)
+            besideLog?.let(ConnectionLog.of(this)::last)
         }
+        besideLog = null
         sensors = null
         // Just before the engine stops: what it carries after this reading of its count is not known to be the tunnel's.
         if (active) {
