@@ -1147,6 +1147,12 @@ impl Tunnels {
         lock(&self.table).tun = Some((Arc::clone(tun), changes.clone()));
     }
 
+    /// The engine's tunnel, once its loop started.
+    pub(super) fn engines(&self) -> Option<Arc<Tun>> {
+        let table = lock(&self.table);
+        table.tun.as_ref().map(|(tun, _)| Arc::clone(tun))
+    }
+
     /// Every tunnel's state, in the order set, then one for each tunnel apps are routed to whose
     /// configuration is not set, by number: its apps wait.
     pub(super) fn states(&self, now: Duration) -> Vec<TunnelState> {

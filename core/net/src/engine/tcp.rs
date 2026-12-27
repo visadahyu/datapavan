@@ -185,7 +185,16 @@ impl Loop {
         }
         let syn = flags & SYN != 0 && flags & ACK == 0;
         let first = syn.then(|| packet::tcp_sequence(packet, parsed));
-        let lookup = lock(&self.nat).lookup(parsed.source, parsed.destination, first, now);
+        let lookup = {
+            let mut nat = lock(&self.nat);
+            let lookup = nat.lookup(parsed.source, parsed.destination, first, now);
+            if let Lookup::Open { port, .. } = lookup
+                && flags & (ACK | RST) == ACK
+            {
+                nat.acknowledged(port, packet::tcp_acknowledgement(packet, parsed));
+            }
+            lookup
+        };
         match lookup {
             Lookup::Open { port, to, relayed } if relayed || to == listener => {
                 let segments = lock(&self.shared.wire).get(&port).cloned();
@@ -1127,19 +1136,58 @@ pub(super) async fn accept(
         let (shared, nat) = (Arc::clone(&shared), Arc::clone(&nat));
         let id = upstream.opened.id;
         tokio::spawn(async move {
-            let over = || lock(&nat).ended(ticket);
+            let mut broken = false;
+            let over = |broke| {
+                lock(&nat).ended(ticket);
+                broken = broke;
+            };
             if let Some(entry) = relay(app, upstream, &shared, over).await {
                 shared.blocked_flow(id, entry);
+            }
+            let mut linger = shared.limits.close_linger;
+            let mut wait = SETTLES;
+            while broken && !linger.is_zero() {
+                let now = wait.min(linger);
+                linger -= now;
+                wait *= 2;
+                tokio::time::sleep(now).await;
+                broken = tell(&shared, &nat, ticket).await;
             }
             // What Android's stack still holds for the app, then its last FIN and ACK, still pass the
             // tunnel and need rewriting for a while; then the port is free. Only then is the flow's last
             // segment written: earlier, the packets of that while were counted after it, and missing
             // from the log (up to a socket's send buffer on each download).
-            tokio::time::sleep(shared.limits.close_linger).await;
+            tokio::time::sleep(linger).await;
             lock(&nat).remove_if(ticket, Instant::now());
             shared.finish_closed(id);
         });
     }
+}
+
+/// How long after a connection broke off its app is first asked ([`tell`]): by then what was on its way has passed. Then after
+/// twice as long each time, while no answer came.
+const SETTLES: Duration = Duration::from_secs(1);
+
+/// Has the app's end of a connection that broke off reset, where it is not yet. The engine's own socket resets it as it ends,
+/// but once, in a segment that nothing sends again; and one that was reset itself says nothing. An app that only reads sends
+/// nothing that would be answered, and would wait for as long as its patience lasts. What number it expects is its kernel's
+/// alone to say, since its last segments may be lost too: so it is asked as a keepalive asks, by a segment from before its
+/// window, which every stack answers with an acknowledgement (RFC 9293 3.10.7.4). The engine answers that one with a reset, as
+/// any segment of a connection it does not know. An app whose end is closed already answers with a reset, and nothing more
+/// follows. Whether it was asked: not once it has answered.
+async fn tell(shared: &Shared, nat: &Mutex<Nat>, ticket: Ticket) -> bool {
+    let broken = lock(nat).broken(ticket);
+    let (Some(tun), Some((app, server, before))) = (shared.tunnels.engines(), broken) else {
+        return false;
+    };
+    let Some(probe) = packet::tcp_probe(server, app, before) else {
+        return false;
+    };
+    if let Some(segments) = lock(&shared.wire).get(&ticket.port) {
+        segments.answered(probe.len());
+    }
+    super::send_to_app(&tun, shared, &probe).await;
+    true
 }
 
 /// Whether `listener` still listens after `error`: `EINVAL` says it does not, as `accept` answers on a
@@ -1254,13 +1302,14 @@ enum End {
 /// has its SYN answered by the engine's socket, whose kernel its own resets: the relay watches for that reset, and ends,
 /// so that the app's next SYN begins a connection of its own.
 ///
-/// `over` is told as soon as no byte is relayed any more, before a reset waits for what a side was already given.
+/// `over` is told as soon as no byte is relayed any more, before a reset waits for what a side was already given, and whether
+/// the connection broke off rather than ended.
 #[allow(clippy::too_many_lines)]
 async fn relay(
     mut app: TcpStream,
     mut upstream: Upstream,
     shared: &Arc<Shared>,
-    over: impl FnOnce(),
+    over: impl FnOnce(bool),
 ) -> Option<usize> {
     let _ = app.set_nodelay(true);
     let _ = upstream.stream.set_nodelay(true);
@@ -1425,7 +1474,7 @@ async fn relay(
             }
         }
     };
-    over();
+    over(failed || blocked.is_some());
     if blocked.is_some() {
         // Nothing to drain: what the app sent of a blocked flow never went upstream.
         let _ = app.set_zero_linger();
@@ -1497,7 +1546,7 @@ pub(super) fn spawn_relay(
     shared: &Arc<Shared>,
 ) -> tokio::task::JoinHandle<Option<usize>> {
     let shared = Arc::clone(shared);
-    tokio::spawn(async move { relay(app, upstream, &shared, || {}).await })
+    tokio::spawn(async move { relay(app, upstream, &shared, |_| {}).await })
 }
 
 #[cfg(test)]
@@ -1527,7 +1576,7 @@ mod tests {
         let (upstream, bytes) =
             recorded(shared, (app.local_addr()?, server.local_addr()?), upstream);
         let shared = Arc::clone(shared);
-        tokio::spawn(async move { relay(app_end, upstream, &shared, || {}).await });
+        tokio::spawn(async move { relay(app_end, upstream, &shared, |_| {}).await });
         Ok((app, server, bytes))
     }
 
@@ -1594,7 +1643,7 @@ mod tests {
         let task = {
             let (shared, over) = (Arc::clone(&shared), Arc::clone(&over));
             tokio::spawn(async move {
-                relay(app_end, upstream, &shared, || {
+                relay(app_end, upstream, &shared, |_| {
                     over.store(true, Ordering::Release);
                 })
                 .await
@@ -1644,7 +1693,7 @@ mod tests {
         let (told, over) = tokio::sync::oneshot::channel();
         let relaying = Arc::clone(&shared);
         let task = tokio::spawn(async move {
-            relay(app_end, upstream, &relaying, || {
+            relay(app_end, upstream, &relaying, |_| {
                 let _ = told.send(());
             })
             .await
@@ -1826,7 +1875,7 @@ mod tests {
             bytes: None,
         };
         let shared = Arc::clone(shared);
-        let task = tokio::spawn(async move { relay(app_end, upstream, &shared, || {}).await });
+        let task = tokio::spawn(async move { relay(app_end, upstream, &shared, |_| {}).await });
         Ok((app, server, task))
     }
 
@@ -2109,7 +2158,7 @@ mod tests {
         let mut app = TcpStream::connect(listener.local_addr()?).await?;
         let (app_end, _) = listener.accept().await?;
         let relaying = Arc::clone(&shared);
-        let task = tokio::spawn(async move { relay(app_end, upstream, &relaying, || {}).await });
+        let task = tokio::spawn(async move { relay(app_end, upstream, &relaying, |_| {}).await });
         app.write_all(&crate::tls::tests::hello("tracker.example", 16 * 1024))
             .await?;
         assert!(task.await.ok().flatten().is_some(), "refused");

@@ -102,6 +102,10 @@ pub struct Entry {
     pub judging: bool,
     /// Whose it is, once its server accepted.
     pub owned: Option<Owned>,
+    /// The next number the app expects of its server's end, by the last segment that said so.
+    pub expects: Option<u32>,
+    /// Whether it broke off, and its app is yet to be told ([`Nat::broken`]).
+    pub broken: bool,
 }
 
 /// How a packet from an app fits the table.
@@ -232,6 +236,10 @@ impl Nat {
             let Some(entry) = self.by_fake.get_mut(&port) else {
                 return Lookup::Unknown;
             };
+            if entry.broken && syn.is_none() {
+                self.remove(port, now);
+                return Lookup::Unknown;
+            }
             let relaying = entry.relayed && !entry.ended;
             if relaying || syn.is_none_or(|first| first == entry.first && !entry.ended) {
                 entry.seen = now;
@@ -305,6 +313,8 @@ impl Nat {
                 ended: false,
                 judging: false,
                 owned: None,
+                expects: None,
+                broken: false,
             },
         );
         self.by_app.insert((app, destination), port);
@@ -450,6 +460,27 @@ impl Nat {
         }
     }
 
+    /// The app acknowledged its server's end up to `number` on the connection behind the fake port `port`. An earlier number
+    /// that comes later, as in a segment that was overtaken, says nothing.
+    pub fn acknowledged(&mut self, port: u16, number: u32) {
+        if let Some(entry) = self.by_fake.get_mut(&port)
+            && entry
+                .expects
+                .is_none_or(|before| number.wrapping_sub(before) < 1 << 31)
+        {
+            entry.expects = Some(number);
+        }
+    }
+
+    /// The connection of `ticket` broke off: the next segment of the app's on it is of a connection the engine does not know.
+    /// Gives the app's end, its server's, and the number just before the one the app was last seen to expect; `None` once
+    /// that segment came, or the app never acknowledged anything.
+    pub fn broken(&mut self, ticket: Ticket) -> Option<(SocketAddr, SocketAddr, u32)> {
+        let entry = self.held(ticket)?;
+        entry.broken = true;
+        Some((entry.app, entry.destination, entry.expects?.wrapping_sub(1)))
+    }
+
     /// Forgets a connection; its port cools ([`PORT_COOLING`] by default) before it is handed out again.
     pub fn remove(&mut self, port: u16, now: Instant) {
         if self.forget(port) {
@@ -568,6 +599,49 @@ mod tests {
         );
         nat.remove(port, now);
         assert_eq!(nat.lookup(app, server, None, now), Lookup::Unknown);
+    }
+
+    /// What an app expects next is what its latest segment acknowledged, an overtaken one aside, also across the numbers'
+    /// wrap; and once its connection broke off, its next segment is of none, for the connection's own ticket alone.
+    #[test]
+    fn a_connection_that_broke_off_is_known_until_its_app_speaks() {
+        let mut nat = Nat::default();
+        let now = Instant::now();
+        let (app, server) = ends(40_000);
+        let Lookup::New(ticket) = nat.lookup(app, server, Some(FIRST), now) else {
+            unreachable!("no port")
+        };
+        for (number, expected) in [
+            (u32::MAX - 10, u32::MAX - 10),
+            (u32::MAX - 20, u32::MAX - 10),
+            (5, 5),
+            (u32::MAX, 5),
+            (6, 6),
+        ] {
+            nat.acknowledged(ticket.port, number);
+            assert_eq!(
+                nat.held(ticket).and_then(|entry| entry.expects),
+                Some(expected)
+            );
+        }
+        let another = Ticket {
+            serial: ticket.serial + 1,
+            ..ticket
+        };
+        assert_eq!(nat.broken(another), None);
+        assert!(matches!(
+            nat.lookup(app, server, None, now),
+            Lookup::Waiting
+        ));
+        // Once it broke off, the app's next segment is of no connection, and its next SYN is another one's as before.
+        assert_eq!(nat.broken(ticket), Some((app, server, 5)));
+        assert_eq!(nat.broken(ticket), Some((app, server, 5)), "not yet told");
+        assert_eq!(nat.lookup(app, server, None, now), Lookup::Unknown);
+        assert_eq!(nat.broken(ticket), None, "told");
+        assert!(matches!(
+            nat.lookup(app, server, Some(OTHER), now),
+            Lookup::New(_)
+        ));
     }
 
     /// The next port cannot be told from the last: of 200 ports handed out in a row, far fewer than

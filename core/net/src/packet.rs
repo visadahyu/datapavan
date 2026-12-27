@@ -546,13 +546,32 @@ pub fn tcp_reset(
     sequence: u32,
     acknowledgement: Option<u32>,
 ) -> Option<Vec<u8>> {
+    let flags = RST | if acknowledgement.is_some() { ACK } else { 0 };
+    bare_tcp(from, to, (sequence, acknowledgement.unwrap_or(0)), flags)
+}
+
+/// A TCP segment from `from` to `to` with nothing in it, numbered `sequence`, which is to lie before the window of the socket
+/// at `to`: that one's stack answers with an acknowledgement of what it has, as it answers a keepalive (RFC 9293 3.10.7.4),
+/// and reads nothing else of it.
+#[must_use]
+pub fn tcp_probe(from: SocketAddr, to: SocketAddr, sequence: u32) -> Option<Vec<u8>> {
+    bare_tcp(from, to, (sequence, 0), ACK)
+}
+
+/// A TCP segment with no options and no payload.
+fn bare_tcp(
+    from: SocketAddr,
+    to: SocketAddr,
+    (sequence, acknowledgement): (u32, u32),
+    flags: u8,
+) -> Option<Vec<u8>> {
     let mut tcp = vec![0u8; 20];
     tcp[0..2].copy_from_slice(&from.port().to_be_bytes());
     tcp[2..4].copy_from_slice(&to.port().to_be_bytes());
     tcp[4..8].copy_from_slice(&sequence.to_be_bytes());
-    tcp[8..12].copy_from_slice(&acknowledgement.unwrap_or(0).to_be_bytes());
+    tcp[8..12].copy_from_slice(&acknowledgement.to_be_bytes());
     tcp[12] = 5 << 4;
-    tcp[13] = RST | if acknowledgement.is_some() { ACK } else { 0 };
+    tcp[13] = flags;
     assemble(from.ip(), to.ip(), TCP, tcp, 16)
 }
 
