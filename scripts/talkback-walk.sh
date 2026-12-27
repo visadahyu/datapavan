@@ -42,7 +42,7 @@ LOG_APK="$ROOT/build/speech-log/speech-log.apk"
 fail() { echo "TALKBACK WALK FAILED: $*" >&2; exit 1; }
 [ -n "${ANDROID_SERIAL:-}" ] || fail "set ANDROID_SERIAL to the emulator to walk"
 is_emulator || fail "emulators only: it replaces the speech engine and turns on accessibility services"
-adb shell pm path com.google.android.marvin.talkback | grep -q . || fail "no TalkBack on this image (Google Play images have it)"
+adb shell pm path com.google.android.marvin.talkback | grep_whole -q . || fail "no TalkBack on this image (Google Play images have it)"
 [ -f "$APK" ] && [ -f "$LOG_APK" ] || fail "build Advanced's debug APK and scripts/speech-log first"
 
 old_tts=$(adb shell settings get secure tts_default_synth | tr -d '\r')
@@ -87,7 +87,7 @@ talkback_on() {
     adb shell settings put secure enabled_accessibility_services "$TALKBACK:$GESTURES"
     adb shell settings put secure accessibility_enabled 1
     for _ in $(seq 1 20); do
-        adb logcat -d -s DatapavanSpeech:I | grep -q 'gestures ready' && break
+        adb logcat -d -s DatapavanSpeech:I | grep_whole -q 'gestures ready' && break
         sleep 1
     done
     sleep 4

@@ -87,7 +87,7 @@ while read -r pid uid; do
 done <<<"$parsers"
 echo "ok: the APKs were parsed in an isolated process"
 
-if adb shell dumpsys package "$PKG" | grep -q "android.permission.INTERNET"; then
+if adb shell dumpsys package "$PKG" | grep_whole -q "android.permission.INTERNET"; then
     fail "the installed app holds the INTERNET permission"
 fi
 echo "ok: no INTERNET permission"

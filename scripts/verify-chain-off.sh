@@ -83,7 +83,7 @@ workload_reaches() {
 }
 # A change of the list is made at its end, "Done", or as the screen is left (ADR 0041, amended on 2026-12-22): the app's own start
 # would else race with it (Android 14, CI run 51209061008).
-left_out_made() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" </dev/null | tr -d '\r' | grep -q '^ *left-out-turn none waits false$'; }
+left_out_made() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" </dev/null | tr -d '\r' | grep_whole -q '^ *left-out-turn none waits false$'; }
 left_out_done() {
     # The button that opened the list, above it.
     scroll_to_top
