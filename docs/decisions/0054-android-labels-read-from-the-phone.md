@@ -57,7 +57,7 @@ to 17 (2026-11-22):
    only) lists for each key the places to try, in order: a maker (`aosp`, or `Build.MANUFACTURER` in lower case) and
    an API range, a package, the resource's type and name, the device a maker's row was seen on, and its source (AOSP's
    repository and the tags its name was read at, or a device). An AOSP row reads Settings, which also holds SettingsLib's
-   strings, or the permission controller: Android 11's switch for unused apps is the permission controller's,
+   strings, SystemUI (since 0.3.0, for the question whether a computer may control the phone), or the permission controller: Android 11's switch for unused apps is the permission controller's,
    Google's (`com.google.android.permissioncontroller`) on phones with its services and AOSP's otherwise, so two rows
    name both. A row naming the system app that opens an intent was tried and dropped: on Android 11,
    `AUTO_REVOKE_PERMISSIONS` opens Settings' app page, which holds no such label. The phone's maker's rows are tried
@@ -65,7 +65,7 @@ to 17 (2026-11-22):
    resource name or holds a `%`. It is in the signed data pack and read through `DataPackStore.text`, so an imported
    pack's rows win and a maker's names can be added without a release. An imported pack is signed but may be mistaken,
    so its rows are held to the data check's forms: a row that is not well-formed is left out, an AOSP row may name
-   only Settings or a permission controller, a key has at most eight rows, a screen reads at most three packages, and
+   only Settings, SystemUI or a permission controller, a key has at most eight rows, a screen reads at most four packages, and
    a read that fails is no label. Today it holds 35 rows for 23 keys: 25 AOSP rows, each name present at every tag of
    its range (no resource in range was renamed), and ten Samsung rows, below. The 23rd, the switch below always-on that
    blocks connections without a VPN (`vpn_require_connection`, the title of Settings' `lockdown_vpn` preference), was
