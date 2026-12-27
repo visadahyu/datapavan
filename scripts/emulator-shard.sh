@@ -41,7 +41,7 @@
 # serial (ANDROID_SERIAL=emulator-NNNN) and saying so itself, never on a phone or on "the only device adb
 # sees", since a phone may be attached beside the emulators.
 #
-# The APKs come from the build (scripts/check.sh android, or CI's build job): Basic's and Advanced's debug
+# The APKs come from the build (scripts/check.sh android, or CI's build): Basic's and Advanced's debug
 # builds and Advanced's unsigned release build, at Gradle's output paths.
 set -euo pipefail
 

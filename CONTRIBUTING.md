@@ -35,7 +35,7 @@ version and with its advisory database fetched afresh, finds a new RustSec advis
 image's install steps, run as written with the installs simulated (`scripts/lab-pins.py`, which needs Docker),
 find a pin the image's sources do not hold, before CI meets it. Gradle's plugins and dependencies
 of both editions, asked of the repositories again, find a module they do not give now. A repository's blip during
-CI's own run is beyond it: CI's build job resolves Gradle's modules before its gates and retries a failure there
+CI's own run is beyond it: CI's build resolves Gradle's modules before its gates and retries a failure there
 (`scripts/check.sh resolve`), and anything else of the kind goes to [docs/ci-flakes.md](docs/ci-flakes.md).
 `scripts/check.sh` names what the check leaves out, most of it fixed by a checksum or a digest.
 

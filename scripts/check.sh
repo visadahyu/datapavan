@@ -4,6 +4,12 @@
 #   scripts/check.sh          all gates
 #   scripts/check.sh rust     Rust gates only
 #   scripts/check.sh android  Android gates only (builds the Rust library as part of it)
+#   scripts/check.sh android-basic, android-advanced
+#                             one edition's part of them, as CI runs them, each on a runner of its own: Basic's with the
+#                             gates that read the sources and with Basic for Google Play, or Advanced's. What needs both
+#                             editions' builds is bills
+#   scripts/check.sh bills    each edition's bill of materials against the classpaths that both editions' builds wrote,
+#                             the last part of android; no build
 #   scripts/check.sh data     bundled datasets, published keys, the documents' truth, translations and
 #                             the website: no build, so CI runs it on every push, documents only included
 #   scripts/check.sh lab      the lab's gaps probe and fixture (ADR 0048): their build with the SDK's build
@@ -21,7 +27,7 @@
 #                             take minutes
 #   scripts/check.sh resolve  Gradle's plugins and dependencies of both editions, resolved and fetched, nothing built,
 #                             tried up to three times, 60 s then 180 s apart, saying what the repositories answer after
-#                             each failed try: CI's build job runs it before its gates
+#                             each failed try: the two editions' parts of CI's build run it before their gates
 #   scripts/check.sh prepush  right before a push, three things CI's run fetches from outside that can move while the
 #                             repository stands still: cargo-deny at CI's version, its advisory database and crates.io's
 #                             yanked list fetched afresh; every lab image's install steps, the installs simulated
@@ -657,7 +663,8 @@ not_profileable() {
     done
 }
 
-android_gates() {
+# What reads the sources alone, whichever edition is built.
+android_source_gates() {
     echo "== Android: plain English strings (scripts/plain-language.py)"
     python3 -I "$ROOT/scripts/plain-language.py" "$ROOT/android/app/src/main/res/values/strings.xml"
     python3 -I "$ROOT/scripts/plain-language.py" "$ROOT/android/network/src/main/res/values/strings.xml"
@@ -718,6 +725,9 @@ android_gates() {
     echo "== Android: the network part's colours are the audit app's (network/.../ui/Theme.kt)"
     diff <(grep -o 'Color(0x[0-9A-F]*)' "$ROOT/android/app/src/main/java/org/visadahyu/datapavan/ui/Theme.kt") \
         <(grep -o 'Color(0x[0-9A-F]*)' "$ROOT/android/network/src/main/java/org/visadahyu/datapavan/network/ui/Theme.kt")
+}
+
+basic_builds() {
     # Basic for Google Play shares Basic's build directory, so it goes first and Basic's own build writes over it. Until
     # BH3 no gate built it before the release's own build (ADR 0060: it never reads the record of use).
     echo "== Android: Basic for Google Play: its allowlist, and nothing in its APK that reads the record of use (ADR 0060)"
@@ -729,29 +739,66 @@ android_gates() {
         lintDebug lintRelease testDebugUnitTest \
         assembleDebug assembleRelease bundleRelease \
         verifyApkDebug verifyApkRelease
+}
+
+advanced_builds() {
     # Advanced builds in android/app/build-advanced, with a task history of its own; lint covers the network part's
     # library through the app.
     echo "== Android: lint, APK and bundle builds of Advanced, its allowlist, native-library check (ADR 0045)"
+    cd "$ROOT/android"
     ./gradlew --no-daemon --stacktrace -Pdatapavan.edition=advanced --project-cache-dir .gradle-advanced \
         :app:lintDebug :app:lintRelease :app:testDebugUnitTest \
         :app:assembleDebug :app:assembleRelease :app:bundleRelease \
         :app:verifyApkDebug :app:verifyApkRelease
-    echo "== Android: neither edition's release APK defines or uses a permission of its own (ADR 0049)"
-    python3 -I "$ROOT/scripts/check-receivers.py" --apk \
-        "$ROOT/android/app/build/outputs/apk/release/app-release-unsigned.apk" \
-        "$ROOT/android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk"
-    echo "== Android: the record of each app's last use is read by one call of each kind in both release APKs (ADR 0060)"
-    python3 -I "$ROOT/scripts/check-record.py" --apk \
-        "$ROOT/android/app/build/outputs/apk/release/app-release-unsigned.apk" \
-        "$ROOT/android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk"
+}
+
+# The gates of the editions named, basic or advanced or both: their builds, then what is read out of the release APKs and
+# bundles these made. CI gives each edition a runner of its own (since 2026-12-27, when both editions and the engine one
+# after another reached the build job's 45 minutes); here `check.sh android` takes both.
+android_gates() {
+    local edition out="$ROOT/android/app" apks=() bundles=() made=()
+    for edition in "$@"; do
+        case $edition in
+            basic)
+                android_source_gates
+                basic_builds
+                edition=$out/build/outputs
+                ;;
+            advanced)
+                advanced_builds
+                edition=$out/build-advanced/outputs
+                ;;
+            *) echo "no edition named $edition" >&2; exit 2 ;;
+        esac
+        apks+=("$edition/apk/release/app-release-unsigned.apk")
+        bundles+=("$edition/bundle/release/app-release.aab")
+        made+=("$edition/apk/release/app-release-unsigned.apk" "$edition/bundle/release/app-release.aab" "$edition/mapping/release/mapping.txt")
+    done
+    echo "== Android: no release APK defines or uses a permission of its own (ADR 0049)"
+    python3 -I "$ROOT/scripts/check-receivers.py" --apk "${apks[@]}"
+    echo "== Android: the record of each app's last use is read by one call of each kind in each release APK (ADR 0060)"
+    python3 -I "$ROOT/scripts/check-record.py" --apk "${apks[@]}"
     echo "== Android: no release APK or bundle is profileable (W9 part 4, the network part's memory)"
-    not_profileable "$ROOT/android/app/build/outputs/apk/release/app-release-unsigned.apk" \
-        "$ROOT/android/app/build/outputs/bundle/release/app-release.aab" \
-        "$ROOT/android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk" \
-        "$ROOT/android/app/build-advanced/outputs/bundle/release/app-release.aab"
+    not_profileable "${apks[@]}" "${bundles[@]}"
+    # The table of the Java and Kotlin libraries comes along with the licence texts, held by the build to each variant's
+    # classpath (checkJvmComponents): the licence screen reads its list from these files (W7, part 2).
+    for edition in "$@"; do
+        "${edition}_release_gates"
+    done
     echo "== Android: no release APK or bundle holds a class or a package of the lab (ADR 0048)"
-    local out
-    out="$ROOT/android/app"
+    lab_class_check "$ROOT/android" "${made[@]}"
+}
+
+basic_release_gates() {
+    local apk="$ROOT/android/app/build/outputs/apk/release/app-release-unsigned.apk"
+    echo "== Android: Basic's native library names crates.io's sources by the short remap (ADR 0053, the third pass)"
+    registry_paths "$apk" libdatapavan.so
+    echo "== Android: Basic's release APK carries NOTICE, its native library's licence texts and its libraries' table (licences/)"
+    licence_texts "$apk" NOTICE LICENSE licences/native-core.txt licences/jvm-components.tsv
+}
+
+advanced_release_gates() {
+    local apk="$ROOT/android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk"
     # The network part's native library, as Advanced's release APK ships it (stripped), stays within its budget per ABI:
     # 2 MB, set by the maintainer on 2026-11-19 after W7's spike measured 1.22 to 1.59 MB today and about 1.35 to
     # 1.80 with WireGuard's core (ADR 0035, question 3; VPN.md). Nothing held the earlier target of 1 MB, and the
@@ -759,30 +806,22 @@ android_gates() {
     # x86_64's is 2.25 MB since 2026-12-09 (the maintainer, «x86_64 روی 2.25»), when ADR 0058's build brought it to
     # 2,126,160 bytes: x86_64 serves emulators and a few Chromebooks, and the phones' ABIs keep 2 MB.
     echo "== Android: the network part's native library within 2 MB on arm64 and armv7, 2.25 MB on x86_64 (ADR 0035)"
-    native_budget "$out/build-advanced/outputs/apk/release/app-release-unsigned.apk" libdatapavan_network.so 2097152 2359296
+    native_budget "$apk" libdatapavan_network.so 2097152 2359296
     echo "== Android: the network part's unwind tables, for tombstones (ADR 0053, the size pass)"
-    unwind_tables "$out/build-advanced/outputs/apk/release/app-release-unsigned.apk" libdatapavan_network.so \
+    unwind_tables "$apk" libdatapavan_network.so \
         "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}/ndk/$(sed -n 's/^ *ndkVersion = "\(.*\)"/\1/p' "$ROOT/android/app/build.gradle.kts")"
-    echo "== Android: both native libraries name crates.io's sources by the short remap (ADR 0053, the third pass)"
-    registry_paths "$out/build-advanced/outputs/apk/release/app-release-unsigned.apk" libdatapavan_network.so
-    registry_paths "$out/build/outputs/apk/release/app-release-unsigned.apk" libdatapavan.so
-    # The table of the Java and Kotlin libraries comes along, held by the build to each variant's classpath
-    # (checkJvmComponents): the licence screen reads its list from these files (W7, part 2).
-    echo "== Android: the release APKs carry NOTICE, their native libraries' licence texts and their libraries' table (licences/)"
-    licence_texts "$out/build/outputs/apk/release/app-release-unsigned.apk" NOTICE LICENSE licences/native-core.txt \
-        licences/jvm-components.tsv
-    licence_texts "$out/build-advanced/outputs/apk/release/app-release-unsigned.apk" NOTICE LICENSE \
-        licences/native-core.txt licences/native-network.txt licences/MPL-2.0.txt licences/gotatun-BSD-3-Clause.txt \
-        licences/jvm-components.tsv
-    # The release's software bill of materials, one per edition, against the classpaths the builds just wrote (ADR 0039,
-    # gate 5): a library added to one edition fails until it is listed; the files themselves are made at the release.
+    echo "== Android: the network part's native library names crates.io's sources by the short remap (ADR 0053, the third pass)"
+    registry_paths "$apk" libdatapavan_network.so
+    echo "== Android: Advanced's release APK carries NOTICE, its native libraries' licence texts and its libraries' table (licences/)"
+    licence_texts "$apk" NOTICE LICENSE licences/native-core.txt licences/native-network.txt licences/MPL-2.0.txt \
+        licences/gotatun-BSD-3-Clause.txt licences/jvm-components.tsv
+}
+
+# The release's software bill of materials, one per edition, against the classpaths the builds just wrote (ADR 0039,
+# gate 5): a library added to one edition fails until it is listed; the files themselves are made at the release.
+bills_gate() {
     echo "== Android: each edition's software bill of materials (CycloneDX 1.6) against its classpath (scripts/sbom.py)"
     python3 -I "$ROOT/scripts/sbom.py" --check
-    lab_class_check "$ROOT/android" \
-        "$out/build/outputs/apk/release/app-release-unsigned.apk" "$out/build/outputs/bundle/release/app-release.aab" \
-        "$out/build/outputs/mapping/release/mapping.txt" \
-        "$out/build-advanced/outputs/apk/release/app-release-unsigned.apk" "$out/build-advanced/outputs/bundle/release/app-release.aab" \
-        "$out/build-advanced/outputs/mapping/release/mapping.txt"
 }
 
 # Gradle's plugins and the external modules of every configuration Gradle can resolve, of both editions, resolved and
@@ -814,7 +853,7 @@ repository_answers() {
     done
 }
 
-# CI's build job, before its gates: what they resolve, fetched first and tried up to three times, so that a
+# The editions' parts of CI's build, before their gates: what they resolve, fetched first and tried up to three times, so that a
 # repository's blip during the run (the Compose plugin's marker, docs/ci-flakes.md) is retried where it happens, with a
 # warning on the run, rather than failing a gate. Three tries 30 s apart did not ride out the marker's fourth failure,
 # so the waits are 60 s, then 180 s. The second try asks again only for what is missing, since an error answer is not
@@ -887,7 +926,10 @@ prepush_gates() {
 
 case "$WHAT" in
     rust) rust_gates ;;
-    android) android_gates ;;
+    android) android_gates basic advanced; bills_gate ;;
+    android-basic) android_gates basic ;;
+    android-advanced) android_gates advanced ;;
+    bills) bills_gate ;;
     data) data_gates ;;
     lab) lab_gates ;;
     labtests) lab_tests ;;
@@ -897,8 +939,8 @@ case "$WHAT" in
         ;;
     resolve) resolve_gate ;;
     prepush) prepush_gates ;;
-    all) data_gates; lab_gates; lab_tests; rust_gates; android_gates ;;
-    *) echo "usage: $0 [all|rust|android|data|lab|labtests|wglab|resolve|prepush]" >&2; exit 2 ;;
+    all) data_gates; lab_gates; lab_tests; rust_gates; android_gates basic advanced; bills_gate ;;
+    *) echo "usage: $0 [all|rust|android|android-basic|android-advanced|bills|data|lab|labtests|wglab|resolve|prepush]" >&2; exit 2 ;;
 esac
 
 echo "== all requested gates passed"

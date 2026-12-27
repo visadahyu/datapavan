@@ -7,7 +7,7 @@
 #   build     also the build and its gates (scripts/check.sh rust and android);
 #   emulator  also the emulator checks (scripts/emulator-shard.sh), which need the build's APKs.
 # Beside these, the WireGuard checks (W7, part 3a, ADR 0035): the cargo lab against both reference implementations
-# (scripts/check.sh wglab, in the build job) and the emulator's wireguard shard. They run where a path they read
+# (scripts/check.sh wglab, in the build's engine part) and the emulator's wireguard shard. They run where a path they read
 # differs from the nearest earlier commit whose run passed them both: a run in which the build and the wireguard
 # shard passed, which happens only where the scope said they were needed, since the shard runs only then. The
 # other shards prove the emulator checks without it. main moves by fast-forward only, so a weekly run carries them
@@ -352,7 +352,7 @@ decide_for() {
     if [ "$lane" = true ] && [ -n "$wg_versions_base" ] && [ "$(diff_wireguard "$wg_versions_base" "$head" "$repo")" = false ]; then
         wg_versions=false
     fi
-    # The emulator checks run on the build's APKs; the WireGuard checks on them and in the build job.
+    # The emulator checks run on the build's APKs; the WireGuard checks on them and in the build's engine part.
     [ "$emulator" = false ] || build=true
     [ "$wireguard" = false ] || build=true
     [ "$versions" = false ] || build=true

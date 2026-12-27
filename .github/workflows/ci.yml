@@ -19,7 +19,7 @@ name: CI
 # the run, the check, the cause and the fix, before the run is repeated.
 #
 # The WireGuard checks (W7, part 3a, ADR 0035), the cargo lab against the Linux kernel's WireGuard and wireguard-go
-# in the build job and the emulator's wireguard shard, run where the scope rule says the WireGuard code or its checks
+# in the build's engine part and the emulator's wireguard shard, run where the scope rule says the WireGuard code or its checks
 # changed, and every week whatever changed: main moves only by fast-forward, so no push to it runs them, and the
 # runner's kernel, one of the two references, changes without a commit. The weekly run (or one started by hand)
 # carries what takes minutes too: a rekey at 120 s, keepalive timing, and a cookie reply under a flood of
@@ -157,14 +157,23 @@ jobs:
       - name: The lab's gaps probe and fixture (ADR 0048)
         run: scripts/check.sh lab
 
-  # The build and its gates (scripts/check.sh rust and android), and the cargo lab against both WireGuard references
-  # (scripts/check.sh wglab) where the WireGuard checks run. It hands the APKs to the emulator shards. The weekly run
-  # runs the gates too, which build every APK its shards install, and the cargo lab with its long checks.
-  build:
+  # The build and its gates in three parts side by side, each on a runner of its own: the engine (scripts/check.sh rust,
+  # and the cargo lab against both WireGuard references, scripts/check.sh wglab, where the WireGuard checks run), Basic
+  # with Basic for Google Play (android-basic) and Advanced (android-advanced). One after another in one job they took
+  # 37 to 45 minutes with 0.3.0's tree, and run 52058364956 was cut off at that job's 45. The weekly run runs them too,
+  # which build every APK its shards install, and the cargo lab with its long checks. The job "build", after them, is
+  # what the scope rule and the gate read.
+  parts:
+    name: build ${{ matrix.part }}
     needs: scope
     if: needs.scope.outputs.passed != 'true' && needs.scope.outputs.build == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 35
+    strategy:
+      # Each part's own reds in one run.
+      fail-fast: false
+      matrix:
+        part: [engine, basic, advanced]
     env:
       CARGO_NDK_VERSION: "4.1.2"
       CARGO_DENY_VERSION: "0.20.2"
@@ -175,12 +184,14 @@ jobs:
           submodules: true
 
       - name: Validate the Gradle wrapper jar against the official checksum
+        if: matrix.part != 'engine'
         run: |
           version=$(sed -n 's/.*gradle-\([0-9.]*\)-bin\.zip.*/\1/p' android/gradle/wrapper/gradle-wrapper.properties)
           expected=$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 "https://services.gradle.org/distributions/gradle-${version}-wrapper.jar.sha256")
           echo "${expected}  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
 
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        if: matrix.part != 'engine'
         with:
           distribution: temurin
           java-version: "21"
@@ -215,6 +226,7 @@ jobs:
       # cache is empty; the token is given to this step only, and each file is checked against its
       # pinned SHA-256 (scripts/ci-fetch.sh).
       - name: Cache Gradle's distribution and Hugo
+        if: matrix.part != 'engine'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -223,12 +235,14 @@ jobs:
           key: downloads-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'scripts/build-site.sh') }}
 
       - name: Fetch Gradle's distribution and Hugo with the workflow's token
+        if: matrix.part != 'engine'
         env:
           GH_TOKEN: ${{ github.token }}
         run: scripts/ci-fetch.sh
 
       # Gradle's dependencies (docs/ci-flakes.md: the Compose plugin's marker did not resolve on 2026-11-20, -23 and -24).
-      # Restored on every run; saved only by main, in the weekly run, the one run of main whose build job builds, since
+      # Restored on every run; saved only by main, in the weekly run, the one run of main whose build builds (Basic's part
+      # saves it, whose resolution holds both editions' modules, as Advanced's does), since
       # main's other runs take the branch's pass. A branch's own entries could serve no other branch and would only fill
       # the repository's cache. The step after this one resolves every plugin and every module of both editions, in the
       # weekly run too, so the entry holds all of them, lint's and the tests' included; only AAPT2's binary and lint's
@@ -237,6 +251,7 @@ jobs:
       # what the resolution reads.
       - name: Restore Gradle's dependencies
         id: gradle-modules
+        if: matrix.part != 'engine'
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -252,6 +267,7 @@ jobs:
       # blip, such as the marker's, is retried here with a warning on the run, rather than failing a gate. A warning here
       # goes to docs/ci-flakes.md as a flake would.
       - name: Gradle's plugins and dependencies
+        if: matrix.part != 'engine'
         timeout-minutes: 15
         run: scripts/check.sh resolve
 
@@ -266,6 +282,7 @@ jobs:
       # diagnostics, inet_diag and tcp_diag, and their SOCK_DESTROY. Each that cannot be loaded is warned about
       # here, and the test that needs it then fails and says so.
       - name: Allow the network lab
+        if: matrix.part == 'engine'
         run: |
           if [ -e /proc/sys/kernel/apparmor_restrict_unprivileged_userns ]; then
             sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
@@ -279,12 +296,10 @@ jobs:
 
       # The repository checks (scripts/check.sh data) run in their own job, above.
       - name: Quality gates
-        run: |
-          scripts/check.sh rust
-          scripts/check.sh android
+        run: scripts/check.sh ${{ matrix.part == 'engine' && 'rust' || format('android-{0}', matrix.part) }}
 
       - name: Save Gradle's dependencies
-        if: github.ref == 'refs/heads/main' && steps.gradle-modules.outputs.cache-hit != 'true'
+        if: matrix.part == 'basic' && github.ref == 'refs/heads/main' && steps.gradle-modules.outputs.cache-hit != 'true'
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -298,7 +313,7 @@ jobs:
       # run fetches nothing when the Dockerfile has not changed. A runner without the module fails here, with its
       # kernel's version.
       - name: The wireguard module
-        if: needs.scope.outputs.wireguard == 'true'
+        if: matrix.part == 'engine' && needs.scope.outputs.wireguard == 'true'
         timeout-minutes: 2
         run: |
           sudo modprobe wireguard || { echo "::error title=No wireguard module::modprobe wireguard failed on Linux $(uname -r)"; exit 1; }
@@ -306,7 +321,7 @@ jobs:
           echo "the wireguard module $(cat /sys/module/wireguard/version) on Linux $(uname -r)"
 
       - name: Docker Buildx for the lab's peer image
-        if: needs.scope.outputs.wireguard == 'true'
+        if: matrix.part == 'engine' && needs.scope.outputs.wireguard == 'true'
         timeout-minutes: 5
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
@@ -316,7 +331,7 @@ jobs:
       # image, which main never builds, keeps writing per branch: without that it would be built anew on every run.
       - name: The lab's peer image
         id: peer-image
-        if: needs.scope.outputs.wireguard == 'true'
+        if: matrix.part == 'engine' && needs.scope.outputs.wireguard == 'true'
         continue-on-error: true
         timeout-minutes: 10
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
@@ -328,12 +343,12 @@ jobs:
           cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=wglab-peer,mode=max' || '' }}
 
       - name: The lab's peer image, after a minute
-        if: needs.scope.outputs.wireguard == 'true' && steps.peer-image.outcome == 'failure'
+        if: matrix.part == 'engine' && needs.scope.outputs.wireguard == 'true' && steps.peer-image.outcome == 'failure'
         timeout-minutes: 2
         run: sleep 60
 
       - name: The lab's peer image, second attempt
-        if: needs.scope.outputs.wireguard == 'true' && steps.peer-image.outcome == 'failure'
+        if: matrix.part == 'engine' && needs.scope.outputs.wireguard == 'true' && steps.peer-image.outcome == 'failure'
         timeout-minutes: 10
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -344,7 +359,7 @@ jobs:
           cache-to: ${{ github.ref == 'refs/heads/main' && 'type=gha,scope=wglab-peer,mode=max' || '' }}
 
       - name: WireGuard lab against the kernel's WireGuard and wireguard-go
-        if: needs.scope.outputs.wireguard == 'true'
+        if: matrix.part == 'engine' && needs.scope.outputs.wireguard == 'true'
         timeout-minutes: 20
         env:
           WGLAB_REQUIRED: "1"
@@ -353,13 +368,66 @@ jobs:
         run: scripts/check.sh wglab
 
       - name: Keep the lab peers' logs
-        if: failure() && needs.scope.outputs.wireguard == 'true'
+        if: failure() && matrix.part == 'engine' && needs.scope.outputs.wireguard == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: wglab-logs-build
           path: build/wglab/
           if-no-files-found: ignore
           retention-days: 7
+
+      # For the job "build": each edition's APKs that the emulator shards install, and its classpath's report.
+      - name: Keep this edition's APKs and its classpath
+        if: matrix.part != 'engine'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build-${{ matrix.part }}
+          path: |
+            android/app/${{ matrix.part == 'advanced' && 'build-advanced' || 'build' }}/outputs/apk/debug/app-debug.apk
+            android/app/${{ matrix.part == 'advanced' && 'build-advanced' || 'build' }}/outputs/apk/release/app-release-unsigned.apk
+            android/app/${{ matrix.part == 'advanced' && 'build-advanced' || 'build' }}/reports/jvm-components/release.txt
+          if-no-files-found: error
+          retention-days: 1
+
+      # The import check draws its QR code with the ZXing jar the app is built with, checked against the verification
+      # metadata's SHA-256; the emulator's runner has no Gradle cache, so the build hands it over.
+      - name: Keep ZXing's jar for the wireguard shard
+        if: matrix.part == 'advanced' && (needs.scope.outputs.wireguard == 'true' || needs.scope.outputs['wireguard-versions'] == 'true')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: zxing
+          path: ~/.gradle/caches/modules-2/files-2.1/com.google.zxing/core/3.5.4/*/core-3.5.4.jar
+          if-no-files-found: error
+          retention-days: 1
+
+  # The build as one result, passed only where each part did (it runs only then): the scope rule reads it as a commit's
+  # proof, the gate as this push's, and the emulator shards wait for it. It checks what needs both editions' builds, and
+  # hands their APKs to the shards.
+  build:
+    needs: [scope, parts]
+    if: needs.scope.outputs.passed != 'true' && needs.scope.outputs.build == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - name: Basic's APKs and its classpath
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-basic
+          path: android/app/build
+
+      - name: Advanced's APKs and its classpath
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build-advanced
+          path: android/app/build-advanced
+
+      - name: Each edition's bill of materials
+        run: scripts/check.sh bills
 
       - name: Keep the APKs for the emulator shards
         if: needs.scope.outputs.emulator == 'true' || needs.scope.outputs.wireguard == 'true' || needs.scope.outputs.versions == 'true' || needs.scope.outputs['wireguard-versions'] == 'true'
@@ -370,17 +438,6 @@ jobs:
             android/app/build/outputs/apk/debug/app-debug.apk
             android/app/build-advanced/outputs/apk/debug/app-debug.apk
             android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk
-          if-no-files-found: error
-          retention-days: 1
-
-      # The import check draws its QR code with the ZXing jar the app is built with, checked against the verification
-      # metadata's SHA-256; the emulator's runner has no Gradle cache, so the build hands it over.
-      - name: Keep ZXing's jar for the wireguard shard
-        if: needs.scope.outputs.wireguard == 'true' || needs.scope.outputs['wireguard-versions'] == 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: zxing
-          path: ~/.gradle/caches/modules-2/files-2.1/com.google.zxing/core/3.5.4/*/core-3.5.4.jar
           if-no-files-found: error
           retention-days: 1
 
@@ -525,7 +582,7 @@ jobs:
         timeout-minutes: 15
         run: scripts/emulator-image.sh install ${{ matrix.api }}
 
-      # The wireguard shard's peers, as in the build job: the module, and the image from the Actions cache.
+      # The wireguard shard's peers, as in the build's engine part: the module, and the image from the Actions cache.
       - name: The wireguard module
         if: matrix.shard == 'wireguard'
         timeout-minutes: 2
@@ -765,7 +822,7 @@ jobs:
   # or missing answer needs them. The emulator job's result is its shards' together: success only if every
   # shard passed. The weekly run needs no repository checks.
   gate:
-    needs: [scope, repository, build, emulator]
+    needs: [scope, repository, parts, build, emulator]
     if: always()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -780,11 +837,12 @@ jobs:
           NEEDS_WIREGUARD_VERSIONS: ${{ needs.scope.outputs['wireguard-versions'] }}
           WEEKLY: ${{ needs.scope.outputs.weekly }}
           REPOSITORY: ${{ needs.repository.result }}
+          PARTS: ${{ needs.parts.result }}
           BUILD: ${{ needs.build.result }}
           EMULATOR: ${{ needs.emulator.result }}
         run: |
           echo "scope: $SCOPE (passed before: $PASSED, needs the build: $NEEDS_BUILD, the emulator: $NEEDS_EMULATOR, WireGuard: $NEEDS_WIREGUARD, the other versions: $NEEDS_VERSIONS, WireGuard on them: $NEEDS_WIREGUARD_VERSIONS, weekly: $WEEKLY)"
-          echo "repository: $REPOSITORY; build: $BUILD; emulator: $EMULATOR"
+          echo "repository: $REPOSITORY; the build's parts: $PARTS; build: $BUILD; emulator: $EMULATOR"
           [ "$SCOPE" = success ] || exit 1
           [ "$PASSED" != true ] || exit 0
           [ "$WEEKLY" = true ] || [ "$REPOSITORY" = success ] || exit 1
