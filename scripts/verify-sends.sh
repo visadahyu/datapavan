@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # End-to-end check of what Datapavan Advanced says of an app's sending (ADR 0061, decisions 1 to 4), on an emulator only: how much of
 # it went to which kind of destination, in "Now" and in the app's history, and today beside the days before it, with what is marked.
-# The app is adb's shell (UID 2000), which came with the emulator years ago, so that its days can be compared, and which nobody uses,
-# so that what it sends is sent in the background. It sends amounts that this script chose, for real, through the tunnel, to a
+# The app is adb's shell (UID 2000), which came with the emulator, so that with the clock moved on, where that is needed, its days can
+# be compared, and which nobody uses, so that what it sends is sent in the background. It sends amounts that this script chose, for real, through the tunnel, to a
 # server on this computer that takes them and answers nothing (scripts/sends-lab.py): a tracker's name and another one, each in a
 # TLS hello as an app's own connection says it, and an address with no name. Nothing reaches a tracker. The days before today are
 # made up, by a command of debug builds alone (LogFill), and lie in the log as real ones do. The check:
@@ -10,7 +10,7 @@
 #      six earlier days that count nothing is marked, and the page says "6 so far";
 #   2. with a seventh the first 12 kB to a kind of tracker are marked, in the history and on the row in "Now", and nothing else is;
 #   3. a day of 9 kB before, and 9 kB today, are not marked; 900 kB more today are, with "at most 9 kB" beside them;
-#   4. of 200,000 connections in the log the comparison is made, and how long the first and the second reading take is said;
+#   4. of 200,000 connections in the log the comparison is made, and it says how long the days' first and second reading take;
 #   5. under "Keep nothing on this phone" no day is compared.
 #
 # It installs Advanced's debug build from where Gradle puts it, and no other:
@@ -30,6 +30,8 @@ HOST=10.0.2.2
 TRACKER=api.mixpanel.com
 OTHER=files.sends.example
 ROWS=${SENDS_ROWS:-200000}
+PIN=4826
+CODE=482615
 VALUES="$ROOT/android/network/src/main/res/values"
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
@@ -39,6 +41,8 @@ is_emulator || {
     exit 2
 }
 SINK=""
+CLOCK_MOVED=""
+PIN_SET=""
 SCREENS=$(mktemp -d)
 # Its dumps of the screens, which a failure keeps (adb-ui.sh's keep_evidence).
 CHECK_DUMPS=$SCREENS
@@ -48,6 +52,11 @@ cleanup() {
     adb shell appops set "$PKG" GET_USAGE_STATS default >/dev/null 2>&1 || true
     adb shell svc power stayon false >/dev/null 2>&1 || true
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
+    [ -z "$PIN_SET" ] || adb shell locksettings clear --old "$PIN" >/dev/null 2>&1 || true
+    if [ -n "$CLOCK_MOVED" ]; then
+        adb shell su 0 date "@$(date +%s)" >/dev/null 2>&1 || true
+        adb shell settings put global auto_time 1 >/dev/null 2>&1 || true
+    fi
     [ -z "$SINK" ] || kill "$SINK" 2>/dev/null || true
 }
 check_evidence_on cleanup
@@ -180,13 +189,34 @@ history_page() {
 }
 
 echo "== What an app sent, by kind and beside other days, on $(adb shell getprop ro.product.model </dev/null | tr -d '\r'), Android $(adb shell getprop ro.build.version.release </dev/null | tr -d '\r')"
-run_mark=$(log_mark)
 : >"$SCREENS/sink.log"
 python3 -I "$ROOT/scripts/sends-lab.py" sink "$SCREENS/sink.log" >"$SCREENS/sink.ready" &
 SINK=$!
 ready() { grep -q '^ready [0-9]' "$SCREENS/sink.ready"; }
 within 10 ready || fail "the server on this computer did not start"
 PORT=$(sed -n 's/^ready //p' "$SCREENS/sink.ready")
+
+# The shell has to be older than the days compared: Android compares none from before an app's installation. An emulator's first boot
+# is the date of its own apps on some images (Android 15's, run 52125395504), and that was minutes ago. Then its clock goes 40 days on,
+# before Datapavan is installed, and back at the end.
+installed_s() {
+    local at
+    at=$(adb shell dumpsys package "$APP" </dev/null | tr -d '\r' | sed -n 's/^.*firstInstallTime=\([-0-9]* [:0-9]*\).*/\1/p' | sed -n 1p)
+    # Told in the device's zone.
+    python3 -I -c 'import datetime, sys; print(int(datetime.datetime.strptime(" ".join(sys.argv[1:]), "%Y-%m-%d %H:%M:%S %z").timestamp()))' "$at" "$(adb shell date +%z </dev/null | tr -d '\r')"
+}
+since=$(installed_s)
+[[ $since =~ ^[0-9]+$ ]] || fail "the emulator does not say since when it has its shell: '$since'"
+if [ $(($(adb shell date +%s </dev/null | tr -d '\r') - since)) -lt $((31 * 86400)) ]; then
+    CLOCK_MOVED=1
+    adb shell settings put global auto_time 0 </dev/null
+    adb shell su 0 date "@$(($(date +%s) + 40 * 86400))" </dev/null >/dev/null || true
+    [ $(($(adb shell date +%s </dev/null | tr -d '\r') - since)) -gt $((39 * 86400)) ] || fail "the emulator's clock was not moved: $(adb shell date </dev/null)"
+    # What Android had planned for these days begins now.
+    sleep 10
+fi
+echo "  the shell is on this emulator since $(date -u -d "@$since" +%F), and its day is $(adb shell date +%F </dev/null | tr -d '\r')"
+run_mark=$(log_mark)
 
 (cd "$ROOT" && adb install -r android/app/build-advanced/outputs/apk/debug/app-debug.apk) >/dev/null
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
@@ -200,8 +230,6 @@ start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 tunnel_up() { vpn_is_up "$PKG"; }
 within 25 tunnel_up || fail "the network part's tunnel did not come up: $VPN_READ"
 routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
-since=$(adb shell dumpsys package "$APP" </dev/null | tr -d '\r' | sed -n 's/^.*firstInstallTime=//p')
-echo "  the shell is on this emulator since $(sed -n 1p <<<"$since")"
 echo "ok: the tunnel is up, with usage access"
 
 days_before 6
@@ -261,6 +289,8 @@ says_about history-4 past_most 9000
 echo "ok: 9 kB on a day after one of 9 kB are not marked, and 909 kB are, with the 9 kB beside them"
 
 days_before 7
+# No screen of Datapavan's reads the days meanwhile: "Now" does as it opens.
+adb shell input keyevent KEYCODE_HOME </dev/null
 asked 'log-fill started' log-fill "$ROWS" "$APP_UID" || fail "the log was not filled"
 filled() {
     FILLED=$(network_dump log-fill-result | sed -n 's/^log-fill done //p')
@@ -268,39 +298,55 @@ filled() {
 }
 within 900 filled || fail "the log was not filled: $(network_dump log-fill-result | grep '^log-fill')"
 grep -q ' failures 0$' <<<"$FILLED" || fail "the log failed while it was filled: $FILLED"
+# Reads every day kept, as the opt-in notice does, and leaves in DAYS_READ what it found and in how many milliseconds.
+days_read() {
+    asked 'log-days-time started' log-days-time || fail "the days were not read"
+    timed() {
+        DAYS_READ=$(network_dump log-days-time-result | sed -n 's/^log-days-time done //p')
+        [ -n "$DAYS_READ" ]
+    }
+    within 180 timed || fail "the days were not read within 180 s"
+}
+for reading in "first, which counts every connection," "second, which reads each day's sums,"; do
+    days_read
+    [ "${DAYS_READ% *}" = days ] || fail "the days of a log with $ROWS connections were not read: $DAYS_READ"
+    echo "fact: a log with ${FILLED%% failures*}: the $reading reading took ${DAYS_READ#* } ms on this emulator"
+done
 send 1000 -
 told
-# How long the comparison is awaited, on the page itself: from the tap on the row until it no longer says that the other days are being read.
-READING=$(
-    python3 -I - "$VALUES" <<'PY'
-import pathlib, sys, xml.etree.ElementTree as ET
-print(next("".join(e.itertext()) for f in pathlib.Path(sys.argv[1]).glob("strings*.xml") for e in ET.parse(f).getroot() if e.get("name") == "past_reading"))
-PY
-)
-compared() { screen_has "Compared with other days" && ! grep -qF "$READING" <<<"$(adb shell cat "$DUMP" </dev/null)"; }
-for reading in first second; do
-    asked 'log-retention 30 set' log-retention 30 || fail "retention could not be set"
-    history_open
-    began=$SECONDS
-    scroll_to "Compared with other days" || fail "the history compares no days"
-    within 180 compared || fail "the other days of a log with $ROWS connections were not read within 180 s"
-    echo "fact: a log with ${FILLED%% failures*}: the $reading reading was done $((SECONDS - began)) s after the page opened, the dumps' own time in it"
-done
 history_page history-5
 # Each earlier day has a 29th of them, of 1,000 bytes each.
 says_about history-5 past_most $((ROWS / 29 * 1000))
 echo "ok: the days of a log with that many connections are compared"
 
+# The switch asks for a code, whose key hangs on the phone's screen lock (scripts/verify-profile.sh checks both).
+adb shell locksettings set-pin "$PIN" </dev/null >/dev/null
+PIN_SET=1
 profile_while_running "$PKG" on || fail "\"Keep nothing on this phone\" was not taken"
+start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
+within 15 has_id lock-set-code || fail "\"Keep nothing on this phone\" asked for no code"
+tap_id lock-set-code || fail "no field for the code"
+adb shell input text "$CODE" </dev/null
+tap_id lock-set-again || fail "no second field for the code"
+adb shell input text "$CODE" </dev/null
+adb shell input keyevent KEYCODE_ESCAPE </dev/null >/dev/null 2>&1 || true
+tap_id lock-set-save || fail "no button to set the code"
+within 20 gone_id lock-set-code || fail "the code was not set"
+# What "Now" held went with the switch.
+send 50000 "$TRACKER"
+sleep 4
 now_page now-6
+says_about now-6 split_analytics 50000
 says_not now-6 past_today_analytics
 says_not now-6 past_today
-says_not now-6 past_marked
+says_not now-6 now_marked_yesterday
 history_open
 page history-6
 says history-6 past_keep_nothing >/dev/null || fail "the history does not say that nothing is compared under \"Keep nothing on this phone\""
 says_not history-6 past_marked
 says_not history-6 past_today
+days_read
+[ "${DAYS_READ% *}" = none ] || fail "under \"Keep nothing on this phone\" the days are read: $DAYS_READ"
 echo "ok: under \"Keep nothing on this phone\" no day is compared"
 no_crash_since "$run_mark" || fail "$(crash_said $? verify-sends.sh "$PKG")"
 echo "ok: no crash"

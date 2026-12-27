@@ -1,10 +1,16 @@
 package org.visadahyu.datapavan.network.log
 
+import android.content.Context
+import android.os.SystemClock
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.concurrent.thread
+import org.visadahyu.datapavan.network.NowActivity
+import org.visadahyu.datapavan.network.activity.PastDays
+import org.visadahyu.datapavan.network.activity.PastReader
+import org.visadahyu.datapavan.network.summary.NoticeMarks
 
 /**
  * Debug builds only (scripts/verify-sends.sh): made-up days for the connection log, so that a check can ask what an app's history and
@@ -25,6 +31,10 @@ object LogFill {
     @Volatile
     private var filled = "log-fill idle"
 
+    /** How the last `log-days-time` went. */
+    @Volatile
+    private var timed = "log-days-time idle"
+
     private val STATES = mapOf(
         "background" to AppState.BACKGROUND, "notification" to AppState.NOTIFICATION, "in-use" to AppState.IN_USE, "none" to AppState.NOT_TOLD,
     )
@@ -32,9 +42,10 @@ object LogFill {
     /**
      * `log-sends DAY HOURS [UID:BYTES:STATE:NAME]...` puts so many whole hours of the network part into [log]'s DAY (days since 1970), and what each
      * app sent on it, `-` for no name; `log-fill ROWS UID` begins to spread so many flows of an app over the 29 days before today, which takes longer
-     * than a dump may, and `log-fill-result` says how far it is. Says what it did, or null where [args] ask for none of them.
+     * than a dump may, and `log-fill-result` says how far it is. `log-days-time` begins to read the days as the opt-in notice does, holding none of
+     * them, and `log-days-time-result` says how long that took. Says what it did, or null where [args] ask for none of them.
      */
-    fun answer(log: ConnectionLog, args: List<String>): String? = when {
+    fun answer(context: Context, log: ConnectionLog, args: List<String>): String? = when {
         "log-sends" in args -> {
             val of = args.drop(args.indexOf("log-sends") + 1)
             val day = of.getOrNull(0)?.toLongOrNull()
@@ -60,6 +71,12 @@ object LogFill {
             }
         }
         "log-fill-result" in args -> filled
+        "log-days-time" in args -> {
+            timed = "log-days-time running"
+            thread(name = "network-log-time") { timed = time(context.applicationContext) }
+            "log-days-time started"
+        }
+        "log-days-time-result" in args -> timed
         else -> null
     }
 
@@ -92,6 +109,19 @@ object LogFill {
             log.settle(60)
         }
         return "log-fill done rows ${each * days.count()} failures ${log.failures}"
+    }
+
+    /** Every day kept, read once by a reader that had read none: in milliseconds, with whether there were days to compare. */
+    private fun time(context: Context): String {
+        val began = SystemClock.elapsedRealtime()
+        val look = PastReader(context, { NowActivity.trackerList() }, { NowActivity.groupOf(context.packageManager, it) }, PastDays(SystemClock::elapsedRealtime))
+            .use { it.forNotice(Long.MIN_VALUE) }
+        val found = when (look) {
+            NoticeMarks.Look.None -> "none"
+            NoticeMarks.Look.Closed -> "closed"
+            is NoticeMarks.Look.Days -> "days"
+        }
+        return "log-days-time done $found ${SystemClock.elapsedRealtime() - began}"
     }
 
     private fun noon(day: Long): Long = LocalDate.ofEpochDay(day).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
