@@ -192,7 +192,7 @@ call:1500:2000
 covered:1500:2000
 gone:1500:2000
 wifi-140:1500:0"
-    play; code 0; says "waiting: "
+    play; code 0
     tells "c01-a30-1 interrupted: the phone was in a call, or its sound not at rest" "c01-a30-1 interrupted: another screen was in front" "c01-a30-1 interrupted: adb was away" \
         "c01-a30-1 interrupted: the Wi-Fi was away, or came back as another connection" "c01-a30-1 whole"
 }
@@ -235,7 +235,7 @@ case_stop() {
 }
 # Not free for as long as it waits: the run ends, and the phone was told nothing meanwhile.
 case_never_free() {
-    prepared c01-a30-1; flag within "once covered:1000:60000"; play; code 1; says "the phone was not free for 0 minutes: another screen is in front"
+    prepared c01-a30-1; flag within "once covered:1000:60000"; play; code 1; says "waiting: another screen is in front"; says "the phone was not free for 0 minutes: another screen is in front"
     [ "$(grep -c "ShapesRecorderPhoneActivity" "$PHONE/calls")" = 1 ] || bad "a session was begun over somebody's screen"
 }
 # A runner that is killed leaves its peer, its session and the phone as they stand.
@@ -252,6 +252,14 @@ case_a_find() {
     prepared c01-a30-1; echo "seen at 192.168.7.23" >"$SET/notes.txt"; run private; code 3; says "an address in notes.txt"; ! grep -q 192.168 "$C/out" || bad "it says it"
     grep -q "the private check found something" "$SET/stopped" || bad "not stopped"; play; code 3
     rm "$SET/stopped" "$SET/notes.txt"; run private; code 0; says "nothing of anybody's"
+}
+
+# The installs are the maintainer's: no program here calls that script, this test neither. By its text it waits for a terminal, says no serial, and grants and starts nothing.
+case_install_by_hand() {
+    fresh c01-a30-1
+    ! grep -v '^ *#' "$HERE/run.sh" "$HERE/apps.sh" "$HERE/test.sh" | grep -E 'install\.sh|checks install|adb.* install' || bad "a program installs"
+    grep -qF '[ -t 0 ] && [ -t 1 ] || refuse' "$HERE/install.sh" || bad "it does not wait for a terminal"
+    ! grep -nE '(echo|printf|cat).*SERIAL|pm grant|appops|am start|settings (put|delete)' "$HERE/install.sh" || bad "it says the serial, or does more than install"
 }
 
 # ---- After every case: nothing private kept or said, and no call but the allowed.
