@@ -7,7 +7,7 @@
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!--
-        The split, on an app's history, for the day shown. ADR 0025's list of words holds for all of it: "to", never "gave" or
+        The split, on an app's history, for the day shown, and on its row in "Now", for the time chosen. ADR 0025's list of words holds for all of it: "to", never "gave" or
         "shared"; never "content" or "your data". Each kind is a whole line of its own, under one of the five headings. A tracker is
         one of the εxodus list.
     -->
@@ -35,11 +35,19 @@
     <!-- %2$s: the name of a WireGuard configuration. -->
     <string name="split_tunnel">%1$s through %2$s; where it went is not kept</string>
     <string name="split_left_out">%1$s to destinations that are not kept</string>
+    <!--
+        In "Now" alone: what was sent to no place that the row can still show. The second, where the app's row says that some of it went
+        through the user's tool or a WireGuard tunnel with its destination not kept. "Newer ones": newer places.
+    -->
+    <string name="split_gone">%1$s to places not listed here</string>
+    <string name="split_rest">%1$s with no place kept: it went through your tool or a tunnel, or to places that newer ones pushed out.</string>
     <!-- "This": all that stands under the heading above it. -->
     <string name="split_by_dns">%1$s of this went to places named only by a DNS answer, which another app\'s lookup can give.</string>
     <string name="split_several">A tracker of several kinds counts under each, so these can add up to more than was sent.</string>
     <string name="split_no_list">The tracker list could not be read.</string>
     <string name="cannot_see_split">Kinds of destination come from the εxodus list and the name Datapavan saw. A tracker reached under another name, or through the app\'s own servers, counts as another destination.</string>
+    <!-- After the sentence above, in "What this view cannot see" of "Now". "This list": the places on an app's row. -->
+    <string name="cannot_see_split_places">An app that reaches many places in an hour pushes its own earlier ones out of this list. Where you keep records, its history has them.</string>
 
     <!-- 
         The app's days compared, on its history, for the day shown (BH5; ADR 0061, decision 4). ADR 0025's list of words holds here too:

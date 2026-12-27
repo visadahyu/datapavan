@@ -110,6 +110,9 @@ class NowActivity : ComponentActivity() {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "network-now") }.asCoroutineDispatcher()
     private val snapshot = mutableStateOf<Snapshot?>(null)
 
+    /** What each app of [snapshot] sent, by the kinds of its destinations, for each window ([Split.now]); null with no list of trackers. */
+    private val splits = mutableStateOf<Map<Int?, List<Split>>?>(emptyMap())
+
     /** Reads the log's days for their comparison, on a thread of its own ([PastReader]). */
     private val pastReader by lazy { PastReader(this, { trackerList() }, ::groupOfPackages) }
 
@@ -304,6 +307,7 @@ class NowActivity : ComponentActivity() {
                         companies = companies,
                         push = push,
                         marked = marked.value,
+                        splits = splits.value,
                         only = only.value,
                         window = window.intValue,
                         order = order,
@@ -444,6 +448,7 @@ class NowActivity : ComponentActivity() {
     /** What the view holds of the engine's memory and of the log goes; it is read again when it comes back. */
     private fun dropCopy() {
         snapshot.value = null
+        splits.value = emptyMap()
         trackers.clear()
         history.value = history.value?.copy(day = null, split = null, past = null, reading = false, closed = false)
         dropMarks()
@@ -664,12 +669,17 @@ class NowActivity : ComponentActivity() {
         }
     }
 
-    /** One second's snapshot, the names and companies of new UIDs and the trackers of new destinations, off the main thread. */
+    /**
+     * One second's snapshot, the names and companies of new UIDs, the trackers of new destinations and what each app sent by their
+     * kinds, off the main thread.
+     */
     private suspend fun refresh() {
         // The apps left out are read again while they show, once a minute (BH4).
         org.visadahyu.datapavan.network.outside.Outside.looked(this)
         val known = names.keys.toSet()
-        val seen = trackers.keys.toSet()
+        val seen = trackers.toMap()
+        val companiesOf = groups.toMap()
+        val screen = NetworkProcess.screen.value
         val read = withContext(worker) {
             val read = Snapshot.parse(Engine.nativeActivity())
             val password = (Engine.nativeBeneathState().toIntOrNull() ?: 0) and 4 != 0
@@ -683,9 +693,23 @@ class NowActivity : ComponentActivity() {
             val blocked = readBlocking()
             // The rows blocking counted, at port 443, for the marks that group a company's trackers under one allow.
             val rows = blocked.tallies.mapNotNull { blocked.facts?.table?.row(it.host) }.map(RowNames::host)
-            val hosts = (read?.apps.orEmpty().flatMap { app -> app.destinations.flatMap(::hostsOf) } + rows).distinct().filter { it !in seen }
-            Fetched(read, named, grouped, matchTrackers(hosts), namesOf(tunnelsOf(read)), blocked, readChoices(), password)
+            val places = read?.apps.orEmpty().flatMap { it.destinations }
+            val hosts = (places.flatMap(::hostsOf) + places.flatMap { Split.hostsOf(it) } + rows).distinct().filter { it !in seen }
+            val list = trackerList()
+            // Of every host, however many: one with no answer would count as a place that is not on the list.
+            val found = list?.matching?.invoke(hosts).orEmpty()
+            val matches = if (found.isEmpty()) seen else seen + found
+            val splits = list?.let { trackers ->
+                read?.let { now ->
+                    now.apps.associate { app ->
+                        val group = if (app.uid in grouped) grouped[app.uid] else companiesOf[app.uid]
+                        app.uid to WINDOWS.map { window -> Split.now(app, now.known, window, group, matches, trackers) }
+                    }
+                }.orEmpty()
+            }
+            Fetched(read, named, grouped, found, namesOf(tunnelsOf(read)), blocked, readChoices(), password, splits)
         }
+        if (cleared(screen)) return
         tunnelNames.putAll(read.tunnels)
         names.putAll(read.named)
         groups.putAll(read.grouped)
@@ -693,8 +717,15 @@ class NowActivity : ComponentActivity() {
         blocking.value = read.blocking
         choices.value = read.choices
         snapshot.value = read.snapshot
+        splits.value = read.splits
         beneathPassword.value = read.password
     }
+
+    /**
+     * Whether the screen went off or came on since it was as [before]: under ADR 0047's profile the engine's live memory is cleared
+     * then, and this screen has dropped what it held, so that what was read meanwhile is not taken.
+     */
+    private fun cleared(before: NetworkProcess.Screen): Boolean = NetworkProcess.screen.value.let { it.on != before.on || it.ons != before.ons }
 
     /**
      * The user's choice for one app as it stands, off the main thread (unit C): the app UIDs the hand-over gives the
@@ -822,6 +853,8 @@ class NowActivity : ComponentActivity() {
         val choices: ProxyChoices,
         /** Whether the network's own proxy asked for a password (S2). */
         val password: Boolean,
+        /** What each app sent by the kinds of its destinations, for each window; null with no list of trackers. */
+        val splits: Map<Int?, List<Split>>?,
     )
 
     /** The tunnels a snapshot names, by number. */
@@ -1012,6 +1045,9 @@ class NowActivity : ComponentActivity() {
 
         private const val REFRESH_MS = 1_000L
         private const val MARKS_MS = 5 * 60_000L
+
+        /** The windows that "Now" can show, in the order of their numbers. */
+        private val WINDOWS = listOf(Snapshot.TEN_MINUTES, Snapshot.HOUR, Snapshot.SINCE_SCREEN_ON)
 
         /** At most this many hosts' trackers are kept for the view; past it they are looked up anew. */
         private const val TRACKERS_KEPT = 4_096

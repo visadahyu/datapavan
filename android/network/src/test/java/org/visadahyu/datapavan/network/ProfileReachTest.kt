@@ -119,6 +119,23 @@ class ProfileReachTest {
     }
 
     /**
+     * What an app sent by kind is the engine's live memory and nothing else (ADR 0061, decision 6): "Now" drops its copy at each
+     * screen-off and screen-on, and takes none that was read across one, which can be of before the clear.
+     */
+    @Test
+    fun theSplitGoesWithTheScreen() {
+        val now = File("src/main/java/org/visadahyu/datapavan/network/NowActivity.kt").readText()
+        fun body(function: String) = now.substringAfter(" fun $function").substringBefore("\n    }\n")
+        assertTrue("if (screen.ons > 0 || !screen.on) dropCopy()" in now.substringAfter("NetworkProcess.screen.collect"))
+        assertTrue(body("dropCopy()"), listOf("snapshot.value = null", "splits.value = emptyMap()").all { it in body("dropCopy()") })
+        for ((reading, taken) in listOf("refresh()" to "snapshot.value = read.snapshot")) {
+            val at = listOf("val screen = NetworkProcess.screen.value", "Engine.nativeActivity()", "if (cleared(screen)) return", taken).map { body(reading).indexOf(it) }
+            assertTrue("$reading $at", at.all { it >= 0 } && at == at.sorted())
+        }
+        assertTrue(body("cleared("), "it.on != before.on || it.ons != before.ons" in now.substringAfter("private fun cleared(").substringBefore("\n\n"))
+    }
+
+    /**
      * What shows of the sensors outside the app, at the switch and at a wipe (ADR 0060, decision 3): the profile, turned on, takes both yeses first and then
      * the notice with its channel; and a whole wipe, whose sweep takes the yeses, the channel too, whose name stood in Android's settings.
      */

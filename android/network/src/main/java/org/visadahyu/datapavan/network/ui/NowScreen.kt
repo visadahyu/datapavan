@@ -58,6 +58,7 @@ import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.ProxyFacts
 import org.visadahyu.datapavan.network.activity.PushApp
 import org.visadahyu.datapavan.network.activity.Snapshot
+import org.visadahyu.datapavan.network.activity.Split
 import org.visadahyu.datapavan.network.activity.TrackerMarks
 import org.visadahyu.datapavan.network.dns.OnlyOdoh
 import org.visadahyu.datapavan.network.log.AppState
@@ -114,6 +115,11 @@ internal data class NowView(
     val push: Map<String, PushApp> = emptyMap(),
     /** The apps marked today or yesterday, by UID, each beside its own other days (BH5; ADR 0061, decision 4). */
     val marked: Map<Int, Compared.Marked> = emptyMap(),
+    /**
+     * What each app sent while it was not used, by the kinds of its destinations, in each of the three windows ([Split.now]; ADR 0061,
+     * decision 2), made with the snapshot; null while no list of trackers was read.
+     */
+    val splits: Map<Int?, List<Split>>? = emptyMap(),
     /** What is said of "Only Oblivious DoH", and when its pause ends, with the tap under it. */
     val onlyOdoh: OnlyOdoh.Says = OnlyOdoh.Says(),
     val pausedUntil: Long? = null,
@@ -357,6 +363,8 @@ private fun NowList(
                 WindowChoice(window, onWindow)
                 Text(stringResource(R.string.now_sort_note), style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = onSort) { Text(stringResource(R.string.now_sort)) }
+                // Once, not on each row, whose split it takes the place of.
+                if (view.splits == null) Text(stringResource(R.string.split_no_list), style = MaterialTheme.typography.bodyMedium)
                 if (keys.none { byUid[it]?.let { app -> NowRows.hasTraffic(app, window) } == true }) {
                     val outside = outsideLines(view).isNotEmpty() || (snapshot != null && NowRows.outside(snapshot, window, view.outsideUntil))
                     Text(stringResource(OutsideWords.empty(outside)), style = MaterialTheme.typography.bodyMedium)
@@ -626,6 +634,7 @@ private fun AppRow(
                 )
             }
             for (say in app.uid?.let(view.marked::get)?.let(MarkRows::row).orEmpty()) PastLine(say)
+            NowSplitLines(view.splits?.get(app.uid)?.getOrNull(window))
             if (app.throughTool) Text(profileString(R.string.now_through_tool_off), style = MaterialTheme.typography.bodyMedium)
             if (app.throughTunnel != 0L) {
                 Text(profileString(R.string.now_through_tunnel_off, tunnelName(view, app.throughTunnel)), style = MaterialTheme.typography.bodyMedium)
@@ -1152,7 +1161,7 @@ private fun CannotSee() {
             R.string.cannot_see_sender, R.string.cannot_see_content, R.string.cannot_see_on_phone, R.string.cannot_see_sensors, R.string.cannot_see_together,
             R.string.cannot_see_gaps, R.string.cannot_see_size_counts, R.string.cannot_see_notification, R.string.cannot_see_in_use,
             R.string.cannot_see_proxy, R.string.cannot_see_installed, R.string.cannot_see_kept, R.string.cannot_see_kept_missed,
-            R.string.cannot_see_kept_time, R.string.cannot_see_marks,
+            R.string.cannot_see_kept_time, R.string.cannot_see_split, R.string.cannot_see_split_places, R.string.cannot_see_marks,
         )) {
             Text("• " + stringResource(line), style = MaterialTheme.typography.bodyMedium)
         }
