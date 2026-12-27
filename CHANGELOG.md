@@ -36,7 +36,7 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
   after one step with a computer and a cable, which a guide in the settings explains, and a yes in the app. In Advanced it also names,
   in "Microphone" and "Cameras", the app that a use was, where the record leaves only one possible.
   - The guide begins with what to do if someone may have put an app on this phone, and says what the permission opens, that it stays
-    until it is taken back, and how to turn USB debugging off again. Showing the record can be stopped in the app at any time.
+    until it is taken back, how to take it back, and how to turn USB debugging off again. Showing the record can be stopped in the app at any time.
   - An app's page gives the hour of a last use for a day, then the day alone. The record's entries of phone calls are never read.
   - Not tried yet on a phone of another maker with Android 12 or later, nor on Android 17.
 - Basic says, while it is open, that the microphone or a camera is in use now. Android does not tell it by which app.

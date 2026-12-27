@@ -64,10 +64,10 @@ class RecordGuideTest {
             val page = RecordGuide.page(state, phone(), asked)
             assertEquals("$state", listOf(words), own.values.filter { it in page.words() })
         }
-        assertEquals(listOf(GuideAct.STOP), RecordGuide.page(State.ON, phone()).acts())
+        assertEquals(listOf(GuideAct.STOP, GuideAct.SHOW_BACK), RecordGuide.page(State.ON, phone()).acts())
         assertTrue(RecordGuide.page(State.ON, phone()).let { it.place(R.string.record_stop_seen) in 0 until it.indexOfFirst { item -> item is GuideItem.Button } })
-        assertEquals(listOf(GuideAct.SHOW), RecordGuide.page(State.OFF, phone()).acts())
-        assertEquals("nothing to choose where the phone does not give it", emptyList<GuideAct>(), RecordGuide.page(State.CLOSED, phone()).acts())
+        assertEquals(listOf(GuideAct.SHOW, GuideAct.SHOW_BACK), RecordGuide.page(State.OFF, phone()).acts())
+        assertEquals("nothing to choose where the phone does not give it", listOf(GuideAct.SHOW_BACK), RecordGuide.page(State.CLOSED, phone()).acts())
     }
 
     /** The yes comes once debugging is off, or the person leaves it on; from Android 17, which never tells, once they say that they looked or will not now. */
@@ -75,16 +75,16 @@ class RecordGuideTest {
     fun theYesComesAfterTheTurningOff() {
         for (sdk in 29..36) {
             val on = phone(sdk).copy(debugging = Debugging(usb = true, options = true, wireless = false))
-            assertEquals("$sdk", listOf(GuideAct.LEAVE_ON), RecordGuide.page(State.GIVEN, on).acts())
-            assertEquals("$sdk", listOf(GuideAct.SHOW, GuideAct.STOP), RecordGuide.page(State.GIVEN, on, Asked(leftOn = true)).acts())
+            assertEquals("$sdk", listOf(GuideAct.LEAVE_ON, GuideAct.SHOW_BACK), RecordGuide.page(State.GIVEN, on).acts())
+            assertEquals("$sdk", listOf(GuideAct.SHOW, GuideAct.STOP, GuideAct.SHOW_BACK), RecordGuide.page(State.GIVEN, on, Asked(leftOn = true)).acts())
             val off = RecordGuide.page(State.GIVEN, phone(sdk))
-            assertEquals("$sdk", listOf(GuideAct.SHOW, GuideAct.STOP), off.acts())
+            assertEquals("$sdk", listOf(GuideAct.SHOW, GuideAct.STOP, GuideAct.SHOW_BACK), off.acts())
             assertTrue("the turning off stands above the yes", off.place(R.string.record_undo_title) in 0 until off.indexOfFirst { it is GuideItem.Button })
         }
         for (sdk in 37..38) {
-            assertEquals("$sdk", listOf(GuideAct.LOOKED, GuideAct.LEAVE_ON), RecordGuide.page(State.GIVEN, phone(sdk)).acts())
-            for (asked in listOf(Asked(looked = true), Asked(leftOn = true))) assertEquals("$sdk", listOf(GuideAct.SHOW, GuideAct.STOP), RecordGuide.page(State.GIVEN, phone(sdk), asked).acts())
-            assertEquals("a 1 is believed", listOf(GuideAct.LEAVE_ON), RecordGuide.page(State.GIVEN, phone(sdk).copy(debugging = Debugging(usb = true, options = false, wireless = false))).acts())
+            assertEquals("$sdk", listOf(GuideAct.LOOKED, GuideAct.LEAVE_ON, GuideAct.SHOW_BACK), RecordGuide.page(State.GIVEN, phone(sdk)).acts())
+            for (asked in listOf(Asked(looked = true), Asked(leftOn = true))) assertEquals("$sdk", listOf(GuideAct.SHOW, GuideAct.STOP, GuideAct.SHOW_BACK), RecordGuide.page(State.GIVEN, phone(sdk), asked).acts())
+            assertEquals("a 1 is believed", listOf(GuideAct.LEAVE_ON, GuideAct.SHOW_BACK), RecordGuide.page(State.GIVEN, phone(sdk).copy(debugging = Debugging(usb = true, options = false, wireless = false))).acts())
         }
     }
 
@@ -123,6 +123,31 @@ class RecordGuideTest {
             assertEquals("$phone", phone.untold || phone.debugging.any, undo > page.indexOfFirst { it is GuideItem.Button && it.act == GuideAct.CHECK })
             assertEquals("once", if (undo < 0) 0 else 1, page.count { it is GuideItem.Heading && it.words == R.string.record_undo_title })
         }
+    }
+
+    /**
+     * Taking it back needs the computer again: with the permission held the steps are there on request, with the line that takes it back alone, and what
+     * they turn on is turned off after them, once.
+     */
+    @Test
+    fun theStepsAreThereToTakeItBack() {
+        for (state in State.entries) for (phone in phones) for (trouble in listOf(true, false)) {
+            val held = state !in setOf(State.NEVER, State.GONE)
+            assertEquals("$state", held, GuideAct.SHOW_BACK in RecordGuide.page(state, phone).acts())
+            if (!held) continue
+            val page = RecordGuide.page(state, phone, Asked(trouble = trouble, back = true))
+            val line = page.indexOfFirst { it is GuideItem.Command }
+            val steps = listOf(R.string.record_take_back, R.string.record_computer, R.string.record_phone_1, R.string.record_phone_2, R.string.record_computer_1).map { page.place(it) }
+            assertEquals("$state $phone", steps.sorted(), steps)
+            assertTrue("$state $phone", steps.first() >= 0 && steps.last() < line)
+            assertTrue("no line that gives it", page.filterIsInstance<GuideItem.Command>().let { all -> all.size == 2 && all.all { " revoke " in it.line } })
+            assertFalse("no button for what is shown", GuideAct.SHOW_BACK in page.acts())
+            val undo = page.place(R.string.record_undo_title)
+            assertEquals("$state $phone", state == State.GIVEN || phone.untold || phone.debugging.any, undo > line)
+            assertEquals("once", if (undo < 0) 0 else 1, page.count { it is GuideItem.Heading && it.words == R.string.record_undo_title })
+        }
+        val after = RecordGuide.page(State.GONE, phone(37), Asked(back = true))
+        assertTrue("Android 17 never tells: so it is said once more when the permission is gone", after.place(R.string.record_undo_title) >= 0)
     }
 
     /** Whoever stops it, or finds it stopped, reads that the names already given stay; Basic has none. */

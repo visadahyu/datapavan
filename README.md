@@ -232,8 +232,8 @@ text: for example [AppVerifier](https://github.com/soupslurpr/AppVerifier) on th
 `apksigner verify --print-certs` on a computer. After that, Android refuses updates signed with another
 key. **Genuine Datapavan Basic never has internet access. Genuine Datapavan Advanced, from 0.2.0, uses it only
 for your apps' traffic and to look up names. It sends nothing to the project. It never asks for your camera,
-microphone, location, contacts, messages or call log. From 0.3.0, Datapavan asks for a permission over USB only through
-its own guide, and only for one. No Datapavan app ever asks you for money.** The privacy
+microphone, location, contacts, messages or call log. From 0.3.0, Datapavan asks for only one permission over USB,
+and only in its own guide. No Datapavan app ever asks you for money.** The privacy
 policy [lists each connection](PRIVACY.md#what-datapavan-advanced-connects-to). Until 0.1.2 the sentence said that
 genuine Datapavan has no internet access, which stays true of Basic.
 

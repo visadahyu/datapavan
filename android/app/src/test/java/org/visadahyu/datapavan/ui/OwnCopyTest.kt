@@ -66,6 +66,8 @@ class OwnCopyTest {
         // The record of last use, which only a computer can open (ADR 0060): in every edition but Google Play's; DUMP in none.
         assertEquals(!BuildConfig.PLAY, "android.permission.GET_APP_OPS_STATS" in allowed)
         assertFalse("android.permission.DUMP" in allowed)
+        assertFalse("nor its sentence, in a build that has neither the permission nor the guide", teachesUsb(play = true))
+        assertTrue(teachesUsb(play = false))
         assertTrue(neverRequested().none { it in allowed })
     }
 }

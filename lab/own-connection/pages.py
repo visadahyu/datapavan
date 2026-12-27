@@ -48,7 +48,7 @@ MEANING = "Messengers, push services you chose, players, calls, maps and open we
 BUILT = "Built for push services that you choose (UnifiedPush), Huawei's push service, Amazon's push service, Xiaomi's push service."
 BATTERY = "\"Unrestricted battery use\" is on for this app:"
 END = "What this view cannot see"  # The heading of the last thing in "Now".
-OWN = {"advanced": "Whether it does shows in \"Now\".", "basic": "Datapavan Basic cannot see whether it does."}
+OWN = {"advanced": "Datapavan looks for such connections and shows them in \"Now\", but it can miss some.", "basic": "Datapavan Basic cannot see such connections."}
 
 
 class NotWhole(Exception):

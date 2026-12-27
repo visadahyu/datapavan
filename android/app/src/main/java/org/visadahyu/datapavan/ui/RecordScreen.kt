@@ -82,6 +82,7 @@ internal fun RecordScreen(insets: PaddingValues, onBack: () -> Unit) {
     }
     val reading by produceState<Reading?>(null, round) { value = withContext(Dispatchers.IO) { read(context.applicationContext) } }
     var steps by rememberSaveable { mutableStateOf(false) }
+    var takingBack by rememberSaveable { mutableStateOf(false) }
     var trouble by rememberSaveable { mutableStateOf(false) }
     var leftOn by rememberSaveable { mutableStateOf(false) }
     var looked by rememberSaveable { mutableStateOf(false) }
@@ -94,6 +95,7 @@ internal fun RecordScreen(insets: PaddingValues, onBack: () -> Unit) {
     val act: (GuideAct) -> Unit = {
         when (it) {
             GuideAct.SHOW_STEPS -> steps = true
+            GuideAct.SHOW_BACK -> takingBack = true
             GuideAct.SHOW_TROUBLE -> trouble = true
             GuideAct.CHECK -> round++
             GuideAct.LEAVE_ON -> leftOn = true
@@ -118,7 +120,7 @@ internal fun RecordScreen(insets: PaddingValues, onBack: () -> Unit) {
             Text(stringResource(R.string.record_page_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         }
         val shown = reading ?: return@LazyColumn
-        items(RecordGuide.page(shown.state, shown.phone, RecordGuide.Asked(steps, trouble, leftOn, looked))) { Item(it, act) }
+        items(RecordGuide.page(shown.state, shown.phone, RecordGuide.Asked(steps, trouble, leftOn, looked, takingBack))) { Item(it, act) }
     }
 }
 

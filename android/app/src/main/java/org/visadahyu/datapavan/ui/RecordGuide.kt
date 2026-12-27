@@ -34,7 +34,7 @@ internal sealed interface GuideItem {
     data class Button(@StringRes val words: Int, val act: GuideAct, val main: Boolean = false) : GuideItem
 }
 
-internal enum class GuideAct { SHOW_STEPS, CHECK, LEAVE_ON, LOOKED, SHOW_TROUBLE, SHOW, STOP }
+internal enum class GuideAct { SHOW_STEPS, SHOW_BACK, CHECK, LEAVE_ON, LOOKED, SHOW_TROUBLE, SHOW, STOP }
 
 /**
  * The page "Android's record of last use" (ADR 0060, decision 4), as a pure function that the JVM tests hold: the mode's state, what it
@@ -48,7 +48,11 @@ internal object RecordGuide {
     const val TOOLS = "developer.android.com/tools/releases/platform-tools"
 
     /** What the person opened or answered on the page, for as long as it is open. */
-    data class Asked(val steps: Boolean = false, val trouble: Boolean = false, val leftOn: Boolean = false, val looked: Boolean = false)
+    data class Asked(
+        val steps: Boolean = false, val trouble: Boolean = false, val leftOn: Boolean = false, val looked: Boolean = false,
+        /** The steps again, to take the permission back. */
+        val back: Boolean = false,
+    )
 
     fun page(state: State, phone: GuidePhone, asked: Asked = Asked()): List<GuideItem> = buildList {
         line(R.string.record_safety)
@@ -72,24 +76,25 @@ internal object RecordGuide {
         when (state) {
             State.NEVER, State.GONE -> steps(phone, asked)
             State.GIVEN -> {
+                if (asked.back) takeBack(state, phone, asked)
                 undo(phone)
                 yes(phone, asked)
-                takeBack(phone)
+                if (!asked.back) takeBack(state, phone, asked)
             }
             State.ON -> {
-                if (phone.untold || phone.debugging.any) undo(phone)
+                if (!asked.back && (phone.untold || phone.debugging.any)) undo(phone)
                 line(R.string.record_stop_seen)
                 button(R.string.record_turn_off, GuideAct.STOP)
-                takeBack(phone)
+                takeBack(state, phone, asked)
             }
             State.OFF -> {
-                if (phone.debugging.any) undo(phone)
+                if (!asked.back && phone.debugging.any) undo(phone)
                 button(R.string.record_use, GuideAct.SHOW)
-                takeBack(phone)
+                takeBack(state, phone, asked)
             }
             State.CLOSED -> {
-                if (phone.untold || phone.debugging.any) undo(phone)
-                takeBack(phone)
+                if (!asked.back && (phone.untold || phone.debugging.any)) undo(phone)
+                takeBack(state, phone, asked)
             }
         }
     }
@@ -123,8 +128,15 @@ internal object RecordGuide {
         heading(R.string.record_computer_title)
         line(R.string.record_computer)
         // Left half done: what was turned on is turned off again first.
-        if (phone.debugging.any && !asked.steps) undo(phone)
+        if (!asked.steps && (phone.debugging.any || phone.untold && asked.back)) undo(phone)
         if (!asked.steps) return button(R.string.record_show_steps, GuideAct.SHOW_STEPS)
+        way(phone, asked, "grant")
+        // The last steps, for who stops before the permission is there: once something is on, and from Android 17 always, which never tells.
+        if (phone.untold || phone.debugging.any) undo(phone)
+    }
+
+    /** The way with the computer, to give the permission or to take it back ([what]), from the phone's settings to the line and what can go wrong. */
+    private fun MutableList<GuideItem>.way(phone: GuidePhone, asked: Asked, what: String) {
         line(R.string.record_if_you_stop)
         heading(R.string.record_phone_title)
         line(R.string.record_phone_1)
@@ -137,7 +149,7 @@ internal object RecordGuide {
         line(R.string.record_windows)
         line(R.string.record_mac)
         line(R.string.record_linux)
-        commands(phone, "grant")
+        commands(phone, what)
         line(R.string.record_asks)
         line(R.string.record_silent)
         button(R.string.record_check, GuideAct.CHECK, main = true)
@@ -149,8 +161,6 @@ internal object RecordGuide {
         } else {
             button(R.string.record_trouble, GuideAct.SHOW_TROUBLE)
         }
-        // The last steps, for who stops before the permission is there: once something is on, and from Android 17 always, which never tells.
-        if (phone.untold || phone.debugging.any) undo(phone)
     }
 
     private val TROUBLE = listOf(R.string.record_not_found, R.string.record_not_requested, R.string.record_unknown_package, R.string.record_no_permissions)
@@ -204,10 +214,21 @@ internal object RecordGuide {
         }
     }
 
-    private fun MutableList<GuideItem>.takeBack(phone: GuidePhone) {
+    /**
+     * How the permission is taken back: the line alone, and the steps to it on request, since they stood on the page only until it was given. What they
+     * turn on is turned off below them: above them it would undo the first of them.
+     */
+    private fun MutableList<GuideItem>.takeBack(state: State, phone: GuidePhone, asked: Asked) {
         heading(R.string.record_take_back_title)
         line(R.string.record_take_back)
-        commands(phone, "revoke")
+        if (!asked.back) {
+            commands(phone, "revoke")
+            return button(R.string.record_show_steps, GuideAct.SHOW_BACK)
+        }
+        line(R.string.record_computer)
+        way(phone, asked, "revoke")
+        // Before the yes it stands below in any case.
+        if (state != State.GIVEN && (phone.untold || phone.debugging.any)) undo(phone)
     }
 
     /** The line for the computer, as each system's terminal takes it from the tool's own folder; with the package of the copy that shows it. */

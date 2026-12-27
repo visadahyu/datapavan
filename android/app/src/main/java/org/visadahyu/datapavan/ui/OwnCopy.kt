@@ -76,8 +76,9 @@ internal fun OwnCopyScreen(signing: AppSigning?, verdict: SignatureVerdict?, ins
                 stringResource(R.string.own_teach_advanced),
                 style = MaterialTheme.typography.bodyLarge,
             )
-            // The sentence on the grant over USB, which comes with it in 0.3.0 (ADR 0060, "Settled by the maintainer", item 1).
-            Text(stringResource(R.string.own_teach_usb), style = MaterialTheme.typography.bodyLarge)
+            // The sentence on the grant over USB, which comes with it in 0.3.0 (ADR 0060, "Settled by the maintainer", item 1); not in the build for
+            // Google Play, which has neither the permission nor the guide.
+            if (teachesUsb(BuildConfig.PLAY)) Text(stringResource(R.string.own_teach_usb), style = MaterialTheme.typography.bodyLarge)
         }
         item {
             val check = when {
@@ -236,6 +237,9 @@ internal fun neverRequested(): List<String> = BuildConfig.NEVER_REQUESTED.split(
 
 /** All this edition may ask for, the build's allowlist, which its build checks the manifest against. */
 internal fun allowedPermissions(): List<String> = BuildConfig.ALLOWED_PERMISSIONS.split(',').filter { it.isNotEmpty() }
+
+/** Whether the sentence on the grant over USB is said: in no build for Google Play ([play]), as the page about the record is in none. */
+internal fun teachesUsb(play: Boolean): Boolean = !play
 
 /** Whether `requested` asks for any permission beyond `allowed`, as a repackaged copy that adds one would. */
 internal fun asksBeyond(requested: Collection<String>, allowed: Collection<String>): Boolean =
