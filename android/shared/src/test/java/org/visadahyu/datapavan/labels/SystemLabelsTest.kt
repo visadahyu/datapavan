@@ -153,12 +153,12 @@ class SystemLabelsTest {
         // A read that throws is no label.
         val failing = Phone(settings.strings, failing = setOf(SETTINGS))
         assertEquals(LabelSource.FALLBACK, labels(listOf(row("usage_access", name = "usage_access")), from = failing).label("usage_access").source)
-        // A maker's rows that send the screen to many system apps: only the first three are read.
+        // A maker's rows that send the screen to many system apps: only the first four are read.
         val many = (1..5).map { row("usage_access", maker = "google", pkg = "com.example.app$it", name = "usage_access", verified = "x") } +
             row("usage_access", maker = "google", name = "usage_access", verified = "x")
         val phone = Phone(settings.strings)
         labels(many, from = phone).label("usage_access")
-        assertEquals(3, phone.reads)
+        assertEquals(4, phone.reads)
     }
 
     @Test
