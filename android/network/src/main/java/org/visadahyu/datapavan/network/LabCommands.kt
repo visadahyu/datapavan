@@ -82,7 +82,8 @@ internal sealed interface LabCommand {
 
     /**
      * `lab-kept`: what the engine's own rule stated of the apps that kept a connection open, a reading each five minutes
-     * (lab/own-connection; core/net/src/engine/standing.rs).
+     * (lab/own-connection; core/net/src/engine/standing.rs); and, on lines that begin with `sends`, of those that kept sending
+     * (core/net/src/engine/sending.rs; `Counts::lab_sends` says what a line holds).
      */
     data object Kept : LabCommand
 

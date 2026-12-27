@@ -102,6 +102,8 @@ class SnapshotTest {
         // Version 8: no app kept a connection open.
         assertEquals(List(3) { null }, listOf(encrypted, web, proxied).map { it.kept })
         assertEquals(emptyList<Any>(), snapshot.apps.flatMap { it.keptAlone } + snapshot.keptOff)
+        // Version 10: nor kept sending.
+        assertEquals(List(18) { null }, snapshot.apps.flatMap { it.sending + it.sendingAway })
     }
 
     /** Version 8 (DESIGN §13.3, BH7): what is said of connections kept open, at each of its three places, as the engine writes it. */
@@ -123,6 +125,14 @@ class SnapshotTest {
             ),
             snapshot.keptOff,
         )
+        // Version 10: after what the app kept open, the times in which it kept sending, in the first two of the three windows.
+        val away = Snapshot.Sending(seconds = 31, packets = 155, bytes = 9_000, background = 20, notification = 11, times = 1)
+        assertEquals(
+            listOf(Snapshot.Sending(42, 336, 24_000, 0, 0, 2), Snapshot.Sending(600, 4_800, 360_000, 0, 0, 3), null),
+            app.sending,
+        )
+        assertEquals(listOf(away, away, null), app.sendingAway)
+        assertEquals("two apps are not the same with another", listOf(false, false), listOf(app.copy(sending = app.sendingAway), app.copy(sendingAway = app.sending)).map { it == app })
         // The last block: its flags, its times, the seconds and the connections, the rhythm, the bytes.
         val last = kept.size - (1 + 8 + 8 + 3 * 4 + 8 + 8)
         val buffer = { bytes: ByteArray -> java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN) }
@@ -138,13 +148,31 @@ class SnapshotTest {
         assertNull("ended as it began", with { buffer(it).putLong(last + 1, 700_000) })
         // The byte before the destination's own says 1 or 0, and no other.
         val block = 1 + 8 + 8 + 3 * 4 + 8 + 8
-        val said = kept.size - block - (4 + 5 + 1) - block - (4 + 5 + 1 + "a.example".length) - 2 - block - 5 - AFTER - block - 1
+        val ended = kept.size - block - (4 + 5 + 1) - block - (4 + 5 + 1 + "a.example".length) - 2
+        val sending = ended - 6 - 4 * 24
+        val said = sending - block - 5 - 1 - 4 - block - 1
         assertEquals(1, kept[said].toInt())
         assertNull("said twice", with { it[said] = 2 })
         assertEquals("two apps are not the same with another statement", false, app == app.copy(keptAlone = emptyList()))
         assertNull("for no time", with { buffer(it).putInt(last + 1 + 16, 0) })
         assertNull("on no connection", with { buffer(it).putInt(last + 1 + 16 + 4, 0) })
         assertNull("no such route", with { it[last - 1 - 5] = 4 })
+        // What the app kept sending, first of all and then of the times it was not used in: a byte, then seconds, packets, bytes, in the
+        // background, with its notification, and how many.
+        val told = { at: Int, value: Int -> with { buffer(it).putInt(sending + 1 + 4 * at, value) }?.apps?.single()?.sending?.first() }
+        assertEquals(42 to 336L, told(0, 42)?.run { seconds to packets })
+        assertEquals("more than an Int holds", 0xffffffffL to 0xfffffffeL, told(1, -1)?.packets?.to(told(2, -2)?.bytes))
+        assertEquals("all of it in the background", 42, told(3, 42)?.background)
+        assertNull("more in the background than it lasted", told(3, 43))
+        assertNull("more with its notification", told(4, 43))
+        assertNull("less than nothing", told(3, -1))
+        assertNull("no time at all", told(0, 0))
+        assertNull("no packet", told(1, 0))
+        assertNull("not itself among them", told(5, 0))
+        assertNull("said twice", with { it[sending] = 2 })
+        val second = sending + 1 + 24
+        assertNull("both together more than it lasted", with { buffer(it).putInt(second + 1 + 4 * 3, 21) })
+        assertNull("in use throughout, among those not", with { buffer(it).putInt(second + 1 + 4 * 3, 0).putInt(second + 1 + 4 * 4, 0) })
         assertNull("a number beside no tunnel", with { it[last - 1 - 4] = 9 })
         for (length in 0..kept.size) if (length < kept.size) assertNull(Snapshot.parse(kept.copyOf(length)))
         for (at in kept.indices) for (value in listOf(0, 1, 2, 4, 16, 0x7f, 0x80, 0xff)) with { it[at] = value.toByte() }
@@ -384,12 +412,16 @@ class SnapshotTest {
         assertNull("version 6", Snapshot.parse(fixture.copyOf().also { it[0] = 6 }))
         assertNull("version 7", Snapshot.parse(fixture.copyOf().also { it[0] = 7 }))
         assertNull("version 8", Snapshot.parse(fixture.copyOf().also { it[0] = 8 }))
-        assertNull(Snapshot.parse(fixture.copyOf().also { it[0] = 10 }))
+        assertNull("version 9", Snapshot.parse(fixture.copyOf().also { it[0] = 9 }))
+        assertNull(Snapshot.parse(fixture.copyOf().also { it[0] = 11 }))
         assertNull("no engine runs", Snapshot.parse(ByteArray(0)))
     }
 
     private companion object {
-        /** After an app's destinations: its tunnel's number, and the count of what is said of its connections kept open (version 8). */
-        const val AFTER = 4 + 1
+        /**
+         * After an app's destinations: its tunnel's number, the count of what is said of its connections kept open (version 8), and for each
+         * of three windows two bytes, 0 where it did not keep sending (version 10).
+         */
+        const val AFTER = 4 + 1 + 6
     }
 }

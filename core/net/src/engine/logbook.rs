@@ -35,6 +35,7 @@
 
 use super::activity::{Force, Mark, NO_SECOND, Of, Piece};
 use super::counted::{AppCount, Kind};
+use super::sending::SMALL;
 use super::{Counters, DnsUse, Ech, Flow, LOG_DELAY, NamedBy, Outcome, Shared, Via, lock};
 use crate::log;
 use crate::packet;
@@ -124,6 +125,9 @@ pub(crate) struct FlowBytes {
     /// Who sent the first and the last of the app's bytes in the latest mark's second, 0 for none yet: 1 the app, 2 the
     /// server, the last in the two bits above the first's (`standing`). Moved into the mark as the next begins.
     spoke: AtomicU8,
+    /// The packets with a payload that the app sent in the latest mark's second: how many in the low 32 bits, and of them the small
+    /// ones in the high ones (`sending`). In one number, so that a packet costs one addition; moved into the mark as `spoke` is.
+    sent: AtomicU64,
     /// The second in which its first side closed, [`NO_SECOND`] while none has.
     closed: AtomicU64,
     /// Whether the flow's segments are all cut and handed to the log: a count after, as of a packet the
@@ -154,6 +158,7 @@ impl Default for FlowBytes {
             second: AtomicU64::new(NO_SECOND),
             marks: Mutex::default(),
             spoke: AtomicU8::new(0),
+            sent: AtomicU64::new(0),
             closed: AtomicU64::new(NO_SECOND),
             ended: AtomicBool::new(false),
             uid: None,
@@ -195,7 +200,7 @@ impl Segments {
         log.counted
             .sent(&self.counted, self.packets, (payload, wire));
         if let Some(bytes) = &self.bytes {
-            bytes.count_up(log, 0, wire);
+            bytes.count_up(log, (0, wire), payload);
         }
     }
 
@@ -223,10 +228,12 @@ impl FlowBytes {
         if wire > 0 {
             log.counted.sent(&self.counted, self.packets, (app, wire));
         }
-        self.count_up(log, app, wire);
+        // A relay's read is no packet, and has no IP bytes.
+        self.count_up(log, (app, wire), if wire > 0 { app } else { 0 });
     }
 
-    fn count_up(&self, log: &Shared, app: usize, wire: usize) {
+    /// Counts `app` and `wire` bytes as [`FlowBytes::up`] says, with a packet of `payload` bytes, 0 for none or a bare one.
+    fn count_up(&self, log: &Shared, (app, wire): (usize, usize), payload: usize) {
         #[cfg(feature = "lab-trace")]
         super::labtrace::count(&*log.clock, self.id, self.uid, false, app);
         let now = log.log_now();
@@ -236,6 +243,15 @@ impl FlowBytes {
         self.speaks(app, Self::APP);
         Self::add(&self.up, app);
         self.wire(&self.wire_up, wire, now);
+        self.sends(payload);
+    }
+
+    /// Counts a packet that the app sent with `payload` bytes, in the latest mark's second: a comparison or two and one addition.
+    fn sends(&self, payload: usize) {
+        if payload > 0 {
+            let small = u64::from(payload <= SMALL) << 32;
+            self.sent.fetch_add(1 | small, Ordering::Relaxed);
+        }
     }
 
     /// Counts what the app received, as [`FlowBytes::up`] counts what it sent.
@@ -269,9 +285,8 @@ impl FlowBytes {
     /// One packet of the flow, of `wire` IP bytes with `app` of the app's in them, counted at the wall clock's reading and
     /// sent by the app or received, as `read` says: the one place each packet is counted, whatever its path, UDP's, a
     /// tunnel's or TCP's. A count without IP bytes, as of a relay's read, is no packet; a datagram in fragments is one, put
-    /// together before it comes here. Only the lab's packet trace reads it now ([`super::packettrace`]); ADR 0061's packets
-    /// per second (decision 1) are to be counted here, the payload of TCP's packets then given to [`FlowBytes::up`] and
-    /// [`FlowBytes::down`], not by the lab's guard.
+    /// together before it comes here. For the lab's packet trace ([`super::packettrace`]); the packets sent in each second are
+    /// counted beside it, in every build ([`FlowBytes::sends`]).
     #[cfg(feature = "lab-trace")]
     fn packet(&self, log: &Shared, read: (u64, bool), (app, wire): (usize, usize)) {
         if wire > 0 {
@@ -304,6 +319,7 @@ impl FlowBytes {
             let mut marks = lock(&self.marks);
             self.spoken(&mut marks);
             self.spoke.store(0, Ordering::Relaxed);
+            self.sent.store(0, Ordering::Relaxed);
             marks.push_back(Mark::new(second, counts));
             marks.len()
         };
@@ -322,10 +338,12 @@ impl FlowBytes {
         }
     }
 
-    /// Writes who spoke in the latest mark's second into that mark, with the marks' lock held.
+    /// Writes who spoke in the latest mark's second, and how many packets the app sent in it, into that mark, with the marks'
+    /// lock held.
     pub(super) fn spoken(&self, marks: &mut VecDeque<Mark>) {
         if let Some(mark) = marks.back_mut() {
             mark.spoke = self.spoke.load(Ordering::Relaxed);
+            mark.sent(self.sent.load(Ordering::Relaxed));
         }
     }
 

@@ -159,6 +159,10 @@ python3 -I SET/frozen/shapes/naming.py table SET       what each way named, by t
 [naming.py](naming.py) says what the ways are and when one is wrong; [kept.py](kept.py) has the two ways to say that an
 upload is one of small packets beside R1. **The table is no rate:** the situations are chosen, and most outcomes follow from their plans.
 
+**The rule that the product has,** of an app that kept sending mostly in small packets (ADR 0061, decision 3), is a third in `kept.py`, `E`, written apart
+from the engine's (`core/net/src/engine/sending.rs`) and no part of the study. [sending_cases.py](sending_cases.py) writes the cases that both must answer
+alike, `core/net/testdata/sending-cases.txt`: the named ones with the answers set down by hand, and made-up ones.
+
 The app is a second build of the sender's code with a microphone beside it ([../shapes-recorder/](../shapes-recorder)), twice, under two names. What it hears is dropped as
 it is read; the class that records can name nothing that sends, stores or prints, and the build reads its compiled code for that. The sender of the
 classes stays without a microphone, and refuses a plan that asks for one.

@@ -87,6 +87,7 @@ pub mod packettrace;
 pub mod resolver;
 use resolver::{DnsConfig, Exchange, Exchanges, Pause};
 mod proxied;
+mod sending;
 mod standing;
 #[cfg(test)]
 mod taken;

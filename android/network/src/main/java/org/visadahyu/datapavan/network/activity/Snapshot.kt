@@ -7,11 +7,11 @@ import org.visadahyu.datapavan.network.log.AppState
 
 /**
  * What the live view "Now" draws (ADR 0046, decision 2 (d)), as the engine hands it over
- * ([org.visadahyu.datapavan.network.Engine.nativeActivity]; core/net/src/snapshot.rs, version 9): each app
+ * ([org.visadahyu.datapavan.network.Engine.nativeActivity]; core/net/src/snapshot.rs, version 10): each app
  * that sent or received in a window, with its bytes by state, those in no state by why, the window while
  * the screen was off, the destinations it reached with each one's route and proxy, and the WireGuard tunnel it went
  * through with its destinations not kept (W7); and what is said of the connections that apps kept open while they were not in
- * use (DESIGN §13.3, BH7); and what was sent to each destination while its app was not used (ADR 0061). From the engine's memory only; nothing of it is kept. Both sides ship in one build, so earlier versions
+ * use (DESIGN §13.3, BH7); and what was sent to each destination while its app was not used, and the apps that kept sending (ADR 0061). From the engine's memory only; nothing of it is kept. Both sides ship in one build, so earlier versions
  * are refused.
  */
 data class Snapshot(
@@ -68,6 +68,23 @@ data class Snapshot(
     /** What the app [uid] kept open to [to], a name or an address, empty where it was left out. */
     data class KeptOff(val uid: Int, val to: String, val route: KeptRoute)
 
+    /**
+     * What is said of an app that kept sending, mostly in small packets, by the engine's rule (core/net/src/engine/sending.rs; ADR 0061,
+     * decision 3): how it sent, never what. No time of day is in it.
+     */
+    data class Sending(
+        /** How long, in seconds, from the first packet to the last. */
+        val seconds: Int,
+        /** The packets with a payload that it sent in that time, and their bytes. */
+        val packets: Long,
+        val bytes: Long,
+        /** For how many of the seconds the app was in the background, and for how many its notification could show. */
+        val background: Int,
+        val notification: Int,
+        /** How many such times reach the window, this one among them. */
+        val times: Int,
+    )
+
     /** An app, by UID; null for flows Android named no app for. */
     data class App(
         val uid: Int?,
@@ -102,6 +119,13 @@ data class Snapshot(
         val throughTunnel: Long = 0,
         /** What it kept open with the destination not kept, the longest connection of each route. */
         val keptAlone: List<KeptRoute> = emptyList(),
+        /** In [TEN_MINUTES], [HOUR] and [SINCE_SCREEN_ON]: the longest time in which it kept sending; null for none (version 10). */
+        val sending: List<Sending?> = listOf(null, null, null),
+        /**
+         * The same of those times alone in some of which it was in the background or its notification could show: one of an hour in use
+         * hides none of a minute out of sight.
+         */
+        val sendingAway: List<Sending?> = listOf(null, null, null),
     ) {
         fun up(window: Int, column: Int): Long = bytes[(window * COLUMNS + column) * 2]
         fun down(window: Int, column: Int): Long = bytes[(window * COLUMNS + column) * 2 + 1]
@@ -109,10 +133,12 @@ data class Snapshot(
         override fun equals(other: Any?) = other is App && uid == other.uid && now == other.now &&
             isTool == other.isTool && throughTool == other.throughTool && bytes.contentEquals(other.bytes) &&
             destinations == other.destinations && serversHidden == other.serversHidden &&
-            throughTunnel == other.throughTunnel && keptAlone == other.keptAlone
+            throughTunnel == other.throughTunnel && keptAlone == other.keptAlone && sending == other.sending && sendingAway == other.sendingAway
 
         override fun hashCode() =
-            listOf(uid, now, isTool, throughTool, bytes.contentHashCode(), destinations, serversHidden, throughTunnel, keptAlone).hashCode()
+            listOf(
+                uid, now, isTool, throughTool, bytes.contentHashCode(), destinations, serversHidden, throughTunnel, keptAlone, sending, sendingAway,
+            ).hashCode()
     }
 
     /** A destination as W3 names it, with its bytes up and down in each window. */
@@ -163,13 +189,14 @@ data class Snapshot(
 
     companion object {
         /**
+         * Version 10 (BH6, ADR 0061, decision 3): after what an app kept open, the times in which it kept sending.
          * Version 9 (BH6, ADR 0061): after each destination's bytes, what was sent to it while its app was not used, by window.
          * Version 8 (DESIGN §13.3, BH7): after each destination, after each app and at the end, what is said of the
          * connections kept open. In version 7 (the proxy record's unit S2) a flow's route may be the network's own proxy
          * (LogRecord.VIA_NETWORK_PROXY), with the shape of version 6 (unit B), whose proxy block's flags are as the log's
          * version 7 writes them.
          */
-        const val VERSION: Byte = 9
+        const val VERSION: Byte = 10
 
         const val NOTHING_YET = 0
         const val STATES = 1
@@ -249,9 +276,11 @@ data class Snapshot(
             val destinations = List(count(b.short.toInt() and 0xffff, b.remaining())) { destination(b) }
             val throughTunnel = b.int.toLong() and 0xffffffffL
             val keptAlone = List(count(b.get().toInt() and 0xff, b.remaining())) { route(b).let { (via, tunnel) -> KeptRoute(via, tunnel, kept(b)) } }
+            // Window by window: the longest of all, then the longest of those not in use throughout.
+            val sending = List(3) { sending(b, false) to sending(b, true) }
             return App(
                 uid, now, flags and 1 != 0, flags and 2 != 0, bytes, destinations, serversHidden = flags and 4 != 0,
-                throughTunnel = throughTunnel, keptAlone = keptAlone,
+                throughTunnel = throughTunnel, keptAlone = keptAlone, sending = sending.map { it.first }, sendingAway = sending.map { it.second },
             )
         }
 
@@ -283,6 +312,21 @@ data class Snapshot(
                 begun, until, seconds, connections, rhythm, serversBeat = flags and 2 != 0, sent = b.long, received = b.long,
                 notification = flags and 4 != 0, appSent = flags and 8 != 0, service = flags and 16 != 0,
             )
+        }
+
+        /** What is said of a time in which an app kept sending, or null for none; [away] for one in some of which the app was not used. */
+        private fun sending(b: ByteBuffer, away: Boolean): Sending? {
+            val said = b.get().toInt()
+            require(said in 0..1)
+            if (said == 0) return null
+            val seconds = b.int
+            val packets = b.int.toLong() and 0xffffffffL
+            val bytes = b.int.toLong() and 0xffffffffL
+            val (background, notification, times) = List(3) { b.int }
+            // A time with a packet in it, parts of it that are no more than it, and itself among those counted.
+            require(seconds > 0 && packets > 0 && background in 0..seconds && notification in 0..seconds - background && times > 0)
+            require(!away || background + notification > 0)
+            return Sending(seconds, packets, bytes, background, notification, times)
         }
 
         private fun destination(b: ByteBuffer): Destination {

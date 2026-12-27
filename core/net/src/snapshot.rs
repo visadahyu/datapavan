@@ -1,8 +1,8 @@
 //! What the live view "Now" draws (ADR 0046, decision 2 (d)), as the engine hands it to the network part's Kotlin
 //! side once a second while the view is open: each app's bytes by its state in each window, and the
-//! destinations it reached, from memory only. Version 9, little-endian:
+//! destinations it reached, from memory only. Version 10, little-endian:
 //!
-//! - version (9), when it was taken (milliseconds since 1970, UTC), what the latest reading of the
+//! - version (10), when it was taken (milliseconds since 1970, UTC), what the latest reading of the
 //!   states knew (0 none came yet, 1 the states, 2 nothing: the network part has no usage access, 3 nothing: Android
 //!   gave no events, as before the first unlock after a restart), the end of what was told, the screen
 //!   (0 off, 1 on, 2 not known), when it last came on (0 not known), the window "while the screen was
@@ -28,7 +28,10 @@
 //!   use, and what is said of that ([`Kept`]), else 0;
 //! - after each app's destinations, the `WireGuard` tunnel it went through with its destinations left out
 //!   ("Log where these apps connect" off), in a window: its number (u32), 0 for none; then a count (u8) of what is said of
-//!   connections it kept open with their destinations left out, each a route as above and a [`Kept`];
+//!   connections it kept open with their destinations left out, each a route as above and a [`Kept`]; then what is said of an app
+//!   that kept sending, mostly in small packets, for each window that shows destinations: the longest such time that reaches the
+//!   window, and the longest of those in which the app was in the background or its notification could show for some of it, each a
+//!   byte, 1 where there is one, and then a [`Sending`], else 0;
 //! - after the apps, a count (u16) of what is said of connections kept open to places that no window reaches any more, that
 //!   ended while the screen was off: the app's UID, the route, the destination's name or address (a length byte and UTF-8,
 //!   empty where it was left out), and a [`Kept`];
@@ -37,6 +40,9 @@
 //!   foreground service in it, and may not show notifications), from when and until when, in milliseconds since 1970, the
 //!   seconds in which a connection was open, how many connections, the rhythm in seconds (u32 each, 0 for none), and the bytes
 //!   sent and received.
+//!
+//! - a [`Sending`]: its seconds, the packets with a payload that the app sent in it and their bytes, how many of its seconds the
+//!   app was in the background, and its notification could show, and how many such times reach the window (u32 each).
 //!
 //! The windows of 10 minutes and an hour are whole minutes: the current one and the 9, or the 59, before
 //! it, so that they reach back at least 9 and 59 minutes and never more than 10 and 60. The window while
@@ -49,8 +55,8 @@
 //! shown here only; version 6 (the proxy record's unit B) the proxy block of the log's version 7, with its local flag
 //! (its unsure flag is the log's alone: "Now" shows a flow as it is); version 7 (the proxy record's unit S2) the route 3,
 //! through the network's own proxy, in the same shape; version 8 (DESIGN §13.3, BH7) the connections kept open while their app
-//! was not in use; version 9 (BH6, ADR 0061) what was sent to each destination while its app was not used. Both sides ship in
-//! one build, so the Kotlin side reads version 9 only.
+//! was not in use; version 9 (BH6, ADR 0061) what was sent to each destination while its app was not used; version 10 (BH6,
+//! ADR 0061 decision 3) the apps that kept sending. Both sides ship in one build, so the Kotlin side reads version 10 only.
 
 use crate::engine::{Flow, Network, Via};
 use crate::log::{
@@ -59,7 +65,7 @@ use crate::log::{
 use crate::states::{Known, Placed, Screen};
 
 /// The version of the snapshot.
-pub const VERSION: u8 = 9;
+pub const VERSION: u8 = 10;
 
 /// Bytes up and down.
 pub type Ways = [u64; 2];
@@ -128,6 +134,24 @@ pub struct Kept {
     pub served: bool,
 }
 
+/// What is said of an app that kept sending, mostly in small packets (`engine::sending`; ADR 0061, decision 3): how it sent, never
+/// what. No time of day is in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sending {
+    /// How long, in seconds, from the first packet to the last.
+    pub seconds: u32,
+    /// The packets with a payload that it sent in that time, and their bytes.
+    pub packets: u32,
+    /// See `packets`.
+    pub bytes: u32,
+    /// For how many of the seconds the app was in the background.
+    pub background: u32,
+    /// For how many its notification could show.
+    pub notification: u32,
+    /// How many such times reach the window, this one among them.
+    pub times: u32,
+}
+
 /// What an app kept open, and is told once its place is gone.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeptOff {
@@ -165,6 +189,9 @@ pub struct AppNow {
     pub places: Vec<PlaceNow>,
     /// What it kept open with the destination left out, by the route: the longest of each.
     pub alone: Vec<(Via, Kept)>,
+    /// By each window that shows destinations: the longest time in which it kept sending, and the longest of those in some of which
+    /// it was in the background or its notification could show.
+    pub sending: [[Option<Sending>; 2]; 3],
 }
 
 /// A destination in the live view.
@@ -260,6 +287,12 @@ pub fn encode(snapshot: &Snapshot) -> Vec<u8> {
             push_via(&mut out, *via);
             push_kept(&mut out, kept);
         }
+        for sending in app.sending.iter().flatten() {
+            out.push(u8::from(sending.is_some()));
+            if let Some(sending) = sending {
+                push_sending(&mut out, sending);
+            }
+        }
     }
     let off = snapshot.kept_off.len().min(usize::from(u16::MAX));
     out.extend_from_slice(&u16::try_from(off).unwrap_or(u16::MAX).to_le_bytes());
@@ -286,6 +319,19 @@ fn push_kept(out: &mut Vec<u8>, kept: &Kept) {
         out.extend_from_slice(&number.to_le_bytes());
     }
     push_ways(out, [kept.sent, kept.received]);
+}
+
+fn push_sending(out: &mut Vec<u8>, sending: &Sending) {
+    for number in [
+        sending.seconds,
+        sending.packets,
+        sending.bytes,
+        sending.background,
+        sending.notification,
+        sending.times,
+    ] {
+        out.extend_from_slice(&number.to_le_bytes());
+    }
 }
 
 fn push_ways(out: &mut Vec<u8>, ways: Ways) {
@@ -374,6 +420,7 @@ mod tests {
                 bytes,
                 places: vec![place()],
                 alone: Vec::new(),
+                sending: [[None; 2]; 3],
             }],
             kept_off: Vec::new(),
         };
@@ -414,12 +461,15 @@ mod tests {
             expected.extend_from_slice(&value.to_le_bytes());
         }
         // Version 3: the destination's route, directly; version 4: its proxy, none; version 8: nothing kept open; then the
-        // app's tunnel, none, and nothing kept open with its destination left out; and nothing that ended before.
+        // app's tunnel, none, and nothing kept open with its destination left out; version 10: no time in which it kept sending, in
+        // any of the three windows; and nothing that ended before.
         expected.extend_from_slice(&[0, 0, 0, 0, 0]);
         expected.push(0);
         expected.push(0);
         expected.extend_from_slice(&0u32.to_le_bytes());
-        expected.extend_from_slice(&[0, 0, 0]);
+        expected.push(0);
+        expected.extend_from_slice(&[0; 6]);
+        expected.extend_from_slice(&[0, 0]);
         assert_eq!(out, expected);
         // Version 5: a first hop shown here only sets the destination's flags' bit 1, beside bit 0, came in.
         let flags = 1 + 8 + 1 + 8 + 1 + 3 * 8 + 4 + 4 + 1 + 1 + 80 * 8 + 2 + 4;
@@ -441,13 +491,13 @@ mod tests {
         assert_eq!(out.len(), expected.len());
         // Version 7 (the proxy record's unit S2): a destination through the network's own proxy has the route 3, in
         // the same place, before its proxy's byte and the app's tunnel; the layout is the same.
-        let route = expected.len() - 3 - 4 - 1 - 1 - 5;
+        let route = expected.len() - 2 - 6 - 1 - 4 - 1 - 1 - 5;
         assert_eq!(out[route..route + 5], [0, 0, 0, 0, 0]);
         let mut proxied = tool;
         proxied.apps[0].places[0].flow.via = crate::engine::Via::NetworkProxy;
         let out = encode(&proxied);
         assert_eq!(out[route..route + 5], [3, 0, 0, 0, 0]);
-        assert_eq!((out[0], out.len()), (9, expected.len()));
+        assert_eq!((out[0], out.len()), (10, expected.len()));
     }
 
     /// Version 8 (BH7): what is said of a connection kept open, at each of its three places, field by field.
@@ -463,6 +513,7 @@ mod tests {
             bytes: [[[0; 2]; COLUMNS]; WINDOWS],
             places: vec![place],
             alone,
+            sending: [[None; 2]; 3],
         };
         let snapshot = |place, alone, kept_off| Snapshot {
             taken: 1,
@@ -488,10 +539,10 @@ mod tests {
             block
         };
         let none = encode(&snapshot(place(), Vec::new(), Vec::new()));
-        let (before, after) = none.split_at(none.len() - 8);
+        let (before, after) = none.split_at(none.len() - 14);
         assert_eq!(
-            after, [0; 8],
-            "the place's, the tunnel, the app's, the ended"
+            after, [0; 14],
+            "the place's, the tunnel, the app's, what it kept sending, the ended"
         );
         let told = PlaceNow {
             kept: Some(kept()),
@@ -524,6 +575,7 @@ mod tests {
         expected.extend_from_slice(&[0, 0, 0, 0]);
         expected.extend_from_slice(&[1, 2, 3, 0, 0, 0]);
         expected.extend_from_slice(&block(0b0_1000, 0));
+        expected.extend_from_slice(&[0; 6]);
         expected.extend_from_slice(&[2, 0]);
         for (via, to) in [(0, "a.example"), (1, "")] {
             expected.extend_from_slice(&10_124u32.to_le_bytes());
@@ -541,6 +593,70 @@ mod tests {
         let mut out = Vec::new();
         push_kept(&mut out, &apps);
         assert_eq!(out, block(0b0_1001, 30));
+    }
+
+    /// Version 10 (BH6): what is said of an app that kept sending, the longest time and the longest with some of it unused, window by
+    /// window, field by field, after what is said of the connections it kept open.
+    #[test]
+    fn an_app_that_kept_sending_is_laid_out_field_by_field() {
+        let snapshot = Snapshot {
+            taken: 1,
+            known: None,
+            told_until: 0,
+            screen: Screen::Off,
+            session: None,
+            off: None,
+            apps: vec![AppNow {
+                uid: Some(10_123),
+                now: None,
+                tool: false,
+                through_tool: false,
+                through_tunnel: None,
+                servers_hidden: false,
+                bytes: [[[0; 2]; COLUMNS]; WINDOWS],
+                places: Vec::new(),
+                alone: Vec::new(),
+                sending: sending(),
+            }],
+            kept_off: Vec::new(),
+        };
+        let out = encode(&snapshot);
+        let head = 1 + 8 + 1 + 8 + 1 + 3 * 8 + 4 + 4 + 1 + 1 + 80 * 8 + 2 + 4 + 1;
+        let mut expected = Vec::new();
+        for numbers in [
+            Some([42, 336, 24_000, 0, 0, 2]),
+            Some([31, 155, 9_000, 20, 11, 1]),
+            Some([600, 4_800, 360_000, 0, 0, 3]),
+            Some([31, 155, 9_000, 20, 11, 1]),
+            None,
+            None,
+        ] {
+            expected.push(u8::from(numbers.is_some()));
+            for number in numbers.iter().flatten() {
+                expected.extend_from_slice(&u32::to_le_bytes(*number));
+            }
+        }
+        expected.extend_from_slice(&[0, 0]);
+        assert_eq!(out[head..], expected);
+    }
+
+    fn sending() -> [[Option<Sending>; 2]; 3] {
+        let one = |[seconds, packets, bytes, background, notification, times]: [u32; 6]| {
+            Some(Sending {
+                seconds,
+                packets,
+                bytes,
+                background,
+                notification,
+                times,
+            })
+        };
+        let away = one([31, 155, 9_000, 20, 11, 1]);
+        [
+            [one([42, 336, 24_000, 0, 0, 2]), away],
+            [one([600, 4_800, 360_000, 0, 0, 3]), away],
+            [None, None],
+        ]
     }
 
     /// Where the network part's Kotlin side reads a snapshot with connections kept open.
@@ -585,6 +701,7 @@ mod tests {
                     ..place()
                 }],
                 alone: vec![(Via::Tunnel(3), uneven)],
+                sending: sending(),
             }],
             kept_off: vec![
                 ended(Via::Direct, Some("a.example")),
@@ -593,7 +710,7 @@ mod tests {
         };
         let mut text = String::from(
             "# The network part's live view with connections kept open: a snapshot as the engine writes it\n\
-             # (core/net/src/snapshot.rs, version 9), in hex. Written by its test\n\
+             # (core/net/src/snapshot.rs, version 10), in hex. Written by its test\n\
              # the_kotlin_sides_kept_fixture_is_what_the_engine_writes, which fails when the engine writes otherwise;\n\
              # run it with DATAPAVAN_WRITE_FIXTURE=1 to write it anew. Read by SnapshotTest. Not edited by hand.\n",
         );
@@ -634,6 +751,7 @@ mod tests {
                     bytes: [[[0; 2]; COLUMNS]; WINDOWS],
                     places: Vec::new(),
                     alone: Vec::new(),
+                    sending: [[None; 2]; 3],
                 },
                 AppNow {
                     uid: Some(10_200),
@@ -645,6 +763,7 @@ mod tests {
                     bytes: [[[0; 2]; COLUMNS]; WINDOWS],
                     places: Vec::new(),
                     alone: Vec::new(),
+                    sending: [[None; 2]; 3],
                 },
             ],
             kept_off: Vec::new(),
@@ -662,8 +781,9 @@ mod tests {
         );
         assert_eq!(&out[27..35], &700u64.to_le_bytes()[..]);
         let first = 1 + 8 + 1 + 8 + 1 + 8 + 8 + 8 + 4;
-        // An app of no destinations ends with its tunnel's number, none (version 3), and nothing kept open (version 8).
-        let app = 4 + 1 + 1 + 80 * 8 + 2 + 4 + 1;
+        // An app of no destinations ends with its tunnel's number, none (version 3), nothing kept open (version 8), and no time in
+        // which it kept sending (version 10).
+        let app = 4 + 1 + 1 + 80 * 8 + 2 + 4 + 1 + 6;
         assert_eq!(out[first..first + 6], [0xff, 0xff, 0xff, 0xff, 0x40, 0]);
         assert_eq!(
             out[first + app + 4..first + app + 6],
