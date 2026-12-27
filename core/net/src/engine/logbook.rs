@@ -252,7 +252,7 @@ impl FlowBytes {
         self.passes(now, app, Way::Left);
     }
 
-    /// Follows what the flow carries, `app` bytes of the app's one way: most often one load and two comparisons ([`Line::count`]).
+    /// Follows what the flow carries, `app` bytes of the app's one way: most often one load and two comparisons ([`Line::has`]).
     #[inline]
     fn passes(&self, now: u64, app: usize, way: Way) {
         if app > 0
@@ -588,6 +588,10 @@ impl Shared {
     /// Cuts every open segment and each app's lookups that are not in `now`'s quarter hour, and then
     /// says they all are. Only on the engine's thread, as every count, so nothing is counted meanwhile.
     /// Each segment cut waits for the states of its seconds ([`Shared::hold`]).
+    ///
+    /// Out of line: within [`Shared::log_now`] it had every count make room for it, 750 bytes of the stack and twelve registers.
+    #[cold]
+    #[inline(never)]
     fn cut_all(&self, now: u64, last: u64) {
         let quarter = now / SEGMENT_MS;
         let mut pieces = Vec::new();
