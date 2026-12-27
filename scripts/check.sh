@@ -438,6 +438,15 @@ lab_gates() {
     bash -n "$ROOT/lab/install-sources/run.sh"
     bash -n "$ROOT/lab/install-sources/now.sh"
     sh -n "$ROOT/lab/install-sources/device.sh"
+    # Whether an ordinary app is told on Android 10 that another app's special access changed (lab/ops-watch, ADR 0059's later
+    # step; ops-watch.yml runs it): its watcher asks for no permission (its build refuses any); the check of a run, on
+    # made-up runs, each expectation broken; the run script on made-up devices, half a minute.
+    echo "== Lab: the ops watcher builds with the SDK's tools alone and asks for nothing, and its run's tools pass their self-tests"
+    "$ROOT/lab/ops-watch/build.sh" >/dev/null
+    python3 -I "$ROOT/scripts/check-lab-offload.py" "$ROOT"/build/ops-watch/ops-watch.apk \
+        "$ROOT"/build/opwatch-probe-peer/opwatch-probe-peer.apk
+    python3 -I "$ROOT/lab/ops-watch/check.py" --self-test
+    "$ROOT/lab/ops-watch/test-run.sh"
     # BH7's spike of apps that keep a connection of their own (docs/spikes/2026-12-bh7-own-connection.md): its fixtures, built
     # both ways, ask for nothing beyond their lists (their build refuses more); their roles on this computer against the
     # lab's server; the check of a night, on made-up nights, each expectation broken once; the run script on a made-up
