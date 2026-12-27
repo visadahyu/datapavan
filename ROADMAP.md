@@ -154,7 +154,7 @@ time, and every release costs an offline signing session and texts reviewed in e
    A public transparency log of the releases (Sigsum, [ADR 0043](docs/decisions/0043-release-integrity-and-repository-controls.md))
    is not in 0.2.0 either: it comes with 0.3.0, under an ADR that adds checking its proofs in the app and a monitor of
    the log (the maintainer's decision D3 of W9's part 4, 2026-11-30).
-2. **Datapavan Basic and Advanced 0.2.2, a small update** (the maintainer, 2026-12-23), published on 2026-12-26,
+2. **Datapavan Basic and Advanced 0.2.2, a small update** (the maintainer, 2026-12-23), published on 2026-12-27,
    whose changes [CHANGELOG.md](CHANGELOG.md) lists. It repairs five weaknesses of Advanced 0.2.1. In Advanced, the tunnel also comes
    back after its process died or after an update, an update's fault of Android's is passed by, Android 10's lost
    descriptors are counted ([ADR 0066](docs/decisions/0066-android-10s-lost-descriptors.md)), a clear forgets the names it
@@ -273,7 +273,7 @@ records: ADR 0060, 0.3.0's, on silence, calls and the grant's reach, and [ADR
 own software. That finding is built, its rule held against what Android 10 to 16 record of 19 kinds of install ([the
 record](docs/spikes/2026-12-bh10-install-sources.md)); the SIM's operator, the page "Your number and your SIM" and
 Advanced's marks are built too. All of it is in 0.2.2, whose version was set on 2026-12-24 and which was published
-on 2026-12-26, both editions as previews. On 2026-12-23 the maintainer accepted [ADR
+on 2026-12-27, both editions as previews. On 2026-12-23 the maintainer accepted [ADR
 0066](docs/decisions/0066-android-10s-lost-descriptors.md), on what is still asked of an Android 10 that loses
 descriptors.
 

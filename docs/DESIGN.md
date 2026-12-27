@@ -1374,7 +1374,7 @@ in v0.2); fuller blocking (v0.3).
 
 **Two releases, and their numbers** (the maintainer, 2026-12-23). The release this section plans was called 0.2.2 until
 that day and is **0.3.0**; records, notes and commits from before it say 0.2.2 and mean this one. **0.2.2** is a small
-update that came first, published on 2026-12-26, whose changes [CHANGELOG.md](../CHANGELOG.md) lists. It holds the tunnel's return after its
+update that came first, published on 2026-12-27, whose changes [CHANGELOG.md](../CHANGELOG.md) lists. It holds the tunnel's return after its
 process died and after an update; the routes in two halves after an update, ended at a quiet moment, and a word where Android's fault comes all the same; Android 10's stages ([ADR
 0066](decisions/0066-android-10s-lost-descriptors.md)); the names a clear left in memory; a faster answer where a way of
 encrypted DNS is down; five repairs that ask for the update, of names one app could learn of another's

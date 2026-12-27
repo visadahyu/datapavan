@@ -18,7 +18,7 @@ organisations (stage 2).
 > (the code scanner and its data) and M4 (network use per app) are complete. M5, the first release, is
 > in progress: the guided check, the remediation plan, the app's structure and settings, the brand
 > theme, the genuine-copy check and the release steps are built, and the signing keys were made offline
-> on 2026-11-06. Datapavan Basic and Datapavan Advanced 0.2.2 are out since 2026-12-26, both as previews; 0.2.1, the
+> on 2026-11-06. Datapavan Basic and Datapavan Advanced 0.2.2, tagged on 2026-12-26, are out since 2026-12-27, both as previews; 0.2.1, the
 > first release of Datapavan Advanced, came out on 2026-12-13, and Datapavan Basic 0.1.2, the first release for
 > everyone, on 2026-11-07. Nothing has been independently audited; the project has one maintainer. It is built for phones with Android 10 or
 > newer, 64-bit and, since 0.1.1, 32-bit, and tested from Android 10. See the [roadmap](ROADMAP.md) and <https://datapavan.org>.
