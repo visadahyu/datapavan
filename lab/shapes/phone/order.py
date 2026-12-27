@@ -3,7 +3,7 @@
 """The microphone's study on one phone of the lab (README.md): its sessions, their order, the set that holds them, and what became of each.
 
     python3 -I lab/shapes/phone/order.py list                          the 48 sessions in their order: place, round, session, seconds
-    python3 -I lab/shapes/phone/order.py freeze SET --study STUDY      the set: STUDY is study 1's, whose frozen copies are taken as they are. --trial: four
+    python3 -I lab/shapes/phone/order.py freeze SET --study STUDY      the set: STUDY is study 1's, whose frozen copies are taken as they are. --trial: six
                                                                        sessions of it, to try the runner; no part of the study
     python3 -I lab/shapes/phone/order.py whole SET                     ends 0 where every file of the set's copies is the one it was made with; else names them
     python3 -I lab/shapes/phone/order.py registered SET                what a registration must hold: the SHA-256 of frozen/SUMS
@@ -35,6 +35,7 @@ computer's encoder is another, and the nine would be of another make.
 
 **What became of a session** is read from the ledgers of the runs. It is kept once a try is whole. It is given up after three tries that `stands` (study.py) or the peer's count
 (study_phone.py) refused, or after five that broke off for no fault of theirs, "interrupted" or "not begun" in the ledger; these are told apart, and are no tries.
+And a situation ends, as in study 1, once a recording was missing twice in it from Android's list: what is left of it is given up.
 """
 import argparse
 import ast
@@ -45,6 +46,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SHAPES = os.path.dirname(HERE)
@@ -57,8 +59,8 @@ import situations  # noqa: E402
 
 MODEL, API = "SM-A405FN", "30"
 SITUATIONS, TEN, ROUNDS, MORE = (*range(1, 13), 25), 10, 3, range(4, 13)
-TRIAL = ("c01-a30-1", "c03-a30-1", "c05-a30-1", "c10-a30-1")
-TRIES, BROKEN = 3, 5
+TRIAL = ("c01-a30-1", "c03-a30-1", "c05-a30-1", "c10-a30-1", "c10-a30-2", "c10-a30-3")
+TRIES, BROKEN, UNLISTED = 3, 5, 2
 INTERRUPTED, NOT_BEGUN = "interrupted", "not begun"  # how the ledger's words on a try that is none begin
 ENGINE = "e37c18d6b7034c67e3caeecb8730c092891557d3"  # study 1's Advanced
 SAME = os.path.join(HERE, "study1.tsv")
@@ -331,12 +333,16 @@ def no_try(what):
 def became(folder, rows):
     """By session: ("kept", its folder), ("given up", why), or ("missing", tries that failed, tries that broke off)."""
     out, lines = {}, told(folder)
+    situation = lambda session: session.split("-")[0]
+    unlisted = Counter(situation(session) for _, session, what in lines if scoring.UNLISTED in what)
     for session, _ in rows:
         failed = broken = 0
         out[session] = None
         for run, _, what in (line for line in lines if line[1] == session):
             if scoring.is_kept(what):
-                out[session] = ("kept", os.path.join(run, "sessions", session))
+                # Told whole, and its folder is not there: then it is not, and is played again.
+                if os.path.exists(os.path.join(run, "sessions", session, "session.json")):
+                    out[session] = ("kept", os.path.join(run, "sessions", session))
             elif no_try(what):
                 broken += 1
             else:
@@ -347,7 +353,8 @@ def became(folder, rows):
                 out[session] = ("given up", f"broken off {BROKEN} times, the last: {what}")
             if out[session]:
                 break
-        out[session] = out[session] or ("missing", failed, broken)
+        if out[session] is None:
+            out[session] = ("given up", f"its situation ended: recordings {scoring.UNLISTED}") if unlisted[situation(session)] >= UNLISTED else ("missing", failed, broken)
     return out
 
 

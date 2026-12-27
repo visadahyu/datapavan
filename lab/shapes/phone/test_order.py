@@ -104,7 +104,7 @@ class Freeze(unittest.TestCase):
         sets.write(self.study, "study", rows, {"sessions": len(rows)})
         shutil.copytree(order.SHAPES, os.path.join(frozen, "shapes"), ignore=shutil.ignore_patterns("test*", "standins*", "__pycache__", "engine-tie", "phone"))
         shutil.copytree(os.path.join(order.LAB, "sensor-log"), os.path.join(frozen, "sensor-log"), ignore=shutil.ignore_patterns("__pycache__", "*.sh", "*.tsv", "*.gradle", "peer.py"))
-        for s in ("c01-a30-1", "c03-a30-1", "c05-a30-1", "c10-a30-1", "c10-a34-1"):
+        for s in ("c01-a30-1", "c03-a30-1", "c05-a30-1", "c10-a30-1", "c10-a30-2", "c10-a30-3", "c10-a34-1"):
             situations.write(os.path.join(frozen, "sessions"), situations.make(s))
         order.put(frozen, "SUMS", "".join(f"{value}  {name}\n" for name, value in order.sums(frozen).items()))
         # Of its sum and of the builds other tests ask; the encoder's place is taken by the kept minute.
@@ -129,7 +129,7 @@ class Freeze(unittest.TestCase):
     def test_a_trial(self):
         folder = self.freeze()
         facts, rows = order.read(folder)
-        self.assertEqual((facts["trial"], rows), ("yes", [("c01-a30-1", 180), ("c03-a30-1", 180), ("c05-a30-1", 360), ("c10-a30-1", 180)]))
+        self.assertEqual((facts["trial"], rows), ("yes", [("c01-a30-1", 180), ("c03-a30-1", 180), ("c05-a30-1", 360), ("c10-a30-1", 180), ("c10-a30-2", 180), ("c10-a30-3", 180)]))
         self.assertEqual(sorted({name.split(".")[0] for name in os.listdir(os.path.join(folder, "frozen", "sessions"))}), [s for s, _ in rows])
         for name in os.listdir(os.path.join(folder, "frozen", "sessions")):
             self.assertEqual(order.digest_of(os.path.join(folder, "frozen", "sessions", name)), order.digest_of(os.path.join(self.frozen, "sessions", name)))
@@ -220,14 +220,17 @@ class Builds(unittest.TestCase):
 
 
 class Became(unittest.TestCase):
-    def became(self, *lines):
-        """What became of c01-a30-1 after these words of the ledger, a run each where a line begins with "|"."""
+    def became(self, *lines, gone=False):
+        """What became of c01-a30-1 after these words of the ledger, a run each where a line begins with "|". `gone`: of a whole one no folder is there."""
         with tempfile.TemporaryDirectory() as folder:
             run = 0
             for line in lines:
                 run += line.startswith("|")
                 at = os.path.join(folder, "runs", f"a40-{run}", "sessions", "c01-a30-1")
                 scoring.write_ledger(at, "c01-a30-1", "c01", "study", line.lstrip("|"))
+                if line.endswith("whole") and not gone:
+                    os.makedirs(at)
+                    order.put(at, "session.json", "{}")
             state = order.became(folder, [("c01-a30-1", 180), ("c02-a30-1", 180)])
         self.assertEqual(state["c02-a30-1"], ("missing", 0, 0))
         return state["c01-a30-1"]
@@ -238,8 +241,25 @@ class Became(unittest.TestCase):
         self.assertEqual(self.became(off, void, "|whole")[0], "kept")
         self.assertEqual(self.became(void, off, off, void, "|" + void), ("given up", f"3 tries, the last: {void}"))
         self.assertEqual(self.became(off, off, void, off, off, "not begun: x"), ("given up", "broken off 5 times, the last: not begun: x"))
+        # One that was told whole and whose folder is not there is played again.
+        self.assertEqual(self.became(void, "whole", gone=True), ("missing", 1, 0))
         # What was given up is not kept by a try that should not have been.
         self.assertEqual(self.became(void, void, void, "whole")[0], "given up")
+
+    def test_a_situation_ends(self):
+        # As in study 1: twice missing from Android's list, in whichever of its sessions, and what is left of the situation is given up; what was kept of it stays, and the others go on.
+        void, names = "not kept: a recording of A is not in Android's list of recordings", ["c01-a30-1", "c01-a30-2", "c01-a30-3", "c02-a30-1"]
+        with tempfile.TemporaryDirectory() as folder:
+            at = lambda name: os.path.join(folder, "runs", "a40-1", "sessions", name)
+            tell = lambda name, words: scoring.write_ledger(at(name), name, name[:3], "study", words)
+            os.makedirs(at("c01-a30-3"))
+            order.put(at("c01-a30-3"), "session.json", "{}")
+            tell("c01-a30-3", "whole")
+            tell("c01-a30-1", void)
+            state = lambda: {name: what[0] for name, what in order.became(folder, [(name, 180) for name in names]).items()}
+            self.assertEqual(state(), {"c01-a30-1": "missing", "c01-a30-2": "missing", "c01-a30-3": "kept", "c02-a30-1": "missing"})
+            tell("c01-a30-2", void)
+            self.assertEqual(state(), {"c01-a30-1": "given up", "c01-a30-2": "given up", "c01-a30-3": "kept", "c02-a30-1": "missing"})
 
 
 if __name__ == "__main__":
