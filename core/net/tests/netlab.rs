@@ -6878,7 +6878,7 @@ fn the_tools_own_flow_is_never_rescued() -> Outcome {
 /// The forwarder's record (F-PLAN, sections 6 and 7; the audit's M3; the plan's row 1's log): two names Datapavan's own
 /// resolvers gave the server's address, `example.test` then `other.example`, so that the address's last name is the
 /// second; two requests with paths and queries on one forwarded connection, its `Host` the first name. The flow is
-/// recorded under that `Host`, through the network's proxy, live and kept; the log's segments are of version 8 as
+/// recorded under that `Host`, through the network's proxy, live and kept; the log's segments are of version 9 as
 /// before, route 3, with that name; and no path or query of either request is anywhere in the flows kept, the log's
 /// bytes or the live view's snapshot.
 #[test]
@@ -6926,7 +6926,7 @@ fn a_forwarded_flow_is_recorded_under_its_host_through_the_proxy_with_no_path_an
             let live = engine.activity();
             drop(app);
             let since = logged_since(&engine, before).await?;
-            assert_eq!(datapavan_net::log::VERSION, 8);
+            assert_eq!(datapavan_net::log::VERSION, 9);
             assert!(
                 logged_routes(&since).contains(&(plain.address, 3)),
                 "route 3 in the log: {:?}",
