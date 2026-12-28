@@ -49,3 +49,11 @@ dependencies {
     implementation(libs.androidx.compose.ui)
     testImplementation(libs.junit)
 }
+
+// The page "If Datapavan is wrong" is held to its English words and to the project's published address (safety/SayWrongTest.kt), so a change to any
+// of them must run the tests again.
+tasks.withType<Test>().configureEach {
+    inputs.dir(layout.projectDirectory.dir("src/main/res/values")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("englishStrings")
+    inputs.files(listOf("SECURITY.md", "docs/REVIEW.md").map { rootProject.layout.projectDirectory.file("../$it") })
+        .withPathSensitivity(PathSensitivity.NAME_ONLY).withPropertyName("publishedAddress")
+}
