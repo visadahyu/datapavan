@@ -1150,4 +1150,7 @@
     <string name="android_label_usb_always_api37">一律允许使用这台计算机进行调试</string>
     <!-- Android's own label: SystemUI's usb_debugging_allow at android-15.0.0_r36. -->
     <string name="android_label_usb_allow">允许</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-28; the comments on each stand in values/strings.xml. -->
+    <string name="access_heard">您在该访问权限的页面上时，Android 记录到了变化。它没有说明该应用现在是否拥有此访问权限。</string>
 </resources>

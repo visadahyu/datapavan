@@ -1208,4 +1208,7 @@
     <string name="android_label_usb_always_api37">Всегда разрешать отладку с этого компьютера</string>
     <!-- Android's own label: SystemUI's usb_debugging_allow at android-15.0.0_r36. -->
     <string name="android_label_usb_allow">Разрешить</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-28; the comments on each stand in values/strings.xml. -->
+    <string name="access_heard">Android записал изменение, пока вы были на странице этого доступа. Он не сообщает, есть ли у приложения этот доступ сейчас.</string>
 </resources>

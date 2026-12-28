@@ -17,7 +17,8 @@ Dies ist eine Übersetzung. Maßgeblich ist der [englische Text](https://datapav
   per USB erteilte Berechtigung einer dafür gebauten App öffnen kann; Datapavan ist keine solche App (ADR 0060); und
   2026-12-23, mit der Nummer der Version, die bringt, was unten mit „ab 0.3.0“ gekennzeichnet ist und hier bis zu
   diesem Tag 0.2.2 hieß: 0.2.2 ist jetzt eine kleinere Aktualisierung, die zuerst kommt und nichts davon enthält; und
-  am selben Tag, mit dem, was das Sensorprotokoll von einem Tag mit Anrufen behält, und damit, dass das
+  am selben Tag, mit den Zahlen, die der Basiswert für jede App enthält (ADR 0061), mit dem, was das Sensorprotokoll
+  von einem Tag mit Anrufen behält, und damit, dass das
   Verbindungsprotokoll zeigen kann, was Ihre Telefon-App und die Google Play-Dienste rund um einen Anruf senden (ADR
   0060); und 2026-12-24, mit dem, was 0.2.2 in Datapavan Advanced ändert: wann der Schlüssel eines Resolvers geholt
   wird, welche Namen an den verschlüsselten Wegen vorbeigehen können, was die Zusammenfassung über Daten sagt, die
@@ -31,7 +32,9 @@ Dies ist eine Übersetzung. Maßgeblich ist der [englische Text](https://datapav
   diese Version aus Androids eigener Zählung des Datenverkehrs außerhalb des VPN von Datapavan liest, und damit, wie
   lange „Now“ das Sensorprotokoll behält (ADR 0060); und am selben Tag, mit dem, was Datapavan Advanced von Androids
   Aufzeichnung der letzten Nutzung behält, wie genau die Zeitangabe auf der Seite einer App ist, und dem Ja, um das
-  Datapavan bittet, bevor es irgendetwas davon liest (ADR 0060)
+  Datapavan bittet, bevor es irgendetwas davon liest (ADR 0060); und 2026-12-27, mit dem, was 0.3.0 davon zählt, wie
+  eine App sendet, und dem, was das Verbindungsprotokoll enthält, damit sich die Tage einer App vergleichen lassen
+  (ADR 0037 und 0061)
 - **Verantwortlich:** der Maintainer von Datapavan (mehdashti), bis die Visadahyu-Stiftung gegründet ist
 
 **Datapavan sammelt keine Daten über Sie.**
@@ -190,43 +193,53 @@ Bildschirme keine Aufzeichnung zeigen. Datapavan Basic aus Google Play fragt nic
   Ziel und dessen Namen, und als über diesen Proxy gegangen markiert. Ihr Eintrag behält nie die Adresse des Proxys,
   seine Antwort oder warum der Proxy genutzt wurde.
 - **Der jüngste Datenverkehr jeder App, für die Ansicht „Now“,** nur im Arbeitsspeicher. Er verschwindet, wenn die
-  Firewall beendet wird. Wo der eigene Proxy einer App ist (seine Adresse, sein Name und sein Netzwerk, beim Proxy
-  eines Messengers der Name, den ihre Verbindung gesendet hat), wird dort angezeigt, nur im Arbeitsspeicher, solange
-  die Verbindung offen ist und zehn Minuten nach ihrem Ende, gleich was „Protokollieren, wohin sich Apps über Ihr
-  Tool, WireGuard oder einen Proxy verbinden“ sagt. Ebenso, wohin sich ein Tool zum Umgehen von Netzsperren verbindet,
-  für sich selbst oder für die Apps, die es nutzen, darunter die Apps, die Sie durch es senden: seine Server, seine
-  Bridges und die Orte, die es für diese Apps direkt erreicht. Wer „Now“ in dieser Zeit öffnet, kann sie sehen. Wohin
-  die App über den Proxy gehen wollte, wird nur angezeigt, solange dieser Schalter eingeschaltet ist, oder für eine
-  App, die Sie so protokollieren wollten. „Now“ zeigt auch den Proxy, der in den Einstellungen von Android selbst
-  festgelegt ist, solange einer festgelegt ist, und ob Datapavan Apps über den eigenen Proxy Ihres Netzwerks leitet.
-  Was Datapavan über diesen Proxy erfährt, etwa ob er jetzt zuerst genutzt wird oder nach einem Passwort gefragt hat,
-  bleibt nur im Arbeitsspeicher. Um die eigenen Verbindungen von Telegram, WhatsApp und Signal von denen ihrer Proxys
-  zu unterscheiden, notiert es außerdem im Arbeitsspeicher, bis die Firewall beendet wird (und über die eigenen
-  Neustarts des Tunnels hinweg, die es weitergeben): wann sich jede von ihnen zuletzt mit dem Netzwerk ihres
-  Herstellers verbunden hat, was zehn Minuten lang zählt; die Namen, die Telegram und WhatsApp über Datapavan
-  nachgeschlagen haben, als Hashes, die sich nicht zurücklesen lassen, jeweils eine Stunde lang; und wann Signal
-  zuletzt den Server einer Zahlung oder eines Debug-Protokolls erreicht hat, was zehn Minuten lang zählt. Nichts davon
-  wird irgendwo geschrieben. Bei eingeschalteter Tracker-Blockierung zählt es außerdem im Arbeitsspeicher, wie viele
-  Namensabfragen und Verbindungen die Blockierung für jede App und jeden Tracker gestoppt hat, und seit wann. Ab 0.2.2
-  behält „Now“ außerdem im Arbeitsspeicher, wann Apps ohne das VPN waren, wie lange und warum. Ab 0.3.0 fragt es
-  Android außerdem, wie viel jede App über WLAN und mobile Daten gesendet und empfangen hat: wenn das VPN startet oder
-  stoppt, wenn Sie ändern, welche Apps Sie ausschließen, und einmal pro Minute, solange „Now“ geöffnet und eine App
-  ausgeschlossen ist. Es vergleicht das mit dem, was das VPN für jede App übertragen hat, und so kann „Now“ sagen, wie
-  viel jede App, die Sie ausgeschlossen haben, gesendet und empfangen hat, während das VPN lief, und wie viel,
-  mindestens, alle anderen Apps zusammen in einer Zeit ohne das VPN gesendet und empfangen haben, ohne eine von ihnen zu nennen. Diese Summen und
-  was Android für sie geantwortet hat, sind nur im Arbeitsspeicher und verschwinden spätestens, wenn der Netzwerkteil
-  von Datapavan endet. Und „Now“ fragt Android für die Apps, die es zeigt, ob sie mit dem Telefon geliefert wurden und
+  Firewall beendet wird. Wo der eigene Proxy einer App ist (seine Adresse, sein Name und sein Netzwerk, beim Proxy eines
+  Messengers der Name, den ihre Verbindung gesendet hat), wird dort angezeigt, nur im Arbeitsspeicher, solange die
+  Verbindung offen ist und zehn Minuten nach ihrem Ende, gleich was „Protokollieren, wohin sich Apps über Ihr Tool,
+  WireGuard oder einen Proxy verbinden“ sagt. Ebenso, wohin sich ein Tool zum Umgehen von Netzsperren verbindet, für
+  sich selbst oder für die Apps, die es nutzen, darunter die Apps, die Sie durch es senden: seine Server, seine Bridges
+  und die Orte, die es für diese Apps direkt erreicht. Wer „Now“ in dieser Zeit öffnet, kann sie sehen. Wohin die App
+  über den Proxy gehen wollte, wird nur angezeigt, solange dieser Schalter eingeschaltet ist, oder für eine App, die Sie
+  so protokollieren wollten. „Now“ zeigt auch den Proxy, der in den Einstellungen von Android selbst festgelegt ist,
+  solange einer festgelegt ist, und ob Datapavan Apps über den eigenen Proxy Ihres Netzwerks leitet. Was Datapavan über
+  diesen Proxy erfährt, etwa ob er jetzt zuerst genutzt wird oder nach einem Passwort gefragt hat, bleibt nur im
+  Arbeitsspeicher. Um die eigenen Verbindungen von Telegram, WhatsApp und Signal von denen ihrer Proxys zu
+  unterscheiden, notiert es außerdem im Arbeitsspeicher, bis die Firewall beendet wird (und über die eigenen Neustarts
+  des Tunnels hinweg, die es weitergeben): wann sich jede von ihnen zuletzt mit dem Netzwerk ihres Herstellers verbunden
+  hat, was zehn Minuten lang zählt; die Namen, die Telegram und WhatsApp über Datapavan nachgeschlagen haben, als
+  Hashes, die sich nicht zurücklesen lassen, jeweils eine Stunde lang; und wann Signal zuletzt den Server einer Zahlung
+  oder eines Debug-Protokolls erreicht hat, was zehn Minuten lang zählt. Nichts davon wird irgendwo geschrieben. Bei
+  eingeschalteter Tracker-Blockierung zählt es außerdem im Arbeitsspeicher, wie viele Namensabfragen und Verbindungen
+  die Blockierung für jede App und jeden Tracker gestoppt hat, und seit wann. Ab 0.2.2 behält „Now“ außerdem im
+  Arbeitsspeicher, wann Apps ohne das VPN waren, wie lange und warum. Ab 0.3.0 fragt es Android außerdem, wie viel jede
+  App über WLAN und mobile Daten gesendet und empfangen hat: wenn das VPN startet oder stoppt, wenn Sie ändern, welche
+  Apps Sie ausschließen, und einmal pro Minute, solange „Now“ geöffnet und eine App ausgeschlossen ist. Es vergleicht
+  das mit dem, was das VPN für jede App übertragen hat, und so kann „Now“ sagen, wie viel jede App, die Sie
+  ausgeschlossen haben, gesendet und empfangen hat, während das VPN lief, und wie viel, mindestens, alle anderen Apps
+  zusammen in einer Zeit ohne das VPN gesendet und empfangen haben, ohne eine von ihnen zu nennen. Diese Summen und was
+  Android für sie geantwortet hat, sind nur im Arbeitsspeicher und verschwinden spätestens, wenn der Netzwerkteil von
+  Datapavan endet. Und „Now“ fragt Android für die Apps, die es zeigt, ob sie mit dem Telefon geliefert wurden und
   welche App sie zuletzt installiert oder aktualisiert hat; die Antwort behält es im Arbeitsspeicher, solange die
-  Ansicht offen ist. Ab 0.3.0 zählt es außerdem im Arbeitsspeicher für jede App ihre Netzwerkpakete in jede Richtung,
-  die Bytes, die sie an jede Art von Ziel gesendet hat (etwa Analyse- oder Werbetracker, das eigene Unternehmen der
-  App oder andere Ziele), und einen kurzen Code der ersten verschlüsselten Begrüßung jeder Verbindung, der nichts
-  benennt und nie angezeigt oder geschrieben wird. Und es behält im Arbeitsspeicher für jede App und jedes Ziel, wann
-  auf den Verbindungen der App ein kleiner Austausch stattfand, während sie nicht auf Ihrem Bildschirm war, mit dessen
-  Größe, und wann jede App zuletzt auf Ihrem Bildschirm war, ihre Benachrichtigung anzeigen konnte oder einen Dienst
-  ausführte, damit „Now“ sagen kann, dass eine App eine Verbindung offen gehalten hat, wie lange, bis wann und in
-  welchem Rhythmus. Bei Apps, deren Ziele nicht aufgeführt sind, tut es das für jede Verbindung, ohne Ziel; bei einem
-  Tool zum Umgehen von Netzsperren nie. Was endete, während der Bildschirm aus war, bleibt, bis der Bildschirm das
-  nächste Mal ausgeht. Nichts davon wird irgendwo geschrieben.
+  Ansicht offen ist. Ab 0.3.0 behält es außerdem im Arbeitsspeicher für jede App und jedes Ziel, wie viel gesendet
+  wurde, während die App im Hintergrund war und während ihre Benachrichtigung angezeigt werden konnte, damit „Now“ sagen
+  kann, wie viel an jede Art von Ziel ging, etwa an Analyse- oder Werbetracker; und für jede Sekunde, wie viele
+  Netzwerkpakete jede App gesendet hat und wie viele davon klein waren, damit „Now“ sagen kann, dass eine App immer
+  weiter gesendet hat, wie lange und wie schnell. Es zählt außerdem für jede App und die letzten 15 Minuten, zu wie
+  vielen Zielen sie Verbindungen hatte, wie oft auf etwas, das auf einer Verbindung ankam, sofort etwas folgte, das auf
+  einer anderen hinausging, und wie viele Arten verschlüsselter Begrüßungen gleichzeitig offen waren: Ziele und
+  Begrüßungen nur als Codes, die mit einem zufälligen Schlüssel erzeugt wurden, und keine dieser Zählungen wird jemandem
+  angezeigt oder irgendwo geschrieben. Wenn Sie ein Verbindungsprotokoll 7 Tage oder länger behalten, stellt der Verlauf
+  einer App die Tage der App im Arbeitsspeicher nebeneinander, und bei 30 Tagen markieren er und „Now“ manche davon; was
+  von früheren Tagen gelesen wurde, verschwindet, wenn der Bildschirm ausgeht. Und es behält im Arbeitsspeicher für jede
+  App und jedes Ziel, wann auf den Verbindungen der App ein kleiner Austausch stattfand, während sie nicht auf Ihrem
+  Bildschirm war, mit dessen Größe, und wann jede App zuletzt auf Ihrem Bildschirm war, ihre Benachrichtigung anzeigen
+  konnte oder einen Dienst ausführte, damit „Now“ sagen kann, dass eine App eine Verbindung offen gehalten hat, wie
+  lange, bis wann und in welchem Rhythmus. Bei Apps, deren Ziele nicht aufgeführt sind, tut es das für jede Verbindung,
+  ohne Ziel; bei einem Tool zum Umgehen von Netzsperren nie. Was endete, während der Bildschirm aus war, bleibt, bis der
+  Bildschirm das nächste Mal ausgeht. Nur unter Android 10 behält es außerdem im Arbeitsspeicher, wann Android zuletzt
+  eine Änderung bei einer von vier Arten des Zugriffs einer anderen App gemeldet hat, die es dort keine App lesen lässt
+  (Einblenden über anderen Apps, Zugriff auf Nutzungsdaten, Installieren unbekannter Apps und das Starten eines VPN),
+  bis Sie die Seite von Android angesehen haben oder das VPN stoppt. Nichts davon wird irgendwo geschrieben.
 - **Das Sensorprotokoll** (ab 0.3.0): wann das Mikrofon oder eine Kamera in Gebrauch war, nach dem, was Android jeder
   App mitteilt, ohne die App zu nennen; die Audioquelle, ob Android der Aufnahme Stille gab, ob ein Anruf lief, ob der
   Bildschirm an und das Telefon gesperrt war, und die Apps, die aufgenommen haben könnten, erschlossen aus dem, was auf
@@ -250,11 +263,36 @@ Bildschirme keine Aufzeichnung zeigen. Datapavan Basic aus Google Play fragt nic
   eines Tages, die an diesem Tag nur einmal geöffnet war, kann es dadurch zeigen, wann sie sich verbunden hat. Mit
   „Nichts auf diesem Telefon behalten“ nur die seit dem letzten Einschalten des Bildschirms, im Arbeitsspeicher, und
   nichts, während der Bildschirm aus ist.
-- **Ein Basiswert für jede App, nur wenn Sie ihn einschalten** (aus, bis Sie es tun; nie mit „Nichts auf diesem Telefon
-  behalten“): höchstens elf Zahlen pro App, das Meiste, was sie an einem Tag gesendet hat, während Sie sie nicht benutzt
-  haben, insgesamt und an jede Art von Ziel, ohne Uhrzeit, ohne Ziel und nur mit dem Datum, an dem Sie ihn eingeschaltet
-  haben, verschlüsselt mit einem Schlüssel, der sich nur bei entsperrtem Telefon öffnet, damit „Now“ sagen kann, wann
-  eine App mehr gesendet hat als an den anderen Tagen, die Datapavan behält.
+- **Ein Basiswert für jede App, nur wenn Sie ihn einschalten** (aus, bis Sie es tun; nie mit „Nichts auf diesem
+  Telefon behalten“): höchstens zehn Zahlen pro App, das Meiste, was sie an einem Tag im Hintergrund gesendet hat,
+  insgesamt und an jede Art von Ziel, für etwa die letzten 30 Tage, und noch einmal so viele für die 30 davor. Für
+  heute, bis der Tag endet, zehn weitere für das, was sie im Hintergrund gesendet hat, und zehn für das, was
+  vielleicht dazugehört: was sie gesendet hat, während Datapavan nicht erkennen konnte, ob Sie sie benutzt haben, oder
+  an ein Ziel, das keine Verbindung genannt hat. Ohne Uhrzeit und ohne Ziel, nur mit dem Datum, an dem jeder dieser
+  Zeiträume begonnen hat, wie viele Tage gezählt haben, wie viele Stunden des heutigen Tages zählen, bis zu sechs, und
+  seit wann jede Art von Ziel zählt, wo sich die Tracker-Liste geändert hat; und bei einer App, die in die Firewall
+  zurückgekommen ist, bei der ein Tracker blockiert war oder deren Ziele nicht gespeichert wurden, wie viele der
+  nächsten sieben Tage, die zählen, noch fehlen. Die älteren 30 Tage werden gelöscht, wenn die neueren vorbei sind,
+  und „Neu beginnen“ löscht alles. Der Basiswert ist verschlüsselt mit einem Schlüssel, der sich nur bei entsperrtem
+  Telefon öffnet, und dient dazu, dass „Now“ sagen kann, wann eine App mehr gesendet hat als an den Tagen davor.
+- **Das Widget auf dem Startbildschirm, nur wenn Sie eines dorthin legen** (ab 0.3.0; nie mit „Nichts auf diesem
+  Telefon behalten“): Datapavan behält nichts dafür, aber Ihr Startbildschirm ist eine andere App und bekommt, was das
+  Widget zeigt, ebenso wie jeder, der auf das Telefon schaut: ob das VPN von Datapavan an ist, wie viele Apps, die Sie
+  nicht benutzt haben, Daten gesendet haben, und wie viel. Es nennt keine App.
+- **Die Tage mit einer Markierung, nur wenn Sie den Hinweis Markierungen zählen lassen** (ab 0.3.0, aus, bis Sie es
+  tun; nie mit „Nichts auf diesem Telefon behalten“): 28 Tage lang, an welchen Tagen eine App dafür markiert wurde,
+  dass sie weit mehr als zuvor gesendet hat, damit der Hinweis diese App weglassen oder aufhören kann, Markierungen zu
+  zählen. Ein älterer Tag wird auch gelöscht, während das VPN aus ist: etwa alle sechs Stunden, wenn Sie ein
+  Verbindungsprotokoll führen, sonst, wenn der Netzwerkteil von Datapavan das nächste Mal startet. Auf einem
+  gesperrten Telefon, das die Datei nicht öffnen kann, wird sie 28 Tage, nachdem der letzte Tag hineingeschrieben
+  wurde, ganz gelöscht. Sie ist verschlüsselt wie der Basiswert, und das Löschen des Protokolls löscht auch sie.
+- **Zum Vergleichen der Tage einer App, im Verbindungsprotokoll** (ab 0.3.0, nur wenn Sie es 7 Tage oder länger
+  behalten): für jeden Tag, der vorbei ist, die Summen jeder App an diesem Tag nach Art des Ziels, mit dem, was
+  vielleicht an jede Art gegangen ist, und welche Tracker in der App blockiert wurden; sie werden aus ihren Einträgen
+  gebildet und verschwinden mit ihnen. Wenn Sie das Protokoll 30 Tage lang behalten, enthält es auch, wie viele volle
+  Stunden eines Tages das VPN von Datapavan lief und erkennen konnte, welche App in Gebrauch war, nicht welche
+  Stunden, und dass eine App an diesem Tag in die Firewall zurückgekommen ist. All das ist verschlüsselt wie die
+  Einträge und verschwindet mit seinem Tag.
 - **Die Einstellungen Ihres Tools zum Umgehen von Netzsperren:** ob Apps durch das Tool gehen und welche, Host und Port
   des Tools sowie der Benutzername und das Passwort, die Datapavan dafür erstellt hat und die mit einem Schlüssel
   verschlüsselt sind, den der Schlüsselspeicher von Android schützt. Seit 0.2.0 besteht der Benutzername aus 12 zufälligen
@@ -404,6 +442,11 @@ Bildschirm ausgeht. Manche Namensabfragen gehen nie über Datapavan, mit diesem 
 die Sie ausgeschlossen haben, die von Apps, die einen eigenen DNS-Server fragen, und Androids eigene Prüfung des
 Netzwerks; und wenn Androids Privates DNS auf einen Anbieter eingestellt ist, gehen die Namen aller Apps an diesen
 Anbieter, dessen eigenen Namen Android über Datapavan nachschlägt.
+
+Ist dieser Schalter an und Privates DNS auf einen Anbieter eingestellt, fragt Datapavan, solange Namen keine Antwort
+bekommen, einmal pro Minute über ein Relay nach der Liste der Root-Server des Internets, wie oben gesagt, solange der
+Bildschirm an ist, damit die Namen bald nach den Relays wiederkommen. Fehlt der Schlüssel des Resolvers, holt es ihn
+zuerst.
 
 Wenn Sie Apps durch Ihr Tool zum Umgehen von Netzsperren senden, gehen ihre Namensabfragen an das Tool, und ihre
 übrigen DNS-Anfragen gehen auf denselben verschlüsselten Wegen durch das Tool, sodass der Resolver die Adresse des

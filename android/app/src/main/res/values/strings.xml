@@ -1393,6 +1393,12 @@
     <string name="now_camera">A camera is in use now.</string>
     <string name="now_not_by_whom">This does not show which app uses it.</string>
 
+    <!--
+        Back from Android's own page of an access, opened from an app's page or from a card of the plan. "Its page": Android's page of that
+        access. Never "allowed" or "turned off": what it became is not known.
+    -->
+    <string name="access_heard">Android noted a change while you were on its page. It does not say whether the app has the access now.</string>
+
     <!-- Android's own labels (ADR 0054): AOSP's text at the release most phones run, each copied in every language
          from AOSP's own translation, never translated, for where the phone gives none. scripts/android-labels.py holds
          them to AOSP; an _apiN string is the text from Android's API level N on. -->

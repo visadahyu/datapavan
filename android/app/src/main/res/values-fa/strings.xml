@@ -1175,4 +1175,7 @@
     <string name="android_label_usb_always_api37">از این رایانه همیشه اجازه داشتن</string>
     <!-- Android's own label: SystemUI's usb_debugging_allow at android-15.0.0_r36. -->
     <string name="android_label_usb_allow">اجازه دادن</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-28; the comments on each stand in values/strings.xml. -->
+    <string name="access_heard">وقتی در صفحهٔ این دسترسی بودید، اندروید تغییری ثبت کرد. نمی‌گوید برنامه الان این دسترسی را دارد یا نه.</string>
 </resources>

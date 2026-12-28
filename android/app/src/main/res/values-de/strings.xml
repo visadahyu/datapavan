@@ -1176,4 +1176,7 @@
     <string name="android_label_usb_always_api37">Von diesem Computer immer zulassen</string>
     <!-- Android's own label: SystemUI's usb_debugging_allow at android-15.0.0_r36. -->
     <string name="android_label_usb_allow">Erlauben</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-28; the comments on each stand in values/strings.xml. -->
+    <string name="access_heard">Android hat eine Änderung vermerkt, während Sie auf der Seite dieses Zugriffs waren. Es sagt nicht, ob die App den Zugriff jetzt hat.</string>
 </resources>
