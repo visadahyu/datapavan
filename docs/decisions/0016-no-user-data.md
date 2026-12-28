@@ -45,7 +45,8 @@ A prior-art review (2026-10-30) found:
 
 ## Consequences
 - The privacy policy can stay one sentence long: nothing leaves the phone unless the user sends it.
-  There is no server to subpoena, breach or compel.
+  There is no server to subpoena, breach or compel. What someone writes to the project by mail is the one exception
+  (added 2026-12-28): it lies on the project's mail server until the matter is closed, a year at the most, as the policy says.
 - **Learning is slower and needs devices.** The lab has to cover several vendors and price classes, which
   costs money and time. It is a funding item, not an optional extra.
 - Remediation evidence grows only as fast as the lab tests. Items without evidence for a phone stay at

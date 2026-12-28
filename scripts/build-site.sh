@@ -24,7 +24,8 @@ fi
 mkdir -p "$ROOT/site/content/privacy"
 {
     printf -- '---\ntitle: Privacy policy\n---\n'
-    sed -E '1d; s#\]\(([^):]+)\)#](https://github.com/visadahyu/datapavan/blob/main/\1)#g' "$ROOT/PRIVACY.md"
+    # A link that begins with # stays within the page.
+    sed -E '1d; s~\]\(([^):#][^):]*)\)~](https://github.com/visadahyu/datapavan/blob/main/\1)~g' "$ROOT/PRIVACY.md"
 } >"$ROOT/site/content/privacy/index.en.md"
 
 # The accessibility statement has one source too, docs/ACCESSIBILITY.md, in English. Its links are resolved from docs/: an

@@ -500,8 +500,10 @@ def accessibility(pages):
             bad.append(f"{name}: the viewport must let readers zoom (house rule: no maximum-scale below 5)")
         # Every link to a file of the repository names one that exists (the privacy and accessibility pages are written
         # from the repository's documents, their links resolved at build time).
-        for path in re.findall(r'href="https://github\.com/visadahyu/datapavan/blob/main/([^"#?]+)', html):
-            if not (ROOT / path).exists():
+        for path in re.findall(r'href="https://github\.com/visadahyu/datapavan/blob/main/([^"#?]*)', html):
+            if not path:
+                bad.append(f"{name}: links the repository's branch and no file of it: a link within the page was taken for one to a file")
+            elif not (ROOT / path).exists():
                 bad.append(f"{name}: links the repository's {path}, which does not exist")
         for element in re.findall(r"<(?!a\b|summary\b)\w+\b[^>]*\btabindex=\"0\"[^>]*>", html):
             if 'role="region"' not in element or not re.search(r'aria-label="[^"]+"', element):
