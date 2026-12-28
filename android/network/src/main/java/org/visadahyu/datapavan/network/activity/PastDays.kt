@@ -58,18 +58,29 @@ internal class PastDays(private val clock: () -> Long) {
     /**
      * Every day from [today] back that a retention of [retentionDays] keeps, those not held read by [sums], the newest first;
      * [lists] are the ones the sums are made by. [wanted] is asked before each day.
+     *
+     * Where more than one day that is over is not held, [together] is asked first, once, for what is kept of such days: it costs as much as one of
+     * them by itself. [done] is told once every day was read after it was asked.
      */
-    fun read(today: Long, retentionDays: Int, lists: String, wanted: () -> Boolean, sums: (Long) -> DayRecord.Sums?): Reading {
+    fun read(
+        today: Long, retentionDays: Int, lists: String, wanted: () -> Boolean,
+        together: () -> Map<Long, DayRecord.Sums> = { emptyMap() }, done: () -> Unit = {}, sums: (Long) -> DayRecord.Sums?,
+    ): Reading {
         val began = begin(today, lists)
         val days = HashMap<Long, HeldDay>()
+        val asked = (today - retentionDays + 1 until today).count { kept(began, it) == null } > 1
+        if (asked && !wanted()) return Reading.Gone
+        val atOnce = if (asked) together() else emptyMap()
         for (day in today downTo today - retentionDays + 1) {
             if (!wanted()) return Reading.Gone
             days[day] = kept(began, day) ?: run {
-                val read = sums(day) ?: return if (stands(began)) Reading.Closed else Reading.Gone
+                val read = atOnce[day] ?: sums(day) ?: return if (stands(began)) Reading.Closed else Reading.Gone
                 HeldDay(day, read).also { if (!keep(began, it)) return Reading.Gone }
             }
         }
-        return if (stands(began)) Reading.Days(today, days) else Reading.Gone
+        if (!stands(began)) return Reading.Gone
+        if (asked) done()
+        return Reading.Days(today, days)
     }
 
     @Synchronized

@@ -117,8 +117,9 @@ Option 3.
      that counts" added here on 2026-12-23), of three sorts: a whole hour in which the network part ran and could tell the
      apps' states, which hour not said, six of them in a day making the day count; the apps that came back into the VPN on
      that day; and, for a day that is over and was looked back at, **its sums** by app, state and kind of destination, with
-     the trackers blocked in it. The sums say less than the rows they are made from, stand under the day's last key, and
-     are the one row that is ever replaced, where the tracker list changed since. Hours and returns are written with a log
+     the trackers blocked in it. The sums say less than the rows they are made from, stand under a key derived from the
+     day's last key for them alone (amended 2026-12-28), and are the one row that is ever replaced, where the tracker list
+     changed since. Hours and returns are written with a log
      of 30 days alone, sums with one of 7 days too. Each is sealed as a record is, and goes with its day, at a wipe, at
      retention "none" and under ADR 0047's profile. What was read of earlier days stays in memory only while the screen is
      on and "Now" is open.
@@ -131,6 +132,21 @@ Option 3.
    links an app's rows under one key: a query for one app on one day computes a token for each key of that day.
    The private key is generated in the Keystore and never leaves it: RSA-2048 in StrongBox where the phone has one
    (StrongBox's largest RSA key), otherwise RSA-3072 in the trusted environment; it requires an unlocked device.
+
+   **The sums of all days open by one use of the private key** (amended 2026-12-28; no release before 0.3.0 writes sums).
+   A comparison of days reads the sums of up to 29 days, and one use of the private key for each took 2.9 s on a Galaxy A40
+   at every opening of "Now". So the key that opens a day's sums, and nothing else of that day, is kept a second time: sealed
+   under a key of the past, a random 256-bit key that is stored only wrapped as a day key is, and bound to the day, the day
+   key's row and its wrapped form. What this changes and what it does not:
+   - *A locked phone* opens no earlier day, since the private key opens the past's key too. *A wipe* takes both.
+   - *Expiry* takes a day's kept key in the transaction that takes its rows and its wrapped key.
+   - *The past's key* is in memory for one read of the sums, in one task of the log, and is cleared at its end. Who learns it
+     can open the sums of the days that were kept with it, from a copy of the file too, and no name, address or time of any
+     connection. It is drawn anew each time a day joins, about once a day, so it opens no day that joins later.
+   - *Flash remnants:* a day's kept key is written anew at each such time, so flash memory is likelier to hold an old copy of
+     it than of the day's own wrapped key. Such a copy opens that day's sums alone, and only with the private key.
+   - *It is a copy.* A day's own wrapped key stays, and what does not open, was not kept or could not be written is read by
+     that, one use of the private key for that day.
 3. **Expiry and wipe.** Retention deletes a day's rows and its wrapped key together. "Delete everything now"
    deletes the database and the Keystore key pair, so nothing left in flash can be read. Retention "none"
    writes nothing: flows stay in memory for the screen and are gone when the network part stops. Expiry does not

@@ -44,6 +44,27 @@ class PastDaysTest {
         assertEquals(listOf(100L, 99L), read)
     }
 
+    /** What is kept of the days that are over is asked for once, before them, and each that it lacks by itself; whoever keeps it is told of the end. */
+    @Test
+    fun whatIsKeptIsAskedForOnce() {
+        val asked = ArrayList<String>()
+        fun reading(today: Long, retentionDays: Int, kept: Set<Long>, wanted: () -> Boolean = { true }, sums: (Long) -> DayRecord.Sums? = { aDay() }) =
+            days.read(today, retentionDays, "a", wanted, { asked += "kept"; kept.associateWith { aDay() } }, { asked += "done" }) { day ->
+                asked += "$day"
+                sums(day)
+            }.also { read -> asked += read.javaClass.simpleName }.let { asked.toList().also { asked.clear() } }
+        assertEquals("today is never one of them", listOf("kept", "100", "97", "done", "Days"), reading(100, 5, setOf(96, 98, 99)))
+        clock += PastDays.FRESH_MS
+        assertEquals("yesterday alone costs as much by itself", listOf("100", "99", "Days"), reading(100, 5, setOf(99)))
+        assertEquals("all are held", listOf("Days"), reading(100, 5, setOf(99)))
+        days.forget()
+        assertEquals("nobody waits", listOf("Gone"), reading(100, 5, setOf(99), wanted = { false }))
+        assertEquals("a day does not open", listOf("kept", "100", "98", "Closed"), reading(100, 5, setOf(99)) { day -> if (day == 98L) null else aDay() })
+        days.forget()
+        assertEquals("it went meanwhile", listOf("kept", "100", "99", "98", "97", "96", "Gone"), reading(100, 5, emptySet()) { day -> if (day == 96L) days.forget(); aDay() })
+        assertEquals("with a day or two there is none to spare", listOf("100", "99", "Days"), reading(100, 2, setOf(99)))
+    }
+
     /** A screen that goes off, a wipe, a retention chosen, the profile: nothing is held, and who shows any of it is told. */
     @Test
     fun whatTakesTheDaysLeavesNone() {

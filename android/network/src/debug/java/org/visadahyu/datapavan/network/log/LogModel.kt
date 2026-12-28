@@ -58,7 +58,10 @@ import org.visadahyu.datapavan.network.sensors.UseDay
  *   are in the file only where it keeps its days for 30; and what a day adds up to is at every moment what its records and rows add up
  *   to, records that came late among them, by whichever of two lists it is asked: from a row of its own, one for a day, once the day is
  *   over and was looked at, with no record counted again; and whoever holds what was read of the days is told that it goes, at every
- *   wipe and every choice of a retention, before the log says that it is done.
+ *   wipe and every choice of a retention, before the log says that it is done;
+ * - the sums of all days read at once ([ConnectionLog.keptSums]) are those of each day by itself, whatever became of the keys that are kept
+ *   for it: swapped, spoilt, gone, half written on a full disk. A second reading costs one use of the Keystore's key, on a locked phone there is
+ *   none, and what is kept goes with its day.
  */
 object LogModel {
     private val state = AtomicReference("log-model idle")
@@ -121,6 +124,9 @@ private class FaultyWrap(private val inner: KeyWrap) : KeyWrap {
     var locked = false
     var fault: Fault? = null
 
+    /** How often the key pair was asked to open something. */
+    var opened = 0
+
     override fun wrap(dayKey: ByteArray): ByteArray {
         when (fault) {
             Fault.RUNTIME -> throw ProviderException("model: the Keystore failed")
@@ -134,7 +140,7 @@ private class FaultyWrap(private val inner: KeyWrap) : KeyWrap {
         Fault.RUNTIME -> throw ProviderException("model: the Keystore failed")
         // KeystoreWrap answers a checked failure with null, as for a locked phone.
         Fault.CHECKED -> null
-        null -> if (locked) null else inner.unwrap(wrapped)
+        null -> if (locked) null else inner.unwrap(wrapped).also { opened++ }
     }
 
     override fun destroy() {
@@ -275,8 +281,17 @@ private class Run(private val context: Context, private val seed: Long, private 
     private var dayRows = 0
     private var sumsRead = 0
 
+    /** How often all days were read at once, and how often by one use of the key. */
+    /** All days read at once, by draws of its own too. */
+    private val pastRandom = Random(seed xor PAST)
+    private var together = 0
+    private var byOneUse = 0
+
+    /** Whether this step spoilt what is kept of the sums' keys: the log may count a failure for it. */
+    private var spoilt = false
+
     /** All that is held beside the log, as the service has it. */
-    private val together = HeldTogether(
+    private val heldBeside = HeldTogether(
         listOf(
             beside,
             object : HeldRows {
@@ -323,6 +338,7 @@ private class Run(private val context: Context, private val seed: Long, private 
                 setDiskFull(false)
                 note("end")
                 readAll()
+                readTogether()
                 checkFile()
                 lostPair()
                 pastDay()
@@ -330,7 +346,7 @@ private class Run(private val context: Context, private val seed: Long, private 
                 return "log-model failed seed $seed at the end: ${e.message} | last: ${trail.joinToString("; ")}"
             }
             return "log-model passed seed $seed steps $steps written $written lost-under-faults $lostUnderFaults " +
-                "kept-under-faults $keptUnderFaults failures $failures sensor-rows $sensorRows day-rows $dayRows sums $sumsRead events ${events.entries.joinToString(",") { "${it.key}:${it.value}" }}"
+                "kept-under-faults $keptUnderFaults failures $failures sensor-rows $sensorRows day-rows $dayRows sums $sumsRead at-once $together by-one-use $byOneUse events ${events.entries.joinToString(",") { "${it.key}:${it.value}" }}"
         } finally {
             wrap.locked = false
             wrap.fault = null
@@ -347,7 +363,7 @@ private class Run(private val context: Context, private val seed: Long, private 
     }
 
     private fun newLog() = ConnectionLog(context, NAME, prefs, wrap, clock, {}, { profile }, { forgets.incrementAndGet() }).also {
-        it.beside = together
+        it.beside = heldBeside
         it.partRows = 3
         it.beforeRecord = {
             if (failOnce) {
@@ -360,6 +376,7 @@ private class Run(private val context: Context, private val seed: Long, private 
     private fun step() {
         val faultBefore = faulty()
         val failuresBefore = failures
+        spoilt = false
         if (diskFull) limitPages()
         if (sensorRandom.nextInt(3) == 0) use()
         if (sensorRandom.nextInt(3) > 0) readUntil = clock.now
@@ -382,7 +399,7 @@ private class Run(private val context: Context, private val seed: Long, private 
             else -> job()
         }
         if (maintained && !faulty()) checkFile()
-        if (!faultBefore && !faulty() && failures != failuresBefore) {
+        if (!faultBefore && !faulty() && !spoilt && failures != failuresBefore) {
             throw Violation("${failures - failuresBefore} failures counted while nothing failed")
         }
     }
@@ -606,7 +623,83 @@ private class Run(private val context: Context, private val seed: Long, private 
         note("read ${days.joinToString(",")}")
         expireModel()
         days.forEach(::readDay)
+        if (pastRandom.nextInt(4) == 0) {
+            spoil()
+            readTogether()
+        }
         return true
+    }
+
+    /** What is kept of the sums' keys is not as the log left it, or the disk fails as it is written. */
+    private fun spoil() {
+        if (log.onConnection("SELECT COUNT(*) FROM sqlite_master WHERE name = 'past_days'") != 1L) return
+        val sql = when (pastRandom.nextInt(12)) {
+            // Each key in the row of the next one's day.
+            0 -> "UPDATE past_days SET sealed = (SELECT sealed FROM past_days AS other WHERE other.key != past_days.key LIMIT 1) WHERE (SELECT COUNT(*) FROM past_days) > 1"
+            1 -> "UPDATE past_days SET sealed = x'00'"
+            2 -> "UPDATE past_key SET wrapped = x'00'"
+            3 -> "DELETE FROM past_key"
+            4 -> "DELETE FROM past_days WHERE key = (SELECT MAX(key) FROM past_days)"
+            5 -> "DROP TABLE past_days"
+            6 -> "DROP TABLE past_key"
+            7 -> return note("spoil disk").also {
+                spoilt = true
+                failOnce = true
+            }
+            else -> return
+        }
+        spoilt = true
+        note("spoil ${sql.take(24)}")
+        log.onConnection(sql)
+    }
+
+    /**
+     * Every day as the comparison of days reads it, and once more: the same as each by itself. The second time nothing but today is read by a
+     * key of its own, where nothing fails.
+     */
+    private fun readTogether() {
+        val lists = if (pastRandom.nextBoolean()) "2".repeat(64) to 2L else "1".repeat(64) to 1L
+        fun days() = (firstKept()..today()).toList().takeIf { retention > 0 }.orEmpty()
+        fun reading(): Map<Long, DayRecord.Sums?> {
+            val met = SumsKeys.Met()
+            val kept = log.keptSums(lists.first, met)
+            if (wrap.locked && kept.isNotEmpty()) throw Violation("the sums of days ${kept.keys} opened on a locked phone")
+            kept.keys.firstOrNull { it !in days() || it >= today() }?.let { throw Violation("day $it, which is not over or not kept any more, was read with the others") }
+            val read = days().associateWith { day -> kept[day] ?: log.sums(day, lists.first, met) { IdCount(lists.second) } }
+            if (null !in read.values) log.keepKeys(met)
+            met.forget()
+            return read
+        }
+        val quiet = !faulty() && !wrap.locked
+        together++
+        val alone = days().associateWith { day -> log.sums(day, lists.first) { IdCount(lists.second) } }
+        for (at in 1..2) {
+            val read = reading()
+            for ((day, sums) in read) if (quiet && sums != alone[day]) throw Violation("day $day, read with the others for the ${at}th time, added up to $sums, not to ${alone[day]}")
+        }
+        val rows = log.stored().first
+        for (day in alone.keys) if (quiet && day < today() && rows[day] != null) sumRows[day] = true else if (day < today() && rows[day] != null) sumRows.putIfAbsent(day, false)
+        if (!quiet || faulty()) return
+        val before = wrap.opened
+        val kept = log.keptSums(lists.first, SumsKeys.Met())
+        val over = days().filter { it < today() && rows[it] != null }
+        if (kept.keys != over.toSet()) throw Violation("the days ${over - kept.keys} were not read with the others, though their keys were kept")
+        if (over.isNotEmpty()) {
+            if (wrap.opened - before != 1) throw Violation("${over.size} days took ${wrap.opened - before} uses of the key, not one")
+            byOneUse++
+        }
+        // The phone is locked now: nothing opens, whatever was read a moment ago.
+        wrap.locked = true
+        if (log.keptSums(lists.first, SumsKeys.Met()).isNotEmpty()) throw Violation("the days' sums opened on a phone that was locked after they were read")
+        wrap.locked = false
+        checkKept()
+    }
+
+    /** What is kept of the sums' keys: one key of the past, and none for a day key that is gone. */
+    private fun checkKept() {
+        if (!log.hasFile || log.onConnection("SELECT COUNT(*) FROM sqlite_master WHERE name IN ('past_key', 'past_days')") != 2L) return
+        log.onConnection("SELECT COUNT(*) FROM past_key").let { if (it > 1) throw Violation("$it keys of the past are kept") }
+        log.onConnection("SELECT COUNT(*) FROM past_days WHERE key NOT IN (SELECT id FROM day_keys)").let { if (it != 0L) throw Violation("$it keys of days that are gone are kept") }
     }
 
     private fun readAll() {
@@ -670,7 +763,7 @@ private class Run(private val context: Context, private val seed: Long, private 
                 it.why(SensorKind.MICROPHONE to ending, reasons(id))
             }
             closing = true
-            log.last(together)
+            log.last(heldBeside)
             log.settle(SETTLE)
             expireModel()
             wroteSensors(sure, failuresBefore)
@@ -848,10 +941,13 @@ private class Run(private val context: Context, private val seed: Long, private 
         }
         val before = (firstKept()..today()).filter { log.stored().first[it] != null }
         fun sums(day: Long, count: Long) = log.sums(day, "3".repeat(64)) { IdCount(count) }
+        fun kept() = log.keptSums("1".repeat(64), SumsKeys.Met()) + log.keptSums("2".repeat(64), SumsKeys.Met())
+        if (kept().isNotEmpty()) throw Violation("the sums of days ${kept().keys} opened with no key pair")
         for (day in before) sums(day, 1)?.let { throw Violation("day $day added up to $it with no key pair") }
         val record = Expected(nextId++, APPS[0], clock.now, today(), sure = true, failuresBefore = failures)
         log.write(encode(listOf(record)))
         log.settle(SETTLE)
+        if (kept().isNotEmpty()) throw Violation("the sums of days ${kept().keys} opened with another key pair")
         for (day in firstKept()..today()) {
             val want = if (day == today()) IdCount(1).also { it.take(LogRecord.batch(encode(listOf(record))).map { of -> of.first }) }.apps() else emptyMap()
             val got = sums(day, 1) ?: throw Violation("day $day does not open, and no other did")
@@ -889,6 +985,7 @@ private class Run(private val context: Context, private val seed: Long, private 
             if (log.hasFile || log.hasKey) throw Violation("retention 0, yet file ${log.hasFile} key ${log.hasKey}")
             return
         }
+        checkKept()
         val (rows, keyRows) = log.stored()
         val first = firstKept()
         rows.keys.firstOrNull { it < first }?.let { throw Violation("day $it, past retention, still has ${rows[it]} rows") }
@@ -1018,6 +1115,9 @@ private class Run(private val context: Context, private val seed: Long, private 
 
         /** And the draws for the days' own rows. */
         const val DAYS = 0x44415953L
+
+        /** And for the reading of all days at once. */
+        const val PAST = 0x50415354L
         val MINUTE = TimeUnit.MINUTES.toMillis(1)
         val HOUR = TimeUnit.HOURS.toMillis(1)
         val DAY = TimeUnit.DAYS.toMillis(1)
