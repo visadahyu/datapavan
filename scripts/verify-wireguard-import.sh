@@ -289,7 +289,21 @@ adb push "$WORK/wg-import-one.conf" /sdcard/Download/wg-import-one.conf >/dev/nu
 adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/wg-import-one.conf >/dev/null
 rm -f "$WORK/wg-import-one.conf"
 network_screen
-tap_tag tunnel-add-file || fail "the network screen has no way to add a file"
+# Another app's screen, as Android's picker is one, has come over the network screen.
+picker_came() { case $(resumed_and_focused | sed -n 1p) in "" | none | "$PKG/"*) return 1 ;; esac; }
+# Opens Android's picker by the button $1. The sections above it grow while the screen reads the phone, so that the button can move from under
+# the tap: on Android 12 it stood 180 pixels lower a moment later, and nothing opened (CI run 52238563087). Where the network screen still
+# stands, the button is looked for and tapped again, three times at most.
+opens_picker() {
+    local _
+    for _ in 1 2 3; do
+        tap_tag "$1" || return 1
+        if within 8 picker_came; then return 0; fi
+        echo "  note: the tap on $1 opened nothing: the button is looked for again" >&2
+    done
+    return 1
+}
+opens_picker tunnel-add-file || fail "the network screen has no way to add a file, or its button opened nothing in three taps"
 # Android 11's documents screen opens on Recent, which lists no file that adb put in Download, "No items" with the
 # file there and scanned (seen on dp-api30, 2026-12-09; Android 10's, 15's and 17's Recent list it): there the file is
 # reached as a user reaches one that Recent does not list, from the roots' drawer ("Show roots") and its Downloads.
@@ -425,7 +439,7 @@ if keyboard_shown; then
     sleep 2
     ! keyboard_shown || fail "the network screen shows the keyboard with no field on it, after the confirmation closed"
 fi
-tap_tag tunnel-add-picture || fail "the network screen has no way to choose a picture"
+opens_picker tunnel-add-picture || fail "the network screen has no way to choose a picture, or its button opened nothing in three taps"
 # The picker names each picture by when it was taken, which for a pushed file is its time: this run's is the one
 # taken at its file's time, whatever else the picker holds. Android 17's picker (com.google.android.photopicker) names
 # it to the minute only, "Photo taken on Dec 9, 2026 11:51 AM" (seen on dp-api37-16k, 2026-12-09, the run's picture
