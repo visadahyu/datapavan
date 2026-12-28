@@ -319,7 +319,7 @@ class Run:
         self.starts = [[]]
         # By case: what the network part said of the stretches without the tunnel, (cause, ms or None, its begin by the phone's clock
         # or None); and the cases in which it still looked at a setup then, and had not told of it.
-        self.said, self.watched = {}, set()
+        self.said, self.unseen, self.watched = {}, {}, set()
         # By case: when the straight app opened its UDP socket, by the phone's clock; every packet Advanced carried, by the capture's.
         self.opened, self.carried_at, self.state, self.ended = {}, defaultdict(list), {}, {}
         # By case: why it broke off, as run.sh says.
@@ -350,7 +350,10 @@ class Run:
                     self.watched.add(name)
                 # The begin is there since 2026-12-26.
                 ends = [(*one.split(":"), "-")[:3] for one in said]
-                self.said[name] = [(why, *(None if n == "-" else int(n) for n in (ms, at))) for why, ms, at in ends]
+                said = [(why, *(None if n == "-" else int(n) for n in (ms, at))) for why, ms, at in ends]
+                # A setup in which none was seen, and one of up to that length may have been missed ("Now" says that it may have been).
+                self.said[name] = [one for one in said if one[0] != "unseen"]
+                self.unseen[name] = [one for one in said if one[0] == "unseen"]
             elif word == "started":
                 self.starts.append([])
             elif word == "event":
@@ -526,6 +529,16 @@ def says_last(run, name):
     return not seen or any(at is not None and at <= sum(seen[-1]) and seen[-1][0] <= at + (ms or 0) for _, ms, at in run.said[name])
 
 
+def may_have_missed(run, name):
+    """How many of the stretches that the app saw the network part says that it may have missed: each lies within a time of its own in which it could
+    not look, and under none that it told."""
+    seen = [(at, ms) for at, ms, _ in gaps(run.turns[name]) if ms is not None and ms >= TOLD_FROM]
+    told = [(at, at + (ms or 0)) for _, ms, at in run.said.get(name, []) if at is not None]
+    blind = [(at, at + ms) for _, ms, at in run.unseen.get(name, []) if at is not None and ms is not None]
+    # The two clocks are read by two processes, each in whole milliseconds.
+    return sum(1 for at, ms in seen if not any(a <= at + ms and at <= b for a, b in told) and any(a - 5 <= at and at + ms <= b + 5 for a, b in blind))
+
+
 def matched(run, name):
     """Beside each stretch that the app saw, the one of the network part's that lies over it, in words: for a count that does not come
     out. A setup that begins within SETTLED seconds of the last one's end is watched with it, and both are told as one, of their
@@ -695,7 +708,15 @@ def without(run, name):
 
 def said_words(run, name):
     """What the network part said of the case's stretches, for "Now", in words."""
-    said = run.said.get(name)
+    said, missed = run.said.get(name), run.unseen.get(name)
+    if missed:
+        rest = said_of(run, name, said)
+        return (rest or "; the network part says none") + ", and that it may have missed " + ", ".join(f"one of up to {ms} ms" for _, ms, _ in missed)
+    return said_of(run, name, said)
+
+
+def said_of(run, name, said):
+    """The stretches that it told, in words."""
     if not said:
         return "" if not stretches(run.turns[name]) else "; the network part says none"
     return "; the network part says " + ", ".join(f"{why} {'of a length not known' if ms is None else f'{ms} ms'}" for why, ms, _ in said)
@@ -751,7 +772,7 @@ def check(run):
                 missing.append(f"missing: {name}: the network part was not asked what it says of the stretches without the VPN")
             else:
                 seen = sum(1 for ms, _ in stretches(run.turns[name]) if ms is not None and ms >= TOLD_FROM)
-                bad = not says_last(run, name) if done in LAST_ALONE else done in TELLS and len(run.said[name]) < seen
+                bad = not says_last(run, name) if done in LAST_ALONE else done in TELLS and len(run.said[name]) + may_have_missed(run, name) < seen
                 failed |= bad
                 if bad:
                     lines.append(f"FAIL {name}: the network part says {len(run.said[name])} stretches without the VPN, not the {seen} that the app saw: {matched(run, name)}")
@@ -1212,9 +1233,14 @@ class MadeUp:
                 told[2:4] = [(told[2][0] + told[3][0] - 3, told[2][1])]
             if fault in ("ten-unknown", "ten-silent", "unknown-alone"):
                 told = []
+            blind = ""
+            if fault in ("missed-said", "missed-elsewhere", "missed-shorter"):
+                # The first is not told: a time without a look lies over it, or beside it, or over a part of it alone.
+                (ms, at), told = told[0], told[1:]
+                blind = {"missed-said": f" unseen:{ms + 8}:{at - 3}", "missed-elsewhere": f" unseen:{ms + 8}:{at + 700_000}", "missed-shorter": f" unseen:{ms // 2}:{at}"}[fault]
             begun = (lambda at: "") if fault == "old-form" else (lambda at: f":{at}")
             told = told[1:] if fault == "old-form" else told
-            events.append(f"said {name}" + "".join(f" list:{ms}{begun(at)}" for ms, at in told) + (" itself:-:-" if fault in ("unknown", "ten-unknown", "unknown-alone") else "")
+            events.append(f"said {name}" + "".join(f" list:{ms}{begun(at)}" for ms, at in told) + blind + (" itself:-:-" if fault in ("unknown", "ten-unknown", "unknown-alone") else "")
                           + (" watched" if fault == "untold" else ""))
         if fault == "broke":
             # Its traffic was halted, and the rest of it is not told; a second word of the same case is none.
@@ -1349,6 +1375,12 @@ def self_test():
         assert code == 1 and "1 left" in text, text
     # Android 10's pace: told there alone, and a run without it, or without the fresh starts, is not judged.
     assert "Android 10's pace" not in text, text
+    # One that was not seen is answered where the network part says that it could not look then, and only there.
+    code, text, _ = judged("missed-said:list")
+    assert code == 0 and "and that it may have missed one of up to 161 ms" in text, text
+    for fault in ("missed-elsewhere:list", "missed-shorter:list"):
+        code, text, _ = judged(fault)
+        assert code == 1 and "FAIL list: the network part says 5 stretches without the VPN, not the 6 that the app saw" in text, (fault, text)
     # The process that Android 10 makes after one that crashed does not know when that one ended; from 11 on it does, and nothing said is never right.
     code, text, _ = judged("ten-unknown:given-up")
     assert code == 0 and "the network part says itself of a length not known" in text, text

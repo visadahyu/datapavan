@@ -2384,7 +2384,7 @@ class NetworkVpnService : VpnService() {
     }
 
     /** Watches each setup again for "Now" ([Stretches]): how long the apps inside were without the tunnel. */
-    private val gaps = GapThread(::insideTunnel, SystemClock::elapsedRealtime, { why, since, most -> Stretches.unseen(why, byTheClock(since), most) }) { why, since, lasted ->
+    private val gaps = GapThread(::insideTunnel, { GapWatch.Moment(SystemClock.uptimeMillis(), SystemClock.elapsedRealtime()) }, { why, since, most -> Stretches.unseen(why, byTheClock(since), most) }) { why, since, lasted ->
         Stretches.gap(why, byTheClock(since), lasted)
     }
 
@@ -2711,6 +2711,7 @@ class NetworkVpnService : VpnService() {
         if (setup != null) holdDownloads()
         val tunnel = try {
             // null: the VPN slot is another app's, or the user's consent is missing.
+            gaps.asking()
             builder.establish().also { slotGone = it == null }
         } catch (e: IllegalStateException) {
             Log.w(TAG, "The tunnel could not be set up", e)
@@ -3361,7 +3362,7 @@ class NetworkVpnService : VpnService() {
             writer.println("stretches ${stretches.stretches.size + stretches.dropped}")
             // Each with when it began, by the phone's clock, for the check to lay beside what an app saw; and whether a setup again
             // is still looked at, whose stretch is then not told yet.
-            for (one in stretches.stretches) writer.println("stretch ${one.why.name.lowercase()} ${one.lasted ?: one.most ?: "-"} ${one.at ?: "-"}")
+            for (one in stretches.stretches) writer.println("stretch ${if (one.most == null) one.why.name.lowercase() else "unseen"} ${one.lasted ?: one.most ?: "-"} ${one.at ?: "-"}")
             writer.println("stretch-watched ${if (gaps.watched) "yes" else "no"}")
             // W6's DNS spike (docs/spikes/2026-11-shared-dns-cache.md): answers with a time to live of 0.
             val uncached = args.orEmpty().indexOf("dns-uncached").takeIf { it >= 0 }?.let { args?.getOrNull(it + 1) }

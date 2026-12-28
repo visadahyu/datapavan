@@ -7,5 +7,5 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!-- "Now", among the times apps were without the VPN: a setup again in which none was seen, on a phone too busy to look closely. %1$s: a time, or a
          day and a time. -->
-    <string name="now_stretch_unseen">%1$s: Datapavan\'s VPN was set up again. Apps may have been without it for a moment: this phone was too busy for Datapavan to tell.</string>
+    <string name="now_stretch_unseen">%1$s: Datapavan\'s VPN was set up again. This phone was too busy for Datapavan to tell whether apps were without it for a moment. If they were, they went to the internet directly then.</string>
 </resources>

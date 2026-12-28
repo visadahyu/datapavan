@@ -521,9 +521,12 @@ private fun WithoutTheVpn(told: Stretches.Told) {
         }
         val before = told.stretches.size - STRETCHES_SHOWN + told.dropped
         if (before > 0) Text(pluralStringResource(R.plurals.now_stretches_before, before, before), style = MaterialTheme.typography.bodyMedium)
-        Text(stringResource(R.string.now_stretches_meaning), style = MaterialTheme.typography.bodyMedium)
+        if (surelyWithout(told)) Text(stringResource(R.string.now_stretches_meaning), style = MaterialTheme.typography.bodyMedium)
     }
 }
+
+/** Whether apps were without the VPN for certain in any of these: what that meant is not said of setups alone in which none was seen, whose own words say it. */
+internal fun surelyWithout(told: Stretches.Told): Boolean = told.dropped > 0 || told.stretches.any { it.most == null }
 
 /** A stretch's words by why, which take when it began and how long it was. */
 internal fun stretchWords(why: Stretches.Why): Int = when (why) {

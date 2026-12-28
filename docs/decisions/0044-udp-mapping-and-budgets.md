@@ -2518,6 +2518,11 @@ and the addresses kept (ADR 0034, amended the same day).
 the user's stop, and another VPN in its place.
 - **How long a setup again leaves apps outside** is seen as an app sees it: from before it until the tunnel held for 1.5 s, a
   new socket every 2 ms, by whether it gets the tunnel's address. It is connected toward 192.0.2.0/24, which sends nothing.
+  Its length counts from the last look that still found the tunnel, so it is what it was at the most.
+- **Where it could not look** (added 2026-12-28). On a busy phone two looks can lie far apart, and in CI a gap of 27 ms passed between
+  two. Where no gap was seen, and 20 ms or more passed between two looks after Android was asked for the new tunnel, "Now" says that this
+  phone was too busy to tell whether apps were without the VPN for a moment, with no length. Lengths are of the time the phone is awake: one
+  that sleeps meanwhile is not busy, and no app sends then. How often the line comes on a phone is not measured yet.
 - **After a death or an update** the new process asks Android when the old one ended. Android 10 keeps no such record, and the
   view says that the length is not known.
 - **Kept in the process's memory alone,** the latest twenty, with no app and no destination. A process that dies twice, or after
