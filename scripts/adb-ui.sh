@@ -653,21 +653,26 @@ focus_quiet() {
         /Requesting to set focus to null window/ { asked = "" }
         END { print (asked != "" && has == asked && !fallback && now > last) ? int(now - last) : 0 }'
 }
-# After a restart, waits until the home screen has had Android's input for five seconds with no change, a minute at most.
-# Android's launcher is made anew some ten seconds after the boot, and an app's screen opened and closed meanwhile falls
-# into the launcher's own transitions: on Android 15 the launcher then never comes back into sight for Android's input, nor
-# does the screen opened next. In the 109 logs of failed checks that hold this record the workload app's screen was opened 444
-# times: 249 times less than two seconds after the last change of the focus, the input being lost after 11 of these, and never
-# after the other 195 (docs/ci-flakes.md, 2026-12-28).
+# After a restart, waits until the home screen stands: Android's launcher was made for the second time, and has had the input for
+# five seconds with no change since; a minute at most. Google's launcher is made anew once or twice some six to fifteen seconds
+# after the boot (in all 35 boots read), and an app's screen that is opened and closed as that happens falls into the launcher's
+# own transitions: on Android 15 the launcher then never comes back into sight for Android's input, nor does the screen opened
+# next. Of 10 losses of the input 8 came where the workload app's screen was opened 0.3 to 2 seconds after the launcher had been
+# made, one where it was 5 seconds, one just before (docs/ci-flakes.md, 2026-12-28). Quiet alone does not tell it: a launcher that
+# hangs is quiet too. Where no second one comes, twenty seconds of waiting do. It makes the loss rarer; wake_input is for the rest.
 home_settled() {
-    local now
+    local now made began=$SECONDS
     sdk_below 31 && return 0
-    for _ in $(seq 1 60); do
+    while [ $((SECONDS - began)) -lt 60 ]; do
         now=$(adb shell date +%s </dev/null 2>/dev/null | tr -d '\r')
-        if [[ $now =~ ^[0-9]+$ ]] && [ "$(input_focus_lines | focus_quiet "$now")" -ge 5 ]; then return 0; fi
+        made=$({ adb logcat -b events -d -s wm_on_create_called </dev/null 2>/dev/null || true; } | grep -ci launcher || true)
+        if [[ $now =~ ^[0-9]+$ ]] && { [ "$made" -ge 2 ] || [ $((SECONDS - began)) -ge 20 ]; } &&
+            [ "$(input_focus_lines | focus_quiet "$now")" -ge 5 ]; then
+            return 0
+        fi
         sleep 1
     done
-    echo "  note: the home screen was not quiet for five seconds within a minute after the restart; going on" >&2
+    echo "  note: the home screen did not stand still within a minute after the restart; going on" >&2
 }
 # Before a screen is read to be tapped or typed into: a window that still waits for Android's input is waited for until it
 # has it, or until it counts as lost, and is then woken (wake_input). On CI run 52267445475 (Android 15) the check looked five
@@ -684,29 +689,30 @@ wait_for_input() {
     done
     wake_input
 }
-# Where Android's input has no window (above), says so once and tries what may bring it back: the screen on top left and
-# opened again, then the phone's screen off and on. Whether either helps is not known yet: the run's log tells it.
+# Where Android's input has no window (above), says so once and brings it back: the phone's screen off and on, which did it in
+# each of the six losses brought about on purpose on Android 15 (2026-12-28, docs/ci-flakes.md), where leaving the screen and
+# opening it again did it in none; that comes after it, for a loss of another kind.
 wake_input() {
     local lost
     [ -z "${INPUT_WOKEN:-}" ] || return 0
     lost=$(input_without_window) || return 0
     [ -n "$lost" ] || return 0
-    # On an emulator alone, and never during a call: what follows leaves the screen in front and turns it off.
+    # On an emulator alone, and never during a call: what follows turns the screen off and leaves the screen in front.
     is_emulator || return 0
     call_idle || return 0
     INPUT_WOKEN=1
-    echo "::warning title=no window in Android's input::$lost is shown and Android's input has not had it; it is left and opened again" >&2
-    adb shell input keyevent KEYCODE_HOME </dev/null || true
-    sleep 3
-    timeout 30 adb shell am start -W -n "$lost" </dev/null >/dev/null 2>&1 || true
-    sleep 8
-    lost=$(input_without_window) || return 0
-    [ -n "$lost" ] || { echo "  note: Android's input has the window again" >&2; return 0; }
-    echo "  note: still none; the phone's screen is turned off and on" >&2
+    echo "::warning title=no window in Android's input::$lost is shown and Android's input has not had it; the phone's screen is turned off and on" >&2
     adb shell input keyevent KEYCODE_SLEEP </dev/null || true
     sleep 2
     adb shell input keyevent KEYCODE_WAKEUP </dev/null || true
     adb shell wm dismiss-keyguard </dev/null >/dev/null 2>&1 || true
+    sleep 8
+    lost=$(input_without_window) || return 0
+    [ -n "$lost" ] || { echo "  note: Android's input has the window again" >&2; return 0; }
+    echo "  note: still none; it is left and opened again" >&2
+    adb shell input keyevent KEYCODE_HOME </dev/null || true
+    sleep 3
+    timeout 30 adb shell am start -W -n "$lost" </dev/null >/dev/null 2>&1 || true
     sleep 8
     lost=$(input_without_window) || return 0
     echo "  note: Android's input ${lost:+still }has ${lost:+no window}${lost:-the window again}" >&2
