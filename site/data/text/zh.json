@@ -48,10 +48,6 @@
   [
    "#get",
    "获取"
-  ],
-  [
-   "#names",
-   "名称的由来"
   ]
  ],
  "label_title": "应用标签",
@@ -483,6 +479,9 @@
  "desc_bots": "当您在聊天应用中使用 Telegram 机器人或小程序时，手机无法显示它得到了什么。本页说明它会得到什么，以及真正的危险是什么。",
  "desc_privacy": "Datapavan 不收集任何关于您的数据：没有使用情况分析，没有崩溃报告，没有账号。本页说明应用在您手机上保存什么，以及 Datapavan Advanced 会连接到哪里。",
  "desc_map": "Datapavan 网站所有页面的列表，不用菜单也能找到想要的页面。",
+ "learn_title": "指南",
+ "desc_learn": "解答人们关于 Android 手机上的 VPN 应用、跟踪器和自己数据的疑问。这些页面大多在没有 Datapavan 时也能帮到您。",
+ "learn_tools": "每款绕过网络限制的工具如何与 Datapavan Advanced 的 VPN 并用，内容读自该工具自己的代码。",
  "a11y_title": "无障碍",
  "a11y_aim": "Datapavan 力求让每个人都能使用，包括使用屏幕阅读器、大字体、高对比度或键盘的人：本网站和两个版本在所有语言中都以 WCAG 2.2 AA 级为目标。",
  "a11y_tell": "如果某些内容无法与您的屏幕阅读器、字号、颜色或键盘正常配合使用，请告诉我们：在 [GitHub](https://github.com/visadahyu/datapavan/issues) 上提交 issue；如果您不想公开发帖，也可以发邮件至 security@datapavan.org。请说明您使用的手机、Android 版本、屏幕阅读器和语音。",
@@ -500,6 +499,8 @@
  "shots_note": "来自 Android 模拟器的真实界面，使用的是我们自己的测试应用。",
  "news_title": "新闻",
  "news_lead": "这一领域发生了什么，以及这对使用 Android 手机的人意味着什么。",
+ "news_head": "Android 隐私、间谍软件与 VPN 新闻",
+ "desc_news": "关于间谍软件、恶意软件、跟踪器、VPN 和隐私法律的新闻：发生了什么、由谁报道，以及这对使用 Android 手机的人意味着什么。",
  "news_source": "来源：",
  "news_disputed": "存在争议：",
  "news_filter": "新闻分类",
@@ -638,7 +639,8 @@
    "org.bepass.oblivion": "GitHub 上的第 1 至 7 版使用另一个正版密钥：{key}",
    "moe.nb4a": "从 2024 年 5 月起，它在 Google Play 上的页面由他人而非其开发者运营。",
    "com.v2ray.ang": "它不在 Google Play 上。其他商店中的副本来自其他人。",
-   "app.slipnet": "其开发者通过 GitHub 和 Telegram 发布它，并表示应用商店中的副本不是自己发布的。Telegram 上的副本没有读取。"
+   "app.slipnet": "其开发者通过 GitHub 和 Telegram 发布它，并表示应用商店中的副本不是自己发布的。Telegram 上的副本没有读取。",
+   "org.visadahyu.datapavan.lite": "它尚未在 Google Play 上向所有人开放：只有封闭测试的成员才能获得这些副本。"
   },
   "limits_title": "须知",
   "limits": [
