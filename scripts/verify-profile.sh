@@ -589,7 +589,10 @@ unlock
 ok "the screen off and on locks Advanced; Home under the profile locks it at once and takes its card from Recents"
 
 echo "== 3a. the page \"If Datapavan is wrong\" under the profile"
-# ADR 0039, gate 7, and decision 3's row. The clipboard is read first: the tool's window in front locks Advanced.
+# ADR 0039, gate 7, and decision 3's row. The clipboard is read first, from the home screen: the tool's window over Advanced's own takes it off the
+# screen for long enough to lock it on some runs and not on others (0.7 s on Android 10, docs/ci-flakes.md, 2026-12-28), and Home locks it at once.
+adb shell input keyevent KEYCODE_HOME
+sleep 2
 clip_before=$(clip_now)
 [ -n "$clip_before" ] || fail "the test tool could not read the clipboard before the page was opened"
 open_network
