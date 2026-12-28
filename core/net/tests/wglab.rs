@@ -1352,7 +1352,7 @@ impl Flood {
     /// goes out. Where the peer answers a whole burst faster than it comes, only the burst that finds it out of load puts it
     /// back, by the work of the handshakes, for a second; then it lapses once more, one probe in ten or so. A moment taken at
     /// random stands next to a lapse one time in five, and the engine's second initiation, 5 s after its first, takes such a
-    /// chance too: from here the first takes none. At most 3 s, where the peer does not lapse at all.
+    /// chance too: from here the first takes none, and [`COOKIE_STEP`] sees to the second. At most 3 s, where the peer does not lapse at all.
     async fn just_loaded(&self) {
         let deadline = Instant::now() + Duration::from_secs(3);
         while Instant::now() < deadline {
@@ -1420,6 +1420,12 @@ impl Flood {
 /// next to all three on GitHub's runner, which says nothing of the engine.
 const COOKIE_ATTEMPTS: u32 = 6;
 
+/// How much later each attempt begins in the peer's second under load. From one lapse to the next takes the flood a little more than
+/// that second, by how fast its bursts come, and the engine's second initiation follows 5 s after its first. So all attempts that begin at the
+/// same moment after a lapse have their second at the same moment too: where a cycle takes 1.03 to 1.06 s, next to a lapse, all six of
+/// them (run 52332135453). Begun later one by one, they lie all over the cycle.
+const COOKIE_STEP: Duration = Duration::from_millis(150);
+
 #[tokio::test(flavor = "current_thread")]
 #[ignore = "takes minutes: scripts/wglab.sh with WGLAB_LONG=1"]
 async fn long_a_cookie_reply_under_a_flood_of_initiations_with_each_reference() -> Outcome {
@@ -1460,6 +1466,8 @@ async fn long_a_cookie_reply_under_a_flood_of_initiations_with_each_reference() 
         let mut shown = None;
         for attempt in 1..=COOKIE_ATTEMPTS {
             flood.just_loaded().await;
+            // Each a little later in the peer's second under load than the one before.
+            tokio::time::sleep(COOKIE_STEP * (attempt - 1)).await;
             let outcome = cookie_attempt(reference, &endpoint, &public, &flood).await;
             match outcome {
                 Ok(Some(found)) => {
