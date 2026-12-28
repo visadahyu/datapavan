@@ -491,7 +491,7 @@ class PastRowsTest {
         assertEquals(10_000L, SendMarks.S1.firstTracker)
         assertEquals(100_000L, SendMarks.S1.firstLeast)
         assertEquals(1_000_000L, SendMarks.S1.aboveLeast)
-        assertTrue(rule, listOf("10 KB or more to a kind of tracker, when none of the days kept before had that much", "a first send of 100 KB or more, in all or to other destinations", "more than twice the most before and at least 1 MB above it").all { it in rule })
+        assertTrue(rule, listOf("10 kB or more to a kind of tracker, when none of the days kept before had that much", "a first send of 100 kB or more, in all or to other destinations", "more than twice the most before and at least 1 MB above it").all { it in rule })
         assertTrue("only after ${SendMarks.DAYS_TO_COMPARE} days that count" in plurals.getValue("past_learning") && SendMarks.HOURS_TO_COUNT == 6 && "six hours" in counting)
         assertTrue("fewer than ${SendMarks.DAYS_HELD} such days" in strings.getValue("past_held") && "${SendMarks.LOG_DAYS} days" in strings.getValue("past_needs_30"))
     }

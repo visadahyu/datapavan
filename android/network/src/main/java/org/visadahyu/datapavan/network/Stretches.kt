@@ -201,6 +201,9 @@ internal class GapThread(
         Thread { watch(why, mine) }.apply {
             name = "network-gap"
             isDaemon = true
+            // Its looks are some milliseconds apart, and a gap can be as short as ten: on a busy phone one of 27 ms passed between two of them,
+            // and "Now" said nothing of it (docs/ci-flakes.md, runs 51631735082 and 52238563112). It runs for a second or two at each setup.
+            priority = Thread.MAX_PRIORITY
         }.start()
     }
 

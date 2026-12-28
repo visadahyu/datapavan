@@ -99,7 +99,7 @@ class ChecklistTest {
         assertTrue(said[0], SendMarks.S3.firstTracker == 1_000_000L && SendMarks.S3.firstLeast == 1_000_000L && "a first send of 1 MB or more" in said[0])
         assertTrue(said[0], SendMarks.S3.margin == 3 && SendMarks.S3.aboveLeast == 5_000_000L && "above three times the most before and at least 5 MB above it" in said[0])
         assertTrue(said[0], "It names no app and no kind of destination." in said[0])
-        for (part in listOf("no mark before ${NoticeDays.LEARNED} days that count", "on ${NoticeDays.APPS_DAYS} of the last ${NoticeDays.DAYS} days", "on more than ${NoticeDays.MOST_DAYS} of the last ${NoticeDays.DAYS} days", "Uses of the microphone and the cameras are not touched by this")) {
+        for (part in listOf("no mark before ${NoticeDays.LEARNED} days that count", "on ${NoticeDays.APPS_DAYS} or more of the last ${NoticeDays.DAYS} days", "on more than ${NoticeDays.MOST_DAYS} of the last ${NoticeDays.DAYS} days", "Uses of the microphone and the cameras are not touched by this")) {
             assertTrue(part, part in said[1])
         }
         assertTrue(said[2], "keeps, for ${NoticeDays.DAYS} days, on which days an app had such a mark" in said[2])
