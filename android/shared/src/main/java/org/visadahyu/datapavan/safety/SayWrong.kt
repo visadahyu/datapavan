@@ -48,6 +48,9 @@ fun versionsLine(edition: Edition, version: String, code: Long, list: Int?, andr
 internal const val SAY_WRONG_MAIL = "security@datapavan.org"
 internal const val SAY_WRONG_ISSUES = "github.com/visadahyu/datapavan/issues"
 
+/** Where the privacy policy says what happens to such a mail: the page "Privacy" in the app is about the app, and says that nothing goes to the project. */
+internal const val SAY_WRONG_PRIVACY = "datapavan.org/privacy"
+
 /** A part of the page, in the order it is drawn. */
 internal sealed interface WrongPart {
     data class Heading(@StringRes val words: Int) : WrongPart
@@ -79,7 +82,7 @@ internal val SAY_WRONG: List<WrongPart> = listOf(
     WrongPart.Heading(R.string.say_wrong_where),
     WrongPart.Line(R.string.say_wrong_mail, address = SAY_WRONG_MAIL),
     WrongPart.Line(R.string.say_wrong_issue, address = SAY_WRONG_ISSUES),
-    WrongPart.Line(R.string.say_wrong_answer),
+    WrongPart.Line(R.string.say_wrong_answer, address = SAY_WRONG_PRIVACY),
 )
 
 /**
@@ -93,7 +96,7 @@ fun SayWrongLine(onClick: () -> Unit) {
 
 /**
  * The page "If Datapavan is wrong", in both editions: what to write, where, and from which phone not to. Datapavan writes no report, opens no
- * other app and copies nothing here (ADR 0016, decision 4): neither address is a link, and only [versionsLine] can be selected by hand. The page is
+ * other app and copies nothing here (ADR 0016, decision 4): no address is a link, and only [versionsLine] can be selected by hand. The page is
  * the same from everywhere and keeps nothing, so it stands under ADR 0047's profile too.
  *
  * [list] reads the number of the data pack in use, by the process's own reader and off the main thread. [modifier] leaves room for the system's

@@ -56,4 +56,5 @@ tasks.withType<Test>().configureEach {
     inputs.dir(layout.projectDirectory.dir("src/main/res/values")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("englishStrings")
     inputs.files(listOf("SECURITY.md", "docs/REVIEW.md").map { rootProject.layout.projectDirectory.file("../$it") })
         .withPathSensitivity(PathSensitivity.NAME_ONLY).withPropertyName("publishedAddress")
+    inputs.file(rootProject.layout.projectDirectory.file("../docs/site/privacy/index.html")).withPathSensitivity(PathSensitivity.NONE).withPropertyName("privacyPage")
 }

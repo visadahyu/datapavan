@@ -44,7 +44,7 @@ class SayWrongTest {
             listOf(
                 "Datapavan sends its makers nothing, so it cannot tell them of a mistake. You can write to them.",
                 "! If someone may be watching this phone or your mail, do not write from here.",
-                "Use a phone or computer that this person cannot reach. The project cannot see who used your phone, and it cannot help you in danger.",
+                "Use a phone or computer, and a mail address, that this person cannot reach. An answer can come weeks later. The project cannot see who used your phone, and it cannot help you in danger.",
                 "# What helps them",
                 "- What Datapavan said, and on which page.",
                 "- What is not so, and how you know it.",
@@ -52,9 +52,10 @@ class SayWrongTest {
                 "- This line:",
                 "=",
                 "# Where",
-                "Write to security@datapavan.org.",
-                "Or open an issue at github.com/visadahyu/datapavan/issues. Anyone can read an issue, so leave out what others should not know.",
-                "The project reads what it gets, and may not be able to answer. Its privacy policy says what happens to your mail.",
+                "Write to security@datapavan.org. Mail is not encrypted all the way, so leave out what must stay secret.",
+                "Or open an issue at github.com/visadahyu/datapavan/issues. Anyone can read an issue, so leave out what others should not know. " +
+                    "If the mistake could be used against people, write a mail and not an issue.",
+                "The project reads what it gets, and may not be able to answer. Its privacy policy says what happens to your mail: datapavan.org/privacy.",
             ),
             page,
         )
@@ -71,7 +72,7 @@ class SayWrongTest {
         val addresses = SAY_WRONG.indices.filter { (SAY_WRONG[it] as? WrongPart.Line)?.address != null }
         assertEquals("one under the other", care.first() + 1, care.last())
         assertTrue("$care $addresses", care.first() >= 0 && care.last() < addresses.first() && care.last() < SAY_WRONG.indexOf(WrongPart.Versions))
-        assertEquals(listOf(SAY_WRONG_MAIL, SAY_WRONG_ISSUES), addresses.map { (SAY_WRONG[it] as WrongPart.Line).address })
+        assertEquals(listOf(SAY_WRONG_MAIL, SAY_WRONG_ISSUES, SAY_WRONG_PRIVACY), addresses.map { (SAY_WRONG[it] as WrongPart.Line).address })
     }
 
     /** Datapavan hands nothing over (ADR 0016, decision 4): the page starts no app, copies nothing itself, keeps nothing and writes no link. */
@@ -90,6 +91,21 @@ class SayWrongTest {
     fun theAddressIsTheOnePublished() {
         for (file in listOf("SECURITY.md", "docs/REVIEW.md")) assertTrue(file, SAY_WRONG_MAIL in File("../../$file").readText())
         assertTrue("https://$SAY_WRONG_ISSUES" in File("../../docs/REVIEW.md").readText())
+        // The policy's page as the website has it, so that the address leads somewhere.
+        assertTrue(SAY_WRONG_PRIVACY, SAY_WRONG_PRIVACY.startsWith("datapavan.org/") && File("../../docs/site/${SAY_WRONG_PRIVACY.substringAfter('/')}/index.html").isFile)
+    }
+
+    /**
+     * What the project says of its own address holds on the page too: SECURITY.md says that such mail is not encrypted from end to end, and that a
+     * weakness goes into no public issue. And someone whose mail is watched needs an address out of reach, not a device alone.
+     */
+    @Test
+    fun thePageGivesTheAddressItsOwnRules() {
+        val mail = english(R.string.say_wrong_mail)
+        assertTrue(mail, "not end-to-end" in File("../../SECURITY.md").readText().replace(Regex("\\s+(> )?"), " ") && "not encrypted all the way" in mail)
+        assertTrue("write a mail and not an issue" in english(R.string.say_wrong_issue))
+        assertTrue("both ways of being watched", "this phone or your mail" in english(R.string.say_wrong_not_here))
+        assertTrue("and out of both", "a phone or computer, and a mail address, that this person cannot reach" in english(R.string.say_wrong_elsewhere))
     }
 
     /** ADR 0025's words over this module's strings on what may be wrong: facts, and never a word that judges the phone or an app. */
@@ -103,7 +119,7 @@ class SayWrongTest {
         for ((name, text) in words) {
             for (word in judging) assertFalse("$name: $word", Regex("\\b$word\\b", RegexOption.IGNORE_CASE).containsMatchIn(text))
             // It promises neither an answer nor help.
-            for (promise in listOf("every mail", "will answer", "weeks", "we will", "help you with")) assertFalse("$name: $promise", promise in text.lowercase())
+            for (promise in listOf("every mail", "will answer", "we will", "help you with")) assertFalse("$name: $promise", promise in text.lowercase())
         }
     }
 }

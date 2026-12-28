@@ -20,7 +20,11 @@ Please do not send personal data from your phone. A screenshot of the app's own 
 enough to show what it reports.
 
 If you do not want to write in public, write to security@datapavan.org instead. Both editions' page "If Datapavan is wrong" (from
-0.3.0) names the same two places. If someone may be watching your phone or your mail, do not write from there.
+0.3.0) names the same two places. Mail to that address is not encrypted all the way, so leave out what must stay secret; and if the
+mistake could be used against people, write a mail and not an issue ([SECURITY.md](../SECURITY.md)).
+
+If someone may be watching your phone or your mail, do not write from there. Use a phone or computer, and a mail address, that this
+person cannot reach. An answer can come weeks later.
 
 What becomes public of a mail is the mistake: the entry, what was wrong with it and the public sources that show it. Never who told of
 it. An issue is public from the start, with the name of the account that opened it.
