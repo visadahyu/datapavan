@@ -2522,7 +2522,9 @@ the user's stop, and another VPN in its place.
 - **Where it could not look** (added 2026-12-28). On a busy phone two looks can lie far apart, and in CI a gap of 27 ms passed between
   two. Where no gap was seen, and 20 ms or more passed between two looks after Android was asked for the new tunnel, "Now" says that this
   phone was too busy to tell whether apps were without the VPN for a moment, with no length. Lengths are of the time the phone is awake: one
-  that sleeps meanwhile is not busy, and no app sends then. How often the line comes on a phone is not measured yet.
+  that sleeps meanwhile is not busy, and no app sends then. **On the lab's Galaxy A40** (Android 11, 2026-12-28), 25 setups with the list kept, the phone at
+  rest: each left a gap that was seen, told as 25 to 47 ms, and the line came in none. With every core kept at work it came in 4 of 25, for up to 43 ms, and the
+  other 21 were seen. On CI's emulators it comes more often, in up to half the setups of a case.
 - **After a death or an update** the new process asks Android when the old one ended. Android 10 keeps no such record, and the
   view says that the length is not known.
 - **Kept in the process's memory alone,** the latest twenty, with no app and no destination. A process that dies twice, or after
