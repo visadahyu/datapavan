@@ -24,7 +24,7 @@ class SayWrongPlacesTest {
 
     /** AuditApp's pages in the order it looks for them, each with its code. */
     private val pages by lazy {
-        val pages = app.substringAfter("beneath.SaveableStateProvider(BENEATH) { when {\n")
+        val pages = app.substringAfter(") { insets ->\n        when {\n")
         val heads = Regex("^ {12}(\\S.*?) -> ", RegexOption.MULTILINE).findAll(pages).toList()
         heads.mapIndexed { i, head -> head.groupValues[1] to pages.substring(head.range.first, heads.getOrNull(i + 1)?.range?.first ?: pages.length) }.toMap()
     }
@@ -120,13 +120,29 @@ class SayWrongPlacesTest {
         assertEquals(listOf("AuditScreens.kt", "Destinations.kt", "Destinations.kt", "InUseNow.kt", "OwnCopy.kt", "Plan.kt"), places)
     }
 
+    /**
+     * The page takes the place of the whole screen, the Scaffold with its navigation bar, and never of what stands within one Scaffold that stays. That
+     * one gives its body the room it had at its last measure: back from the page, "Phone" was measured once without the bar, its list, at its end, cut
+     * to what fits then, and the line came back the bar's 80 dp too low, under the bar (CI run 52332129635). It shows on a screen alone: no test here
+     * lays a page out.
+     */
+    @Test
+    fun thePageTakesThePlaceOfTheWholeScreen() {
+        val page = app.indexOf("\n    if (wrongOpen) {\n")
+        val beneath = app.indexOf("\n    beneath.SaveableStateProvider(BENEATH) { Scaffold(\n")
+        assertTrue("$page $beneath", page in 0 until beneath)
+        assertTrue("a screen of its own, and nothing after it", app.substring(page, beneath).let { "Scaffold(" in it && "SayWrongPage(" in it && it.endsWith("\n        return\n    }") })
+        val screen = app.substring(beneath)
+        assertTrue("with the bar", "bottomBar = { if (topLevel) NavigationBar(tab)" in screen)
+        assertTrue("one screen, and no page chosen within it by this one", "wrongOpen" !in screen && Regex("\\bScaffold\\(").findAll(screen).count() == 1)
+    }
+
     /** The page stands over the one it was opened from, which waits beneath it as it was: back from it, the plan's session goes on at its card. */
     @Test
     fun backLeadsToWhereItCameFrom() {
-        val over = app.substringAfter("        if (wrongOpen) {\n").substringBefore("        } else beneath.SaveableStateProvider(BENEATH) { when {\n")
+        val over = app.substringAfter("\n    if (wrongOpen) {\n").substringBefore("\n        return\n    }\n")
         assertTrue(over, "val back: () -> Unit = { wrongOpen = false }" in over && "BackHandler(onBack = back)" in over && "onBack = back" in over)
         assertTrue("it is told nothing", listOf("audit", "selected", "tab", "planning", "settingsPage").none { Regex("\\b$it\\b").containsMatchIn(over) })
-        assertTrue("no bar beneath it", "&& !wrongOpen &&" in app.substringAfter("val topLevel = ").substringBefore("\n\n"))
         // What the page beneath had read stands at once as it comes back: read anew, it would be short at first, and its line then pushed off the screen.
         assertTrue("one for each page, outside what the page takes the place of", app.indexOf("val held = remember(selected, settingsPage) { Held() }") in 0 until app.indexOf("Scaffold("))
         val own = source("OwnCopy.kt") + source("PublicRecord.kt")

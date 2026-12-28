@@ -467,17 +467,16 @@ private fun AuditApp(
     }
     val entry = audit?.apps?.firstOrNull { it.first.packageName == selected }
     val checked = audit?.apps?.firstOrNull { it.first.packageName == checking }?.first
-    val topLevel = audit != null && checked == null && entry == null && !recordOpen && !wrongOpen && !reviewing && !identityOpen && !numberOpen && !planning && !journaling &&
+    val topLevel = audit != null && checked == null && entry == null && !recordOpen && !reviewing && !identityOpen && !numberOpen && !planning && !journaling &&
         !settingsOpen && settingsPage == null
 
-    Scaffold(
-        // Stable names for the emulator scripts, which cannot read labels in every language.
-        modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
-        bottomBar = { if (topLevel) NavigationBar(tab) { tab = it } },
-    ) { insets ->
-        if (wrongOpen) {
-            val back: () -> Unit = { wrongOpen = false }
-            BackHandler(onBack = back)
+    // The page "If Datapavan is wrong" takes the place of the whole screen, the navigation bar too, and not of a page within its Scaffold. A Scaffold
+    // that stays gives its body the room of its last measure: back from the page, a list was measured once without the bar, cut at its end to what fits
+    // then, and stood the bar's height too high once the bar was there, its line beneath it (CI run 52332129635).
+    if (wrongOpen) {
+        val back: () -> Unit = { wrongOpen = false }
+        BackHandler(onBack = back)
+        Scaffold(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }) { insets ->
             Pane(stringResource(org.visadahyu.datapavan.shared.R.string.say_wrong_title)) {
                 SayWrongPage(
                     when {
@@ -489,7 +488,15 @@ private fun AuditApp(
                     onBack = back, modifier = Modifier.padding(insets),
                 )
             }
-        } else beneath.SaveableStateProvider(BENEATH) { when {
+        }
+        return
+    }
+    beneath.SaveableStateProvider(BENEATH) { Scaffold(
+        // Stable names for the emulator scripts, which cannot read labels in every language.
+        modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
+        bottomBar = { if (topLevel) NavigationBar(tab) { tab = it } },
+    ) { insets ->
+        when {
             audit == null -> Loading(insets)
             checked != null -> {
                 val close: () -> Unit = {
@@ -641,8 +648,8 @@ private fun AuditApp(
                     )
                 },
             )
-        } }
-    }
+        }
+    } }
 }
 
 /**
