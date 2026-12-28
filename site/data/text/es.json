@@ -48,10 +48,6 @@
   [
    "#get",
    "Consíguelo"
-  ],
-  [
-   "#names",
-   "Los nombres"
   ]
  ],
  "label_title": "Etiqueta de la app",
@@ -483,6 +479,9 @@
  "desc_bots": "Cuando usas un bot de Telegram o una miniapp en una app de mensajería, tu teléfono no puede mostrar qué recibe. Esta página dice qué recibe y cuáles son los peligros reales.",
  "desc_privacy": "Datapavan no recoge ningún dato sobre ti: ni analítica, ni informes de errores, ni cuentas. Qué guarda la app en tu teléfono y a qué se conecta Datapavan Advanced.",
  "desc_map": "Una lista de todas las páginas del sitio web de Datapavan, para encontrar una página sin usar los menús.",
+ "learn_title": "Guías",
+ "desc_learn": "Respuestas a lo que la gente pregunta sobre las apps de VPN, los rastreadores y sus propios datos en un teléfono Android. La mayoría de estas páginas te ayudan también sin Datapavan.",
+ "learn_tools": "Cómo puede funcionar cada herramienta para eludir bloqueos junto a la VPN de Datapavan Advanced, según el propio código de la herramienta.",
  "a11y_title": "Accesibilidad",
  "a11y_aim": "Datapavan aspira a funcionar para todo el mundo, también para quienes usan un lector de pantalla, texto grande, alto contraste o un teclado: el nivel AA de WCAG 2.2 para este sitio y para las dos ediciones, en todos los idiomas.",
  "a11y_tell": "Si algo no funciona con tu lector de pantalla, tu tamaño de texto, tus colores o tu teclado, cuéntanoslo, por favor: abre un issue en [GitHub](https://github.com/visadahyu/datapavan/issues), o escribe a security@datapavan.org si prefieres no escribir en público. Indica, por favor, qué teléfono, qué versión de Android, qué lector de pantalla y qué voz usas.",
@@ -500,6 +499,8 @@
  "shots_note": "Pantallas reales de un emulador de Android, con una app de prueba propia.",
  "news_title": "Noticias",
  "news_lead": "Lo que ha pasado en este campo y lo que significa para quien tiene un teléfono Android.",
+ "news_head": "Noticias sobre privacidad en Android, software espía y VPN",
+ "desc_news": "Noticias sobre software espía, malware, rastreadores, VPN y leyes de privacidad: qué ha pasado, dónde se informó de ello y qué significa para quien tiene un teléfono Android.",
  "news_source": "Fuente:",
  "news_disputed": "Cuestionado:",
  "news_filter": "Categorías de noticias",
@@ -638,7 +639,8 @@
    "org.bepass.oblivion": "Las versiones 1 a 7, en GitHub, llevan otra clave auténtica: {key}",
    "moe.nb4a": "A partir de mayo de 2024, su página en Google Play la gestionó otra persona, no su desarrollador.",
    "com.v2ray.ang": "No está en Google Play. Las copias de otras tiendas vienen de otras personas.",
-   "app.slipnet": "Su desarrollador la distribuye en GitHub y Telegram, y dice que las copias de las tiendas no son suyas. Las copias de Telegram no se leyeron."
+   "app.slipnet": "Su desarrollador la distribuye en GitHub y Telegram, y dice que las copias de las tiendas no son suyas. Las copias de Telegram no se leyeron.",
+   "org.visadahyu.datapavan.lite": "Todavía no está en Google Play para todo el mundo: solo los miembros de su prueba cerrada reciben estas copias."
   },
   "limits_title": "Conviene saber",
   "limits": [

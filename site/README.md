@@ -18,6 +18,9 @@ size and fingerprint; Datapavan Advanced's download shows once `advanced_apk` is
 - `content/genuine-vpn/`: "Is this VPN app genuine?" (ADR 0018, amended 2026-12-23), written by the build
   (`scripts/genuine-page.py`) from `data/app-signers/`, the data the app compares with; its rows go to
   `data/signers.json`, its words are `genuine` in `data/text`, its layout `layouts/genuine.html`.
+- `content/learn/`: "Guides", the menu's list of the pages for people's questions, written by the build; its words are
+  `learn_title`, `desc_learn` and `learn_tools` in `data/text`, its layout `layouts/learn.html`. Each page stands in it by its
+  own title and description.
 - `content/compare/` and `content/what-apps-send/`: two pages for questions people ask, written by hand in each language.
   The comparison names other makers' tools, so each of its cells rests on that maker's own source, linked, and the page
   gives the day they were read: read them again when a tool changes, and at least every six months. **Both pages are brought

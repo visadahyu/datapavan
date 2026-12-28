@@ -40,7 +40,9 @@ LEFT_OUT = {
 
 # The apps of whose notes in apps.tsv a reader needs one, in the site's words; where the note names another genuine key, how
 # to find it there.
-NOTES = {"org.bepass.oblivion": r"carry another key, ([0-9a-f]{64})", "moe.nb4a": None, "com.v2ray.ang": None, "app.slipnet": None}
+NOTES = {"org.bepass.oblivion": r"carry another key, ([0-9a-f]{64})", "moe.nb4a": None, "com.v2ray.ang": None, "app.slipnet": None,
+         # Until Basic is on Google Play for everyone (docs/RELEASE.md, step 9).
+         "org.visadahyu.datapavan.lite": None}
 MONTHS, WARN = 6, 30
 PLACE = re.compile(r"\{[a-z]+\}")
 # English's words that have to stay: where, what.

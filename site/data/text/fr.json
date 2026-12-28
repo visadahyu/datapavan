@@ -48,10 +48,6 @@
   [
    "#get",
    "L’obtenir"
-  ],
-  [
-   "#names",
-   "Les noms"
   ]
  ],
  "label_title": "Étiquette de l’appli",
@@ -483,6 +479,9 @@
  "desc_bots": "Quand vous utilisez un bot Telegram ou une mini-application dans une appli de messagerie, votre téléphone ne peut pas montrer ce qu’il reçoit. Cette page dit ce qu’il reçoit et quels sont les vrais dangers.",
  "desc_privacy": "Datapavan ne collecte aucune donnée sur vous : ni mesure d’audience, ni rapports de plantage, ni comptes. Ce que l’appli garde sur votre téléphone, et à quoi se connecte Datapavan Advanced.",
  "desc_map": "La liste de toutes les pages du site de Datapavan, pour trouver une page sans passer par les menus.",
+ "learn_title": "Guides",
+ "desc_learn": "Des réponses aux questions que l’on se pose sur les applis VPN, les traceurs et ses propres données sur un téléphone Android. La plupart de ces pages vous aident aussi sans Datapavan.",
+ "learn_tools": "Comment chaque outil de contournement peut fonctionner à côté du VPN de Datapavan Advanced, d’après le code même de l’outil.",
  "a11y_title": "Accessibilité",
  "a11y_aim": "Datapavan vise à fonctionner pour tout le monde, y compris pour les personnes qui utilisent un lecteur d’écran, de grands caractères, un contraste élevé ou un clavier : le niveau AA des WCAG 2.2 pour ce site et pour les deux éditions, dans toutes les langues.",
  "a11y_tell": "Si quelque chose ne fonctionne pas avec votre lecteur d’écran, votre taille de texte, vos couleurs ou votre clavier, merci de nous le dire : faites un signalement sur [GitHub](https://github.com/visadahyu/datapavan/issues), ou écrivez à security@datapavan.org si vous préférez ne pas écrire en public. Merci d’indiquer quel téléphone, quelle version d’Android, quel lecteur d’écran et quelle voix vous utilisez.",
@@ -500,6 +499,8 @@
  "shots_note": "Écrans réels d’un émulateur Android, avec notre propre appli de test.",
  "news_title": "Actualités",
  "news_lead": "Ce qui s’est passé dans ce domaine, et ce que cela signifie pour une personne qui utilise un téléphone Android.",
+ "news_head": "Actualités : vie privée sur Android, logiciels espions et VPN",
+ "desc_news": "Actualités sur les logiciels espions, les logiciels malveillants, les traqueurs, les VPN et les lois sur la vie privée : ce qui s’est passé, où cela a été rapporté, et ce que cela signifie pour une personne qui utilise un téléphone Android.",
  "news_source": "Source :",
  "news_disputed": "Contesté :",
  "news_filter": "Catégories d’actualités",
@@ -638,7 +639,8 @@
    "org.bepass.oblivion": "Les versions 1 à 7, sur GitHub, portent une autre clé authentique : {key}",
    "moe.nb4a": "À partir de mai 2024, sa page sur Google Play a été gérée par quelqu’un d’autre, et non par son développeur.",
    "com.v2ray.ang": "Elle n’est pas sur Google Play. Les copies présentes dans d’autres boutiques viennent d’autres personnes.",
-   "app.slipnet": "Son développeur la distribue sur GitHub et Telegram, et dit que les copies présentes dans les boutiques ne viennent pas de lui. Les copies de Telegram n’ont pas été lues."
+   "app.slipnet": "Son développeur la distribue sur GitHub et Telegram, et dit que les copies présentes dans les boutiques ne viennent pas de lui. Les copies de Telegram n’ont pas été lues.",
+   "org.visadahyu.datapavan.lite": "Elle n’est pas encore sur Google Play pour tout le monde : seuls les membres de son test fermé reçoivent ces copies."
   },
   "limits_title": "Bon à savoir",
   "limits": [

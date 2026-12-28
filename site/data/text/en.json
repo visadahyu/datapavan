@@ -48,10 +48,6 @@
   [
    "#get",
    "Get it"
-  ],
-  [
-   "#names",
-   "The names"
   ]
  ],
  "label_title": "App label",
@@ -483,6 +479,9 @@
  "desc_bots": "When you use a Telegram bot or a mini app in a messaging app, your phone cannot show what it gets. This page says what it gets, and what the real dangers are.",
  "desc_privacy": "Datapavan collects no data about you: no analytics, no crash reports, no accounts. What the app keeps on your phone, and what Datapavan Advanced connects to.",
  "desc_map": "A list of every page on Datapavan’s website, for finding a page without the menus.",
+ "learn_title": "Guides",
+ "desc_learn": "Answers to what people ask about VPN apps, trackers and their own data on an Android phone. Most of these pages help you without Datapavan too.",
+ "learn_tools": "How each circumvention tool can run beside the VPN of Datapavan Advanced, read from the tool’s own code.",
  "a11y_title": "Accessibility",
  "a11y_aim": "Datapavan aims to work for everyone, including people who use a screen reader, large text, strong contrast or a keyboard: WCAG 2.2 at level AA for this site and for both editions, in every language.",
  "a11y_tell": "If something does not work with your screen reader, text size, colours or keyboard, please tell us: open an issue on [GitHub](https://github.com/visadahyu/datapavan/issues), or write to security@datapavan.org if you would rather not post in public. Please say which phone, which Android version, which screen reader and which voice you use.",
@@ -500,6 +499,8 @@
  "shots_note": "Real screens from an Android emulator, showing a test app of our own.",
  "news_title": "News",
  "news_lead": "What has happened in this field, and what it means for someone with an Android phone.",
+ "news_head": "News on Android privacy, spyware and VPNs",
+ "desc_news": "News about spyware, malware, trackers, VPNs and privacy laws: what happened, where it was reported, and what it means for someone with an Android phone.",
  "news_source": "Source:",
  "news_disputed": "Disputed:",
  "news_filter": "News categories",
@@ -638,7 +639,8 @@
    "org.bepass.oblivion": "Versions 1 to 7, on GitHub, carry another genuine key: {key}",
    "moe.nb4a": "From May 2024 its page on Google Play was run by someone else, not by its developer.",
    "com.v2ray.ang": "It is not on Google Play. Copies in other stores come from other people.",
-   "app.slipnet": "Its developer gives it out on GitHub and Telegram, and says that copies in stores are not theirs. The Telegram copies were not read."
+   "app.slipnet": "Its developer gives it out on GitHub and Telegram, and says that copies in stores are not theirs. The Telegram copies were not read.",
+   "org.visadahyu.datapavan.lite": "It is not on Google Play for everyone yet: only the members of its closed test get these copies."
   },
   "limits_title": "Good to know",
   "limits": [

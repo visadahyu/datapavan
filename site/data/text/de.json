@@ -48,10 +48,6 @@
   [
    "#get",
    "Download"
-  ],
-  [
-   "#names",
-   "Die Namen"
   ]
  ],
  "label_title": "App-Etikett",
@@ -483,6 +479,9 @@
  "desc_bots": "Nutzen Sie einen Telegram-Bot oder eine Mini-App in einer Chat-App, kann Ihr Telefon nicht zeigen, was diese bekommen. Hier steht, was sie bekommen und was die echten Gefahren sind.",
  "desc_privacy": "Datapavan erhebt keine Daten über Sie: keine Nutzungsanalyse, keine Absturzberichte, keine Konten. Was die App auf Ihrem Telefon speichert und womit sich Datapavan Advanced verbindet.",
  "desc_map": "Eine Liste aller Seiten der Website von Datapavan, um eine Seite ohne die Menüs zu finden.",
+ "learn_title": "Ratgeber",
+ "desc_learn": "Antworten auf Fragen zu VPN-Apps, Trackern und den eigenen Daten auf einem Android-Telefon. Die meisten dieser Seiten helfen Ihnen auch ohne Datapavan.",
+ "learn_tools": "Wie jedes Umgehungswerkzeug neben dem VPN von Datapavan Advanced laufen kann, laut dem Code des Werkzeugs selbst.",
  "a11y_title": "Barrierefreiheit",
  "a11y_aim": "Datapavan hat das Ziel, für alle zu funktionieren, auch für Menschen, die einen Screenreader, große Schrift, hohen Kontrast oder eine Tastatur nutzen: WCAG 2.2 auf Stufe AA für diese Website und für beide Editionen, in jeder Sprache.",
  "a11y_tell": "Wenn etwas mit Ihrem Screenreader, Ihrer Schriftgröße, Ihren Farben oder Ihrer Tastatur nicht funktioniert, sagen Sie es uns bitte: Erstellen Sie ein Issue auf [GitHub](https://github.com/visadahyu/datapavan/issues) oder schreiben Sie an security@datapavan.org, wenn Sie lieber nicht öffentlich schreiben möchten. Nennen Sie bitte Ihr Telefon, Ihre Android-Version, Ihren Screenreader und die Stimme, die Sie nutzen.",
@@ -500,6 +499,8 @@
  "shots_note": "Echte Bildschirme aus einem Android-Emulator, mit einer eigenen Test-App.",
  "news_title": "Neuigkeiten",
  "news_lead": "Was in diesem Bereich passiert ist und was es für Menschen mit einem Android-Telefon bedeutet.",
+ "news_head": "Neuigkeiten zu Datenschutz auf Android, Spähsoftware und VPNs",
+ "desc_news": "Neuigkeiten über Spähsoftware, Schadsoftware, Tracker, VPNs und Datenschutzgesetze: was passiert ist, wo darüber berichtet wurde und was es für Menschen mit einem Android-Telefon bedeutet.",
  "news_source": "Quelle:",
  "news_disputed": "Umstritten:",
  "news_filter": "Kategorien der Neuigkeiten",
@@ -638,7 +639,8 @@
    "org.bepass.oblivion": "Die Versionen 1 bis 7 auf GitHub tragen einen anderen echten Schlüssel: {key}",
    "moe.nb4a": "Ab Mai 2024 wurde ihre Seite bei Google Play von jemand anderem betrieben, nicht von ihrem Entwickler.",
    "com.v2ray.ang": "Sie ist nicht bei Google Play. Kopien in anderen Stores stammen von anderen Leuten.",
-   "app.slipnet": "Ihr Entwickler gibt sie auf GitHub und Telegram heraus und sagt, dass Kopien in Stores nicht von ihm stammen. Die Telegram-Kopien wurden nicht gelesen."
+   "app.slipnet": "Ihr Entwickler gibt sie auf GitHub und Telegram heraus und sagt, dass Kopien in Stores nicht von ihm stammen. Die Telegram-Kopien wurden nicht gelesen.",
+   "org.visadahyu.datapavan.lite": "Sie ist noch nicht für alle bei Google Play: Nur wer am geschlossenen Test teilnimmt, bekommt diese Kopien."
   },
   "limits_title": "Gut zu wissen",
   "limits": [
