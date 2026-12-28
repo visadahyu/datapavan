@@ -141,7 +141,8 @@ object LogFill {
                 SystemClock.elapsedRealtime() - from
             }
         }
-        return "log-days-time done $found $once now ${now[0]} next ${now[1]}"
+        // How many days it held in the end: a look that came to nothing is no fast one.
+        return "log-days-time done $found $once now ${now[0]} next ${now[1]} held ${held.size}"
     }
 
     private fun noon(day: Long): Long = LocalDate.ofEpochDay(day).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()

@@ -319,8 +319,9 @@ days_read() {
 }
 for reading in "first reading, which counts every connection," "second reading, which reads each day's sums,"; do
     days_read
-    read -r found once _ now _ next <<<"$DAYS_READ"
+    read -r found once _ now _ next _ held <<<"$DAYS_READ"
     [ "$found" = days ] || fail "the days of a log with $ROWS connections were not read: $DAYS_READ"
+    [ "$held" -ge 30 ] || fail "\"Now\" read $held days of a log that keeps 30: $DAYS_READ"
     echo "fact: a log with ${FILLED%% failures*}: the $reading took $once ms on this emulator, \"Now\"'s first look $now ms and the one a minute later $next ms"
 done
 send 1000 -
