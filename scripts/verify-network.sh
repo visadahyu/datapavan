@@ -258,7 +258,7 @@ counters_of() {
 # by the flow the engine recorded with the shell's UID.
 traffic() {
     local round=$1 answer
-    answer=$(device 15 "printf 'GET /ping HTTP/1.0\r\n\r\n' | nc -w 5 $HOST $PORT")
+    answer=$(tcp_answer)
     grep -q '^pong$' <<<"$answer" || fail "$round: no answer over TCP from the test server"
     has_flow tcp "$HOST:$PORT" opened || fail "$round: no TCP flow of the shell to the server"
     echo "ok: $round: TCP through the network part, owner named"
@@ -566,7 +566,7 @@ case "$(addresses_line)" in
     *) fail "the tunnel did not take the spare addresses: $(addresses_line)" ;;
 esac
 tunnel_records 30 || fail "with the spare addresses, the tunnel recorded no flow of the shell within 30 s"
-answer=$(timeout 15 adb shell "printf 'GET /ping HTTP/1.0\r\n\r\n' | nc -w 5 $HOST $PORT" | tr -d '\r' || true)
+answer=$(tcp_answer)
 grep -q '^pong$' <<<"$answer" || fail "no answer over TCP with the spare addresses"
 adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" addresses-force auto </dev/null | grep_whole -q '^ *addresses-forced auto' ||
     fail "the debug command that leaves the addresses to the networks failed"

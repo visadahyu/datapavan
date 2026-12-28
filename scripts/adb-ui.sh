@@ -1474,6 +1474,19 @@ switch_reads_off() {
     [ -n "$node" ] && [[ $node == *'checked="false"'* ]]
 }
 
+# What the lab's server at $HOST:$PORT answers a request over TCP made from the shell, "pong" where all is well: through the
+# network part's tunnel where that is on. The connecting may take 12 s, not 5: while an emulator's Wi-Fi searches for networks it
+# carries nothing, and where the first packet or its answer was lost in that time, the connection beneath opened only some 7 s after
+# the request, 2 s after `nc -w 5` had given up (CI runs 52084617522 and 52147373519, Android 12; docs/ci-flakes.md). The app's own
+# connection opens with the one beneath, in the same moment (core/net/tests/netlab/standstill.rs). One that took longer than 5 s is
+# said, so that a slow way of the network part's own does not hide here.
+tcp_answer() {
+    local began=$SECONDS answer
+    answer=$(timeout 20 adb shell "printf 'GET /ping HTTP/1.0\r\n\r\n' | nc -w 12 $HOST $PORT" </dev/null 2>&1 | tr -d '\r' || true)
+    [ $((SECONDS - began)) -le 5 ] || echo "  note: the test server's answer over TCP took $((SECONDS - began)) s" >&2
+    echo "$answer"
+}
+
 # Wakes the screen, starts Datapavan in English and waits for the summary's navigation bar: Basic, or the
 # edition whose package is $1. The audit's screen keeps its class name in every edition (ADR 0045).
 start_audit() {

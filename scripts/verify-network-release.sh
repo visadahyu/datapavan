@@ -169,7 +169,7 @@ lines=$(service_lines)
 [ "$lines" = "running true" ] || fail "the release build's dump says more than whether the tunnel runs: $(tr '\n' ';' <<<"$lines" | cut -c1-300)"
 echo "ok: the release build's dump says only that the tunnel runs"
 
-answer=$(timeout 15 adb shell "printf 'GET /ping HTTP/1.0\r\n\r\n' | nc -w 5 $HOST $PORT" | tr -d '\r' || true)
+answer=$(tcp_answer)
 grep -q '^pong$' <<<"$answer" || fail "no answer over TCP through the release build"
 answer=$(timeout 8 adb shell "echo probe-release | nc -u -q 2 $HOST $((PORT + 1))" | tr -d '\r' || true)
 grep -q '^probe-release$' <<<"$answer" || fail "no UDP echo through the release build"

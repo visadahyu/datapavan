@@ -478,7 +478,7 @@ start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
 
 # Item 6: without usage access, the dump says so, and the shell's flow has no state.
 adb shell appops set "$PKG" GET_USAGE_STATS deny
-answer=$(timeout 15 adb shell "printf 'GET /ping HTTP/1.0\r\n\r\n' | nc -w 5 $HOST $PORT" | tr -d '\r' || true)
+answer=$(tcp_answer)
 grep -q '^pong$' <<<"$answer" || fail "no answer over TCP from the test server"
 sleep 4
 grep -q '^activity-read true$' <<<"$(network_dump activity-read)" || fail "the tracker did not read without usage access"

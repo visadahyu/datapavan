@@ -192,8 +192,7 @@ network_dump log-retention 30 | grep_whole -q '^log-retention 30 set$' || fail "
 start_w -n "$PKG/$NETWORK_SCREEN" -f 0x10008000 >/dev/null
 echo "ok: a new install's log keeps nothing until the user chooses"
 
-request='GET /ping HTTP/1.0\r\n\r\n'
-answer=$(timeout 15 adb shell "printf '$request' | nc -w 5 $HOST $PORT" | tr -d '\r' || true)
+answer=$(tcp_answer)
 grep -q '^pong$' <<<"$answer" || fail "no answer over TCP from the test server"
 answer=$(timeout 8 adb shell "echo probe-log | nc -u -w 3 $HOST $((PORT + 1))" | tr -d '\r' || true)
 grep -q '^probe-log$' <<<"$answer" || fail "no UDP echo"
