@@ -307,13 +307,15 @@ Datapavan Advanced on.</li>
 <p>You can use more than one. Only one app at a time can hold Android&rsquo;s VPN slot, but Datapavan Basic and the reports of
 εxodus do not use it.</p>
 <h2 id="where-datapavan-is-behind">Where Datapavan is behind</h2>
-<p>Datapavan is the youngest of the six. Both editions are previews: nobody outside the project has reviewed their code
-or their security yet. One person maintains it. It is on neither Google Play nor F-Droid yet. It is tested on Samsung
+<p>Datapavan is the youngest of the six. Both editions are previews: nobody outside the project has reviewed their code or
+their security yet. One person maintains it. It is on neither Google Play nor F-Droid yet. It is tested on Samsung
 phones and on Android emulators only. Datapavan Advanced 0.2.2 repairs five weaknesses of 0.2.1, some of them not
 wholly: if you have that version, please update. <a href="https://github.com/visadahyu/datapavan/blob/main/CHANGELOG.md">The
-changelog</a> says, under &ldquo;Security&rdquo;, what stays open.
-Datapavan Advanced blocks the hosts of known trackers and nothing else: no blocking per app and no lists of your own.
-If that is what you need, take one of the others.</p>
+changelog</a> says, under &ldquo;Security&rdquo;, what stays open. Since
+then we found two faults that 0.2.2 still has, under &ldquo;Known&rdquo; there: when its VPN is set up again, as when you leave an
+app out, a piece of what apps are downloading at that moment can go past it, and such a download can stand still for
+good. The next release mends both. Datapavan Advanced blocks the hosts of known trackers and nothing else: no blocking
+per app and no lists of your own. If that is what you need, take one of the others.</p>
 <h2 id="side-by-side">Side by side</h2>
 <div class="scroll wide" tabindex="0" role="region" aria-label="Which Android privacy tool does what?"><table class="cmp">
 <thead><tr><td></td><th scope="col">Datapavan Basic</th><th scope="col">Datapavan Advanced</th><th scope="col">TrackerControl</th><th scope="col">PCAPdroid</th><th scope="col">εxodus</th><th scope="col">NetGuard</th><th scope="col">RethinkDNS</th></tr></thead>

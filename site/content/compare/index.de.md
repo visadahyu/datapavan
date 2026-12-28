@@ -34,11 +34,14 @@ Datapavan Basic und die Berichte von εxodus nutzen ihn nicht.
 
 Datapavan ist das jüngste der sechs. Beide Editionen sind Vorschauversionen: Niemand außerhalb des Projekts hat ihren
 Code oder ihre Sicherheit bisher begutachtet. Eine einzelne Person pflegt es. Es ist bisher weder bei Google Play noch
-bei F-Droid. Getestet wird es nur auf Samsung-Telefonen und auf Android-Emulatoren. Datapavan Advanced 0.2.2 behebt
-fünf Schwächen von 0.2.1, einige davon nicht vollständig: Wenn Sie diese Version haben, aktualisieren Sie bitte. [Das
+bei F-Droid. Getestet wird es nur auf Samsung-Telefonen und auf Android-Emulatoren. Datapavan Advanced 0.2.2 behebt fünf
+Schwächen von 0.2.1, einige davon nicht vollständig: Wenn Sie diese Version haben, aktualisieren Sie bitte. [Das
 Änderungsprotokoll](https://github.com/visadahyu/datapavan/blob/main/CHANGELOG.md) sagt unter „Security“, was offen
-bleibt. Datapavan Advanced blockiert die Hosts bekannter Tracker und sonst nichts: kein Blockieren pro App und keine
-eigenen Listen. Wenn Sie das brauchen, nehmen Sie eines der anderen.
+bleibt. Seither haben wir zwei Fehler gefunden, die auch 0.2.2 noch hat; sie stehen dort unter „Known“: Wenn das VPN neu
+aufgebaut wird, etwa weil Sie eine App davon ausnehmen, kann ein Teil dessen, was Apps in diesem Moment herunterladen,
+am VPN vorbeigehen, und ein solcher Download kann für immer stehen bleiben. Die nächste Version behebt beides. Datapavan
+Advanced blockiert die Hosts bekannter Tracker und sonst nichts: kein Blockieren pro App und keine eigenen Listen. Wenn
+Sie das brauchen, nehmen Sie eines der anderen.
 
 ## Nebeneinander
 

@@ -14,6 +14,19 @@ project has reviewed their code or their security yet. The larger release planne
 (the sensor log, traffic shapes, apps' own connections and the transparency log of releases among it), is now 0.3.0
 ([DESIGN.md §13.3](docs/DESIGN.md#133-v030-behaviour)).
 
+### Known
+
+*Added on 2026-12-28, after the release: two faults found while 0.3.0 was built, which mends both.*
+
+- Advanced: **a piece of what apps download can go past the VPN** while the VPN is set up again, as when you leave an app out, a
+  network uses the VPN's own addresses, or Advanced is updated. For that moment Android has no VPN for the apps, and it was known
+  that what apps send then goes out directly. What they are being sent can go out too: in our lab up to some 600 kB of a running
+  download, without the address of the server it comes from, but readable by the Wi-Fi or the mobile network you are on as far as
+  the app itself does not encrypt it. For an app that goes through your circumvention tool, that is data which the tool should
+  hide. This was read in the code of 0.2.2 and not measured on it; the versions before have it too. How it is with Android's
+  "Block connections without VPN" on has not been measured. Until 0.3.0, let downloads end before you change which apps are left out.
+- Advanced: such a download can stand still for good afterwards, without a word to the app. Begin it again.
+
 ### Security
 
 **Please update:** in Datapavan Advanced 0.2.1, others can learn by these five faults what you did not mean to tell them.

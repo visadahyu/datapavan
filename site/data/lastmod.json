@@ -20,8 +20,8 @@
   "sha256": "4fa607cbad4494a1971e91ee736b59248c7dc61ced22e7d3efd1b31b905c6f00"
  },
  "/ar/compare/": {
-  "date": "2026-12-25",
-  "sha256": "20357d20b1804e6e6b515cf0fd798bced46f6d61ddeb901a68c34eddb2322f19"
+  "date": "2026-12-28",
+  "sha256": "bc31ae3f987cf951cc450416011cbfc7a8ef6467b32aabcac934c3f2e056bba5"
  },
  "/ar/genuine-vpn/": {
   "date": "2026-12-23",
@@ -276,8 +276,8 @@
   "sha256": "a5ae44f87bd553715384f76da0e1bb6942675b6c3940eed2c785ba7a9336e877"
  },
  "/compare/": {
-  "date": "2026-12-25",
-  "sha256": "33bce3f4f592301626a5eddd687e3e981ece7b9664c0616b72b730158252358a"
+  "date": "2026-12-28",
+  "sha256": "3f0fbf057675b3756bebd0bfbaab8a9fcdad88fabdddbf4a8eaeee07959887b6"
  },
  "/de/": {
   "date": "2026-12-27",
@@ -292,8 +292,8 @@
   "sha256": "665cc099917422a263408ee8e86bbef6a23a370dbf3a2bf15abc81b0ecaf37f7"
  },
  "/de/compare/": {
-  "date": "2026-12-25",
-  "sha256": "0c44fdec5bf9d6710599b64b64937231f41c7bf34240225a7d4a05b5284e34c1"
+  "date": "2026-12-28",
+  "sha256": "78a64accf4b5029c4f52d023450e84b6dabbdd5270381c653f72ae8bdd1ef0c6"
  },
  "/de/genuine-vpn/": {
   "date": "2026-12-23",
@@ -556,8 +556,8 @@
   "sha256": "4a5b2d53c0086cf8c957776481697d86f7acaecf244c017f37793c44d10cc2ae"
  },
  "/es/compare/": {
-  "date": "2026-12-25",
-  "sha256": "99cae9ba4435596d88bcf306c52b22a8fecaedbfae47b8b775456777e47806e1"
+  "date": "2026-12-28",
+  "sha256": "8c09dcb45e329fe044d83891217fccfb966ae5a495c5283718f244b112ac4da7"
  },
  "/es/genuine-vpn/": {
   "date": "2026-12-23",
@@ -820,8 +820,8 @@
   "sha256": "8e8cd0fad0923a895f42f580091552ce9d83c90a47419e305c176dc83c1858cf"
  },
  "/fa/compare/": {
-  "date": "2026-12-25",
-  "sha256": "39b482f36745ca87a47b4b4c78b7a88141f6850549ca81c83bdbead5493deb9e"
+  "date": "2026-12-28",
+  "sha256": "07bc93b5f708116d6664d07a97f42dc9ed150e1c6bdfa133a77588091a16ae44"
  },
  "/fa/genuine-vpn/": {
   "date": "2026-12-23",
@@ -1084,8 +1084,8 @@
   "sha256": "e6a765c74098b7e7e6448956a2000297e179fb87dcb24425e8ab0d7c7f16f22e"
  },
  "/fr/compare/": {
-  "date": "2026-12-25",
-  "sha256": "aa35245c6ce82c796292560995df2e99a4e4dbb57d15ae498af6604c71fff02e"
+  "date": "2026-12-28",
+  "sha256": "2d184bef54462e65107bcb7be605dec126ef57d357d3deaecbd5db9fc4520bc3"
  },
  "/fr/genuine-vpn/": {
   "date": "2026-12-23",
@@ -1788,8 +1788,8 @@
   "sha256": "d5cfcff15bc621657f57b090cbe635bd105d3eda49653ca645b68f4570ab14a9"
  },
  "/ru/compare/": {
-  "date": "2026-12-25",
-  "sha256": "7559e4c3efc32a7b8e18a024324fe6da16e865578791b44f9eea7aab80c226ae"
+  "date": "2026-12-28",
+  "sha256": "08fb4f55e2f65aec6dfc24ffbba6103f81a70dcf14142ee9717e3761046a1d0a"
  },
  "/ru/genuine-vpn/": {
   "date": "2026-12-23",
@@ -2060,8 +2060,8 @@
   "sha256": "cc2149a510800900737bfcdc355fc3c6274ed0114a298506385084e6bc209675"
  },
  "/zh/compare/": {
-  "date": "2026-12-25",
-  "sha256": "e502d42f959bbc72b69550b95655bf5315a1320370b0925493ffca4c895d8c4a"
+  "date": "2026-12-28",
+  "sha256": "bc219459add59d4ae74c2764b69551668a8b53e999755bd7408ccbadf94cec44"
  },
  "/zh/genuine-vpn/": {
   "date": "2026-12-23",

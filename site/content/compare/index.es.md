@@ -30,13 +30,16 @@ informes de εxodus no lo usan.
 
 ## En qué va por detrás Datapavan
 
-Datapavan es la más joven de las seis. Sus dos ediciones son versiones preliminares: nadie ajeno al proyecto ha
-revisado todavía su código ni su seguridad. La mantiene una sola persona. Todavía no está ni en Google Play ni en
-F-Droid. Solo se prueba en teléfonos Samsung y en emuladores de Android. Datapavan Advanced 0.2.2 corrige cinco
-debilidades de la 0.2.1, algunas no del todo: si tienes esa versión, actualiza, por favor. [El registro de
-cambios](https://github.com/visadahyu/datapavan/blob/main/CHANGELOG.md) dice, en «Security», qué queda abierto.
-Datapavan Advanced bloquea los hosts de rastreadores conocidos y nada más: no hay bloqueo por app ni listas propias.
-Si eso es lo que necesitas, elige una de las otras.
+Datapavan es la más joven de las seis. Sus dos ediciones son versiones preliminares: nadie ajeno al proyecto ha revisado
+todavía su código ni su seguridad. La mantiene una sola persona. Todavía no está ni en Google Play ni en F-Droid. Solo
+se prueba en teléfonos Samsung y en emuladores de Android. Datapavan Advanced 0.2.2 corrige cinco debilidades de la
+0.2.1, algunas no del todo: si tienes esa versión, actualiza, por favor. [El registro de
+cambios](https://github.com/visadahyu/datapavan/blob/main/CHANGELOG.md) dice, en «Security», qué queda abierto. Desde
+entonces hemos encontrado dos fallos que la 0.2.2 todavía tiene, descritos allí en «Known»: cuando su VPN se vuelve a
+establecer, por ejemplo, al dejar una app fuera, una parte de lo que las apps descargan en ese momento puede ir por
+fuera de la VPN, y esa descarga puede quedarse parada para siempre. La próxima versión corrige los dos. Datapavan
+Advanced bloquea los hosts de rastreadores conocidos y nada más: no hay bloqueo por app ni listas propias. Si eso es lo
+que necesitas, elige una de las otras.
 
 ## Una al lado de otra
 

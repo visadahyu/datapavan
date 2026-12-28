@@ -35,8 +35,11 @@ Datapavan est le plus jeune des six. Ses deux éditions sont des versions préli
 n’a encore examiné leur code ni leur sécurité. Une seule personne le maintient. Il n’est pour l’instant ni sur Google
 Play ni sur F-Droid. Il n’est testé que sur des téléphones Samsung et sur des émulateurs Android. Datapavan Advanced
 0.2.2 corrige cinq faiblesses de la version 0.2.1, certaines pas entièrement : si vous avez cette version, veuillez
-faire la mise à jour. [Le journal des modifications](https://github.com/visadahyu/datapavan/blob/main/CHANGELOG.md)
-dit, sous « Security », ce qui reste ouvert. Datapavan Advanced bloque les hôtes des traceurs connus et rien d’autre :
+faire la mise à jour. [Le journal des modifications](https://github.com/visadahyu/datapavan/blob/main/CHANGELOG.md) dit,
+sous « Security », ce qui reste ouvert. Depuis, nous avons trouvé deux défauts que la version 0.2.2 a encore, décrits au
+même endroit sous « Known » : quand son VPN est rétabli, par exemple lorsque vous en excluez une appli, une partie de ce
+que les applis téléchargent à ce moment-là peut passer hors du VPN, et un tel téléchargement peut rester bloqué pour de
+bon. La prochaine version corrige les deux. Datapavan Advanced bloque les hôtes des traceurs connus et rien d’autre :
 pas de blocage par appli, et pas de listes personnalisées. Si c’est ce qu’il vous faut, prenez l’un des autres.
 
 ## Côte à côte
