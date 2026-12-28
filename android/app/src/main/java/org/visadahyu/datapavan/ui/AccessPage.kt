@@ -41,18 +41,24 @@ internal class AccessPage(
     private val later: (() -> Unit) -> Unit,
 ) {
     private var packageName: String? = null
-    private var heard by mutableStateOf(emptySet<UnreadOp>())
+
+    /**
+     * What was heard, each with its app: the one state that [heard] reads, and always, so that a page drawn before the visit is drawn again.
+     * While the app stood beside it, in no state, a page asked for the app first, never read what was heard, and said nothing (CI run
+     * 52147373519, Android 10).
+     */
+    private var told by mutableStateOf(emptySet<Pair<String, UnreadOp>>())
     private var end: (() -> Unit)? = null
 
     /** The user goes to Android's page [screen] for [app]. */
     fun left(app: AppFacts, screen: Screen) {
         stop()
-        if (app.packageName != packageName) heard = emptySet()
+        if (app.packageName != packageName) told = emptySet()
         packageName = app.packageName
         val access = opOf(screen)?.takeIf { screen in Plan.unreadScreens(app) } ?: return
-        heard = heard - access
         val name = app.packageName
-        end = watch(access, name) { if (packageName == name) heard = heard + access }
+        told = told - (name to access)
+        end = watch(access, name) { if (packageName == name) told = told + (name to access) }
     }
 
     /** The user is back: what was changed a moment before may still be on its way, and what comes later is of no visit. */
@@ -61,7 +67,7 @@ internal class AccessPage(
         later { if (end === now) stop() }
     }
 
-    fun heard(packageName: String?, screen: Screen): Boolean = packageName != null && packageName == this.packageName && opOf(screen) in heard
+    fun heard(packageName: String?, screen: Screen): Boolean = told.any { (name, access) -> name == packageName && access == opOf(screen) }
 
     private fun stop() {
         end?.invoke()

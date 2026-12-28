@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.ui
 
+import androidx.compose.runtime.snapshots.Snapshot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -51,6 +52,29 @@ class AccessPageTest {
         assertFalse("another app", page.heard(two.packageName, Screen.OVERLAY))
         assertFalse("no app", page.heard(null, Screen.OVERLAY))
         assertTrue("nothing listens on", open.isEmpty())
+    }
+
+    /**
+     * A page is drawn before the user leaves it, and Compose draws again only what read a state that changed: so the question whether anything
+     * was heard reads one from the first, of any app and page, and that one changes with the word (CI run 52147373519, Android 10).
+     */
+    @Test
+    fun aPageDrawnBeforeTheVisitIsDrawnAgain() {
+        fun reads(name: String?, screen: Screen): Set<Any> {
+            val read = mutableSetOf<Any>()
+            Snapshot.observe(readObserver = { read += it }) { page.heard(name, screen) }
+            return read
+        }
+        val before = reads(one.packageName, Screen.OVERLAY)
+        assertEquals("a page drawn before any visit reads the state", 1, before.size)
+        assertEquals("of every app and page", listOf(before, before), listOf(reads(two.packageName, Screen.VPN), reads(null, Screen.ACCESSIBILITY)))
+        val written = mutableSetOf<Any>()
+        page.left(one, Screen.OVERLAY)
+        val snapshot = Snapshot.takeMutableSnapshot(writeObserver = { written += it })
+        snapshot.enter { open.values.single()() }
+        snapshot.apply().check()
+        assertEquals("the word changes what was read", before, written)
+        assertTrue(page.heard(one.packageName, Screen.OVERLAY))
     }
 
     /** A change a moment before the return is still told; one after it is of no visit. */
