@@ -90,7 +90,7 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 
 - Advanced: **a piece of what apps download could go past the VPN** while the VPN was set up again, as when you leave an app out, a network
   uses the VPN's own addresses, or Advanced is updated. For that moment Android has no VPN for the apps, and it was known that what apps send
-  then goes out directly. What they were being sent did too: up to some hundred kilobytes of each running download, without the address of the server
+  then goes out directly. What they were being sent did too: in our lab up to some 600 kB of a running download, without the address of the server
   it came from, but readable by the Wi-Fi or the mobile network you were on as far as the app itself did not encrypt it. For an app that goes
   through your circumvention tool, that is data which the tool should have hidden. Now Datapavan stops handing out downloads just before, and goes
   on just after. They pause for about a tenth of a second and more often survive it. Versions up to 0.2.2 have this (read in their code, not measured on them).

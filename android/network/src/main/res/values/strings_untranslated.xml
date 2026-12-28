@@ -88,6 +88,10 @@
     <!-- The heading over the other amounts, below those that are marked. On an app's row in "Now" the first of these three stands with no other. -->
     <string name="past_not_marked">Also sent, with no mark</string>
     <string name="past_means">In the background means: you were not using the app, and it had no running service whose notification could show.</string>
+    <!-- In sight on every page where a day can be marked; what follows from the rule of the marks stands behind past_how. -->
+    <string name="past_mark_means">A mark does not mean that the app did something wrong, and a missing mark says nothing about it.</string>
+    <!-- A button that opens and closes what is the same on every app's page: past_not_compared, past_since_unnamed, past_unseen, past_rule, past_limits and past_lag. -->
+    <string name="past_how">How days are compared</string>
     <!-- %1$s in each: a size, such as 240 KB. The first is all that was sent, the others what went to one kind of destination, by the name
         or address that the app's own connection gave. What a DNS answer alone names stands below it (past_today_may), and past_may_means explains it;
         the split counts it with the kind. -->
@@ -216,7 +220,7 @@
     <string name="past_lag">Today\'s amounts can be about 15 minutes behind.</string>
     <!-- What is marked, whole: the amounts are those of the rules. The seven kinds of tracker are "a tracker", all else "elsewhere". -->
     <string name="past_rule">Datapavan marks a day with 10 KB or more to a kind of tracker, when none of the days kept before had that much. It marks a first send of 100 KB or more, in all or to other destinations, trackers of the app\'s own company included. And it marks a day of more than twice the most before and at least 1 MB above it. Smaller changes are in the numbers, with no mark. So an app that began with a small day can go up by about 1 MB a day, and so can one already marked for a tracker. An app that stays just under these amounts has no mark.</string>
-    <string name="past_limits">What an app sends while its notification could show is not compared. So an app whose notification could show all day has nothing to compare. An upload you started can go on after you leave the app, and then counts as sent in the background. Receiving takes some sending too, so a large download in the background can bring a mark. An app can also send later, or a little each day, and get no mark. A mark does not mean that the app did something wrong, and a missing mark says nothing about it.</string>
+    <string name="past_limits">What an app sends while its notification could show is not compared. So an app whose notification could show all day has nothing to compare. An upload you started can go on after you leave the app, and then counts as sent in the background. Receiving takes some sending too, so a large download in the background can bring a mark. An app can also send later, or a little each day, and get no mark.</string>
     <!--
         In "Now": what is marked, on the app's row under its bytes, in the words above; and below the rows the apps marked with nothing
         to show in the time chosen, by name alone, with no number and no colour.

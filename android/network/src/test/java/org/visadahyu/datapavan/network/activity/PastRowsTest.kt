@@ -33,6 +33,9 @@ class PastRowsTest {
 
     private fun said(of: Compared, retentionDays: Int = 30) = PastRows.says(PastView.Read(of, retentionDays)).map(::english)
 
+    /** What stands behind "How days are compared". */
+    private fun how(of: Compared, retentionDays: Int = 30) = PastRows.how(PastView.Read(of, retentionDays)).map(::english)
+
     private val nothing = Beside(0, 0, most = 0)
 
     private fun beside(sent: Long, background: Long = 0, notification: Long = 0, inUse: Long = 0, noState: Long = 0, maybe: Long = 0, besides: Long = 0) =
@@ -56,6 +59,7 @@ class PastRowsTest {
     private val blocked = "On some of these days Datapavan blocked connections of this app."
     private val blockedFirst = "So a first send to a kind of destination is not marked: it may come only from a pause of the blocking."
     private val lag = "Today's amounts can be about 15 minutes behind."
+    private val markMeans = "A mark does not mean that the app did something wrong, and a missing mark says nothing about it."
     private val rule = plain(strings.getValue("past_rule"))
     private val limits = plain(strings.getValue("past_limits"))
 
@@ -69,10 +73,32 @@ class PastRowsTest {
                 "Sent to analytics trackers in the background today: 9000 B.",
                 "On the other days kept, 22 of them long enough to compare, Datapavan saw it send nothing there in the background.",
                 "Today is marked when all that the app sends in the background comes to more than 6000000 B. Each kind of destination has an amount of its own.",
-                unseen, means, rule, limits, lag,
+                means, markMeans,
             ),
             said(compared(TOTAL to beside(9_000, 3_000_000), ANALYTICS to beside(9_000))),
         )
+        assertEquals(listOf(unseen, rule, limits, lag), how(compared(TOTAL to beside(9_000, 3_000_000), ANALYTICS to beside(9_000))))
+    }
+
+    /**
+     * Behind one tap stands only what every page says (the maintainer, 2026-12-28): no amount, no day, no number, and nothing that stands in sight
+     * too. The page opens and closes it by one button, which tells a screen reader which of the two it does; and where no day is read there is none.
+     */
+    @Test
+    fun whatIsTheSameOnEveryPageIsBehindOneTap() {
+        val views = listOf(
+            PastView.Read(compared(TOTAL to beside(240_000, 9), ANALYTICS to beside(5, maybe = 3), blocked = true, unnamed = true, updated = 97), 30),
+            PastView.Read(compared(TOTAL to beside(1), over = true), 7), kept(), kept(learned = 3),
+        )
+        for (view in views) {
+            val how = PastRows.how(view)
+            assertTrue(how.isNotEmpty() && how.all { it.sizes.isEmpty() && it.date == null && it.number == null && !it.heading })
+            assertEquals(emptySet<Int>(), how.map { it.words }.toSet() intersect PastRows.says(view).map { it.words }.toSet())
+        }
+        assertEquals(emptyList<PastSay>(), PastRows.how(PastView.READING))
+        assertEquals("How days are compared", strings["past_how"])
+        val page = File("src/main/java/org/visadahyu/datapavan/network/ui/PastLines.kt").readText()
+        assertTrue("if (open) collapse { open = false; true } else expand { open = true; true }" in page && "if (open) for (say in how) PastLine(say)" in page)
     }
 
     /** A marked number stands first, under its heading, and is not said again; the others follow. */
@@ -173,16 +199,17 @@ class PastRowsTest {
                 "Also sent, with no mark",
                 "Sent to analytics trackers in the background on this day: 5 B.",
                 "On the days kept before this day, 22 of them long enough to compare, at most 3 B in a day.",
-                unseen, means, rule, limits,
+                means, markMeans,
             ),
             lines,
         )
+        assertEquals(listOf(unseen, rule, limits), how(compared(TOTAL to beside(200_000), ANALYTICS to beside(5, 3), over = true)))
         val short = said(compared(TOTAL to beside(1), ANALYTICS to beside(5), over = true, own = 3))
         assertEquals("On the days kept before this day, Datapavan saw it send nothing in the background.", short[1])
         assertEquals("On the days kept before this day, Datapavan saw it send nothing there in the background.", short[3])
         assertEquals("On the days kept before this day, at most 4 B in a day.", said(compared(TOTAL to beside(1, 4), over = true, own = 3))[1])
         assertTrue(said(compared(TOTAL to beside(1), over = true, counts = false)).containsAll(listOf(counting, "This was not such a day, so nothing is marked on it.")))
-        assertFalse((lines + short).any { "today" in it.lowercase() && it != rule })
+        assertFalse((lines + short).any { "today" in it.lowercase() })
     }
 
     /** Every reason why nothing is marked is said, and the number of days only where it is enough: else it would tell of days on which the app was not seen. */
@@ -239,13 +266,15 @@ class PastRowsTest {
         assertEquals(
             listOf(
                 "Sent in the background today: 200000 B.", "On the other days kept, Datapavan saw it send nothing in the background.",
-                "Datapavan marks an earlier day only when it keeps records for 30 days. It marks today when it keeps those, or each app's largest days.", unseen, means, limits, lag,
+                "Datapavan marks an earlier day only when it keeps records for 30 days. It marks today when it keeps those, or each app's largest days.", means,
             ),
             week,
         )
+        assertEquals(listOf(unseen, limits, lag), how(compared(TOTAL to beside(200_000), counted = 0), retentionDays = 7))
         val tool = said(compared(TOTAL to beside(200_000), carries = true))
         assertEquals("This app carries other apps' traffic, so its days are not marked.", tool[2])
-        assertFalse(tool.any { it == rule || it.startsWith("Marked") || "22" in it })
+        assertFalse(tool.any { it == markMeans || it.startsWith("Marked") || "22" in it })
+        assertFalse(rule in how(compared(TOTAL to beside(200_000), carries = true)))
         // Whatever was counted while the log kept more.
         assertFalse(said(compared(TOTAL to beside(200_000)), retentionDays = 7).any { it.startsWith("Marked") || "22" in it })
     }
@@ -373,14 +402,15 @@ class PastRowsTest {
                 "Marked today",
                 "Sent in the background today: 240000 B.", "From day 60 until yesterday, Datapavan saw it send nothing in the background.",
                 "Sent to analytics trackers in the background today: 240000 B.", "From day 60 until yesterday, Datapavan saw it send nothing there in the background.",
-                "Today is marked when all that the app sends in the background comes to more than 99999 B. Each kind of destination has an amount of its own.", "The app was updated on day 97.", notCompared, unnamed, unseen, means, rule, limits, lag,
+                "Today is marked when all that the app sends in the background comes to more than 99999 B. Each kind of destination has an amount of its own.", "The app was updated on day 97.", means, markMeans,
             ),
             PastRows.says(kept()).map(::english),
         )
+        assertEquals(listOf(notCompared, unnamed, unseen, rule, limits, lag), PastRows.how(kept()).map(::english))
         val more = PastRows.says(kept(sent = 8_000_000, most = 3_000_000)).map(::english)
         assertEquals("From day 60 until yesterday, at most 3000000 B in a day.", more[2])
         assertEquals("a kind that was learned later", "From day 80 until yesterday, Datapavan saw it send nothing there in the background.", PastRows.says(kept(kinds = Baseline.Kind(0, 80, 7))).map(::english)[4])
-        assertFalse(more.any { "kept" in it && it != rule })
+        assertFalse(more.any { "kept" in it })
         assertTrue(more.none { it == counting })
         val row = (kept() as PastView.Read).compared
         assertEquals(listOf("Marked today", "Sent in the background today: 240000 B.", "From day 60 until yesterday, Datapavan saw it send nothing in the background."), MarkRows.row(Compared.Marked(1, row, null)).take(3).map(::english))

@@ -80,10 +80,10 @@ internal object PastRows {
         R.string.past_that_day_same_company, R.string.past_that_day_off,
     )
 
-    /** What stands under the title. */
+    /** What stands under the title, in sight: the amounts, why nothing is marked, and what the words mean that stand there. */
     fun says(view: PastView): List<PastSay> = when (view) {
         is PastView.Not -> listOf(PastSay(view.why))
-        is PastView.Read -> says(view.compared, view.compared.since != null || view.retentionDays >= ConnectionLog.KEPT_TO_COMPARE)
+        is PastView.Read -> says(view.compared, marksDays(view))
     }
 
     /** [compares]: whether the log keeps its records long enough for any day to be marked. */
@@ -107,18 +107,34 @@ internal object PastRows {
         }
         if (of.unnamed) add(PastSay(R.string.past_unnamed))
         of.updated?.let { add(PastSay(R.string.past_updated, date = it)) }
-        if (of.since != null) {
-            add(PastSay(R.string.past_not_compared))
-            add(PastSay(R.string.past_since_unnamed))
-        }
-        // By the log too: a day counts with six hours, and the first one began in the middle.
-        add(PastSay(R.string.past_unseen))
         add(PastSay(R.string.past_means))
         if (any { it.words in MAY }) add(PastSay(R.string.past_may_means))
-        if (compares && !of.carries) add(PastSay(R.string.past_rule))
-        add(PastSay(R.string.past_limits))
-        if (!of.over) add(PastSay(R.string.past_lag))
+        if (compares && !of.carries) add(PastSay(R.string.past_mark_means))
     }
+
+    /**
+     * How days are compared, the same on every app's page and so behind one tap (the maintainer, 2026-12-28; before, 256 of the page's 590 words
+     * at its fullest): what is not in the amounts, the rule of the marks and its limits. What one page alone says, and what a mark does not
+     * mean, stays in sight ([says]).
+     */
+    fun how(view: PastView): List<PastSay> = when (view) {
+        is PastView.Not -> emptyList()
+        is PastView.Read -> buildList {
+            val of = view.compared
+            if (of.since != null) {
+                add(PastSay(R.string.past_not_compared))
+                add(PastSay(R.string.past_since_unnamed))
+            }
+            // By the log too: a day counts with six hours, and the first one began in the middle.
+            add(PastSay(R.string.past_unseen))
+            if (marksDays(view) && !of.carries) add(PastSay(R.string.past_rule))
+            add(PastSay(R.string.past_limits))
+            if (!of.over) add(PastSay(R.string.past_lag))
+        }
+    }
+
+    /** Whether any day can be marked: by the baseline, or where the log keeps its records long enough. */
+    private fun marksDays(view: PastView.Read) = view.compared.since != null || view.retentionDays >= ConnectionLog.KEPT_TO_COMPARE
 
     /** The lines of what may have gone to a kind, which [R.string.past_may_means] explains. */
     private val MAY = setOf(R.string.past_today_may, R.string.past_that_day_may, R.string.past_may, R.string.past_before_may)

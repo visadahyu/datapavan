@@ -533,6 +533,10 @@ ends.
   and today's hours, from 0 to 6, so that a day in which the process ended counts by its hours; and, while a hold lasts, the counted days left of
   it alone. What may have been, and what had no state, joins the most as its day ends. It marks today only. A tracker that is still blocked in an app
   holds that app's kinds, not its total, since what blocking kept back would read as a first send later.
+- **How days are compared stands behind one tap** (the maintainer, 2026-12-28): what is not in the amounts, the rule of the marks and its
+  limits are the same on every app's page, and were 256 of its 590 words at its fullest. In sight stay the amounts, why nothing is marked, what "in
+  the background" and "may have gone" mean, and that a mark does not mean that the app did something wrong, nor a missing one anything. The
+  comprehension test of March 2027 reads it so.
 - **The notice** counts marks since the maintainer's decision of 2026-12-27, the largest alone and within a bound that each phone
   holds for itself (ADR 0046, decision 4). Decision 4's "only once their rate was measured on a phone in daily use" is no longer so.
 - **Records from before version 9** keep, by kind, what may have gone there: that silences a "first send" and makes none.

@@ -264,6 +264,13 @@ says_about history-2 past_today_analytics 12000
 says_this history-2 past_nothing_there 7
 says_not history-2 past_learning
 says history-2 past_not_marked >/dev/null || fail "what is not marked stands under the mark's heading, with none of its own"
+# How days are compared opens by one tap, and is not said before it; what a mark does not mean stands in sight.
+says history-2 past_mark_means >/dev/null || fail "the history does not say what a mark does not mean"
+says_not history-2 past_rule
+tap_text "How days are compared" || fail "the history has no button that tells how days are compared"
+page history-2-how
+says history-2-how past_rule >/dev/null || fail "the button does not open how days are compared"
+says history-2-how past_limits >/dev/null || fail "the button does not open the limits of the marks"
 # The row's marks are read after the row shows.
 for _ in 1 2 3; do
     now_page now-2
