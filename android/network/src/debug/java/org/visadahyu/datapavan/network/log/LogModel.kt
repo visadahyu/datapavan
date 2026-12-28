@@ -338,14 +338,8 @@ private class Run(private val context: Context, private val seed: Long, private 
                 setDiskFull(false)
                 note("end")
                 readAll()
-                readTogether()
-                // Each way in which what is kept can be spoilt, one after another, whatever the seed drew.
-                for (how in 0 until SPOILS) {
-                    spoil(how)
-                    readTogether()
-                    failOnce = false
-                    readTogether()
-                }
+                checkFile()
+                everySpoil()
                 checkFile()
                 lostPair()
                 pastDay()
@@ -599,13 +593,18 @@ private class Run(private val context: Context, private val seed: Long, private 
 
     private fun write(): Boolean {
         val count = 1 + random.nextInt(5)
+        return write(
+            (0 until count).map {
+                val back = if (random.nextInt(10) == 0) random.nextLong(DAY, 3 * DAY) else random.nextLong(0, 25 * MINUTE)
+                val start = clock.now - back
+                Expected(nextId++, APPS[random.nextInt(APPS.size)], start, dayOf(start), !faulty(), failures)
+            },
+        )
+    }
+
+    private fun write(batch: List<Expected>): Boolean {
         val failuresBefore = failures
         val sure = !faulty()
-        val batch = (0 until count).map {
-            val back = if (random.nextInt(10) == 0) random.nextLong(DAY, 3 * DAY) else random.nextLong(0, 25 * MINUTE)
-            val start = clock.now - back
-            Expected(nextId++, APPS[random.nextInt(APPS.size)], start, dayOf(start), sure, failuresBefore)
-        }
         note("write ${batch.joinToString(",") { "${it.id}@${it.day}" }}${if (sure) "" else " (faulty)"}")
         turnDay()
         log.write(encode(batch))
@@ -635,6 +634,28 @@ private class Run(private val context: Context, private val seed: Long, private 
             readTogether()
         }
         return true
+    }
+
+    /**
+     * Each way in which what is kept of the sums' keys can be spoilt, one after another, over four days that are over, which are there whatever
+     * the seed left: a seed that ended with nothing kept would say nothing of it.
+     */
+    private fun everySpoil() {
+        if (profile) profile()
+        if (retention != 30) retention(30)
+        write((1..4).map { today() - it }.map { Expected(nextId++, APPS[1], startOf(it) + 6 * HOUR, it, sure = true, failuresBefore = failures) })
+        readTogether()
+        val (began, spoilsBefore) = byOneUse to (events["spoil"] ?: 0)
+        for (how in 0 until SPOILS) {
+            spoil(how)
+            readTogether()
+            failOnce = false
+            readTogether()
+        }
+        // After each the days are read by one use again; the one with the failing disk is not asked at once.
+        val spoils = (events["spoil"] ?: 0) - spoilsBefore
+        if (spoils != SPOILS || byOneUse - began < 2 * SPOILS - 1) throw Violation("$spoils ways of spoiling were tried, and ${byOneUse - began} readings took one use of the key")
+        readAll()
     }
 
     /** What is kept of the sums' keys is not as the log left it, or the disk fails as it is written. */
@@ -833,8 +854,7 @@ private class Run(private val context: Context, private val seed: Long, private 
         log.onConnection("PRAGMA max_page_count = ${log.onConnection("PRAGMA page_count")}")
     }
 
-    private fun retention(): Boolean {
-        val days = ConnectionLog.RETENTION_CHOICES.filter { it != retention }.let { it[random.nextInt(it.size)] }
+    private fun retention(days: Int = ConnectionLog.RETENTION_CHOICES.filter { it != retention }.let { it[random.nextInt(it.size)] }): Boolean {
         note("retention $days")
         val begins = stored == 0
         val forgotten = forgets.get()

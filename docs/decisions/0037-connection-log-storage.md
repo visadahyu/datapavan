@@ -7,6 +7,8 @@
   one record for all of it that has no time; and on 2026-12-25, by its amendment of that day: three reasons in that record;
   and on 2026-12-23 too, by [ADR 0061](0061-traffic-shapes-and-the-destination-split.md)'s amendment, by the maintainer: decision 1, a mark
   for each day that counts for the flags.
+- Amended on 2026-12-28, by the maintainer: decisions 1 and 2, the sums of the days that are over, sealed under a key of their own and opened
+  together by one use of the private key.
 
 ## Context
 
