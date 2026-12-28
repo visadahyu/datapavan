@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Screenshots of every destination, the settings, an app's page (ADR 0027), the plan (ADR 0026), opened by its
-# launcher shortcut, and the phone's identity (ADR 0056), in every UI language
+# launcher shortcut, the phone's identity (ADR 0056) and the page "If Datapavan is wrong" (ADR 0039, gate 7), in every UI language
 # and in the pseudo-locales (accented and right-to-left), and in dark mode in English and Persian,
 # each with an accessibility check of the screen (scripts/a11y-check.py: labels, touch size, and the contrast of every
 # text and icon on the frame the picture is made from). Then, in LARGE_LOCALES (default English and Persian), the
@@ -166,7 +166,19 @@ sensor_pages() {
     capture sensor-day
     for _ in 1 2; do drag_up; done
     capture sensor-day-uses
+    # The way to say that Datapavan is wrong, on each of this part's pages that has it: under the day kept, in "Now" and in the names' section. Last, and
+    # once: the page is one for both parts, in every language among the audit's screens, and here its window is protected, which a picture cannot show.
+    if [ "$locale-$mode" = en-light ]; then
+        say_wrong_and_back || { echo "SCREENSHOTS FAILED: the line under the sensor log's day does not lead to its page and back" >&2; exit 1; }
+    fi
     adb shell input keyevent KEYCODE_BACK
+    if [ "$locale-$mode" = en-light ]; then
+        within 10 has_id now || { echo "SCREENSHOTS FAILED: back from the sensor log's day, \"Now\" did not show" >&2; exit 1; }
+        say_wrong_and_back || { echo "SCREENSHOTS FAILED: the line in \"Now\" does not lead to its page and back" >&2; exit 1; }
+        adb shell am start -n "$PKG/$network" --activity-clear-top >/dev/null
+        within 20 gone_id now || { echo "SCREENSHOTS FAILED: the network screen did not open over \"Now\"" >&2; exit 1; }
+        say_wrong_and_back || { echo "SCREENSHOTS FAILED: the line in the names' section does not lead to its page and back" >&2; exit 1; }
+    fi
 }
 
 # Advanced's "Now" and an app's history (--now): the network part's tunnel up for adb's shell, which asks a test server
@@ -218,6 +230,9 @@ now_screens() {
             tap_holding com.android.shell || { echo "SCREENSHOTS FAILED: no row to open in $locale" >&2; exit 1; }
             sleep 2
             capture history
+            if [ "$locale-$mode" = en-light ]; then
+                say_wrong_and_back || { echo "SCREENSHOTS FAILED: the line on an app's history does not lead to its page and back" >&2; exit 1; }
+            fi
             adb shell input keyevent KEYCODE_BACK
             sensor_pages
             if [ -n "$passed" ]; then echo "ok: now $locale ($mode)"; else echo "problems: now $locale ($mode)"; failed=1; fi
@@ -263,6 +278,8 @@ for mode in light dark large; do
         for tab in apps phone network; do
             open_tab "$tab" || { echo "SCREENSHOTS FAILED: no $tab destination in $locale" >&2; exit 1; }
             capture "$tab"
+            # The page "If Datapavan is wrong", by its line at the foot of "Phone", where the way back leads.
+            [ "$tab" != phone ] || say_wrong_and_back capture say-wrong || { echo "SCREENSHOTS FAILED: the line on \"Phone\" does not lead to its page and back in $locale ($mode)" >&2; exit 1; }
         done
         tap_id settings || { echo "SCREENSHOTS FAILED: no settings button in $locale" >&2; exit 1; }
         # Each picture is taken once its screen has replaced the one before.
@@ -276,6 +293,9 @@ for mode in light dark large; do
         tap_id app-row || { echo "SCREENSHOTS FAILED: no app in the list in $locale" >&2; exit 1; }
         within 10 gone_id app-row || { echo "SCREENSHOTS FAILED: the app's page did not open in $locale" >&2; exit 1; }
         capture app
+        if [ "$locale-$mode" = en-light ]; then
+            say_wrong_and_back || { echo "SCREENSHOTS FAILED: the line on an app's page does not lead to its page and back" >&2; exit 1; }
+        fi
         # The plan, opened as its launcher shortcut opens it (xml/shortcuts.xml).
         timeout -k 5 60 adb shell am start -W -a org.visadahyu.datapavan.action.OPEN_PLAN -f 0x1000c000 -n "$PKG/.MainActivity" --ez screenshots_for_tests true >/dev/null
         for _ in $(seq 1 60); do has_id plan && break; sleep 1; done
@@ -287,6 +307,14 @@ for mode in light dark large; do
         for _ in $(seq 1 60); do has_id identity-page && break; sleep 1; done
         has_id identity-page || { echo "SCREENSHOTS FAILED: the identity page did not open in $locale" >&2; exit 1; }
         capture identity
+        # "Is this copy genuine?" has the line too. The plan's card has it in scripts/verify-plan.sh, which makes one; Basic's card on what is in use
+        # now needs a recording and is walked by no check.
+        if [ "$locale-$mode" = en-light ]; then
+            adb shell am force-stop "$PKG"
+            timeout -k 5 60 adb shell am start -W -n "$PKG/.MainActivity" --es screen_for_tests settings:own_copy --ez screenshots_for_tests true >/dev/null
+            within 60 screen_has "Is this copy genuine" || { echo "SCREENSHOTS FAILED: the page on this copy did not open" >&2; exit 1; }
+            say_wrong_and_back || { echo "SCREENSHOTS FAILED: the line on \"Is this copy genuine?\" does not lead to its page and back" >&2; exit 1; }
+        fi
         # Basic's own question (W9, part 3), as debug builds' screen_for_tests opens it whatever the switch holds.
         adb shell am force-stop "$PKG"
         timeout -k 5 60 adb shell am start -W -n "$PKG/.MainActivity" --es screen_for_tests question --ez screenshots_for_tests true >/dev/null

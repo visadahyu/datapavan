@@ -166,6 +166,9 @@ fi
 tap "Keep as it is"
 expect "2 of 2"
 expect "USB debugging is on"
+# The way to say that Datapavan is wrong stands under the card (ADR 0039, gate 7), and back from its page the session goes on at that card.
+say_wrong_and_back || fail "the line under the plan's card does not lead to its page and back"
+expect "2 of 2"
 tap "Keep as it is"
 expect "Kept as they are: $NAME, This phone"
 tap "Done"

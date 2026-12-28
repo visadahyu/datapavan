@@ -14,6 +14,8 @@
 #      Home under the profile locks at once; screen off and on locks; the keyboard is asked not to learn;
 #      `dumpsys activity recents` lists no task of Advanced once it was left; going back to the audit locks and leaves
 #      the audit open;
+#  3a. the page "If Datapavan is wrong" stands under the profile too: opened from "Now" behind the lock, in a protected window, it leaves no file
+#      and nothing on the clipboard, which the test tool reads before and after, and Home locks from it and takes its card from Recents;
 #  3b. from Android 14 on, a screen-off Android held for the audit's frozen process until the network screen opened
 #      after the screen came on again clears the audit's memory and leaves that screen open (BH1);
 #  3c. the same with the audit's task of before left: handed over with nothing in front, the late path ends that task;
@@ -585,6 +587,44 @@ open_network
 within 10 locked_screen || fail "after the screen turned off and on, the network screen opened without the code"
 unlock
 ok "the screen off and on locks Advanced; Home under the profile locks it at once and takes its card from Recents"
+
+echo "== 3a. the page \"If Datapavan is wrong\" under the profile"
+# ADR 0039, gate 7, and decision 3's row. The clipboard is read first: the tool's window in front locks Advanced.
+clip_before=$(clip_now)
+[ -n "$clip_before" ] || fail "the test tool could not read the clipboard before the page was opened"
+open_network
+unlock
+adb shell am start -n "$PKG/$NETWORK_SCREEN" --activity-clear-top --ez now true >/dev/null </dev/null
+within 20 has_id now || fail "\"Now\" did not open under the profile"
+files_before=$(files_of "$PKG")
+hash_before=$(hash_of "$PKG")
+# On the page: the words of care, the address, the line of versions with nothing else in it, and a window no screenshot shows. Android lists the
+# window in front first.
+wrong_page_reads() {
+    local versions
+    screen_has "If someone may be watching this phone or your mail, do not write from here." || { echo "wrong_page_reads: no words of care" >&2; return 1; }
+    scroll_to_id say-wrong-versions || { echo "wrong_page_reads: no line of versions" >&2; return 1; }
+    versions=$(adb shell cat "$DUMP" </dev/null | grep -o '<node [^>]*resource-id="say-wrong-versions"[^>]*>' | sed -n 's/.* text="\([^"]*\)".*/\1/p')
+    grep -qxE 'Datapavan Advanced [0-9.]+ \([0-9]+\), list [0-9]+, Android [0-9A-Za-z.]+' <<<"$versions" || { echo "wrong_page_reads: the line of versions is '$versions'" >&2; return 1; }
+    window_secure "$PKG" || { echo "wrong_page_reads: its window is not protected" >&2; return 1; }
+    scroll_to "Write to" && screen_has_holding "security@datapavan.org" || { echo "wrong_page_reads: no address" >&2; return 1; }
+    scroll_to_top
+}
+say_wrong_and_back wrong_page_reads || fail "under the profile, the line in \"Now\" does not lead to its page and back"
+[ "$(files_of "$PKG")" = "$files_before" ] || fail "the page left or took a file: $(diff <(echo "$files_before") <(files_of "$PKG") | grep '^[<>]' | tr '\n' ' ')"
+[ "$(hash_of "$PKG")" = "$hash_before" ] || fail "the page changed a file"
+# Left by Home from the page itself.
+tap_whole_id say-wrong || fail "the line could not be tapped again"
+within 10 has_id say-wrong-page || fail "the line did not open its page again"
+adb shell input keyevent KEYCODE_HOME
+sleep 2
+in_recents "$PKG" && fail "under the profile, Home on the page left Advanced's card in Recents"
+[ "$(state_of profile-lock | cut -d' ' -f4)" = false ] || fail "Home on the page did not lock: $(state_of profile-lock)"
+clip_after=$(clip_now)
+[ "$clip_after" = "$clip_before" ] || fail "the page changed the clipboard: $clip_before before, $clip_after after"
+open_network
+unlock
+ok "the page \"If Datapavan is wrong\" opens under the profile behind the lock, and leaves no file, no copy and no card in Recents"
 
 echo "== 3b. a screen-off Android held for the audit's frozen process until a screen of the app opened"
 # BH1 (DESIGN §13.3; docs/ci-flakes.md, 2026-12-12). From Android 14 on, Android holds the screen's broadcasts for a cached

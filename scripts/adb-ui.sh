@@ -1502,6 +1502,18 @@ tap_whole_id() {
     tap_id "$1"
 }
 
+# Taps the line "Did Datapavan get something wrong?" on the page in front (ADR 0039, gate 7), runs what else it is given on the page that opens, such
+# as a capture, and goes back by that page's own button. True once the line shows again without a scroll: back leads to where it was tapped, not to
+# the top of a page or to another. When it gives up, it says why on stderr.
+say_wrong_and_back() {
+    scroll_to_id_from_top say-wrong || { echo "say_wrong_and_back: no line on the page in front, down to its end" >&2; return 1; }
+    tap_whole_id say-wrong || { echo "say_wrong_and_back: the line could not be tapped" >&2; return 1; }
+    within 10 has_id say-wrong-page || { echo "say_wrong_and_back: the line opened no page within 10 s" >&2; return 1; }
+    if [ $# -gt 0 ]; then "$@" || return 1; fi
+    tap_id say-wrong-back || { echo "say_wrong_and_back: the page has no way back at its top" >&2; return 1; }
+    within 10 has_id say-wrong || { echo "say_wrong_and_back: back from the page, the line does not show where it was tapped" >&2; return 1; }
+}
+
 # Chooses the answer $1 (yes, no or unsure) of ADR 0047's question: scrolled to by its tag, tapped, and read back as
 # chosen, up to three times, since a tap made while a fling still moves the list can miss its row (the onboarding check
 # on Android 15, 2026-11-30, once W9 part 3 made the question longer).
