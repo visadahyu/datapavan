@@ -280,6 +280,7 @@ for mode in light dark large; do
             capture "$tab"
             # The page "If Datapavan is wrong", by its line at the foot of "Phone", where the way back leads.
             [ "$tab" != phone ] || say_wrong_and_back capture say-wrong || { echo "SCREENSHOTS FAILED: the line on \"Phone\" does not lead to its page and back in $locale ($mode)" >&2; exit 1; }
+            [ "$tab-$locale-$mode" != network-en-light ] || say_wrong_and_back || { echo "SCREENSHOTS FAILED: the line on \"Network\" does not lead to its page and back" >&2; exit 1; }
         done
         tap_id settings || { echo "SCREENSHOTS FAILED: no settings button in $locale" >&2; exit 1; }
         # Each picture is taken once its screen has replaced the one before.

@@ -126,8 +126,11 @@ harms in that:
   [ADR 0047](0047-profile-for-phones-that-may-be-searched.md)'s profile too.
 - Its subject is Datapavan's mistake, never what may go on on the phone (ADR 0025): under a page on the microphone, "Is something
   wrong here?" would read as an alarm.
-- Words of care stand above the address: someone who may be watched should not write from this phone. The page says that the project
+- Words of care stand above the address: someone whose phone or mail may be watched should not write from there, but from a device
+  and a mail address that are both out of that person's reach, since an answer can come weeks later. The page says that the project
   cannot see who used the phone and cannot help in danger. They are safety texts under gate 4.
+- The page gives the address its own rules (SECURITY.md): mail to it is not encrypted from end to end, and a mistake that could be used
+  against people belongs in a mail and not in an issue. It names the page of the privacy policy that says what happens to such mail.
 - One line can be selected by hand, for the project to know which Datapavan it was: the edition, its version and code, the number of
   the data pack in use and Android's version. Never the phone's maker or model.
 - The address is the one that [SECURITY.md](../../SECURITY.md) and [REVIEW.md](../REVIEW.md) name, so a changed copy that shows
@@ -135,10 +138,18 @@ harms in that:
 
 **Where the line stands:** in both editions on an app's page, under the plan's card, on "Phone" and on "Is this copy genuine?"; in
 Basic in the card on what is in use now; in Advanced in "Now" and on an app's history, before the apps and the connections, of which
-there can be hundreds; on "Microphone" and "Cameras"; and beside "Only Oblivious DoH". The widget, the tiles and the
-notifications lead to "Now". The guided check and the page on the phone's identity have none of their own: each opens from a page
-that has it, and leads back there. The unit tests hold each page to its line by the page's own list of sections (`SayWrongPlacesTest`
+there can be hundreds; on "Microphone" and "Cameras"; and in the names' section, under what is said of where names go. "Network" has it
+in both editions, since it names apps: how much each sent, and which were not opened for a long time. The widget, the tiles and the
+notifications lead to "Now". Three places say what was found and have none of their own: the list "Apps", whose every row leads to an
+app's page; and the guided check and the page on the phone's identity, each of which opens from a page that has it and leads back
+there. The unit tests hold each page to its line by the page's own list of sections (`SayWrongPlacesTest`
 in both parts, `SensorPageTest`), so that a page or a section added later comes by them.
+
+**Back leads to where it was tapped,** since the reader comes back to quote what Datapavan said. The audit's pages keep what they had
+read and the plan's session its card, which is read again where it had opened one of Android's pages. "Now", an app's history and the
+sensor log's pages keep what they showed for as long as the page is on the screen over them; Home, a screen-off, a wipe or the profile
+turned on takes it. Under the profile they keep nothing, as whenever they leave the screen: they read again, and the line comes back
+into view, but numbers that the reader had stopped are gone. A rotation while that page is open does the same.
 
 **The price:** fewer people will write than if a tap did it. The other parts of gate 7 are as they were: the test of the wording
 with people who are not experts is not done.
