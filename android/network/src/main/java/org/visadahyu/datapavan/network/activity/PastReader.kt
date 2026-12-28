@@ -150,7 +150,7 @@ internal class PastReader(
         val met = SumsKeys.Met()
         try {
             return held.read(log.today(), log.retentionDays, trackers.lists, wanted, { log.keptSums(trackers.lists, met) }, { log.keepKeys(met) }) { day ->
-                log.sums(day, trackers.lists, met) { DayCounter(trackers, { groupOf(installed(it).packages) }, { installed(it).first }) }
+                held.goingOn(day) { soFar -> log.sums(day, trackers.lists, met, soFar) { DayCounter(trackers, { groupOf(installed(it).packages) }, { installed(it).first }) } }
             }
         } finally {
             met.forget()

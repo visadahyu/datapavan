@@ -1,9 +1,11 @@
 package org.visadahyu.datapavan.network.activity
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.network.log.AppState
+import org.visadahyu.datapavan.network.log.DayCount
 import org.visadahyu.datapavan.network.log.DayRecord
 import org.visadahyu.datapavan.network.log.DayRecord.State
 import org.visadahyu.datapavan.network.log.LogRecord
@@ -234,5 +236,32 @@ class DayCounterTest {
         val apps = counted(listOf(MadeUpList.segment("a.counts.example", tls, 10), MadeUpList.segment("a.counts.example", tls, 0, outcome = LogRecord.OUTCOME_BLOCKED, blockedSdk = "a:b"), MadeUpList.leftOut(3, uid = null)))
         val sums = DayRecord.Sums(MadeUpList.trackers.lists, 6, emptySet(), apps)
         assertEquals(sums, DayRecord.parse(sums.bytes()))
+    }
+
+    /** A count that goes on from another adds up as one that read all; what the first gave stays as it was given. */
+    @Test
+    fun aCountGoesOnFromAnother() {
+        fun counter() = DayCounter(MadeUpList.trackers, { null }, { 0L })
+        val early = listOf(MadeUpList.segment("a.counts.example", tls, 100), MadeUpList.segment("a.two.example", tls, 20, uid = 10_124))
+        val late = listOf(MadeUpList.segment("a.counts.example", tls, 7), MadeUpList.segment("a.adverts.example", tls, 1, uid = 10_125))
+        val first = counter().also { it.take(early) }
+        val given = first.apps()
+        val next = counter()
+        assertTrue(next.goOn(first.counted()))
+        next.take(late)
+        assertEquals(counter().also { it.take(early + late) }.apps(), next.apps())
+        assertEquals(counter().also { it.take(early) }.apps(), given)
+        assertEquals("with nothing new", next.apps(), counter().also { assertTrue(it.goOn(next.counted())) }.apps())
+    }
+
+    /** An app installed since, one that went, or one of another company now: what was counted by the one before does not hold, and all is counted anew. */
+    @Test
+    fun aCountDoesNotGoOnUnderAnotherAppOfTheSameUid() {
+        val counted = DayCounter(MadeUpList.trackers, { "a" }, { 0L }).also { it.take(listOf(MadeUpList.segment("a.counts.example", tls, 100))) }.counted()
+        assertTrue(DayCounter(MadeUpList.trackers, { "a" }, { 0L }).goOn(counted))
+        assertFalse("installed since", DayCounter(MadeUpList.trackers, { "a" }, { 5L }).goOn(counted))
+        assertFalse("gone", DayCounter(MadeUpList.trackers, { "a" }, { null }).goOn(counted))
+        assertFalse("another company", DayCounter(MadeUpList.trackers, { "b" }, { 0L }).goOn(counted))
+        assertFalse("another kind of count", DayCounter(MadeUpList.trackers, { "a" }, { 0L }).goOn(object : DayCount.Counted {}))
     }
 }

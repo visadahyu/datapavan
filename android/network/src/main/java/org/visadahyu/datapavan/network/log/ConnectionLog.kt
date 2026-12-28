@@ -69,6 +69,9 @@ class ConnectionLog internal constructor(
 
     /** How many wipes there were: a day looked at before one is none of the log's after it. */
     private var wipes = 0
+
+    /** How often rows went by their age: with the [wipes], what a count that is to be gone on from must not have behind it. */
+    private var expiries = 0
     private val failed = AtomicInteger()
     private val skipped = AtomicInteger()
 
@@ -275,18 +278,41 @@ class ConnectionLog internal constructor(
      * What lies under a key that never opens again, its key pair gone ([LogKeys]), is passed over, and the day has no hour then: it counts
      * for nothing, and one of which nothing opens is as one that was not kept. Else that one day would close all the others until it goes.
      *
-     * [met] takes the key of the day's sums, for [keepKeys].
+     * [met] takes the key of the day's sums, for [keepKeys]. With [soFar], what an earlier look at the day counted is gone on from, where it still
+     * stands, and only what was written since is opened: "Now" asks for today each minute.
      */
-    internal fun sums(day: Long, lists: String, met: SumsKeys.Met? = null, counting: () -> DayCount): DayRecord.Sums? {
+    internal fun sums(day: Long, lists: String, met: SumsKeys.Met? = null, soFar: SoFar? = null, counting: () -> DayCount): DayRecord.Sums? {
         val look = onWorker(null, 30) { lookNow(day, lists)?.also { met(met, it) } } ?: return null
         look.sums?.let { return it }
         val count = counting()
+        soFar?.let { goOn(look, lists, count, it) }
         while (look.after < look.last) {
             val part = onWorker(null, 30) { partNow(look) } ?: return null
             count.take(part.mapNotNull { bytes -> LogRecord.parse(bytes).also { if (it == null) skipped.incrementAndGet() } })
         }
         val made = DayRecord.Sums(lists, if (look.lost.isEmpty()) look.own.count { it == DayRecord.Hour } else 0, look.own.filterIsInstance<DayRecord.Returned>().flatMapTo(sortedSetOf()) { it.uids }, count.apps())
-        return onWorker(null, 30) { made.takeIf { keepNow(look, it) } }
+        val kept = onWorker(null, 30) { made.takeIf { keepNow(look, it) } }
+        // A key that never opens again is asked anew each time, and closes the day's hours: such a day is counted whole.
+        if (kept != null && look.lost.isEmpty()) soFar?.of(look.day, lists, look.gone, look.last, look.sealers.keys.toSet(), count.counted(), look.own, look.older)
+        return kept
+    }
+
+    /**
+     * Has [look] and [count] go on from [soFar], where that is the same day of the same log by the same [lists], and [count] can take it over. A row's
+     * number is higher than those of all rows before it, as long as none went but sums, which are no records: after a wipe or an expiry all is counted
+     * anew. So it is where a key of the records counted does not open now: what is not opened anew says no more than they would, on a locked phone too.
+     * Whatever [soFar] held goes from it, so that a look that fails on its way leaves nothing that was counted in part.
+     */
+    private fun goOn(look: Look, lists: String, count: DayCount, soFar: SoFar) {
+        val counted = soFar.counted
+        val same = soFar.day == look.day && soFar.lists == lists && soFar.gone == look.gone && soFar.last in look.after..look.last
+        val open = counted != null && same && onWorker(false, 30) { soFar.keys.all { sealerOf(look, it) != null } }
+        if (open && count.goOn(counted)) {
+            look.after = soFar.last
+            look.own += soFar.own
+            look.older += soFar.older
+        }
+        soFar.forget()
     }
 
     /**
@@ -325,7 +351,7 @@ class ConnectionLog internal constructor(
     }
 
     /** A look at a day for [sums]: what it adds up to, where that is known already; else what its parts are read by. */
-    private class Look(val day: Long, val wrapped: Map<Long, ByteArray>, val wipes: Int) {
+    private class Look(val day: Long, val wrapped: Map<Long, ByteArray>, val wipes: Int, val gone: Int) {
         /** The day's keys, unwrapped once each while it is read, and those that never open again. */
         val sealers = HashMap<Long, Sealer>()
         val lost = HashSet<Long>()
@@ -349,7 +375,7 @@ class ConnectionLog internal constructor(
         val wrapped = db?.rawQuery("SELECT id, wrapped FROM day_keys WHERE day = $day", null)?.use {
             buildMap { while (it.moveToNext()) put(it.getLong(0), it.getBlob(1)) }
         }
-        val look = Look(day, wrapped.orEmpty(), wipes)
+        val look = Look(day, wrapped.orEmpty(), wipes, wipes + expiries)
         // A key with no records is what a batch that failed left.
         val any = db?.rawQuery("SELECT 1 FROM records WHERE day = $day LIMIT 1", null)?.use { it.moveToFirst() }
         if (db == null || any != true) return look.also { it.sums = DayRecord.Sums(lists, 0, emptySet(), emptyMap()) }
@@ -670,10 +696,13 @@ class ConnectionLog internal constructor(
         }
         val first = firstKept()
         if (!force && expiredBefore == first) return
+        var went = 0
         existing()?.writableDatabase?.transaction {
-            delete("records", "day < ?", arrayOf(first.toString()))
+            went = delete("records", "day < ?", arrayOf(first.toString()))
             delete("day_keys", "day < ?", arrayOf(first.toString()))
         }
+        // The numbers of rows that went are given again, where they were the last.
+        if (went > 0) expiries++
         expiredBefore = first
     }
 
@@ -884,4 +913,65 @@ internal interface DayCount {
 
     /** Each app's day, once every record was taken. */
     fun apps(): Map<Int?, DayRecord.App>
+
+    /** What was counted, for another count to go on from ([goOn]): numbers alone, no name of a host, and nothing of whoever asked. */
+    fun counted(): Counted
+
+    /** Takes over what an earlier count of the same day [counted]; false where that does not hold any more, and all is to be counted anew. */
+    fun goOn(counted: Counted): Boolean
+
+    /** What one count hands to the next, which knows its form. */
+    interface Counted
+}
+
+/**
+ * How far a day was counted, for the next look at it ([ConnectionLog.sums]): its numbers and the last row they hold, and no key. It is what was read
+ * of a day, so it stays no longer than that ([org.visadahyu.datapavan.network.activity.PastDays]), and one look at a time has it.
+ */
+internal class SoFar {
+    var day = Long.MIN_VALUE
+        private set
+    var lists = ""
+        private set
+
+    /** How often rows had gone from the log, by a wipe or by their age. */
+    var gone = 0
+        private set
+
+    /** The last row that was counted. */
+    var last = 0L
+        private set
+
+    /** The rows of the keys that sealed what was counted: which they are, and nothing that opens anything. */
+    var keys: Set<Long> = emptySet()
+        private set
+
+    /** Null while nothing is held. */
+    var counted: DayCount.Counted? = null
+        private set
+
+    /** What was met of the day's own rows, and which of them are sums that others take the place of. */
+    var own: List<DayRecord> = emptyList()
+        private set
+    var older: List<Long> = emptyList()
+        private set
+
+    fun of(day: Long, lists: String, gone: Int, last: Long, keys: Set<Long>, counted: DayCount.Counted, own: List<DayRecord>, older: List<Long>) {
+        this.day = day
+        this.lists = lists
+        this.gone = gone
+        this.last = last
+        this.keys = keys
+        this.counted = counted
+        // Sums are passed over by a count, and are the largest rows there are.
+        this.own = own.filter { it !is DayRecord.Sums }
+        this.older = older.toList()
+    }
+
+    fun forget() {
+        counted = null
+        keys = emptySet()
+        own = emptyList()
+        older = emptyList()
+    }
 }

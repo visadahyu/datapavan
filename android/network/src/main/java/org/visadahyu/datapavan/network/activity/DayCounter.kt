@@ -38,9 +38,14 @@ internal class DayCounter(
         val blocked = HashSet<String>()
     }
 
-    private val apps = HashMap<Int?, Counting>()
-    private val groups = HashMap<Int, String?>()
-    private val installed = HashMap<Int, Long?>()
+    /** The numbers, and by which company and which installation of each app they were counted. */
+    private class Numbers : DayCount.Counted {
+        val apps = HashMap<Int?, Counting>()
+        val groups = HashMap<Int, String?>()
+        val installed = HashMap<Int, Long?>()
+    }
+
+    private var numbers = Numbers()
 
     /** What the list said of the hosts of the last parts: at most [HOSTS] of them, and none once the day is counted. */
     private var matches = HashMap<String, List<TrackerMarks.Match>>()
@@ -53,7 +58,7 @@ internal class DayCounter(
 
     override fun take(records: List<LogRecord>) {
         val own = records.filterIsInstance<LogRecord.Segment>().filter { it.up > 0 || it.blocked }.filter { segment ->
-            val since = segment.uid?.let { installed.once(ProxyChoice.appOf(it), installedAt) }
+            val since = segment.uid?.let { numbers.installed.once(ProxyChoice.appOf(it), installedAt) }
             since == null || segment.start >= since
         }
         val going = own.map { it to Split.went(History.entry(it), tool = false) }
@@ -65,10 +70,10 @@ internal class DayCounter(
 
     private fun count(segment: LogRecord.Segment, went: Split.Went) {
         val uid = segment.uid
-        val app = apps.getOrPut(uid) { Counting() }
+        val app = numbers.apps.getOrPut(uid) { Counting() }
         if (segment.blocked) app.blocked += segment.blockedSdk
         if (segment.up <= 0) return
-        val group = uid?.let { groups.once(ProxyChoice.appOf(it), groupOf) }
+        val group = uid?.let { numbers.groups.once(ProxyChoice.appOf(it), groupOf) }
         // What it may have gone to besides, which the names do not say for certain.
         var maybe = emptySet<Kind>()
         val kinds = when (went) {
@@ -96,7 +101,17 @@ internal class DayCounter(
         if (state == DayRecord.State.BACKGROUND || state == DayRecord.State.NONE) for (kind in maybe) app.maybe[numberOf(kind)] += segment.up
     }
 
-    override fun apps(): Map<Int?, DayRecord.App> = apps.mapValues { (_, app) -> DayRecord.App(app.sent.toList(), app.leftOut, app.blocked, app.maybe.toList()) }
+    /** A copy: the count may go on ([goOn]) while a screen still holds these. */
+    override fun apps(): Map<Int?, DayRecord.App> = numbers.apps.mapValues { (_, app) -> DayRecord.App(app.sent.toList(), app.leftOut, app.blocked.toSet(), app.maybe.toList()) }
+
+    override fun counted(): DayCount.Counted = numbers
+
+    /** Not where an app was installed, removed or signed otherwise since: what an earlier holder of its UID sent is not its own. */
+    override fun goOn(counted: DayCount.Counted): Boolean {
+        if (counted !is Numbers || counted.groups.any { (uid, group) -> groupOf(uid) != group } || counted.installed.any { (uid, at) -> installedAt(uid) != at }) return false
+        numbers = counted
+        return true
+    }
 
     companion object {
         /** The place of what was sent in all, among an app's numbers for a state. */

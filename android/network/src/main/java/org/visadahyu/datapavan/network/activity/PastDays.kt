@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import org.visadahyu.datapavan.network.log.DayRecord
+import org.visadahyu.datapavan.network.log.SoFar
 
 /**
  * What the log's days add up to, as it was read for the comparison of days (ADR 0061, decision 4), held so that a tap on another
@@ -13,7 +14,8 @@ import org.visadahyu.datapavan.network.log.DayRecord
  * to anyone (ADR 0037); at a wipe, at each choice of a retention and under ADR 0047's profile; and it goes as another day begins.
  *
  * A day that is over is read once. The last two are read anew when they were read more than [FRESH_MS] ago: today grows, and what
- * an open connection sent before midnight is written after it.
+ * an open connection sent before midnight is written after it. Of these two it also holds how far they were counted ([goingOn]), so that only
+ * what was written since is opened; that goes with the rest.
  */
 internal class PastDays(private val clock: () -> Long) {
     /** What a reading came to. */
@@ -32,6 +34,9 @@ internal class PastDays(private val clock: () -> Long) {
 
     private val held = HashMap<Long, Held>()
 
+    /** How far the last two days were counted, but for one that is being counted now. */
+    private val soFar = HashMap<Long, SoFar>()
+
     /** The day that was today, and the lists by which kinds were told, when the days held were read. */
     private var today = Long.MIN_VALUE
     private var lists = ""
@@ -48,12 +53,16 @@ internal class PastDays(private val clock: () -> Long) {
     @Synchronized
     fun forget() {
         held.clear()
+        soFar.clear()
         epoch++
         clearsFlow.update { it + 1 }
     }
 
     /** How many days are held. */
     val size: Int @Synchronized get() = held.size
+
+    /** Of which days it is held how far they were counted. */
+    val growing: Set<Long> @Synchronized get() = soFar.keys.toSet()
 
     /**
      * Every day from [today] back that a retention of [retentionDays] keeps, those not held read by [sums], the newest first;
@@ -87,11 +96,23 @@ internal class PastDays(private val clock: () -> Long) {
     private fun begin(today: Long, lists: String): Int {
         if (today != this.today || lists != this.lists) {
             held.clear()
+            soFar.clear()
             epoch++
         }
         this.today = today
         this.lists = lists
         return epoch
+    }
+
+    /**
+     * What [sums] makes of [day], given how far it was counted before: that is taken from here meanwhile, so that no two readings go on from the same,
+     * and held again where nothing went since and the day may still grow.
+     */
+    fun goingOn(day: Long, sums: (SoFar) -> DayRecord.Sums?): DayRecord.Sums? {
+        val (began, from) = synchronized(this) { epoch to (soFar.remove(day) ?: SoFar()) }
+        val read = sums(from) ?: return null
+        synchronized(this) { if (epoch == began && day >= today - 1) soFar[day] = from }
+        return read
     }
 
     /** Whether nothing went since the reading that [began]. */

@@ -307,7 +307,8 @@ filled() {
 }
 within 900 filled || fail "the log was not filled: $(network_dump log-fill-result | grep '^log-fill')"
 grep -q ' failures 0$' <<<"$FILLED" || fail "the log failed while it was filled: $FILLED"
-# Reads every day kept, as the opt-in notice does, and leaves in DAYS_READ what it found and in how many milliseconds.
+# Reads every day kept, as the opt-in notice does and then as "Now" does twice, and leaves in DAYS_READ what it found and each time in milliseconds
+# (`log-days-time`, LogFill.kt).
 days_read() {
     asked 'log-days-time started' log-days-time || fail "the days were not read"
     timed() {
@@ -318,8 +319,9 @@ days_read() {
 }
 for reading in "first reading, which counts every connection," "second reading, which reads each day's sums,"; do
     days_read
-    [ "${DAYS_READ% *}" = days ] || fail "the days of a log with $ROWS connections were not read: $DAYS_READ"
-    echo "fact: a log with ${FILLED%% failures*}: the $reading took ${DAYS_READ#* } ms on this emulator"
+    read -r found once _ now _ next <<<"$DAYS_READ"
+    [ "$found" = days ] || fail "the days of a log with $ROWS connections were not read: $DAYS_READ"
+    echo "fact: a log with ${FILLED%% failures*}: the $reading took $once ms on this emulator, \"Now\"'s first look $now ms and the one a minute later $next ms"
 done
 send 1000 -
 told

@@ -7,10 +7,14 @@ import java.nio.ByteOrder
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.concurrent.thread
+import kotlinx.coroutines.runBlocking
 import org.visadahyu.datapavan.network.NowActivity
 import org.visadahyu.datapavan.network.activity.PastDays
 import org.visadahyu.datapavan.network.activity.PastReader
+import org.visadahyu.datapavan.network.blocking.BlockingSettings
+import org.visadahyu.datapavan.network.blocking.BlockingState
 import org.visadahyu.datapavan.network.summary.NoticeMarks
+import org.visadahyu.datapavan.network.ui.BlockingView
 
 /**
  * Debug builds only (scripts/verify-sends.sh): made-up days for the connection log, so that a check can ask what an app's history and
@@ -41,9 +45,10 @@ object LogFill {
 
     /**
      * `log-sends DAY HOURS [UID:BYTES:STATE:NAME]...` puts so many whole hours of the network part into [log]'s DAY (days since 1970), and what each
-     * app sent on it, `-` for no name; `log-fill ROWS UID` begins to spread so many flows of an app over the 29 days before today, which takes longer
-     * than a dump may, and `log-fill-result` says how far it is. `log-days-time` begins to read the days as the opt-in notice does, holding none of
-     * them, and `log-days-time-result` says how long that took. Says what it did, or null where [args] ask for none of them.
+     * app sent on it, `-` for no name; `log-fill ROWS UID` begins to spread so many flows of an app over the 29 days before today, or with `today`
+     * behind it to put them all into today, which takes longer than a dump may, and `log-fill-result` says how far it is. `log-days-time` begins to
+     * read the days as the opt-in notice does, holding none of them, and then as "Now" does, at once and a minute later;
+     * `log-days-time-result` says how long each took. Says what it did, or null where [args] ask for none of them.
      */
     fun answer(context: Context, log: ConnectionLog, args: List<String>): String? = when {
         "log-sends" in args -> {
@@ -66,7 +71,7 @@ object LogFill {
                 "log-fill not understood"
             } else {
                 filled = "log-fill running"
-                thread(name = "network-log-fill") { filled = fill(log, rows, uid) }
+                thread(name = "network-log-fill") { filled = fill(log, rows, uid, of.getOrNull(2) == "today") }
                 "log-fill started"
             }
         }
@@ -96,9 +101,9 @@ object LogFill {
         log.settle()
     }
 
-    private fun fill(log: ConnectionLog, rows: Int, uid: Int): String {
+    private fun fill(log: ConnectionLog, rows: Int, uid: Int, intoToday: Boolean): String {
         val today = log.today()
-        val days = today - 29 until today
+        val days = if (intoToday) today..today else today - 29 until today
         val each = rows / days.count()
         for (day in days) {
             val at = noon(day)
@@ -111,7 +116,10 @@ object LogFill {
         return "log-fill done rows ${each * days.count()} failures ${log.failures}"
     }
 
-    /** Every day kept, read once by a reader that had read none: in milliseconds, with whether there were days to compare. */
+    /**
+     * Every day kept, read once by a reader that had read none: in milliseconds, with whether there were days to compare. Then as "Now" asks for them:
+     * once more by a reader that had read none, and by the same one when a minute has passed.
+     */
     private fun time(context: Context): String {
         val began = SystemClock.elapsedRealtime()
         val look = PastReader(context, { NowActivity.trackerList() }, { NowActivity.groupOf(context.packageManager, it) }, PastDays(SystemClock::elapsedRealtime))
@@ -121,7 +129,19 @@ object LogFill {
             NoticeMarks.Look.Closed -> "closed"
             is NoticeMarks.Look.Days -> "days"
         }
-        return "log-days-time done $found ${SystemClock.elapsedRealtime() - began}"
+        val once = SystemClock.elapsedRealtime() - began
+        var ahead = 0L
+        val blocking = BlockingView(BlockingSettings.of(context).on, BlockingState.facts.value)
+        val held = PastDays { SystemClock.elapsedRealtime() + ahead }
+        val now = PastReader(context, { NowActivity.trackerList() }, { NowActivity.groupOf(context.packageManager, it) }, held).use { reader ->
+            List(2) {
+                val from = SystemClock.elapsedRealtime()
+                runBlocking { reader.marked({ false }, blocking) }
+                ahead += PastDays.FRESH_MS
+                SystemClock.elapsedRealtime() - from
+            }
+        }
+        return "log-days-time done $found $once now ${now[0]} next ${now[1]}"
     }
 
     private fun noon(day: Long): Long = LocalDate.ofEpochDay(day).atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()

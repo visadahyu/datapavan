@@ -5,7 +5,9 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.network.activity.PastDays.Reading
+import org.visadahyu.datapavan.network.log.DayCount
 import org.visadahyu.datapavan.network.log.DayRecord
+import org.visadahyu.datapavan.network.log.SoFar
 
 /** How long what was read of the log's days is held, and what takes it (ADR 0061, decision 4, with the build's audit of 2026-12-27, M6). */
 class PastDaysTest {
@@ -138,5 +140,70 @@ class PastDaysTest {
         assertEquals(2, days.size)
         reading()
         assertEquals(listOf(98L, 97L, 96L), read)
+    }
+
+    private object Counted : DayCount.Counted
+
+    /** Counts as the log does: it goes on from what it is given, and leaves how far it came. */
+    private fun counting(from: ArrayList<Boolean>, day: Long): DayRecord.Sums? = days.goingOn(day) { soFar ->
+        from += soFar.counted != null
+        soFar.forget()
+        soFar.of(day, "a", 0, 1, setOf(1L), Counted, emptyList(), emptyList())
+        aDay()
+    }
+
+    /** Today and yesterday are gone on from at the next look, a day before them never; and whatever takes the days takes how far they were counted. */
+    @Test
+    fun onlyTheDaysThatGrowAreGoneOnFrom() {
+        val from = ArrayList<Boolean>()
+        fun look(today: Long = 100, lists: String = "a"): List<Boolean> {
+            from.clear()
+            days.read(today, 3, lists, { true }) { counting(from, it) }
+            return from.toList()
+        }
+        assertEquals("nothing is known yet", listOf(false, false, false), look())
+        assertEquals(setOf(100L, 99L), days.growing)
+        clock += PastDays.FRESH_MS
+        assertEquals(listOf(true, true), look())
+        clock += PastDays.FRESH_MS
+        assertEquals("and again", listOf(true, true), look())
+        days.forget()
+        assertEquals("a screen-off", emptySet<Long>(), days.growing)
+        assertEquals(listOf(false, false, false), look())
+        assertEquals("another day", listOf(false, false, false), look(today = 101))
+        assertEquals("other lists", listOf(false, false, false), look(today = 101, lists = "b"))
+    }
+
+    /** Two readings at once never go on from the same count, one that fails leaves none, and one whose days went meanwhile brings none back. */
+    @Test
+    fun aCountIsGoneOnFromByOneReadingAtATime() {
+        val from = ArrayList<Boolean>()
+        reading(retentionDays = 1)
+        counting(from, 100)
+        days.goingOn(100) { mine ->
+            assertTrue("held from the look before", mine.counted != null)
+            counting(from, 100)
+            aDay()
+        }
+        assertEquals("the second began anew", listOf(false, false), from)
+        assertEquals(null, days.goingOn(100) { null })
+        assertEquals("a day that does not open", emptySet<Long>(), days.growing)
+        days.goingOn(100) { soFar ->
+            soFar.of(100, "a", 0, 1, setOf(1L), Counted, emptyList(), emptyList())
+            days.forget()
+            aDay()
+        }
+        assertEquals("the screen went off meanwhile", emptySet<Long>(), days.growing)
+    }
+
+    /** What is held to go on from has none of the sums' rows that it met, which are the largest there are, and nothing once it is let go of. */
+    @Test
+    fun whatIsHeldToGoOnFromIsSmallAndGoes() {
+        val soFar = SoFar()
+        soFar.of(100, "a", 2, 7, setOf(1L), Counted, listOf(DayRecord.Hour, aDay(), DayRecord.Returned(setOf(5))), listOf(3L))
+        assertEquals(listOf(DayRecord.Hour, DayRecord.Returned(setOf(5))), soFar.own)
+        assertEquals(listOf(3L), soFar.older)
+        soFar.forget()
+        assertEquals(listOf(null, emptySet<Long>(), emptyList<DayRecord>(), emptyList<Long>()), listOf(soFar.counted, soFar.keys, soFar.own, soFar.older))
     }
 }

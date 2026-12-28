@@ -98,10 +98,21 @@ private data class Expected(val id: Long, val uid: Int?, val start: Long, val da
 private data class ExpectedSensor(val record: SensorRecord, val day: Long)
 
 /** Counts the model's records by their ids, [times] over: another number for each of two lists. */
-private class IdCount(private val times: Long) : DayCount {
-    private val ids = HashMap<Int?, Long>()
+private class IdCount(private val times: Long, private val took: (Int) -> Unit = {}, private val wentOn: () -> Unit = {}) : DayCount {
+    private class Ids(val of: HashMap<Int?, Long>) : DayCount.Counted
+
+    private var ids = HashMap<Int?, Long>()
+
+    override fun counted(): DayCount.Counted = Ids(ids)
+
+    override fun goOn(counted: DayCount.Counted): Boolean {
+        ids = (counted as Ids).of
+        wentOn()
+        return true
+    }
 
     override fun take(records: List<LogRecord>) {
+        took(records.size)
         for (record in records) ids[record.uid] = (ids[record.uid] ?: 0) + (record as LogRecord.Lookups).count * times
     }
 
@@ -285,6 +296,11 @@ private class Run(private val context: Context, private val seed: Long, private 
     /** All days read at once, by draws of its own too. */
     private val pastRandom = Random(seed xor PAST)
     private var together = 0
+
+    /** How far days were counted by the log of now, handed to it again at some looks, and how often it went on from there. */
+    private val farRandom = Random(seed xor FAR)
+    private val soFar = HashMap<Long, SoFar>()
+    private var wentOn = 0
     private var byOneUse = 0
 
     /** Whether this step spoilt what is kept of the sums' keys: the log may count a failure for it. */
@@ -342,12 +358,13 @@ private class Run(private val context: Context, private val seed: Long, private 
                 everySpoil()
                 checkFile()
                 lostPair()
+                growing()
                 pastDay()
             } catch (e: Violation) {
                 return "log-model failed seed $seed at the end: ${e.message} | last: ${trail.joinToString("; ")}"
             }
             return "log-model passed seed $seed steps $steps written $written lost-under-faults $lostUnderFaults " +
-                "kept-under-faults $keptUnderFaults failures $failures sensor-rows $sensorRows day-rows $dayRows sums $sumsRead at-once $together by-one-use $byOneUse events ${events.entries.joinToString(",") { "${it.key}:${it.value}" }}"
+                "kept-under-faults $keptUnderFaults failures $failures sensor-rows $sensorRows day-rows $dayRows sums $sumsRead at-once $together by-one-use $byOneUse went-on $wentOn events ${events.entries.joinToString(",") { "${it.key}:${it.value}" }}"
         } finally {
             wrap.locked = false
             wrap.fault = null
@@ -364,6 +381,8 @@ private class Run(private val context: Context, private val seed: Long, private 
     }
 
     private fun newLog() = ConnectionLog(context, NAME, prefs, wrap, clock, {}, { profile }, { forgets.incrementAndGet() }).also {
+        // Only the process that counted can go on.
+        soFar.clear()
         it.beside = heldBeside
         it.partRows = 3
         it.beforeRecord = {
@@ -990,6 +1009,49 @@ private class Run(private val context: Context, private val seed: Long, private 
         sumRows.clear()
     }
 
+    /**
+     * Today as "Now" asks for it each minute: only what was written since is opened, and it adds up as if all had been; not so after a wipe. After
+     * a restart the key of what was written before it is asked of the Keystore each time, and on a locked phone nothing is gone on from.
+     */
+    private fun growing() {
+        if (retention == 0) return
+        val far = SoFar()
+        var took = 0
+        fun sums(from: SoFar?) = log.sums(today(), "4".repeat(64), soFar = from) { IdCount(1, { took += it }, { wentOn++ }) }
+        fun put(records: Int) = repeat(records) {
+            log.write(encode(listOf(Expected(nextId++, APPS[it % 2], clock.now, today(), sure = true, failuresBefore = failures))))
+            log.settle(SETTLE)
+        }
+        fun check(written: Int, opened: Int, why: String, locked: Boolean = false) {
+            put(written)
+            took = 0
+            val got = sums(far)
+            if (took != opened) throw Violation("$why: $took records of today were opened for a count, not $opened")
+            val anew = sums(null)
+            if ((got == null) != locked || got != anew) throw Violation("$why: today added up to $got, and counted anew to $anew")
+        }
+        val before = wentOn
+        check(5, 5, "at the first look")
+        check(0, 0, "with nothing written since")
+        check(4, 4, "with four written since")
+        pastFailures += log.failures
+        log.close()
+        log = newLog()
+        far.forget()
+        check(2, 11, "at the first look after a restart")
+        check(3, 3, "with three written since the restart")
+        wrap.locked = true
+        check(1, 0, "on a locked phone", locked = true)
+        wrap.locked = false
+        check(0, 15, "once it is unlocked")
+        if (wentOn != before + 3) throw Violation("a look went on ${wentOn - before} times, not three")
+        log.wipe()
+        log.settle(SETTLE)
+        check(7, 7, "after a wipe")
+        log.wipe()
+        log.settle(SETTLE)
+    }
+
     /** What the file still holds of a day past retention, as an expiry that failed leaves it, is not read by anyone: put back by hand, last of all. */
     private fun pastDay() {
         if (retention == 0) return
@@ -1065,7 +1127,8 @@ private class Run(private val context: Context, private val seed: Long, private 
         val second = dayRandom.nextBoolean()
         val (lists, times) = if (second) "2".repeat(64) to 2L else "1".repeat(64) to 1L
         val failuresBefore = failures
-        val got = log.sums(day, lists) { IdCount(times) }
+        val from = if (farRandom.nextInt(4) > 0) soFar.getOrPut(day) { SoFar() } else null
+        val got = log.sums(day, lists, soFar = from) { IdCount(times, wentOn = { wentOn++ }) }
         if ((got == null) != (read == null)) throw Violation("day $day added up to $got, and its records were $read")
         if (got == null || read == null) return
         val rows = expectedDayRows.filter { it.first == day }.map { it.second }
@@ -1144,6 +1207,9 @@ private class Run(private val context: Context, private val seed: Long, private 
 
         /** And for the reading of all days at once. */
         const val PAST = 0x50415354L
+
+        /** The draws of the counts that are gone on from: "FAR". */
+        const val FAR = 0x464152L
 
         /** The ways of [spoil]. */
         const val SPOILS = 8
