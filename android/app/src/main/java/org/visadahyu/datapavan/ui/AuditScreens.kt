@@ -45,6 +45,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -125,6 +126,9 @@ import org.visadahyu.datapavan.datapack.DataPackStore
 import org.visadahyu.datapavan.text.inAppLanguage
 import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.ProfileQuestion
+import org.visadahyu.datapavan.safety.Edition
+import org.visadahyu.datapavan.safety.SayWrongLine
+import org.visadahyu.datapavan.safety.SayWrongPage
 import java.text.DateFormat
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
@@ -395,6 +399,11 @@ private fun AuditApp(
     var numberOpen by rememberSaveable { mutableStateOf(false) }
     // The page on Android's record, opened from an app's page, to which it leads back.
     var recordOpen by rememberSaveable { mutableStateOf(false) }
+    // The page "If Datapavan is wrong", over whichever page its line was tapped on, whose place and state wait beneath it: back from it, a session of
+    // the plan goes on at its card.
+    var wrongOpen by rememberSaveable { mutableStateOf(false) }
+    val onWrong = { wrongOpen = true }
+    val beneath = rememberSaveableStateHolder()
     var tab by rememberSaveable { mutableStateOf(Destination.SUMMARY) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
@@ -421,6 +430,9 @@ private fun AuditApp(
         numberOpen = false
         journaling = false
         recordOpen = false
+        // What waited beneath it is left, as any page that a shortcut leaves.
+        if (wrongOpen) beneath.removeState(BENEATH)
+        wrongOpen = false
         settingsOpen = false
         settingsPage = null
         planning = target == LaunchTarget.PLAN
@@ -447,13 +459,14 @@ private fun AuditApp(
             "identity" -> identityOpen = true
             "number" -> numberOpen = true
             "journal" -> journaling = true
+            "wrong" -> wrongOpen = true
             "app" -> selected = argument
             "check" -> checking = argument
         }
     }
     val entry = audit?.apps?.firstOrNull { it.first.packageName == selected }
     val checked = audit?.apps?.firstOrNull { it.first.packageName == checking }?.first
-    val topLevel = audit != null && checked == null && entry == null && !recordOpen && !reviewing && !identityOpen && !numberOpen && !planning && !journaling &&
+    val topLevel = audit != null && checked == null && entry == null && !recordOpen && !wrongOpen && !reviewing && !identityOpen && !numberOpen && !planning && !journaling &&
         !settingsOpen && settingsPage == null
 
     Scaffold(
@@ -461,7 +474,21 @@ private fun AuditApp(
         modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
         bottomBar = { if (topLevel) NavigationBar(tab) { tab = it } },
     ) { insets ->
-        when {
+        if (wrongOpen) {
+            val back: () -> Unit = { wrongOpen = false }
+            BackHandler(onBack = back)
+            Pane(stringResource(org.visadahyu.datapavan.shared.R.string.say_wrong_title)) {
+                SayWrongPage(
+                    when {
+                        BuildConfig.ADVANCED -> Edition.ADVANCED
+                        BuildConfig.PLAY -> Edition.PLAY
+                        else -> Edition.BASIC
+                    },
+                    list = { DataPackStore.get(context, NativePacks).active.sequence },
+                    back = stringResource(R.string.back), onBack = back, modifier = Modifier.padding(insets),
+                )
+            }
+        } else beneath.SaveableStateProvider(BENEATH) { when {
             audit == null -> Loading(insets)
             checked != null -> {
                 val close: () -> Unit = {
@@ -513,6 +540,7 @@ private fun AuditApp(
                             // Datapavan Basic, Google Play's too, on the page of Advanced, by its key and not its name alone.
                             if (!BuildConfig.ADVANCED && app.packageName == ADVANCED_PACKAGE && audit.signatures[app.packageName] is SignatureVerdict.Genuine) AdvancedRecordLine(app.packageName)
                         },
+                        onWrong = onWrong,
                     )
                 }
             }
@@ -538,7 +566,7 @@ private fun AuditApp(
                 Pane(stringResource(R.string.plan_title)) {
                     PlanScreen(
                         planInput(audit, usage, context.packageName), usage == UsageState.NoAccess, journal, audit::stateOf, insets,
-                        onJournal = saveJournal, onBack = { planning = false }, onDone = done,
+                        onJournal = saveJournal, onBack = { planning = false }, onDone = done, onWrong = onWrong,
                     )
                 }
             }
@@ -575,7 +603,7 @@ private fun AuditApp(
                         SettingsPage.RECORD -> if (!BuildConfig.PLAY) RecordScreen(insets, back)
                         SettingsPage.OWN_COPY -> {
                             val own = audit.apps.firstOrNull { it.first.packageName == context.packageName }?.first
-                            OwnCopyScreen(own?.signing, audit.signatures[context.packageName], insets, onBack = back)
+                            OwnCopyScreen(own?.signing, audit.signatures[context.packageName], insets, onBack = back, onWrong = onWrong)
                         }
                         SettingsPage.PRIVACY -> TextPage(R.string.privacy_title, privacyParagraphs(), insets, back)
                         SettingsPage.LICENCES -> LicencesScreen(insets, back)
@@ -594,7 +622,7 @@ private fun AuditApp(
                 onTab = { tab = it }, onOpen = { selected = it }, onReview = { reviewing = true }, onIdentity = { identityOpen = true },
                 onNumber = { numberOpen = true },
                 onData = { settingsPage = SettingsPage.DATA_SOURCES }, onAbout = { settingsPage = SettingsPage.ABOUT },
-                onSettings = { settingsOpen = true },
+                onSettings = { settingsOpen = true }, onWrong = onWrong,
                 network = { UsageOverview(usage, days, audit.apps.map { it.first }, onDays = { days = it }, onOpen = { selected = it }) },
                 plan = {
                     val input = planInput(audit, usage, context.packageName)
@@ -612,7 +640,7 @@ private fun AuditApp(
                     )
                 },
             )
-        }
+        } }
     }
 }
 
@@ -784,7 +812,8 @@ internal fun AppRow(app: AppFacts, findings: List<FindingKind>, installedBy: Str
 @Composable
 private fun AppDetail(entry: AppEntry, trackers: AppTrackers?, trackerInfo: Map<Int, TrackerInfo>, signature: SignatureVerdict?,
     sdks: List<Sdk>, unavailable: List<Capability>, services: ServiceStates?, owners: OwnerNotes?, keys: KeyFacts?, labels: (String) -> String?,
-    installed: List<String>, insets: PaddingValues, onBack: () -> Unit, plain: @Composable () -> Unit, usage: @Composable () -> Unit, lastUse: @Composable () -> Unit) {
+    installed: List<String>, insets: PaddingValues, onBack: () -> Unit, plain: @Composable () -> Unit, usage: @Composable () -> Unit, lastUse: @Composable () -> Unit,
+    onWrong: () -> Unit) {
     val (app, findings) = entry
     val context = LocalContext.current
     val collector = remember { AppCollector(context) }
@@ -882,6 +911,7 @@ private fun AppDetail(entry: AppEntry, trackers: AppTrackers?, trackerInfo: Map<
                 if (showKeys && keys != null) item { SystemKeySection(keys, Build.MANUFACTURER.orEmpty()) }
             }
         }
+        item { SayWrongLine(onWrong) }
     }
 }
 
@@ -930,6 +960,9 @@ internal fun installedNames(names: List<String>): String {
 }
 
 private const val INSTALLED_NAMED = 3
+
+/** Under which [AuditApp] keeps the place and the state of the page beneath "If Datapavan is wrong". */
+private const val BENEATH = "beneath"
 
 /**
  * A finding card: its title, its body with [arguments] (the phone's own values, [deviceArguments]) or [company] (for an

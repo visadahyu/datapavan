@@ -39,6 +39,7 @@ import org.visadahyu.datapavan.audit.AppSigning
 import org.visadahyu.datapavan.audit.SignatureVerdict
 import org.visadahyu.datapavan.safety.HostCheck
 import org.visadahyu.datapavan.safety.HostReading
+import org.visadahyu.datapavan.safety.SayWrongLine
 import org.visadahyu.datapavan.safety.ScreenWatch
 import org.visadahyu.datapavan.text.inAppLanguage
 import kotlinx.coroutines.Dispatchers
@@ -55,7 +56,7 @@ import java.util.Locale
  * forger controls this screen too; the screen says that the real check compares the key from outside.
  */
 @Composable
-internal fun OwnCopyScreen(signing: AppSigning?, verdict: SignatureVerdict?, insets: PaddingValues, onBack: () -> Unit) {
+internal fun OwnCopyScreen(signing: AppSigning?, verdict: SignatureVerdict?, insets: PaddingValues, onBack: () -> Unit, onWrong: () -> Unit) {
     val context = LocalContext.current
     val requested = remember { requestedPermissions(context) }
     val refused = asksForWhatItNever(requested, neverRequested())
@@ -124,6 +125,7 @@ internal fun OwnCopyScreen(signing: AppSigning?, verdict: SignatureVerdict?, ins
         item { HostSection() }
         item { Note(stringResource(R.string.own_updates)) }
         item { Note(stringResource(R.string.own_limit)) }
+        item { SayWrongLine(onWrong) }
     }
 }
 

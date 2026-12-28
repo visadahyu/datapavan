@@ -63,6 +63,7 @@ import org.visadahyu.datapavan.audit.TrackerInfo
 import org.visadahyu.datapavan.audit.UnreadCounts
 import org.visadahyu.datapavan.audit.UsageFacts
 import org.visadahyu.datapavan.datapack.DataPackRules
+import org.visadahyu.datapavan.safety.SayWrongLine
 import org.visadahyu.datapavan.text.inAppLanguage
 import java.time.LocalDate
 import java.util.Locale
@@ -109,6 +110,7 @@ internal fun Destinations(
     onData: () -> Unit,
     onAbout: () -> Unit,
     onSettings: () -> Unit,
+    onWrong: () -> Unit,
     network: @Composable () -> Unit,
     plan: @Composable () -> Unit,
 ) {
@@ -135,7 +137,7 @@ internal fun Destinations(
     ) {
         item { TopBar(if (tab == Destination.SUMMARY) R.string.app_name else tab.label, onSettings) }
         when (tab) {
-            Destination.SUMMARY -> summary(audit, scanProgress, usage, inUse, onTab, onReview, onData, onAbout, plan)
+            Destination.SUMMARY -> summary(audit, scanProgress, usage, inUse, onTab, onReview, onData, onAbout, onWrong, plan)
             Destination.APPS -> {
                 item {
                     AppsControls(
@@ -154,7 +156,7 @@ internal fun Destinations(
                 // Android lists to an app only the apps of its own profile.
                 item { Note(stringResource(R.string.other_profiles)) }
             }
-            Destination.PHONE -> phone(audit, onIdentity, onNumber)
+            Destination.PHONE -> phone(audit, onIdentity, onNumber, onWrong)
             Destination.NETWORK -> {
                 // Advanced: the network part, which shows where each app connects, above Android's counts.
                 if (BuildConfig.ADVANCED) item { NetworkEntry() }
@@ -208,11 +210,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.summary(
     onReview: () -> Unit,
     onData: () -> Unit,
     onAbout: () -> Unit,
+    onWrong: () -> Unit,
     plan: @Composable () -> Unit,
 ) {
     item { Text(stringResource(R.string.tagline), style = MaterialTheme.typography.bodyLarge) }
     // Datapavan Basic: what is in use now, while it is open. Nothing is said where nothing is.
-    if (inUse.words.isNotEmpty()) item { InUseCard(inUse) }
+    if (inUse.words.isNotEmpty()) item { InUseCard(inUse, onWrong) }
     if (DataPackRules.isStale(audit.dataDate, LocalDate.now())) item { StaleDataCard(audit.dataDate, onData) }
     // Google Play updates its build of Basic, so it has no reminder of the version's age (ADR 0031).
     if (!BuildConfig.PLAY && Release.isOld(Release.date, LocalDate.now())) item { OldVersionCard(onAbout) }
@@ -249,7 +252,7 @@ private fun Shortcut(@StringRes title: Int, line: String, onClick: () -> Unit) {
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.phone(audit: AuditResult, onIdentity: () -> Unit, onNumber: () -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.phone(audit: AuditResult, onIdentity: () -> Unit, onNumber: () -> Unit, onWrong: () -> Unit) {
     if (audit.deviceFindings.isEmpty()) item { Text(stringResource(R.string.device_all_clear), style = MaterialTheme.typography.bodyMedium) }
     items(audit.deviceFindings) { kind ->
         val context = LocalContext.current
@@ -283,6 +286,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.phone(audit: AuditRes
     item {
         TextButton(onClick = onNumber, modifier = Modifier.testTag("number-open")) { Text(stringResource(R.string.number_open)) }
     }
+    item { SayWrongLine(onWrong) }
 }
 
 /** The app list's search, filters and order (ADR 0027, point 1); [shown] apps follow below it. */

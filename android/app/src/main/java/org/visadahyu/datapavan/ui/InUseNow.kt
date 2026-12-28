@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleStartEffect
 import org.visadahyu.datapavan.BuildConfig
 import org.visadahyu.datapavan.R
+import org.visadahyu.datapavan.safety.SayWrongLine
 
 /** Whether the microphone gives some recording sound now, and which cameras are in use, by Android's word to every app; never by which app. */
 internal data class InUse(val microphone: Boolean = false, val cameras: Set<String> = emptySet()) {
@@ -79,10 +80,12 @@ private fun follow(context: Context, change: ((InUse) -> InUse) -> Unit): () -> 
 }
 
 @Composable
-internal fun InUseCard(now: InUse) {
+internal fun InUseCard(now: InUse, onWrong: () -> Unit) {
     Card(modifier = Modifier.fillMaxWidth().testTag("in-use-now")) {
         Column(Modifier.padding(12.dp)) {
             for (words in now.words) Text(stringResource(words), style = MaterialTheme.typography.bodyMedium)
+            // Inside the card, so that it stands only while something is said.
+            SayWrongLine(onWrong)
         }
     }
 }

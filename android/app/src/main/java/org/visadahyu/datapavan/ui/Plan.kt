@@ -80,6 +80,7 @@ import org.visadahyu.datapavan.audit.Rules
 import org.visadahyu.datapavan.audit.Screen
 import org.visadahyu.datapavan.audit.SpecialAccess
 import org.visadahyu.datapavan.audit.sensorOf
+import org.visadahyu.datapavan.safety.SayWrongLine
 import java.text.DateFormat
 import java.util.Date
 
@@ -139,6 +140,7 @@ internal fun PlanScreen(
     onJournal: (Journal) -> Unit,
     onBack: () -> Unit,
     onDone: () -> Unit,
+    onWrong: () -> Unit,
 ) {
     val context = LocalContext.current
     var level by rememberSaveable { mutableStateOf(journal.sessions.lastOrNull()?.level ?: PlanLevel.LIGHT) }
@@ -272,6 +274,7 @@ internal fun PlanScreen(
                         onKeep = { next(keep = true) },
                     )
                 }
+                item { SayWrongLine(onWrong) }
             }
             PlanStage.SUMMARY -> item {
                 val summary = sessionSummary(journal.entriesOf(sessionStart)) { entry ->
