@@ -15,13 +15,16 @@ Datapavan is a free, open-source privacy app for Android phones, under the Apach
   - [VPNs and circumvention tools](https://datapavan.org/news/category/vpns/): News about VPN apps and circumvention tools: what they do with the traffic and data they carry, and the flaws found in them.
   - [Laws, rulings and fines](https://datapavan.org/news/category/law/): News about laws, court rulings and fines that change what companies may do with the data on a phone.
   - [Datapavan's own findings](https://datapavan.org/news/category/own-findings/): What Datapavan itself found in other makers' apps, in its lab on its own phones and in the apps' public source code.
+  - [iPhone AirDrop flaw could open files without a tap](https://datapavan.org/news/airdrop-opens-files-without-tap/) (2026-12-24)
   - [iOS 27.3.1 fixes a backup flaw that may have been used in targeted attacks on iPhones](https://datapavan.org/news/apple-ios-27-3-1-zero-day/) (2026-12-21)
+  - [Impostors took The Intercept's Signal username](https://datapavan.org/news/signal-username-newsroom-taken/) (2026-12-21)
   - [Google Messages could run an attacker's code through RCS, with no tap; Google has closed the way in](https://datapavan.org/news/google-messages-rcs-zero-click/) (2026-12-21)
   - [v2rayNG's code still lets any app on the phone stop or start its VPN, after its maker declined a proposed fix](https://datapavan.org/news/v2rayng-tasker-receiver/) (2026-12-19)
   - [v2rayNG, NekoBox, FlClash and Clash Mi are set by default to use Alibaba's or Tencent's resolvers for some lookups](https://datapavan.org/news/vpn-clients-default-dns/) (2026-12-19)
   - [Datapavan's lab: the Blu bank app read the clipboard when opened and contacted two marketing services](https://datapavan.org/news/blu-bank-app/) (2026-12-19)
   - [Datapavan's lab: Pars VPN ran an open proxy on the phone, without a password, while connected](https://datapavan.org/news/pars-vpn-open-proxy/) (2026-12-19)
   - [Meta Muse will share your interests with Facebook and Instagram for ads](https://datapavan.org/news/meta-muse-interests-ads/) (2026-12-18)
+  - [Govee Home app: one key could open any account](https://datapavan.org/news/govee-home-app-accounts/) (2026-12-17)
   - [Google Play had 215 malicious apps with about 10 million installs, Zscaler reports](https://datapavan.org/news/google-play-malicious-apps-2026/) (2026-12-17)
   - [GhostBroker, Android malware from a fake investment site, can root the phone without asking](https://datapavan.org/news/ghostbroker-android-rooting/) (2026-12-17)
   - [Fake Meta Muse and Ads Manager iPhone apps targeted Facebook accounts](https://datapavan.org/news/fake-meta-apps-app-store/) (2026-12-17)
