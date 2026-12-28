@@ -12,6 +12,7 @@ import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.blocking.BlockingSettings
 import org.visadahyu.datapavan.network.blocking.BlockingState
 import org.visadahyu.datapavan.network.log.ConnectionLog
+import org.visadahyu.datapavan.network.log.SumsKeys
 import org.visadahyu.datapavan.network.proxy.ProxyContext
 import org.visadahyu.datapavan.network.summary.NoticeDays
 import org.visadahyu.datapavan.network.summary.NoticeMarks
@@ -146,8 +147,13 @@ internal class PastReader(
     private fun keptDays(wanted: () -> Boolean): PastDays.Reading {
         val trackers = list() ?: return PastDays.Reading.Gone
         val log = ConnectionLog.of(context)
-        return held.read(log.today(), log.retentionDays, trackers.lists, wanted) { day ->
-            log.sums(day, trackers.lists) { DayCounter(trackers, { groupOf(installed(it).packages) }, { installed(it).first }) }
+        val met = SumsKeys.Met()
+        try {
+            return held.read(log.today(), log.retentionDays, trackers.lists, wanted, { log.keptSums(trackers.lists, met) }, { log.keepKeys(met) }) { day ->
+                log.sums(day, trackers.lists, met) { DayCounter(trackers, { groupOf(installed(it).packages) }, { installed(it).first }) }
+            }
+        } finally {
+            met.forget()
         }
     }
 

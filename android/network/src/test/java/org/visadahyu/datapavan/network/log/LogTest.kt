@@ -393,5 +393,55 @@ class LogTest {
         // Nothing of the record shows in what is stored.
         val text = String(sealed, Charsets.ISO_8859_1)
         assertEquals(-1, text.indexOf("Meta"))
+        // One cipher opens row after row, and one that did not open leaves nothing behind for the next.
+        assertArrayEquals(segment, sealer.open(sealed, app))
+    }
+
+    /** The key that is kept to open a day's sums by opens them alone, and the day's own key opens them only through it. */
+    @Test
+    fun theKeyOfTheSumsOpensNoRecord() {
+        val key = Sealer.newDayKey()
+        val sealer = Sealer(key, day = 20_400, keyId = 1)
+        val kept = Sealer(sealer.sumsKey(), day = 20_400, keyId = 1)
+        val sums = byteArrayOf(1, 2, 3)
+        val row = sealer.ofSums.seal(sums, sealer.sumsToken)
+        assertArrayEquals(sealer.sumsToken, kept.token(Sealer.SUMS))
+        assertArrayEquals(sums, kept.open(row, kept.token(Sealer.SUMS)))
+        assertNull("the day's own key, but as a record", sealer.open(row, sealer.sumsToken))
+        for (uid in listOf(null, 0, 10_123, Sealer.SUMS)) {
+            val app = sealer.token(uid)
+            assertNull("a record by the key of the sums", kept.open(sealer.seal(segment, app), app))
+            assertNotEquals("an app's rows are not found by it", app.toList(), kept.token(uid).toList())
+        }
+        assertNotEquals(key.toList(), sealer.sumsKey().toList())
+    }
+
+    /** A key kept under the past's key opens for the very day key that it was kept for: its row, its day and its wrapped form. */
+    @Test
+    fun aKeptKeyIsBoundToItsDayKey() {
+        val (past, sums, wrapped) = List(3) { Sealer.newDayKey() }
+        val sealed = SumsKeys.seal(past, sums, id = 7, day = 20_400, wrapped)
+        assertArrayEquals(sums, SumsKeys.open(past, sealed, 7, 20_400, wrapped))
+        assertNotEquals(sealed.toList(), SumsKeys.seal(past, sums, 7, 20_400, wrapped).toList())
+        assertNull("another row", SumsKeys.open(past, sealed, 8, 20_400, wrapped))
+        assertNull("another day", SumsKeys.open(past, sealed, 7, 20_401, wrapped))
+        assertNull("another key in a row of the same number", SumsKeys.open(past, sealed, 7, 20_400, Sealer.newDayKey()))
+        assertNull("another key of the past", SumsKeys.open(Sealer.newDayKey(), sealed, 7, 20_400, wrapped))
+        for (at in sealed.indices) assertNull("changed at $at", SumsKeys.open(past, sealed.copyOf().also { it[at] = (it[at] + 1).toByte() }, 7, 20_400, wrapped))
+        for (size in listOf(0, 12, 59, 61)) assertNull("of $size bytes", SumsKeys.open(past, sealed.copyOf(size), 7, 20_400, wrapped))
+    }
+
+    /** What a reading met is of use only where a key was not kept yet, and leaves no key behind. */
+    @Test
+    fun aReadingsKeysAreForgotten() {
+        val met = SumsKeys.Met()
+        val (one, other) = List(2) { Sealer.newDayKey() }
+        met.add(1, one, kept = true)
+        assertEquals(false, met.anew)
+        met.add(2, other, kept = false)
+        assertEquals(true, met.anew)
+        met.forget()
+        assertEquals(0 to false, met.keys.size to met.anew)
+        assertEquals(setOf<Byte>(0), (one + other).toSet())
     }
 }

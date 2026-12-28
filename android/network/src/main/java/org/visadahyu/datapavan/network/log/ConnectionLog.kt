@@ -274,9 +274,11 @@ class ConnectionLog internal constructor(
      *
      * What lies under a key that never opens again, its key pair gone ([LogKeys]), is passed over, and the day has no hour then: it counts
      * for nothing, and one of which nothing opens is as one that was not kept. Else that one day would close all the others until it goes.
+     *
+     * [met] takes the key of the day's sums, for [keepKeys].
      */
-    internal fun sums(day: Long, lists: String, counting: () -> DayCount): DayRecord.Sums? {
-        val look = onWorker(null, 30) { lookNow(day, lists) } ?: return null
+    internal fun sums(day: Long, lists: String, met: SumsKeys.Met? = null, counting: () -> DayCount): DayRecord.Sums? {
+        val look = onWorker(null, 30) { lookNow(day, lists)?.also { met(met, it) } } ?: return null
         look.sums?.let { return it }
         val count = counting()
         while (look.after < look.last) {
@@ -286,6 +288,18 @@ class ConnectionLog internal constructor(
         val made = DayRecord.Sums(lists, if (look.lost.isEmpty()) look.own.count { it == DayRecord.Hour } else 0, look.own.filterIsInstance<DayRecord.Returned>().flatMapTo(sortedSetOf()) { it.uids }, count.apps())
         return onWorker(null, 30) { made.takeIf { keepNow(look, it) } }
     }
+
+    /**
+     * The sums that are kept of the days that are over, made by the same [lists], all by one use of the Keystore's key; none where that key
+     * does not open now, and without those whose key was not kept yet: they are read one by one ([sums]). [met] takes the keys.
+     */
+    internal fun keptSums(lists: String, met: SumsKeys.Met): Map<Long, DayRecord.Sums> = onWorker(emptyMap(), 30) { keptNow(lists, met) }
+
+    /**
+     * Keeps the keys of the sums that a reading of every day [met], where one of them was not kept yet, and forgets them. It is all of them anew,
+     * under a new key of the past, so that a key of the past that someone came to know opens no day that joins later.
+     */
+    internal fun keepKeys(met: SumsKeys.Met) = onWorker(Unit, 30) { keepKeysNow(met) }
 
     /** Today, as days since 1970, in the phone's time zone now. */
     fun today(): Long = dayOf(clock.now())
@@ -343,13 +357,7 @@ class ConnectionLog internal constructor(
         if (sealer == null) {
             if (!neverOpens(look, look.lastKey)) return null
         } else {
-            val token = sealer.token(SUMS)
-            db.rawQuery("SELECT sealed FROM records WHERE day = $day AND app = x'${token.joinToString("") { "%02x".format(it) }}'", null).use {
-                while (it.moveToNext()) {
-                    val kept = sealer.open(it.getBlob(0), token)?.let(DayRecord::parse) as? DayRecord.Sums
-                    if (kept?.lists == lists) look.sums = kept
-                }
-            }
+            look.sums = sumsUnder(db, day, sealer.ofSums, lists)
         }
         rowsOf(db, day)?.let { (first, last) ->
             look.after = first - 1
@@ -357,6 +365,99 @@ class ConnectionLog internal constructor(
         }
         return look
     }
+
+    /** The sums of [day] that [sealer] opens, the one of its sums, or null where there are none or other lists than [lists] made them. */
+    private fun sumsUnder(db: SQLiteDatabase, day: Long, sealer: Sealer, lists: String): DayRecord.Sums? {
+        val token = sealer.token(Sealer.SUMS)
+        return db.rawQuery("SELECT sealed FROM records WHERE day = $day AND app = x'${token.joinToString("") { "%02x".format(it) }}'", null).use {
+            var sums: DayRecord.Sums? = null
+            while (it.moveToNext()) {
+                val kept = sealer.open(it.getBlob(0), token)?.let(DayRecord::parse) as? DayRecord.Sums
+                if (kept?.lists == lists) sums = kept
+            }
+            sums
+        }
+    }
+
+    /** Gives [met] the key of the sums of a day that is over, as the day's own key has just opened it. */
+    private fun met(met: SumsKeys.Met?, look: Look) {
+        if (met == null || look.day >= today()) return
+        if (met.wipes == null) met.wipes = look.wipes
+        look.sealers[look.lastKey]?.let { met.add(look.lastKey, it.sumsKey(), kept = false) }
+    }
+
+    /** The last key of a day that is over, under which its sums are kept: which day, and the key as its row has it. */
+    private class LastKey(val day: Long, val wrapped: ByteArray)
+
+    private fun lastKeys(db: SQLiteDatabase): Map<Long, LastKey> = db.rawQuery(
+        "SELECT id, day, wrapped FROM day_keys WHERE day >= ${firstKept()} AND day < ${today()} AND id IN (SELECT MAX(id) FROM day_keys GROUP BY day)", null,
+    ).use {
+        buildMap { while (it.moveToNext()) put(it.getLong(0), LastKey(it.getLong(1), it.getBlob(2))) }
+    }
+
+    /** [keptSums], in one go: the past's key is in memory for this long and no longer. Whatever fails here, each day's own key is there. */
+    private fun keptNow(lists: String, met: SumsKeys.Met): Map<Long, DayRecord.Sums> {
+        tidyOrCount()
+        met.wipes = wipes
+        val db = (if (retentionDays == 0) null else existing())?.readableDatabase ?: return emptyMap()
+        var past: ByteArray? = null
+        try {
+            if (!hasPast(db)) return emptyMap()
+            val wrapped = db.rawQuery("SELECT wrapped FROM past_key", null).use { if (it.moveToFirst()) it.getBlob(0) else null } ?: return emptyMap()
+            val key = wrap.unwrap(wrapped)?.also { past = it }?.takeIf { it.size == Sealer.KEY } ?: return emptyMap()
+            val sealed = db.rawQuery("SELECT key, sealed FROM past_days", null).use {
+                buildMap { while (it.moveToNext()) put(it.getLong(0), it.getBlob(1)) }
+            }
+            return buildMap {
+                for ((id, of) in lastKeys(db)) {
+                    val sums = sealed[id]?.let { SumsKeys.open(key, it, id, of.day, of.wrapped) } ?: continue
+                    met.add(id, sums, kept = true)
+                    sumsUnder(db, of.day, Sealer(sums, of.day, id), lists)?.let { put(of.day, it) }
+                }
+            }
+        } catch (e: Exception) {
+            failure("The days' kept sums were not read at once", e)
+            return emptyMap()
+        } finally {
+            past?.fill(0)
+        }
+    }
+
+    /**
+     * [keepKeys]. The tables are made here, in the same transaction, and not as the database is opened: on a full disk that would keep the
+     * log from being written, read and expired, where here it costs what they are for.
+     */
+    private fun keepKeysNow(met: SumsKeys.Met) {
+        val past = Sealer.newDayKey()
+        try {
+            tidyOrCount()
+            val db = (if (!met.anew || met.wipes != wipes || retentionDays == 0) null else existing())?.writableDatabase ?: return
+            val last = lastKeys(db).filterKeys(met.keys::containsKey)
+            if (last.isEmpty()) return
+            val wrapped = wrap.wrap(past)
+            db.transaction {
+                execSQL("CREATE TABLE IF NOT EXISTS past_key (id INTEGER PRIMARY KEY, wrapped BLOB NOT NULL)")
+                execSQL("CREATE TABLE IF NOT EXISTS past_days (key INTEGER PRIMARY KEY REFERENCES day_keys(id) ON DELETE CASCADE, sealed BLOB NOT NULL)")
+                delete("past_days", null, null)
+                delete("past_key", null, null)
+                beforeRecord()
+                insertOrThrow("past_key", null, ContentValues().apply { put("wrapped", wrapped) })
+                for ((id, of) in last) {
+                    val sealed = SumsKeys.seal(past, met.keys.getValue(id), id, of.day, of.wrapped)
+                    insertOrThrow("past_days", null, ContentValues().apply { put("key", id); put("sealed", sealed) })
+                }
+            }
+        } catch (e: Exception) {
+            failure("The keys of the days' sums were not kept", e)
+        } finally {
+            past.fill(0)
+            met.forget()
+        }
+    }
+
+    /** Whether the tables of [keepKeysNow] were made. */
+    private fun hasPast(db: SQLiteDatabase): Boolean =
+        db.rawQuery("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name IN ('past_key', 'past_days')", null).use { it.moveToFirst() && it.getInt(0) == 2 }
 
     /** The first and the last row of [day], or null for a day that has none. */
     private fun rowsOf(db: SQLiteDatabase, day: Long): Pair<Long, Long>? = db.rawQuery("SELECT MIN(id), MAX(id) FROM records WHERE day = $day", null).use {
@@ -368,9 +469,12 @@ class ConnectionLog internal constructor(
         sealers[look.day]?.takeIf { keys[look.day]?.first == id } ?: look.wrapped[id]?.let(wrap::unwrap)?.let { key -> Sealer(key, look.day, id).also { key.fill(0) } }
         )?.also { look.sealers[id] = it }
 
-    /** Whether the key [id] of the day looked at, which did not open, never will: the key pair opens what it wraps now, and this one not. */
+    /**
+     * Whether the key [id] of the day looked at, which did not open, never will: the key pair opens what it wraps now, and this one not, twice
+     * over, since a Keystore that is busy can refuse a good one now and then.
+     */
     private fun neverOpens(look: Look, id: Long): Boolean =
-        id in look.lost || (wrap.opens() && look.wrapped[id]?.let(wrap::unwrap)?.also { it.fill(0) } == null).also { if (it) look.lost += id }
+        id in look.lost || (0 until 2).all { wrap.opens() && look.wrapped[id]?.let(wrap::unwrap)?.also { it.fill(0) } == null }.also { if (it) look.lost += id }
 
     /**
      * The engine's next records of the day looked at, opened, or null where a key cannot be opened now or a wipe came between. In the
@@ -388,7 +492,7 @@ class ConnectionLog internal constructor(
                 rows++
                 look.after = it.getLong(0)
                 val sealer = sealerOf(look, it.getLong(1)) ?: if (neverOpens(look, it.getLong(1))) continue else return null
-                val opened = sealer.open(it.getBlob(3), it.getBlob(2))
+                val opened = openRow(sealer, it.getBlob(3), it.getBlob(2))
                 if (opened == null) failure("A record did not open") else when (kindOf(opened)) {
                     Kind.FLOWS -> records += opened
                     Kind.SENSORS -> Unit
@@ -421,13 +525,17 @@ class ConnectionLog internal constructor(
         try {
             db.transaction {
                 for (id in look.older) delete("records", "id = $id", null)
-                insertRow(this, look.day, sealer, sealer.token(SUMS), bytes)
+                insertRow(this, look.day, sealer.ofSums, sealer.sumsToken, bytes)
             }
         } catch (e: Exception) {
             failure("A day's sums were not kept", e)
         }
         return true
     }
+
+    /** A row that [sealer]'s key sealed: the day's sums by the key of their own, told by their token. */
+    private fun openRow(sealer: Sealer, sealed: ByteArray, token: ByteArray): ByteArray? =
+        (if (token.contentEquals(sealer.sumsToken)) sealer.ofSums else sealer).open(sealed, token)
 
     /** Which of the log's three kinds of row a record is, by its first byte. */
     private enum class Kind { FLOWS, SENSORS, DAYS }
@@ -457,7 +565,7 @@ class ConnectionLog internal constructor(
                         Sealer(key, day, keyId).also { key.fill(0) }
                     }
                 } ?: return null
-                val opened = sealer.open(it.getBlob(3), it.getBlob(2))
+                val opened = openRow(sealer, it.getBlob(3), it.getBlob(2))
                 if (opened != null && kindOf(opened) != kind) continue
                 val record = opened?.let(parse)
                 when {
@@ -723,9 +831,6 @@ class ConnectionLog internal constructor(
 
         /** How many days the log must keep for an app's days to be compared (ADR 0061, decision 4). */
         const val KEPT_TO_COMPARE = 30
-
-        /** In the place of an app's UID in the token of a day's sums, by which they are found without the day's other rows: no UID is below nought. */
-        private const val SUMS = -2
 
         /** The longest sums that are kept, well below what Android hands over of one row (2 MB): some three thousand apps with every number. */
         private const val MOST_SUMS = 1_000_000
