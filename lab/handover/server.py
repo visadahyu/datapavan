@@ -115,7 +115,10 @@ def downloads():
             took = time.monotonic() - begun
         marks = [got[i:i + RECORD] for i in range(0, len(got) - RECORD + 1, RECORD)]
         numbers = [int(re.fullmatch(rb"download/h1/%s/([0-9]{8});\.*" % case.encode(), one)[1]) for one in marks]
-        assert numbers == list(range(numbers[0], numbers[0] + len(numbers))), "a download's marks do not follow each other"
+        # Within a block they follow each other. Between two of its blocks another download may have taken some: the first's thread goes on
+        # until it hears that its connection is closed, which a busy computer shows (CI run 52239306915).
+        of_block = BLOCK // RECORD
+        assert all(b == a + 1 or (b > a and b % of_block == 0) for a, b in zip(numbers, numbers[1:])), "a download's marks do not follow each other"
         assert not seen & set(numbers), "two downloads have a mark in common"
         seen |= set(numbers)
         # What waited in the sockets as the clock began comes on top of the rate.
