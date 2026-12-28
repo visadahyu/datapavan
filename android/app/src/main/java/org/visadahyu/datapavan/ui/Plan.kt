@@ -154,7 +154,9 @@ internal fun PlanScreen(
     var careAccepted by rememberSaveable { mutableStateOf(false) }
     var more by rememberSaveable { mutableStateOf(false) }
     var left by rememberSaveable { mutableStateOf(false) }
-    var reading by remember { mutableStateOf(false) }
+    // At once where the card opened a system screen before: this screen was not there while another page stood over it, from which the user may have
+    // gone to Android's settings and changed what the card concerns.
+    var reading by remember { mutableStateOf(rereadsCard(stage == PlanStage.CARD, opened.isNotEmpty())) }
     // This session's cards whose VPN permission Android stopped showing while the user was away (the review's M2).
     var unseen by rememberSaveable { mutableStateOf(listOf<String>()) }
     // Each app's facts as the audit read them, for what Android on this phone does not show of it (ADR 0059).
@@ -569,6 +571,12 @@ internal fun journalOutcomeText(entry: JournalEntry, cannotSee: Boolean): Int = 
  * has settled and a short visit may never bring (CI run 50055542414, Android 12).
  */
 internal fun leavesCard(event: Lifecycle.Event, opened: Boolean): Boolean = opened && event == Lifecycle.Event.ON_PAUSE
+
+/**
+ * Whether the plan's screen, made anew [onCard], reads at once what the card concerns: only one that [opened] a system screen says whether something
+ * changed. [leavesCard] sees nothing of what happens while the page "If Datapavan is wrong" stands in the plan's place.
+ */
+internal fun rereadsCard(onCard: Boolean, opened: Boolean): Boolean = onCard && opened
 
 /**
  * Reads again what [item] concerns, off the main thread, with its app's facts: null for the phone's own items and an

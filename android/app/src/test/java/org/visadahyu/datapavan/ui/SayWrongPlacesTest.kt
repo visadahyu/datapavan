@@ -48,13 +48,28 @@ class SayWrongPlacesTest {
         )
         assertEquals(reasons.keys.toList(), pages.keys.toList())
         assertEquals(reasons.filterValues { it == null }.keys, pages.filterValues { "onWrong" in it }.keys)
-        // Of Settings' pages the one that judges, and of the destinations "Phone", and Basic's card on the first.
+        // Of Settings' pages the one that judges.
         assertEquals("DATA_SOURCES, RECORD, OWN_COPY, PRIVACY, LICENCES, ABOUT", source("Settings.kt").substringAfter("enum class SettingsPage { ").substringBefore(" }"))
         assertEquals(1, Regex("onWrong = onWrong").findAll(pages.getValue("settingsPage != null")).count())
-        assertTrue("OwnCopyScreen(own?.signing, audit.signatures[context.packageName], insets, onBack = back, onWrong = onWrong)" in pages.getValue("settingsPage != null"))
-        assertEquals(listOf(Destination.SUMMARY, Destination.APPS, Destination.PHONE, Destination.NETWORK), Destination.entries.toList())
-        val tabs = body("Destinations.kt", "internal fun Destinations(").substringAfter("when (tab) {").split("Destination.").drop(1)
-        assertEquals(listOf("SUMMARY", "PHONE"), tabs.filter { "onWrong" in it }.map { it.substringBefore(" ->") })
+        assertTrue("OwnCopyScreen(own?.signing, audit.signatures[context.packageName], insets, held, onBack = back, onWrong = onWrong)" in pages.getValue("settingsPage != null"))
+    }
+
+    /** The four destinations, each with the line or why not. */
+    @Test
+    fun everyDestinationHasTheLineOrAReason() {
+        val reasons = mapOf(
+            // Basic's card on what is in use now has it, the one fact that the first screen says of itself; the rest leads to pages that have it.
+            Destination.SUMMARY to null,
+            Destination.APPS to "a list whose every row leads to an app's page, which has it",
+            Destination.PHONE to null,
+            // It names apps, with how much each sent and which were not opened for a long time.
+            Destination.NETWORK to null,
+        )
+        assertEquals(Destination.entries.toSet(), reasons.keys)
+        val tabs = body("Destinations.kt", "internal fun Destinations(").substringAfter("when (tab) {").split("            Destination.").drop(1).associateBy { it.substringBefore(" ->") }
+        assertEquals(Destination.entries.map { it.name }, tabs.keys.toList())
+        assertEquals(reasons.filterValues { it == null }.keys.map { it.name }, tabs.filterValues { "onWrong" in it }.keys.toList())
+        assertTrue("the last of it", code(tabs.getValue("NETWORK")).last() == "item { SayWrongLine(onWrong) }")
     }
 
     /** Under every section of an app's page, those that are closed at first too. */
@@ -102,7 +117,7 @@ class SayWrongPlacesTest {
     @Test
     fun theLineStandsNowhereElse() {
         val places = sources.walk().filter { it.extension == "kt" }.flatMap { file -> Regex("SayWrongLine\\(").findAll(file.readText()).map { file.name } }.toList().sorted()
-        assertEquals(listOf("AuditScreens.kt", "Destinations.kt", "InUseNow.kt", "OwnCopy.kt", "Plan.kt"), places)
+        assertEquals(listOf("AuditScreens.kt", "Destinations.kt", "Destinations.kt", "InUseNow.kt", "OwnCopy.kt", "Plan.kt"), places)
     }
 
     /** The page stands over the one it was opened from, which waits beneath it as it was: back from it, the plan's session goes on at its card. */
@@ -112,6 +127,12 @@ class SayWrongPlacesTest {
         assertTrue(over, "val back: () -> Unit = { wrongOpen = false }" in over && "BackHandler(onBack = back)" in over && "onBack = back" in over)
         assertTrue("it is told nothing", listOf("audit", "selected", "tab", "planning", "settingsPage").none { Regex("\\b$it\\b").containsMatchIn(over) })
         assertTrue("no bar beneath it", "&& !wrongOpen &&" in app.substringAfter("val topLevel = ").substringBefore("\n\n"))
+        // What the page beneath had read stands at once as it comes back: read anew, it would be short at first, and its line then pushed off the screen.
+        assertTrue("one for each page, outside what the page takes the place of", app.indexOf("val held = remember(selected, settingsPage) { Held() }") in 0 until app.indexOf("Scaffold("))
+        val own = source("OwnCopy.kt") + source("PublicRecord.kt")
+        for (reading in listOf("produceState(held.record, round)", "produceState(held.host, round)", "held.record = value", "held.host = value")) assertTrue(reading, reading in own)
+        assertTrue("produceState(held.lastUse, app.packageName, round)" in source("LastUseSection.kt"))
+        assertTrue("the outcome of an import", "var outcome by rememberSaveable" in own)
         val launch = app.substringAfter("LaunchedEffect(launch) {").substringBefore("onLaunched()")
         assertTrue("a shortcut leaves it", launch.indexOf("if (wrongOpen) beneath.removeState(BENEATH)") in 0 until launch.indexOf("wrongOpen = false"))
     }

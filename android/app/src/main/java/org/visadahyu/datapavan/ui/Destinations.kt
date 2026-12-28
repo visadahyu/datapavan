@@ -161,6 +161,7 @@ internal fun Destinations(
                 // Advanced: the network part, which shows where each app connects, above Android's counts.
                 if (BuildConfig.ADVANCED) item { NetworkEntry() }
                 item { network() }
+                item { SayWrongLine(onWrong) }
             }
         }
     }

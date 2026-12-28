@@ -41,45 +41,48 @@ import org.visadahyu.datapavan.record.RecordChoice
 import org.visadahyu.datapavan.record.RecordedOp
 
 /** What an app's page has of Android's record: its sentences; or, where the mode is not on, one line and the way to the page about it. */
-private sealed interface Shown {
-    data class Lines(val lines: List<LastUse.Line>) : Shown
-    data object NotHere : Shown
-    data object Offer : Shown
-    data object Nothing : Shown
+internal sealed interface LastUseShown {
+    data class Lines(val lines: List<LastUse.Line>) : LastUseShown
+    data object NotHere : LastUseShown
+    data object Offer : LastUseShown
+    data object Nothing : LastUseShown
 }
 
-private fun read(context: Context, app: AppFacts, shares: List<String>): Shown = when {
-    Process.myUid() / 100_000 != 0 -> Shown.Nothing
-    RecordChoice.now(context).state(AndroidRecord.permitted(context)) != RecordChoice.State.ON -> Shown.Offer
-    else -> LastUseReader(context).read(app, shares)?.let(Shown::Lines) ?: Shown.NotHere
+private fun read(context: Context, app: AppFacts, shares: List<String>): LastUseShown = when {
+    Process.myUid() / 100_000 != 0 -> LastUseShown.Nothing
+    RecordChoice.now(context).state(AndroidRecord.permitted(context)) != RecordChoice.State.ON -> LastUseShown.Offer
+    else -> LastUseReader(context).read(app, shares)?.let(LastUseShown::Lines) ?: LastUseShown.NotHere
 }
 
 /**
  * The card "Last use of the microphone, cameras and clipboard" on an app's page (ADR 0060, decision 4), read each time the page shows it and
- * at each return to it, and gone with it. In no build for Google Play. [shares], the other apps with this one's identity; [onHow] opens the page
- * about the record.
+ * at each return to it, and gone with it. In no build for Google Play. [shares], the other apps with this one's identity; [held], what the card said
+ * when another page opened over this one; [onHow] opens the page about the record.
  */
 @Composable
-internal fun LastUseSection(app: AppFacts, shares: List<String>, onHow: () -> Unit) {
+internal fun LastUseSection(app: AppFacts, shares: List<String>, held: Held, onHow: () -> Unit) {
     val context = LocalContext.current
     var round by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) {
         round++
         onPauseOrDispose { }
     }
-    val shown by produceState<Shown?>(null, app.packageName, round) { value = withContext(Dispatchers.IO) { read(context.applicationContext, app, shares) } }
+    val shown by produceState(held.lastUse, app.packageName, round) {
+        value = withContext(Dispatchers.IO) { read(context.applicationContext, app, shares) }
+        held.lastUse = value
+    }
     val now = shown
-    if (now == null || now == Shown.Nothing) return
+    if (now == null || now == LastUseShown.Nothing) return
     Card(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).testTag("last-use")) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(stringResource(R.string.last_title), style = MaterialTheme.typography.titleSmall)
             when (now) {
-                is Shown.Lines -> now.lines.forEach { Text(words(it), style = MaterialTheme.typography.bodyMedium) }
-                Shown.NotHere -> Text(stringResource(R.string.record_not_here), style = MaterialTheme.typography.bodyMedium)
-                Shown.Offer -> Text(stringResource(R.string.last_offer), style = MaterialTheme.typography.bodyMedium)
-                Shown.Nothing -> Unit
+                is LastUseShown.Lines -> now.lines.forEach { Text(words(it), style = MaterialTheme.typography.bodyMedium) }
+                LastUseShown.NotHere -> Text(stringResource(R.string.record_not_here), style = MaterialTheme.typography.bodyMedium)
+                LastUseShown.Offer -> Text(stringResource(R.string.last_offer), style = MaterialTheme.typography.bodyMedium)
+                LastUseShown.Nothing -> Unit
             }
-            if (now !is Shown.Lines) TextButton(onClick = onHow, modifier = Modifier.testTag("last-use-how")) { Text(stringResource(R.string.last_see_how)) }
+            if (now !is LastUseShown.Lines) TextButton(onClick = onHow, modifier = Modifier.testTag("last-use-how")) { Text(stringResource(R.string.last_see_how)) }
         }
     }
 }

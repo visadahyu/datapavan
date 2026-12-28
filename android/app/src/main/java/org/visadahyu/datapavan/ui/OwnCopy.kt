@@ -56,7 +56,7 @@ import java.util.Locale
  * forger controls this screen too; the screen says that the real check compares the key from outside.
  */
 @Composable
-internal fun OwnCopyScreen(signing: AppSigning?, verdict: SignatureVerdict?, insets: PaddingValues, onBack: () -> Unit, onWrong: () -> Unit) {
+internal fun OwnCopyScreen(signing: AppSigning?, verdict: SignatureVerdict?, insets: PaddingValues, held: Held, onBack: () -> Unit, onWrong: () -> Unit) {
     val context = LocalContext.current
     val requested = remember { requestedPermissions(context) }
     val refused = asksForWhatItNever(requested, neverRequested())
@@ -121,8 +121,8 @@ internal fun OwnCopyScreen(signing: AppSigning?, verdict: SignatureVerdict?, ins
                 Text(stringResource(R.string.own_past_key), style = MaterialTheme.typography.bodyMedium)
             }
         }
-        item { RecordSection() }
-        item { HostSection() }
+        item { RecordSection(held) }
+        item { HostSection(held) }
         item { Note(stringResource(R.string.own_updates)) }
         item { Note(stringResource(R.string.own_limit)) }
         item { SayWrongLine(onWrong) }
@@ -135,22 +135,28 @@ internal fun OwnCopyScreen(signing: AppSigning?, verdict: SignatureVerdict?, ins
  * words as a sign, never as proof, with what it means for what the app shows; and, as a plain fact, an Android profile
  * or user other than the phone's first, in which the audit sees only that space's apps (the audit's J12; ADR 0047,
  * decision 8). Each process reads its own: in Advanced the network part answers for itself while it runs. Read again
- * each time the page opens, or at "Look again"; nothing locks and nothing is kept or sent.
+ * each time the page opens, or at "Look again"; nothing locks and nothing is kept or sent. Back from the page over this one, what was read
+ * ([held]) stands.
  */
 @Composable
-private fun HostSection() {
+private fun HostSection(held: Held) {
     val context = LocalContext.current
     var round by remember { mutableIntStateOf(0) }
-    val reading by produceState<HostReading?>(null, round) {
+    val reading by produceState(held.host, round) {
+        if (round == 0 && held.host != null) return@produceState
         value = null
+        held.host = null
         value = withContext(Dispatchers.IO) { HostCheck.read(context.applicationContext) }
+        held.host = value
     }
-    var waited by remember(round) { mutableStateOf(false) }
+    var waited by remember(round) { mutableStateOf(round == 0 && held.waited) }
     LaunchedEffect(round) {
-        if (BuildConfig.ADVANCED) {
+        if (BuildConfig.ADVANCED && !waited) {
+            held.waited = false
             HostCheck.askNetwork(context.applicationContext)
             delay(NETWORK_ANSWER_MS)
             waited = true
+            held.waited = true
         }
     }
     val network by HostCheck.network.collectAsState()

@@ -14,6 +14,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -38,10 +39,10 @@ import org.visadahyu.datapavan.audit.RecordState
  * Whether the files on this phone are in the public record of releases (ADR 0062): this copy, as a sign alone, since it
  * checks itself; the other edition, seen from outside; and the imported data pack. No colour of alarm, no notification and
  * nothing on the overview: what a state asks of the user stands in its words. Read when the page opens and at each return to it:
- * the page itself sends the user away, to a proof or to the other edition.
+ * the page itself sends the user away, to a proof or to the other edition. Until that reading is done, what was read before ([held]) stands.
  */
 @Composable
-internal fun RecordSection() {
+internal fun RecordSection(held: Held) {
     val context = LocalContext.current.applicationContext
     val reader = remember { RecordReader(context) }
     var round by remember { mutableIntStateOf(0) }
@@ -49,11 +50,15 @@ internal fun RecordSection() {
         round += 1
         onPauseOrDispose { }
     }
-    val reading by produceState<RecordReading?>(null, round) {
+    val reading by produceState(held.record, round) {
         // The page's first showing is a return too, and the reading is that one's.
-        if (round > 0) value = withContext(Dispatchers.IO) { reader.read() }
+        if (round > 0) {
+            value = withContext(Dispatchers.IO) { reader.read() }
+            held.record = value
+        }
     }
-    var outcome by remember { mutableStateOf<Int?>(null) }
+    // By its name, so that it is still there after a look at "If Datapavan is wrong", which asks for what Datapavan said, or a rotation.
+    var outcome by rememberSaveable { mutableStateOf<String?>(null) }
     var importing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -63,7 +68,7 @@ internal fun RecordSection() {
             scope.launch {
                 try {
                     val refusal = withContext(Dispatchers.IO) { reader.import(uri) }
-                    outcome = refusal?.let(::proofRefusalText) ?: R.string.record_import_done
+                    outcome = refusal?.name ?: IMPORTED
                     if (refusal == null) round += 1
                 } finally {
                     importing = false
@@ -85,7 +90,7 @@ internal fun RecordSection() {
         OutlinedButton(onClick = { picker.launch(arrayOf("*/*")) }, enabled = !importing, modifier = Modifier.testTag("record-import")) {
             Text(stringResource(R.string.record_import))
         }
-        outcome?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("record-outcome")) }
+        outcome?.let(::proofOutcomeText)?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("record-outcome")) }
     }
 }
 
@@ -173,6 +178,14 @@ private fun packLines(number: Int, state: RecordState?) = packRecordLines(number
 @Composable
 private fun RecordLine.resolve(): String =
     if (count == null) stringResource(text, *arguments.toTypedArray()) else pluralStringResource(text, count, *arguments.toTypedArray())
+
+/** The outcome of an import that kept the file, beside the names of [ProofRefusal]. */
+internal const val IMPORTED = "IMPORTED"
+
+/** What is said of an import by its [outcome]'s name; nothing of a name that this version does not know, as one kept from before an update. */
+@StringRes
+internal fun proofOutcomeText(outcome: String): Int? =
+    if (outcome == IMPORTED) R.string.record_import_done else ProofRefusal.entries.firstOrNull { it.name == outcome }?.let(::proofRefusalText)
 
 /** What is said of a file that was picked and shows nothing (tested: PublicRecordTest). */
 @StringRes

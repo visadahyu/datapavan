@@ -74,4 +74,13 @@ class PublicRecordTest {
         assertEquals(R.string.record_refused_other_file, proofRefusalText(ProofRefusal.OTHER_FILE))
         assertEquals(R.string.record_refused_ended_key, proofRefusalText(ProofRefusal.ENDED_KEY))
     }
+
+    /** It is kept by its name while another page stands over this one, and says the same after it; a name of another version says nothing, and never "done". */
+    @Test
+    fun `an outcome kept by its name says what it said`() {
+        for (refusal in ProofRefusal.entries) assertEquals(proofRefusalText(refusal), proofOutcomeText(refusal.name))
+        assertEquals(R.string.record_import_done, proofOutcomeText(IMPORTED))
+        assertTrue(ProofRefusal.entries.none { it.name == IMPORTED })
+        assertEquals(null, proofOutcomeText("A_LATER_ONE"))
+    }
 }

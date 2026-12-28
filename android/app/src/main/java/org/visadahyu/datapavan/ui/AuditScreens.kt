@@ -407,6 +407,7 @@ private fun AuditApp(
     var tab by rememberSaveable { mutableStateOf(Destination.SUMMARY) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    val held = remember(selected, settingsPage) { Held() }
     var planning by rememberSaveable { mutableStateOf(false) }
     var journaling by rememberSaveable { mutableStateOf(false) }
     // The remediation plan's journal (ADR 0026), small enough to read and write in one go.
@@ -536,7 +537,7 @@ private fun AuditApp(
                             )
                         },
                         lastUse = {
-                            if (!BuildConfig.PLAY) LastUseSection(app, sharedWith, onHow = { recordOpen = true })
+                            if (!BuildConfig.PLAY) LastUseSection(app, sharedWith, held, onHow = { recordOpen = true })
                             // Datapavan Basic, Google Play's too, on the page of Advanced, by its key and not its name alone.
                             if (!BuildConfig.ADVANCED && app.packageName == ADVANCED_PACKAGE && audit.signatures[app.packageName] is SignatureVerdict.Genuine) AdvancedRecordLine(app.packageName)
                         },
@@ -603,7 +604,7 @@ private fun AuditApp(
                         SettingsPage.RECORD -> if (!BuildConfig.PLAY) RecordScreen(insets, back)
                         SettingsPage.OWN_COPY -> {
                             val own = audit.apps.firstOrNull { it.first.packageName == context.packageName }?.first
-                            OwnCopyScreen(own?.signing, audit.signatures[context.packageName], insets, onBack = back, onWrong = onWrong)
+                            OwnCopyScreen(own?.signing, audit.signatures[context.packageName], insets, held, onBack = back, onWrong = onWrong)
                         }
                         SettingsPage.PRIVACY -> TextPage(R.string.privacy_title, privacyParagraphs(), insets, back)
                         SettingsPage.LICENCES -> LicencesScreen(insets, back)

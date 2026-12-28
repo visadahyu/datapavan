@@ -1,6 +1,7 @@
 package org.visadahyu.datapavan.ui
 
 import androidx.lifecycle.Lifecycle
+import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -20,6 +21,20 @@ class PlanReturnTest {
     @Test
     fun nothingLeavesACardThatOpenedNoScreen() {
         for (event in Lifecycle.Event.entries) assertFalse(event.name, leavesCard(event, opened = false))
+    }
+
+    /**
+     * Back from "If Datapavan is wrong", in whose place the plan's screen was not there to see the user go: a card that opened a system screen is read
+     * again, and so says what was changed meanwhile, and the journal has it. The state it begins with is this one's word.
+     */
+    @Test
+    fun aCardThatOpenedAScreenIsReadAgainAsThePlanComesBack() {
+        assertTrue(rereadsCard(onCard = true, opened = true))
+        assertFalse("nothing was opened, and nothing is told", rereadsCard(onCard = true, opened = false))
+        assertFalse("no card is shown", rereadsCard(onCard = false, opened = true))
+        val plan = File("src/main/java/org/visadahyu/datapavan/ui/Plan.kt").readText().substringAfter("internal fun PlanScreen(")
+        assertTrue("var reading by remember { mutableStateOf(rereadsCard(stage == PlanStage.CARD, opened.isNotEmpty())) }" in plan)
+        assertTrue("what it goes by outlives the page", "var opened by rememberSaveable" in plan && "var stage by rememberSaveable" in plan)
     }
 
     @Test
