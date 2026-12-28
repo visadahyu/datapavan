@@ -339,6 +339,13 @@ private class Run(private val context: Context, private val seed: Long, private 
                 note("end")
                 readAll()
                 readTogether()
+                // Each way in which what is kept can be spoilt, one after another, whatever the seed drew.
+                for (how in 0 until SPOILS) {
+                    spoil(how)
+                    readTogether()
+                    failOnce = false
+                    readTogether()
+                }
                 checkFile()
                 lostPair()
                 pastDay()
@@ -624,16 +631,17 @@ private class Run(private val context: Context, private val seed: Long, private 
         expireModel()
         days.forEach(::readDay)
         if (pastRandom.nextInt(4) == 0) {
-            spoil()
+            spoil(pastRandom.nextInt(12))
             readTogether()
         }
         return true
     }
 
     /** What is kept of the sums' keys is not as the log left it, or the disk fails as it is written. */
-    private fun spoil() {
-        if (log.onConnection("SELECT COUNT(*) FROM sqlite_master WHERE name = 'past_days'") != 1L) return
-        val sql = when (pastRandom.nextInt(12)) {
+    private fun spoil(how: Int) {
+        // Asked of a log that has a file: to ask makes one.
+        if (!log.hasFile || log.onConnection("SELECT COUNT(*) FROM sqlite_master WHERE name = 'past_days'") != 1L) return
+        val sql = when (how) {
             // Each key in the row of the next one's day.
             0 -> "UPDATE past_days SET sealed = (SELECT sealed FROM past_days AS other WHERE other.key != past_days.key LIMIT 1) WHERE (SELECT COUNT(*) FROM past_days) > 1"
             1 -> "UPDATE past_days SET sealed = x'00'"
@@ -642,10 +650,8 @@ private class Run(private val context: Context, private val seed: Long, private 
             4 -> "DELETE FROM past_days WHERE key = (SELECT MAX(key) FROM past_days)"
             5 -> "DROP TABLE past_days"
             6 -> "DROP TABLE past_key"
-            7 -> return note("spoil disk").also {
-                spoilt = true
-                failOnce = true
-            }
+            // The keys are to be kept anew, and the disk fails in the middle of it.
+            7 -> "UPDATE past_days SET sealed = x'01'".also { failOnce = true }
             else -> return
         }
         spoilt = true
@@ -1118,6 +1124,9 @@ private class Run(private val context: Context, private val seed: Long, private 
 
         /** And for the reading of all days at once. */
         const val PAST = 0x50415354L
+
+        /** The ways of [spoil]. */
+        const val SPOILS = 8
         val MINUTE = TimeUnit.MINUTES.toMillis(1)
         val HOUR = TimeUnit.HOURS.toMillis(1)
         val DAY = TimeUnit.DAYS.toMillis(1)
