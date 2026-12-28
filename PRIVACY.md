@@ -25,7 +25,7 @@
   with how long "Now" holds the sensor log (ADR 0060); and the same day, with what Datapavan Advanced keeps of Android's
   record of last use, how exact a time an app's page gives, and the yes that Datapavan asks for before it reads any of it
   (ADR 0060); and 2026-12-27, with what 0.3.0 counts of how an app sends, and what the connection log holds so that an
-  app's days can be compared (ADRs 0037 and 0061)
+  app's days can be compared (ADRs 0037 and 0061); and 2026-12-28, with what happens to mail that you write to the project
 - **Responsible:** the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established
 
 **Datapavan collects no data about you.**
@@ -33,7 +33,7 @@
 ## What this means in practice
 
 - **No analytics, no crash reporting, no telemetry.** The app contains no third-party SDKs that could send data.
-- **No accounts.** You never sign up and never give us anything.
+- **No accounts.** You never sign up and never give us anything, unless you choose to write to us ([Contact](#contact)).
 - **No servers that receive user data.** The app contacts none. The project's website, datapavan.org, is static and keeps no access log. It keeps no record of the downloads it serves either. Downloads from GitHub and app stores fall under those services' own policies.
 - **Everything stays on your phone.** All analysis happens on the device. Datapavan's own data lives in app-private storage.
 - **No backups leave the phone.** Android cloud backup and device-to-device transfer are disabled for Datapavan's data.
@@ -469,3 +469,8 @@ manually. Once mirrors exist, this policy will name each operator, and say what 
 
 Questions about this policy: open an issue on GitHub. For anything sensitive, use the private
 reporting form named in [SECURITY.md](SECURITY.md).
+
+**If you write to the project,** it has your address and what you wrote. The mail lies on the project's own server and on the
+maintainer's computer. The maintainer reads it, and may use an AI service to help with it. It is deleted once the matter is closed,
+after a year at the latest, or as soon as you ask. If the project makes something public of it, it is the mistake and never who told
+of it.
