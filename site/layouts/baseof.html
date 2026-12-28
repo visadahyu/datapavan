@@ -18,11 +18,13 @@
 own title and description, its one address, its translations, and a link preview. Nothing here loads anything. */ -}}
 {{- $title := cond $is404 (printf "%s · Datapavan" $t.notfound_title) (cond $isHome (printf "%sDatapavan · %s" (cond (ne $t.name_native "") (printf "%s · " $t.name_native) "") $t.home_title) (printf "%s · %sDatapavan" .Title (cond (ne $t.name_native "") (printf "%s · " $t.name_native) ""))) -}}
 {{- /* A news category's page says in its title that it is news ("Malware · News · Datapavan"): the category's name alone does not. */ -}}
+{{- /* The news list names its subject for search results, where "News" alone says nothing of what; its heading stays short. */ -}}
+{{- if and (eq .Kind "section") (eq .Section "news") }}{{ $title = printf "%s · %sDatapavan" $t.news_head (cond (ne $t.name_native "") (printf "%s · " $t.name_native) "") }}{{ end -}}
 {{- if eq .Kind "term" }}{{ $title = printf "%s · %s · %sDatapavan" .Title $t.news_title (cond (ne $t.name_native "") (printf "%s · " $t.name_native) "") }}{{ end -}}
 {{- /* Each page says what it is in its own description (the site for search engines, fix 3), from site/data/text:
 the main page what Datapavan is, every other page what it holds. A guide and the guides' index, in English only, say
 it in their own opening. scripts/check-site.py refuses a description that another page of the language has. */ -}}
-{{- $own := dict "news" $t.news_lead "bots" $t.desc_bots "privacy" $t.desc_privacy "accessibility" $t.a11y_aim "map" $t.desc_map -}}
+{{- $own := dict "news" $t.desc_news "bots" $t.desc_bots "privacy" $t.desc_privacy "accessibility" $t.a11y_aim "map" $t.desc_map "learn" $t.desc_learn -}}
 {{- $desc := cond $isHome $t.desc_home (index $own (path.Base (strings.TrimSuffix "/" .RelPermalink)) | default "") -}}
 {{- /* A news item's page says the start of its summary (ADR 0063, amendment 1, point 1); a category's page, its
 own description, from its front matter (scripts/build-site.sh). */ -}}
@@ -95,7 +97,7 @@ file, by its hash, on exactly these pages. */ -}}
 <div class="w"><header class="top"><a class="brand" href="{{ $toLang | default "./" }}"><span>{{ partial "mark.html" . }}</span>{{ with $t.name_native }}<span>{{ . }}</span><span class="lat2 ltr">Datapavan</span>{{ else }}<span class="ltr">Datapavan</span>{{ end }}</a><nav>
 {{- $homeLink := cond $isHome "" $toLang -}}
 {{- range $t.nav }}{{ $href := printf "%s%s" $homeLink (index . 0) }}<a href="{{ $href | safeURL }}">{{ index . 1 }}</a>{{ end -}}
-<a href="{{ $toLang }}news/">{{ $t.news_title }}</a><a href="{{ site.Params.repo }}" class="ltr">GitHub</a></nav>
+<a href="{{ $toLang }}learn/">{{ $t.learn_title }}</a><a href="{{ $toLang }}news/">{{ $t.news_title }}</a><a href="{{ site.Params.repo }}" class="ltr">GitHub</a></nav>
 <details class="lng">{{- /* Its name holds its visible text, the current language, for screen readers and voice control (WCAG 2.5.3). */ -}}
 <summary aria-label="{{ $t.language_label }}: {{ site.Language.Label }}">{{ site.Language.Label }}</summary><ul>
 {{- $here := . -}}
@@ -110,10 +112,14 @@ file, by its hash, on exactly these pages. */ -}}
 </ul></details></header></div>
 {{ block "main" . }}{{ end }}
 <div class="w"><footer><div class="fl"><a href="{{ $toLang }}news/">{{ $t.news_title }}</a>
+{{- /* The pages for people's questions, by their own titles, on every page (the maintainer, 2026-12-23). */}}
+{{- range slice "genuine-vpn" "compare" "what-apps-send" }}{{ $p := . }}{{ with site.GetPage (printf "/%s" $p) }}
+<a href="{{ $toLang }}{{ $p }}/">{{ .Title }}</a>{{ else }}{{ errorf "no page /%s/ for the footer in %s" $p site.Language.Lang }}{{ end }}{{ end }}
 <a href="{{ $toLang }}bots/">{{ $t.foot_bots }}</a>
 {{- /* The guides are in English only; every page links them, so that each can be found more than one way (WCAG 2.4.5). */}}
 <a href="{{ $toSite }}guides/"{{ if ne site.Language.Lang "en" }} hreflang="en"{{ end }}>{{ $t.foot_guides }}</a>
 <a href="{{ $toLang }}privacy/">{{ $t.foot_privacy }}</a>
+<a href="{{ $homeLink }}#names">{{ $t.names_title }}</a>
 <a href="{{ $toLang }}accessibility/">{{ $t.foot_a11y }}</a>
 <a href="{{ $toLang }}map/">{{ $t.foot_map }}</a>
 <a href="{{ site.Params.repo }}/security/advisories/new">{{ $t.foot_report }}</a>

@@ -67,6 +67,18 @@ for lang in ("en", "fr", "de", "es", "ru", "zh", "ar", "fa"):
     (out / f"index.{lang}.md").write_text(f'---\ntitle: "{title}"\nlayout: map\n---\n', encoding="utf-8")
 PY
 
+# "Guides" (/learn/), one page per language (site/layouts/learn.html): the pages for people's questions in one list, which
+# the menu links on every page. Its words are learn_title and desc_learn in site/data/text.
+python3 -I - "$ROOT" <<'PY'
+import json, pathlib, sys
+root = pathlib.Path(sys.argv[1])
+out = root / "site/content/learn"
+out.mkdir(parents=True, exist_ok=True)
+for lang in ("en", "fr", "de", "es", "ru", "zh", "ar", "fa"):
+    title = json.dumps(json.loads((root / f"site/data/text/{lang}.json").read_text(encoding="utf-8"))["learn_title"], ensure_ascii=False)
+    (out / f"index.{lang}.md").write_text(f"---\ntitle: {title}\nlayout: learn\n---\n", encoding="utf-8")
+PY
+
 # The news's categories (ADR 0063, amendment 1, point 2): a page for each, in each language, at /news/category/<key>/,
 # titled and described from site/data/text (news_cat, news_cat_desc) in hugo.toml's order. A page is written for every
 # category, so that the filter's links lead somewhere even before a category has an item.

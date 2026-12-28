@@ -1,0 +1,11 @@
+{{ define "main" }}
+{{- /* "Guides" (/learn/): the pages for people's questions in one list, each by its own title and with its own description,
+so that a page and its line here never say two things. The per-tool guides, in English only, come last. */ -}}
+{{- $t := index site.Data.text site.Language.Lang -}}
+{{- $toSite := cond (eq site.Language.Lang "en") "../" "../../" -}}
+<main id="main"><section><div class="w prose"><h1>{{ .Title }}</h1><p class="sub">{{ $t.desc_learn }}</p><ul class="learn">
+{{- range slice "genuine-vpn" "compare" "what-apps-send" "bots" "your-number" "phone-search" }}{{ $p := . }}{{ with site.GetPage (printf "/%s" $p) }}
+<li><h2><a href="../{{ $p }}/">{{ .Title }}</a></h2><p>{{ .Description | default (index $t (printf "desc_%s" $p)) }}</p></li>{{ else }}{{ errorf "no page /%s/ for /learn/ in %s" $p site.Language.Lang }}{{ end }}{{ end }}
+<li><h2><a href="{{ $toSite }}guides/"{{ if ne site.Language.Lang "en" }} hreflang="en"{{ end }}>{{ $t.foot_guides }}</a></h2><p>{{ $t.learn_tools }}</p></li>
+</ul></div></section></main>
+{{ end }}

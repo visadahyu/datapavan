@@ -347,6 +347,8 @@ or more, written on paper, never typed on an online computer; no dice and no pri
    ([PROVENANCE.md](PROVENANCE.md)). Once Play serves
    it on the closed track, `scripts/play-transparency.sh check-phone` on a copy installed from Play checks that its
    code is the code the project signed (ADR 0057), before production.
+   When Play opens Basic to everyone, the note on `/genuine-vpn/` that it is not yet there goes (`genuine.notes` in
+   `site/data/text`, `NOTES` in `scripts/genuine-page.py`), with what the main page and `/compare/` say of it.
 10. **F-Droid.** F-Droid builds from the tag. With reproducible builds it publishes the APK signed by
     the project only when its own build matches; each edition's recipe lists its own certificate's fingerprint.
     [fastlane/](../fastlane/) holds Basic's store texts, which F-Droid reads from the repository. Both editions are

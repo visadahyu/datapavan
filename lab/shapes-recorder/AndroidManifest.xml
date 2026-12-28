@@ -2,8 +2,10 @@
 <!--
     The recorder of the microphone's study (F2; lab/shapes/README.md): an app of the project's own that opens the microphone at a plan's
     moments and, whether it does or not, sends made-up bytes to the lab's own peer, as the sender of lab/shapes-app does and with its code. It
-    is built twice, under two names, so that two apps of the project's can record or send at once. Nothing in it is shipped, and it does
-    nothing on a phone: it runs on the lab's emulators alone, which hear no room (lab/shapes/record.sh).
+    is built twice, under two names, so that two apps of the project's can record or send at once. Nothing in it is shipped. The ordinary build
+    (build.sh) runs on the lab's emulators alone, which hear no room (lab/shapes/record.sh), and does nothing on a phone. A second build
+    (build-phone.sh) runs on one phone of the lab's own, by its model, and on nothing else: its microphone hears the room it lies in
+    (lab/shapes/phone/README.md).
 
     What it hears is dropped as it is read. The class that records (org.visadahyu.lab.shapesmic) can name no socket, file or log, and gives back times
     and counts; the class that sends knows a plan. The build reads the compiled code for that.

@@ -20,7 +20,7 @@ wide: true
 
 ## Datapavan 的不足之处
 
-Datapavan 是六款中最年轻的。两个版本都是预览版：本项目以外还没有人审查过它们的代码或安全性。它由一个人维护。它目前既不在 Google Play 上，也不在 F-Droid 上。它只在三星手机和 Android 模拟器上测试过。Datapavan Advanced 0.2.2 修复了 0.2.1 的五个弱点，其中一些没有完全修复：如果您使用的是该版本，请更新。[更新日志](https://github.com/visadahyu/datapavan/blob/main/CHANGELOG.md)的“Security”一节说明了哪些部分仍未解决。Datapavan Advanced 只拦截已知跟踪器的主机，除此之外什么都不拦截：不能按应用拦截，也不能使用您自己的列表。如果您需要这些功能，请选择其他几款中的一款。
+Datapavan 是六款中最年轻的。两个版本都是预览版：本项目以外还没有人审查过它们的代码或安全性。它由一个人维护。它目前既不在 Google Play 上，也不在 F-Droid 上。它只在三星手机和 Android 模拟器上测试过。Datapavan Advanced 0.2.2 修复了 0.2.1 的五个弱点，其中一些没有完全修复：如果您使用的是该版本，请更新。[更新日志](https://github.com/visadahyu/datapavan/blob/main/CHANGELOG.md)的“Security”一节说明了哪些部分仍未解决。此后我们又发现了 0.2.2 仍有的两个缺陷，写在同一处的“Known”一节：当它的 VPN 重新建立时（例如您把某个应用排除在外时），应用当时正在下载的内容可能有一部分绕过 VPN，而且这样的下载可能就此卡住，不再继续。下一个版本会修复这两点。Datapavan Advanced 只拦截已知跟踪器的主机，除此之外什么都不拦截：不能按应用拦截，也不能使用您自己的列表。如果您需要这些功能，请选择其他几款中的一款。
 
 ## 并排比较
 
