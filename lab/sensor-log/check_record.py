@@ -98,8 +98,10 @@ USES = {name: uses for name, _, uses, _ in CASES} | {"rec-profile-beside": [(FIX
 ALONE = {"act-mic", "act-camera", "act-mic-camera", "act-mic-screenoff", "fgs-mic-on", "fgs-camera-on", "fgs-mic-off", "rec-short", "rec-pieces", "two-cam-mic"}
 PROFILE = {"rec-profile", "rec-profile-beside"}
 # Two apps' cameras at once, which no emulator's Android lets be: the app behind is refused (run 51979513584, each version). There what the case is for is not
-# asked, and the summary says so; only a phone whose cameras can run together asks it.
+# asked, and the summary says so; only a phone whose cameras can run together asks it. The Galaxy A40's cannot, not even one app's two (2026-12-28):
+# there Android says "too many cameras in use" (error-2), and that word alone is taken for it.
 TWO_CAMERAS = {"rec-cam-idle", "rec-cam-silent"}
+OWN_CAMERAS = {"rec-own-cams"}
 # Which dump tells of a case's uses: the others are in record.txt.
 DUMP = {"rec-ungranted": "ungranted.txt", "rec-granted": "granted.txt", "rec-revoked": "revoked.txt", "rec-profile": "profile.txt", "rec-profile-beside": "profile.txt"}
 UNREAD = {"rec-ungranted", "rec-granted", "rec-revoked"}
@@ -345,7 +347,8 @@ def check(out, quiet=False):
         used = [u for u in uses if u.get("result") == "ok" or base.cut_short(u)]
         for use in (u for u in uses if u not in used):
             what = f"{case}: {use.get('pkg')}'s {use['kind']} was {use.get('result')} ({use.get('error', '-')[:60]})"
-            if case in TWO_CAMERAS and use["kind"] == "camera" and run.get("kind") == EMULATOR:
+            at_once = case in TWO_CAMERAS and run.get("kind") == EMULATOR or case in TWO_CAMERAS | OWN_CAMERAS and run.get("kind") != EMULATOR and use.get("error") == "error-2"
+            if use["kind"] == "camera" and at_once:
                 unasked.append(what)
             else:
                 expect("0 each case's uses were made and logged", False, what)
@@ -669,6 +672,14 @@ def self_test():
     files = {name: lines for name, lines in files.items() if not name.startswith("product/pages/")}
     code, summary = run_made_up(files)
     assert f"NOT ASKED rec-cam-idle: {FIX2}'s camera was refused" in summary and not any(line.startswith("FAIL 0") for line in summary.splitlines()), summary
+    # A phone whose cameras cannot run together says so by that one word; by any other the use was refused, and is one that is lacking.
+    for word, lacking in (("error-2", False), ("error-4", True)):
+        files = made_up(34)
+        refused("rec-own-cams", FIX)(files)
+        files = {name: [x.replace("error=error-2", f"error={word}").replace("kind emulator", "kind phone") for x in lines] for name, lines in files.items() if not name.startswith("product/pages/")}
+        _, summary = run_made_up(files)
+        assert (f"NOT ASKED rec-own-cams: {FIX}'s camera was refused ({word})" in summary) != lacking, (word, summary)
+        assert (f"rec-own-cams: {FIX}'s camera was refused ({word})" in "\n".join(x for x in summary.splitlines() if x.startswith("  0 "))) == lacking, (word, summary)
     broken("a use the fixture did not make", 34, lines("fixture.log", lambda x: "case=rec-short " not in x), 0)
     def clock_on(told):
         """The log's clock an hour on as the last recording is made, and the run's word of it."""

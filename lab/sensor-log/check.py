@@ -1181,12 +1181,21 @@ def phone_filter(out, raw):
         a = [int(u.get(k, "0")) for k in ("start", "open", "at") if u.get(k, "0").isdigit() and int(u.get(k, "0")) > 0]
         b = [int(u.get(k, "0")) for k in ("stopped", "closed", "at", "end") if u.get(k, "0").isdigit() and int(u.get(k, "0")) > 0]
         if a and b:
-            spans.append((min(a) - 2000, max(b) + 2000))
+            spans.append((min(a), max(b)))
     with open(os.path.join(out, "run.txt"), encoding="utf-8") as f:
         for line in f:
             p = line.split()
             if len(p) == 4 and p[0] == "mark":
-                spans.append((int(p[2]) - 2000, int(p[3]) + 2000))
+                spans.append((int(p[2]), int(p[3])))
+    # A recorder in pieces is one use, longer than any piece: uses that follow each other within half a second count as one window too (the
+    # Galaxy A40, 2026-12-28, whose one card of five pieces was dropped, and the check then missed it).
+    joined = []
+    for lo, hi in sorted(spans):
+        if joined and lo - joined[-1][1] <= 500:
+            joined[-1] = (joined[-1][0], max(hi, joined[-1][1]))
+        else:
+            joined.append((lo, hi))
+    spans = [(lo - 2000, hi + 2000) for lo, hi in spans + joined]
     kept, dropped = [], 0
     for line in raw.splitlines():
         line = line.strip()
@@ -1750,6 +1759,7 @@ def self_test():
         # The phone's filter keeps the fixture's sessions and drops a session far from any use.
         with open(os.path.join(out, "run.txt"), "a") as f:
             f.write(f"mark manual-face {t0 + 90000} {t0 + 91000}\n")
+            f.write(f"mark piece-1 {t0 + 300000} {t0 + 306000}\nmark piece-2 {t0 + 306060} {t0 + 312000}\n")
         raw = "\n".join(obs + [f"sensor-session n=9 kind=camera key=1 start={t0 + 500000} end={t0 + 501000} candidates=other/fgs/-",
                                f"sensor-session n=10 kind=camera key=1 start={t0 + 90500} end={t0 + 90800} candidates=-",
                                f"sensor-torch at={t0 + 900000} camera=0 state=on",
@@ -1757,12 +1767,15 @@ def self_test():
                                f"sensor-use n=12 kind=camera sensor=1 start={t0 + 90500} end=- running=true candidates=-",
                                f"sensor-use n=13 kind=camera sensor=1 start={t0 + 90500} end={t0 + 700000} candidates=other/fgs/-",
                                f"sensor-use n=14 kind=camera sensor=1 start=- end={t0 + 90500} candidates=other/fgs/-",
+                               # One use of the two pieces; and one that goes on after them.
+                               f"sensor-use n=15 kind=mic sensor=MIC start={t0 + 300000} end={t0 + 312010} pieces=2 candidates=-",
+                               f"sensor-use n=16 kind=mic sensor=MIC start={t0 + 300000} end={t0 + 315000} candidates=other/fgs/-",
                                "sensor-beside kind=mic candidates=other/fgs/-", "sensor-now taken=1 since=1 held_ms=1"])
         phone_filter(out, raw)
         kept = open(os.path.join(out, "observer.txt")).read()
         assert "n=9 " not in kept and "n=10 " in kept and "n=1 " in kept and "sensor-torch" not in kept, kept
-        assert "n=12 " in kept and not any(f"n={n} " in kept for n in (21, 13, 14)) and "sensor-beside" not in kept and "sensor-now " in kept, kept
-        assert "sensor-filtered dropped=7" in kept, kept
+        assert "n=12 " in kept and "n=15 " in kept and not any(f"n={n} " in kept for n in (21, 13, 14, 16)) and "sensor-beside" not in kept and "sensor-now " in kept, kept
+        assert "sensor-filtered dropped=8" in kept, kept
         # The phone's trace keeps the fixture's events and, within the manual case's marks, another app's, renamed.
         other = [(91000 - 0, 8, 10999, 160), (95000, 8, 10999, 160)]
         raw = struct.pack("<4sHHQQII", b"DPLT", 1, 0, t0, 0, 0, len(records) + len(other)) + body + \
