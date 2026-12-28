@@ -807,6 +807,32 @@ class SensorPageTest {
         assertTrue(SensorSnapshot::class.java.declaredFields.none { "profile" in it.name.lowercase() })
     }
 
+    /** "Did Datapavan get something wrong?" ends each page (0.3.0; ADR 0039, gate 7), under the limits and once: of both sensors, of one app, of a day kept, open or shut. */
+    @Test
+    fun theWayToSayThatItIsWrongEndsEveryPage() {
+        val full = log(use(side("2026-12-23T08:00:00"), side("2026-12-23T08:10:00")))
+        val pages = SensorKind.entries.flatMap { kind ->
+            (29..37).flatMap { sdk ->
+                listOf(false, true).flatMap { profile ->
+                    listOf(
+                        view(null, sdk, profile, running = false) to SensorsAsked(kind), view(full, sdk, profile) to SensorsAsked(kind),
+                        view(full, sdk, profile) to SensorsAsked(kind, only = setOf(recorder)),
+                        keptView(emptyList()).copy(sdk = sdk, profile = profile) to SensorsAsked(kind, day = 1), keptView(null, reading = true) to SensorsAsked(kind, day = 1),
+                        keptView(null) to SensorsAsked(kind, day = 1),
+                    )
+                }
+            }
+        }
+        for ((view, asked) in pages) for (open in listOf(false, true)) {
+            val parts = page(view, asked, open)
+            assertEquals("[Did Datapavan get something wrong?]", english(parts.last()).single())
+            assertEquals("once", 1, parts.count { it is Part.Button && it.press == Press.WRONG })
+            val limits = parts.indexOfLast { it is Part.Heading }
+            assertEquals("What this page cannot see", english(parts[limits]).single())
+            assertTrue("only its lines between", parts.subList(limits + 1, parts.lastIndex).let { it.isNotEmpty() && it.all { part -> part is Part.Line } })
+        }
+    }
+
     /** No function takes both a use and what an app sent (ADR 0061, decision 3a): the files know nothing of the engine's snapshot. */
     @Test
     fun noBytesBesideAUse() {
