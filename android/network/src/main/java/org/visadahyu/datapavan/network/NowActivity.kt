@@ -27,6 +27,7 @@ import java.util.concurrent.Executors
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -94,7 +95,8 @@ import org.visadahyu.datapavan.setup.Setup
  * and the log are read off the main thread. The window, the rows' order and the history shown are kept
  * across the history and a rotation (review c1 of W5's third part, screens, M2); what the view holds of the
  * engine's memory and of the log is dropped when it leaves the screen, and read again when it comes back
- * (m9), so that a clear of the live memory leaves no copy here.
+ * (m9), so that a clear of the live memory leaves no copy here; only the page "If Datapavan is wrong" over it leaves it, as long as that is on
+ * the screen and ADR 0047's profile is off ([beneathWrong]).
  *
  * Tracker blocking (W8, part 3a; ADR 0053) is read with each snapshot: what the engine counted in memory, the facts the
  * service handed it, and the user's allowances. The one-tap undo writes the allowance and has the running service hand
@@ -377,7 +379,14 @@ class NowActivity : ComponentActivity() {
         }
         // And at a wipe, whenever it comes: the log's copy here goes with what it was copied from, a paused view's too.
         lifecycleScope.launch {
-            NetworkProcess.forgets.drop(1).collect { dropSensors() }
+            NetworkProcess.forgets.drop(1).collect { if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) dropSensors() else dropCopy() }
+        }
+        // What was kept beneath the page "If Datapavan is wrong" goes as that page leaves the screen for anything but this one, at Home and at a
+        // screen-off, and as the profile turns on.
+        lifecycleScope.launch {
+            combine(SayWrongActivity.shown, Profile.state) { shown, on -> shown && !on }.drop(1).collect { keeps ->
+                if (!keeps && !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) dropCopy()
+            }
         }
         // What was read of the log's other days goes with what the process held of them, whatever took it.
         lifecycleScope.launch {
@@ -447,12 +456,19 @@ class NowActivity : ComponentActivity() {
 
     /**
      * Off the screen, the view keeps no copy of what the engine or the log hold: the snapshot, the trackers
-     * by destination and the day read are dropped, and read again when it comes back (review c1, screens, m9).
+     * by destination and the day read are dropped, and read again when it comes back (review c1, screens, m9). Except beneath
+     * the page "If Datapavan is wrong" ([beneathWrong]), until that one goes too.
      */
     override fun onStop() {
         super.onStop()
-        dropCopy()
+        if (!beneathWrong()) dropCopy()
     }
+
+    /**
+     * Whether the page "If Datapavan is wrong" is on the screen in this one's place, without ADR 0047's profile: it asks for what Datapavan said, and
+     * whoever goes back to read it finds the numbers they stopped, and the line where they tapped it.
+     */
+    private fun beneathWrong(): Boolean = SayWrongActivity.shown.value && !Profile.on(this)
 
     /** What the view holds of the engine's memory and of the log goes; it is read again when it comes back. */
     private fun dropCopy() {

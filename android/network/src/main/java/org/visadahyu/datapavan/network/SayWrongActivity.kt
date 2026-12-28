@@ -14,6 +14,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import org.visadahyu.datapavan.datapack.DataPackStore
 import org.visadahyu.datapavan.network.lock.Guarded
 import org.visadahyu.datapavan.network.lock.LockGate
@@ -29,8 +32,21 @@ import org.visadahyu.datapavan.safety.ScreenProtection
  * other screen: as a state inside "Now", its loop would go on reading the log and count its marks as seen.
  *
  * It reads nothing of its intent, which holds nothing: neither the page it was opened from nor an app. Not exported.
+ *
+ * While it is on the screen ([shown]), "Now" beneath it keeps what it showed, for the reader to come back and quote.
  */
 class SayWrongActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        shownFlow.value = true
+    }
+
+    /** Turned, the page is there again at once. */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations) shownFlow.value = false
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         NetworkProcess.ensure(this)
@@ -57,5 +73,12 @@ class SayWrongActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    companion object {
+        private val shownFlow = MutableStateFlow(false)
+
+        /** Whether the page is on the screen: there is one at most, over the page it was opened from. */
+        internal val shown: StateFlow<Boolean> = shownFlow.asStateFlow()
     }
 }

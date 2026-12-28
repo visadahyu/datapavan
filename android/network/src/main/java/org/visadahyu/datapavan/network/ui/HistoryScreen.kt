@@ -241,7 +241,7 @@ internal fun HistoryScreen(
                     blockingActions,
                 )
                 // After what the day adds up to and before its connections, of which there can be hundreds.
-                WrongLine()
+                WrongLine(settled = settled(view))
             }
         }
         items(view.day?.entries.orEmpty()) { entry ->
@@ -314,6 +314,9 @@ internal fun HistoryScreen(
         }
     }
 }
+
+/** Whether [view] has the day it is to show, or none to wait for: a page that comes back to the screen reads its day and the engine's memory anew. */
+internal fun settled(view: HistoryView): Boolean = view.sending != null && (view.days.isEmpty() || view.day != null || view.closed)
 
 /**
  * The words of a segment the switch left out, by why ([History.leftOut]); a tunnel's take its name, and a proxy's

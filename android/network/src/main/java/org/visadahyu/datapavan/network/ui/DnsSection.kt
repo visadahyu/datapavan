@@ -155,14 +155,14 @@ internal fun DnsSection(view: DnsView, privateDns: PrivateDns?, actions: DnsActi
                 )
             }
             OnlyOdohLine(view.says, view.pausedUntil, actions.onPause)
-            WrongLine()
         } else if (view.running) {
             OnlyOdohLine(view.says, view.pausedUntil, actions.onPause)
-            WrongLine()
             // While names have no answer the line above says it all. Without a network beneath, as in airplane mode, none has one, and
             // that is not the encrypted ways' doing: nothing is said of where names go.
             if (view.network && (view.status?.failingSeconds == null || view.says.line == OnlyOdoh.Line.NONE)) Now(view, catalogue)
         }
+        // Under all that is said of where names go now, and before what one can choose; with neither there is nothing to be wrong.
+        if (privateDns is PrivateDns.Strict || view.running) WrongLine()
         Text(stringResource(R.string.dns_choice), style = MaterialTheme.typography.bodyMedium)
         Column(Modifier.selectableGroup()) {
             Choice(

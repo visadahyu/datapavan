@@ -298,6 +298,9 @@ private const val LAST_DAY = -1
 /** Where the uses begin among [parts], below what the top of the page always says: where a tap for another day leads. */
 internal fun usesFrom(parts: List<Part>): Int = parts.indexOfFirst { it is Part.Button && it.press == Press.WHAT_TO_DO } + 1
 
+/** Whether [view] has what the page [asked] for shows, or knows that there is none: the first reading since it came to the screen, or its day. */
+internal fun settled(view: SensorsView, asked: SensorsAsked): Boolean = if (asked.day == null) view.running != null else view.day?.reading == false
+
 /** The page [asked] for, over "Now" as an app's history is. */
 @Composable
 internal fun SensorPage(view: SensorsView, asked: SensorsAsked) {
@@ -306,6 +309,8 @@ internal fun SensorPage(view: SensorsView, asked: SensorsAsked) {
     val title = stringOf(Say(if (asked.kind == SensorKind.MICROPHONE) R.string.sensors_microphone else R.string.sensors_cameras), view)
     // The days' buttons stand under and above uses of any number, so each leads to the day it asks for, not to wherever the last one ended.
     val list = rememberLazyListState()
+    // The line is the last of the page, and may be in no row that is drawn once the uses are back above it.
+    val leave = backAtTheLine(settled(view, asked)) { list.scrollToItem(parts.lastIndex) }
     var day by rememberSaveable { mutableStateOf(asked.day ?: LAST_DAY) }
     LaunchedEffect(asked.day) {
         if (day != (asked.day ?: LAST_DAY)) {
@@ -329,7 +334,10 @@ internal fun SensorPage(view: SensorsView, asked: SensorsAsked) {
                     stringOf(part.say, view), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp).semantics { heading() },
                 )
                 is Part.Line -> Text(stringOf(part.say, view), style = MaterialTheme.typography.bodyMedium)
-                is Part.Button -> PageButton(part, view) { if (part.press == Press.WHAT_TO_DO) open = !open else view.actions.onPress(part.press) }
+                is Part.Button -> PageButton(part, view) {
+                    if (part.press == Press.WRONG) leave()
+                    if (part.press == Press.WHAT_TO_DO) open = !open else view.actions.onPress(part.press)
+                }
                 is Part.Aloud -> Aloud(stringOf(part.say, view))
                 is Part.Use -> UseCard(part.card, view)
                 is Part.NoTimes -> Card(Modifier.fillMaxWidth().testTag("sensor-beside")) {
