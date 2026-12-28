@@ -12,8 +12,8 @@ the image's own apps, and strict Private DNS once the map was cleared. The secon
 jobs, by causes that were not B's. The A40 has not run.
 
 **Reviewed on 2026-12-23:** what this record says of lost stand-ins and of the tool's way was not shown by the runs ("What the
-review found", at the end), and no run has measured the prototype since its repairs, nor since it was brought onto the engine
-of 0.3.0 on 2026-12-27.
+review found", at the end). One run has measured the prototype since its repairs and on the engine of 0.3.0 (2026-12-27, below), with two of its
+seven jobs red, and none since the lab was mended after it.
 
 ## Method
 

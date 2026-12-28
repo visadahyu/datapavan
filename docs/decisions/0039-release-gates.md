@@ -138,8 +138,8 @@ harms in that:
 
 **Where the line stands:** in both editions on an app's page, under the plan's card, on "Phone" and on "Is this copy genuine?"; in
 Basic in the card on what is in use now; in Advanced in "Now" and on an app's history, before the apps and the connections, of which
-there can be hundreds; on "Microphone" and "Cameras"; and in the names' section, under what is said of where names go. "Network" has it
-in both editions, since it names apps: how much each sent, and which were not opened for a long time. The widget, the tiles and the
+there can be hundreds; on "Microphone" and "Cameras"; and in the names' section, under what is said of where names go. "Data use"
+has it in both editions, since it names apps: how much each sent, and which were not opened for a long time. The widget, the tiles and the
 notifications lead to "Now". Three places say what was found and have none of their own: the list "Apps", whose every row leads to an
 app's page; and the guided check and the page on the phone's identity, each of which opens from a page that has it and leads back
 there. The unit tests hold each page to its line by the page's own list of sections (`SayWrongPlacesTest`

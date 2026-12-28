@@ -1186,7 +1186,8 @@ and the one that matters unknown; and the page's hour at any age, which dates ca
 **What it changes elsewhere,** the same day: PRIVACY.md, its translations to follow by ADR 0030's process; DESIGN's rows on BH3 and ADR 0045's sentence on the
 grant, with the pages.
 
-**What stays open** are measurements: on Android 17, and on a maker's phone of Android 12 or later. The rule ran with the product's own log on Android 10 to 16
+**What stays open** are measurements: on Android 17, and on a maker's phone of Android 12 or later. On the lab's Galaxy A40 (Android 11, 2026-12-28)
+none of 29 uses was told as another app's; two cameras at once cannot run there. The rule ran with the product's own log on Android 10 to 16
 that night (run 51979513584, and 51975013424 on 10 alone): each recording's name was its own app's, by the recording's own number; on 10 three cards of
 each run stood for one app alone while another recorded unlisted. Those eight runs' events are kept and played again through the log in the unit tests,
 each with five delays of the reading (`KeptRunsTest`); Android's record is in no file of a run, so the test makes it from the fixtures' own lines.

@@ -371,7 +371,8 @@ Both compare the app only with itself. They need seven days that count besides t
 with usage access. The history comes from one of two places:
 
 - **The log,** when the user keeps it for 30 days; one of seven holds six besides today, and the screen that offers it
-  says so. Beside it only a sealed mark for each day that counts is kept for the flags (ADR 0037, decision 1).
+  says so. Beside it are kept for the flags, sealed as the log is: which days count, the apps that came back into the VPN, and the sums of the days that
+  are over (ADR 0037, decision 1, as built on 2026-12-27).
 - **A minimal baseline, by the user's choice,** offered in the settings and off by default, so that flags work with a
   shorter retention or with none. It holds, for each app, the most it sent in the background in one day, in all and to
   each kind of destination, for this stretch of 30 days that count and for the one before, and today's totals so far: at

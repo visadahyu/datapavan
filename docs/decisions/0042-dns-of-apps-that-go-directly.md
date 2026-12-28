@@ -623,7 +623,7 @@ users, stay open (point 5, and "What stays open" under point 6).
 tool, a tunnel and both, and nothing down, the relays reset or dropped, no key, or everything down, over UDP and TCP: no name but a
 local one at anyone who sees the address too, and an end within 4.5 s; the switch turned on, and a pause ended, every 0.2 s of a
 lookup of six kinds; and the rest of the points above. By JVM tests: the screens' words over every state, the setting, the proxy.
-`scripts/verify-dns.sh`, step 5b, is its emulator check. *Not run yet.*
+`scripts/verify-dns.sh`, step 5b, is its emulator check: green on Android 10, 12, 14 and 15 (run [52267447565](https://github.com/visadahyu/datapavan/actions/runs/52267447565), 2026-12-28).
 
 ## Consequences
 

@@ -115,6 +115,8 @@ Not walked yet:
 - the WireGuard screens and the import's confirmation;
 - what 0.2.2 adds: the page "Your number and your SIM", the SIM's card over the list of apps that the phone's own software
   installed, and the screen of the apps left out as it is now;
+- what 0.3.0 adds: "Microphone" and "Cameras", an app's days compared, Android's record of last use and its guide, the public record on "Is this
+  copy genuine?", "If Datapavan is wrong", the checklist's new switches, and the widget;
 - any screen with the phone itself set to Persian or Arabic.
 
 What the walk found:

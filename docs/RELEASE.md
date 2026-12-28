@@ -54,7 +54,7 @@ The steps stay here for the day a key must be replaced. Step 4 was done on the s
    into the README and the website.
 4. **Private vulnerability reporting** turned on in the repository's settings when it goes public, as
    [SECURITY.md](../SECURITY.md) says. An e-mail address with an OpenPGP key waits for 1.0: its private
-   key needs a device of its own, and until then the server runs no mail service.
+   key needs a device of its own, and until then mail to the project is not encrypted from end to end.
 
 ## Once, before 0.2.0: Advanced's key, the backups and Play's keys
 
@@ -240,7 +240,8 @@ or more, written on paper, never typed on an online computer; no dice and no pri
    - **Basic's boot**, with Basic's key stick: Basic's APK the same way (`--ks datapavan-release.p12
      --ks-key-alias datapavan`), the data pack (step 4), the Play bundle (ADR 0057: `bundletool add-transparency`
      with the code transparency key, checked in memory, then the upload key's signature) into `signed-play/`, then
-     the notes with both blocks, Advanced's from `signed-advanced/`, which must match its report (step 6), and last
+     the notes with both blocks, Advanced's from `signed-advanced/`, which must match its report (step 6), then from 0.3.0 the
+     public record's requests, one for each signed APK, the pack and `notes.txt`, into `signed-log/` (step 8), and last
      the tag's `SHA256SUMS` over `datapavan-basic-<version>.apk`, `datapavan-advanced-<version>.apk`, the pack,
      `notes.txt` and `notes.txt.sig`. It is not signed; the notes are, and they name each file's hash.
 

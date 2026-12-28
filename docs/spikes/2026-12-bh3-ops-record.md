@@ -165,7 +165,11 @@ with the build its emulator reported in the first run. Android 17 is not run: it
 runners ([BH2's record](2026-12-bh2-sensor-log.md), "Where"). One version runs alone by hand (`-f android=10`), or on a
 push whose last commit says so in a line "Ops-spike-versions: 10".
 
-### The A40 (commands written, not run)
+### The A40 (run on 2026-12-28)
+
+With the product's own log and pages, by `lab/sensor-log`'s 25 cases: none of 29 uses was told as another app's, one app alone was told as itself in 11 of
+11, and nothing was read without the grant, before the yes in the app, or after it was taken back. The three cases with two cameras at once cannot run on
+that phone. What stood here before, for this lab's own commands, which were not run:
 
 The A40 is the research lane's for now. Its run needs the maintainer's word, the phone unlocked by hand after each
 screen-off, and Advanced 0.2.1's tunnel off for its length; 0.2.1 itself stays as it is, since the lab's build has a

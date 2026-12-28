@@ -7,7 +7,8 @@
   its own («الف حالا، ب بعدا»). This draft was written with AI help, from the prototype's runs of 2026-12-11, 12 and
   22 and BH8's first unit ([record](../spikes/2026-12-bh8-stand-ins.md)), and corrected on 2026-12-23 after that unit's
   one review, whose findings the prototype now answers in its code and tests, and on 2026-12-27, when the prototype was
-  brought onto the engine of 0.3.0; **no run has measured it since the review**.
+  brought onto the engine of 0.3.0. One run has measured it since the review ([52082536132](https://github.com/visadahyu/datapavan/actions/runs/52082536132), 2026-12-27; two of its
+  seven jobs red), and **none since the lab was mended after that run**.
 - Builds on: ADRs [0035](0035-wireguard-upstream.md) (question 7), [0038](0038-dns-of-chained-apps.md) (the
   stand-ins), [0042](0042-dns-of-apps-that-go-directly.md) (the encrypted ways),
   [0044](0044-udp-mapping-and-budgets.md), [0047](0047-profile-for-phones-that-may-be-searched.md) (the clears),
@@ -262,8 +263,8 @@ differ.
 
 ## What stays open
 
-1. The runs again on GitHub, with the repairs of 2026-12-23, the engine of 0.3.0, and the checker that sees what the review
-   found it blind to.
+1. The runs again on GitHub with the lab as mended after run 52082536132, the first with the repairs of 2026-12-23, the engine of 0.3.0 and the
+   checker that sees what the review found it blind to.
 2. What only the A40 can tell: which real, current apps break; how many names a phone's day holds, and how often two
    of one address meet on one socket; whether UID 1051 asks anything on Android 11; the memory and the CPU on a phone. No
    real app was shown to work yet: the image's YouTube and Maps are refused under A too.

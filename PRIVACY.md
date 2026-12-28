@@ -74,8 +74,8 @@ connection log keeps nothing, where your tool was found is looked up again at ea
 chose to see one by one are kept in memory only, until the screen turns off. Turning it on deletes what it would not
 have kept. It keeps a small file of its own that says whether it is on, which anyone who opens the settings can see
 too. With it on, "Delete everything now" deletes everything Datapavan keeps but that switch, your appearance and
-language settings, the data packs and the panic app you connected, in both editions; in Advanced it also keeps
-Advanced's own code. While Advanced's VPN runs, what it needs to go on as before stays in memory until the VPN stops,
+language settings, the data packs, the proofs you imported and the panic app you connected, in both editions; in
+Advanced it also keeps Advanced's own code. While Advanced's VPN runs, what it needs to go on as before stays in memory until the VPN stops,
 so that no app goes out directly meanwhile: turn the VPN off to delete that too. It holds which apps go through your
 tool or a WireGuard configuration and which you left out, your tool with its password, the resolver and the proxies
 you chose, and tracker blocking's settings with the scan's results. Android keeps a copy of that in its own memory, in
@@ -83,10 +83,12 @@ case Datapavan's process ends; a WireGuard configuration is not in the copy. Not
 
 **A panic app you connect,** such as Ripple: Datapavan keeps its package name, the fingerprint of its signing
 certificate and what its signal should do, to tell it from any other app. Datapavan's part that receives panic
-signals is one of the two parts, beside the app's icon, that other apps can start; it reads nothing they send but the
-signal itself. The other, in Datapavan Advanced only, is what a long press on its Quick Settings tiles opens: it reads
+signals is one of the parts, beside the app's icon, that other apps can start; it reads nothing they send but the
+signal itself. Another, in Datapavan Advanced only, is what a long press on its Quick Settings tiles opens: it reads
 nothing it is sent, and opens "Now" only after the phone is unlocked, behind Advanced's own code where one is set. The
-tiles themselves can be started only by Android's Quick Settings.
+tiles themselves can be started only by Android's Quick Settings. From 0.3.0, once you answered "No" to the question
+above, other apps can also start the part of Datapavan Advanced that draws its home-screen widget: whatever it is sent, it
+only draws the widget again.
 
 **What the audit reads about the phone, and keeps nowhere.** Each audit asks the phone's secure hardware for a signed
 statement of the bootloader's state and the security patch and, from Android 12 on phones that offer it, of the maker
@@ -104,7 +106,8 @@ kept or sent: each audit reads it again, and the SIM is read anew each time that
 **Android's record of each app's last use of the microphone and cameras, and of the clipboard** (from 0.3.0, only if you
 grant it): if you give Datapavan the permission `GET_APP_OPS_STATS` once over USB from a computer, with its guide, and
 then say yes in the app, each app's page shows when that app last used the microphone or a camera, as Android recorded
-it (from Android 11, when that use began; on Android 10, when it ended): the time for 24 hours, then the day alone. For
+it (from Android 11, when that use began; on Android 10, when it ended): the time for 24 hours, then the day alone (in
+Datapavan Advanced on Android 10 and 11, for the microphone and the cameras, the day alone from the start). For
 the phone's own call apps it shows none, since their last use is your last call. The page of another app that records phone calls can still show when you last had one. The page also shows when Android last
 recorded that app reading the clipboard (on Android 10, asking for it, even if refused) or being told that it changed:
 the time only, never what the clipboard held, which Datapavan never reads. Of what an app's page shows Datapavan keeps
@@ -212,7 +215,8 @@ from Google Play does not ask for the permission.
   recorded, with their minutes in coarse steps, and what was still in use as the day ended; and of each of these apps,
   whether it had an accessibility service on, was the phone's assistant or was the keyboard. Where Android's record had one
   app for such a use, with the grant above, it is that app alone. A day on which Datapavan's
-  VPN ran for less than six hours, or on which it crashed, has no such record, and with a log of one day there is none at all. So the sensor log
+  VPN ran for less than six hours has no such record; after a crash the count begins anew, and what came before it is in no
+  record; and with a log of one day there is none at all. So the sensor log
   does not show when you had a phone call; only an app that records in pieces, with pauses between them, can leave a gap
   where one was. The rest of the connection log can show it: it keeps when each app connected, and your phone app or
   Google Play services may connect as you call or are called; and an app in a day's record that was open only once that
@@ -234,7 +238,7 @@ from Google Play does not ask for the permission.
 - **The days with a mark, only if you let the notice count marks** (from 0.3.0, off until you do; never with "Keep nothing on
   this phone"): for 28 days, on which days an app was marked for sending far more than before, so that the notice can leave
   that app out, or stop counting marks. A day older than that is deleted while the VPN is off too: about every six hours if
-  you keep a connection log, else when Datapavan's network part next starts. On a locked phone, which cannot open the file,
+  you keep a connection log and the phone was not restarted since, else when Datapavan's network part next starts. On a locked phone, which cannot open the file,
   it is deleted whole 28 days after the last day was written into it. It is encrypted as the baseline is, and deleting the
   log deletes it too.
 - **For comparing an app's days, in the connection log** (from 0.3.0, only if you keep it for 7 days or more): for each
@@ -273,8 +277,8 @@ from Google Play does not ask for the permission.
   kept in memory only, go when the screen turns off, and go with a wipe; and nothing of them is logged, since the
   log keeps nothing: they only change what "Now" shows until then.
 - **Datapavan Advanced's onboarding and set-up checklist:** which of onboarding's steps you went through, and whether
-  you chose the summary notification, and from 0.3.0 its line on the microphone and the cameras, and the notice of their
-  uses, each off until you turn it on; and, as Datapavan's VPN last read them while it ran, whether Android's always-on
+  you chose the summary notification, and from 0.3.0 its line on the microphone and the cameras, the notice of their
+  uses, and whether that notice counts marks too, each off until you turn it on; and, as Datapavan's VPN last read them while it ran, whether Android's always-on
   VPN and its blocking of connections without a VPN were on, the phone's count of restarts at that run (to say that
   the VPN stays off after a restart), whether Android last ended it for another VPN app or from its settings (so that
   the tile asks before it starts it again), how many times in a row it came back by itself after its process ended,
@@ -288,8 +292,8 @@ from Google Play does not ask for the permission.
   sent how much, or how much was sent with no app's name, and Datapavan keeps it nowhere; where Android's notification
   history is on, Android keeps it there for 24 hours, as it keeps every notification. From 0.3.0, if you turn that on, it
   also says for five minutes after you unlock the phone up to how long the microphone and the cameras were in use while the
-  screen was off; and a notice, if you turn it on, says how many such uses there are to look at. Both come from the sensor
-  log in memory. Neither names an app or says anything of your phone calls: a use that began or ended in a call, or close to one, is not in
+  screen was off; and a notice, if you turn it on, says how many such uses there are to look at, in one number with the apps
+  that have a mark, if you let it count those too. The uses come from the sensor log in memory. Neither names an app or says anything of your phone calls: a use that began or ended in a call, or close to one, is not in
   them then: the notice counts it only hours later, the summary only if it began in the call and still runs hours later, and
   neither counts one that both began and ended in calls. Whoever unlocks the phone can read them, and so can the apps you let
   read your notifications. With "Keep nothing on this phone" there is neither.
@@ -358,8 +362,8 @@ From 0.3.0, you can turn on "Only Oblivious DoH". While it is on, a name that Da
 directly or through your tool, or gets no answer: it asks none of the other resolvers above, nor your network's, except
 for names of the network you are on. That holds for the names of your tool's and your WireGuard servers too, and on
 Android 10 for every app's lookups, also those of the apps in a WireGuard configuration. On an Android 10 that Datapavan
-can no longer ask which app a connection belongs to, it does not hold with a tool on: lookups then go through your tool,
-and the tool's own go to your network's resolver, as said below. While it is on, Datapavan does not look up the name of a
+can no longer ask which app a connection belongs to, or soon cannot, it does not hold with a tool on: the tool's own
+lookups go to your network's resolver, and later those of all apps through your tool, as said below. While it is on, Datapavan does not look up the name of a
 proxy that Android's settings set for the whole phone. The target could still guess, as said above. If you
 tap "Use other encrypted ways for one hour", names go to those other resolvers again, encrypted, and each sees your
 address and the names; that ends after an hour, or sooner once Oblivious DoH answers or the network changes, and a
@@ -377,7 +381,8 @@ through the tool by the same encrypted ways, so the resolver sees the tool's add
 say which app a lookup is for, so every app's lookups go by Datapavan's encrypted way, and through your tool when it
 does not answer. Only your tool's own server names may go to the network unencrypted, when nothing else answers. On an
 Android 10 that Datapavan can no longer ask which app a connection belongs to, every app's new connections go through
-your tool until the phone restarts, and the tool's own lookups go to your network's resolver. If a WireGuard
+your tool until the phone restarts, and the tool's own lookups go to your network's resolver. They go there from some
+time before that, once Datapavan has taken the tool out of its VPN to be ready. If a WireGuard
 configuration is in use too, or Android blocks connections without a VPN, the apps in Datapavan's VPN have no
 connection until then. Apps you left out of it still go directly, unless Android blocks that. Datapavan says so
 before.
@@ -431,9 +436,7 @@ lookups go to your default configuration's DNS server (unless "Only Oblivious Do
 also those that apps you send through a circumvention tool look up. While that server does not answer, the lookups go
 by Datapavan's encrypted ways. Where the configuration names its server by a host name, Datapavan looks it up by the
 same encrypted ways; only when none answers, and "Strict" and "Only Oblivious DoH" are off, does your network's
-resolver, which can then see which provider you use, and Datapavan says so. Before those ways are set up, as in the
-moments after the network part starts, it asks Android's own resolver instead, which uses your Private DNS where it is
-on, and where Android has no network to ask on, your network's resolver in plain DNS. Datapavan reads a QR code
+resolver, which can then see which provider you use, and Datapavan says so. Datapavan reads a QR code
 without the camera permission: the phone's own camera app takes the photo for it, or you pick a picture.
 
 ## Permissions and why they are needed
@@ -442,13 +445,13 @@ without the camera permission: the phone's own camera app takes the photo for it
 |---|---|---|
 | See installed apps | Listing apps and their permissions | v0.1 |
 | Usage access (granted by you in Settings; optional) | Showing how much data each app has sent and received, and which apps you have not opened for a long time. For this, Datapavan reads only totals and the date each app was last used, and keeps none of it; Datapavan Basic never reads which app you opened when. When you check one activity in an app, it also reads the phone's total traffic counters, which need no permission, to see whether Android's count is up to date; these numbers stay in memory while the check is on screen | v0.1 |
-| Usage access, in Datapavan Advanced | Telling, for each connection, whether you were using its app at that moment, it ran with a notification Android showed (music, navigation), or neither. For this, Advanced also reads Android's record, back to the phone's start, of which app was on screen and when, which apps ran a foreground service, which ones you used in other ways (as by tapping their notification), and when the screen turned on or off and the lock screen showed; and whether each app may show notifications. It keeps what it learns in two places only: in memory for the "Now" view, and, if you keep a connection log, as the state of each record, for the days you chose. From 0.3.0 it also serves the sensor log, which keeps in the same two places which apps may have used the microphone or a camera; and by it Advanced reads how much each app sent and received by Android's own count, for what "Now" says of traffic outside the VPN, in memory only | Datapavan Advanced, from 0.2.0 |
+| Usage access, in Datapavan Advanced | Telling, for each connection, whether you were using its app at that moment, it ran with a notification Android showed (music, navigation), or neither. For this, Advanced also reads Android's record, back to the phone's start, of which app was on screen and when, which apps ran a foreground service, which ones you used in other ways (as by tapping their notification), and when the screen turned on or off and the lock screen showed; and whether each app may show notifications. It keeps what it learns in memory for the "Now" view, and, if you keep a connection log, as the state of each record, for the days you chose; and from 0.3.0, only if you turn them on, in the sums of the baseline and the days with a mark. From 0.3.0 it also serves the sensor log, which keeps in memory and in that log which apps may have used the microphone or a camera; and by it Advanced reads how much each app sent and received by Android's own count, for what "Now" says of traffic outside the VPN, in memory only | Datapavan Advanced, from 0.2.0 |
 | Network state | Telling whether a VPN is active. It does not allow any connection | v0.1 |
 | Hide other apps' overlays | From Android 12: while Datapavan is on the screen, other apps cannot draw over it. It does not allow any connection | Datapavan Basic after 0.1.2, and Datapavan Advanced |
 | Detect screenshots and screen recording | From Android 14, Android tells Datapavan when a screenshot is taken of its screen, and from Android 15 when its screen is being recorded, so that Datapavan can say so. Datapavan never gets the picture or the recording, and keeps only a count in memory while it runs. Android's screenshot preview then says that Datapavan detected the screenshot. It does not allow any connection | Both editions, from 0.2.0 |
 | VPN (granted by you) | The **local** firewall. Traffic is filtered on the phone and never sent to us | Datapavan Advanced, from 0.2.0 |
 | Internet | Forwarding the traffic of other apps through the local firewall. Datapavan Basic never asks for it | Datapavan Advanced, from 0.2.0 |
-| Notifications (granted by you, from Android 13) | Two notices about the WireGuard configurations: when one kept under "Keep nothing on this phone" waits for you to unlock the phone, and when Datapavan can no longer open what it kept and holds your apps until you choose. One when Datapavan can no longer open its own settings, as after the phone's key store is reset, and holds your apps until you choose. From 0.2.2: one when Datapavan's VPN stopped without you turning it off; one when Android cut Datapavan off from the network, until the phone restarts; and on Android 10, one when the phone needs a restart before Datapavan stops asking Android which app a connection belongs to, and one when it has stopped. If you turn it on, one while the names of apps that go directly go to your network's resolver, since no encrypted way answers. From 0.3.0, with "Only Oblivious DoH": one while names get no answer, if you leave it on, and one while you have paused that switch, until when. If you choose it, and only without "Keep nothing on this phone", the summary: how many apps you were not using sent data in the last 10 minutes, and how much, or how much was sent with no app's name (from 0.3.0, if you turn that on too, also up to how long the microphone and the cameras were in use while the screen was off, naming no app and with nothing of your phone calls), hidden on the lock screen and not sent to a paired Wear OS watch. From 0.3.0, if you turn it on, and only without "Keep nothing on this phone", a notice of how many uses of the microphone and the cameras while the screen was off there are to look at, hidden and kept from a watch in the same way. None of them names an app, a provider or a configuration | Datapavan Advanced, from 0.2.0 |
+| Notifications (granted by you, from Android 13) | Two notices about the WireGuard configurations: when one kept under "Keep nothing on this phone" waits for you to unlock the phone, and when Datapavan can no longer open what it kept and holds your apps until you choose. One when Datapavan can no longer open its own settings, as after the phone's key store is reset, and holds your apps until you choose. From 0.2.2: one when Datapavan's VPN stopped without you turning it off; one when Android cut Datapavan off from the network, until the phone restarts; and on Android 10, one when the phone needs a restart before Datapavan stops asking Android which app a connection belongs to, and one when it has stopped. If you turn it on, one while the names of apps that go directly go to your network's resolver, since no encrypted way answers. From 0.3.0, with "Only Oblivious DoH": one while names get no answer, if you leave it on, and one while you have paused that switch, until when. If you choose it, and only without "Keep nothing on this phone", the summary: how many apps you were not using sent data in the last 10 minutes, and how much, or how much was sent with no app's name (from 0.3.0, if you turn that on too, also up to how long the microphone and the cameras were in use while the screen was off, naming no app and with nothing of your phone calls), hidden on the lock screen and not sent to a paired Wear OS watch. From 0.3.0, if you turn it on, and only without "Keep nothing on this phone", a notice of how many uses of the microphone and the cameras while the screen was off there are to look at, and, if you turn that on too, how many apps have a mark, in the same number, hidden and kept from a watch in the same way. None of them names an app, a provider or a configuration | Datapavan Advanced, from 0.2.0 |
 | Local network (granted by you, from Android 17, which lists it under "Nearby devices") | From Android 17, Android checks the traffic that apps send to your local network (a printer, a TV, the router's page) as Datapavan Advanced's, since it leaves the phone through Datapavan's VPN. With this permission, Datapavan passes that traffic on for the apps that hold the permission themselves, and refuses it for the others, as Android would. Datapavan asks for it during set-up and in "Now" | Datapavan Advanced, from 0.2.0 |
 | Android's record of app operations (`GET_APP_OPS_STATS`; granted by you over USB, from a computer, never in the app) | Reading each app's last use of the microphone and cameras, and when Android last recorded it reading the clipboard (on Android 10, asking for it) or being told that it changed (never what the clipboard held), from Android's own record, one kind of use at a time. Whoever holds this permission could read every app's last use of every kind of access, such as location, contacts, SMS or the call log, and, on Android 11 to 16, an app built for that purpose could also read Android's history of that use; Datapavan is not built to read that history and reads only the last use of the microphone, the cameras and the clipboard. It does nothing until you grant it and agree in the app, and you can take it back with a computer, as the app's guide shows, or by uninstalling | Both editions from 0.3.0, from GitHub, F-Droid and Obtainium; not Datapavan Basic from Google Play |
 | Change network state | On Android 10 and 11 only: following the network beneath the VPN (Wi-Fi or mobile data) as it changes, since Datapavan's own connections run inside its own VPN. From Android 12 it is not requested | Datapavan Advanced, from 0.2.0 |

@@ -66,7 +66,7 @@ Per app and state, beside ADR 0046's bytes, for each second: the **packets** eac
 **small** (a payload at or under decision 3's `SMALL`, first 700 bytes; 300 until the amendment of 2026-12-23). And per
 app, state and minute, the bytes sent to each **kind of destination** (decision 2), for the windows "Now" shows (the
 minutes of the last hour, as ADR 0046 keeps bytes by state), and the same since the screen came on. Nothing new is
-written to the log: the log's records already carry each flow's destination, from which the split is read again
+written to the log (as built, one thing is: the sums of the days that are over, ADR 0037, decision 1): the log's records already carry each flow's destination, from which the split is read again
 (decision 2), and the statements of decision 3 are live only.
 
 **Bounds** (each held by a test at its edge): the per-second counts for the last 60 seconds of each app, for decision
@@ -185,7 +185,8 @@ send to a kind, and a day above its own most to a kind.
 All count **bytes sent in the background only**, as ADR 0046's flags do: what the user sent while using an app is the
 user's own, and keeping only background bytes keeps a search from learning the user's own posting by kind. All are
 **flags of ADR 0046 decision 4**: beside the app they concern, and counted, with nothing named, in the opt-in flag
-notice, which ADR 0025 decision 1 already allows ("a count of new flags"); no new surface outside the app. **The notice
+notice, which ADR 0025 decision 1 already allows ("a count of new flags"); no new surface outside the app. (The rule that follows was taken back on
+2026-12-27: "As built in 0.3.0", below.) **The notice
 counts them only once their rate was measured on a phone in daily use** (the research lane's study of weeks); until then
 it counts the sensor log's events alone, and its switch says "It does not count changes in what apps send yet."
 

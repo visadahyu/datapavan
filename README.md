@@ -98,8 +98,8 @@ emulators only, until phones of other makers join the lab.
   in the same units as the phone's own Settings. Apps not opened for 90 days that still hold a
   permission, special access or background data are listed. Datapavan Basic reads only totals, never
   which app was opened when, and keeps nothing. Datapavan Advanced also reads which app was on screen and
-  when, to tell whether you were using an app when it connected, and keeps what it learns only in memory
-  and in the connection log you choose to keep (ADR 0046). *Why:* an app the user forgot can still send
+  when, to tell whether you were using an app when it connected, and keeps what it learns only in memory,
+  in the connection log you choose to keep and, from 0.3.0, in the few numbers you let it keep for each app (ADR 0046). *Why:* an app the user forgot can still send
   data, and Android's own clean-up skips some apps and all special access.
 - **Checking one activity.** On an app's page, the user names what they will do (watch, scroll,
   download, send), Datapavan reads Android's counts, opens the app, and reads again when the user comes
@@ -159,8 +159,8 @@ Datapavan Advanced adds, from 0.2.0:
   read plain DNS, and change it.
 - **Tracker blocking** (ADR 0053), off until you turn it on: the hosts of Datapavan's own table of tracker SDKs, with
   a one-tap undo. *Why:* the user can keep an app and still refuse its trackers' hosts.
-- **When the microphone and the cameras were in use** (ADR 0060), from 0.3.0. While the VPN is on, "Now" says for how long, and
-  the pages "Microphone" and "Cameras" list each use of the last 24 hours with the apps that may have done it, and why each is
+- **When the microphone and the cameras were in use** (ADR 0060), from 0.3.0. While the VPN is on, "Now" says how many uses there
+  were, and for how long while the screen was off, and the pages "Microphone" and "Cameras" list each use of the last 24 hours with the apps that may have done it, and why each is
   there. *Why:* Android tells other apps that a microphone is in use and never by which app, so without a record nobody can check
   this afterwards. Datapavan names no app as the one that did, but where Android's own record, below, leaves only one.
 - **What went outside the VPN** (DESIGN §13.3, BH4), from 0.3.0. Android's own count, set beside what the VPN carried: how much each app that you
@@ -168,6 +168,12 @@ Datapavan Advanced adds, from 0.2.0:
   silent on what it did not see would be taken for a whole one.
 - **Which apps keep a connection open while you are not using them** (ADR 0046), from 0.3.0: for how long, with whom and at what rhythm. It is a
   fact and no warning: messengers, players and push services do it.
+- **Traffic shapes** (ADR 0061), from 0.3.0. What each app sends in the background, compared with what it sent on the other days Datapavan
+  keeps, in all and by kind of destination, and an upload that is kept up, stated by its rate and size only, for example about 8 small packets
+  a second for some minutes, never by what it may carry. Datapavan never decrypts what apps send. *Why:* content stays encrypted, but its
+  shape does not; and since a baseline learned on the phone only detects change, uploads are also split by kind of destination.
+- **A home-screen widget** (ADR 0046), from 0.3.0, if you put it there: whether the VPN is on, how many apps you were not using sent data, and how
+  much. It names no app, and there is none with "Keep nothing on this phone".
 - **"Only Oblivious DoH"** (ADR 0042), from 0.3.0, off by default: the names of apps that go directly go that way or get no answer. *Why:*
   whoever wants no resolver to see their address with a name should not have to watch which way is in use.
 - **What it says it cannot hide** (ADR 0041). Android tells every app that a VPN runs, and Advanced says so; an app
@@ -180,11 +186,8 @@ Each item is designed in [docs/DESIGN.md](docs/DESIGN.md) and [docs/VPN.md](docs
 yet. They land in Datapavan Advanced; what needs no network comes to Datapavan Basic as well. What is built for 0.3.0 stands
 above, marked "from 0.3.0", and in the [changelog](CHANGELOG.md).
 
-- **Traffic shapes** (0.3.0). What each app sends in the background, compared with what it sent on the other days
-  Datapavan keeps, and an upload that is kept up, stated by its rate and size only, for example about 8 small packets a
-  second for some minutes, never by what it may carry. Datapavan never decrypts what apps send. *Why:* content stays
-  encrypted, but its shape does not. A baseline learned on the phone only detects change, so uploads are also split by kind
-  of destination. Comparing with the project's lab measurements comes later.
+- **What an app sends, beside what the lab measured** (ADR 0028). The guided check compares an app with the project's own measurements of
+  its kind of app. *Why:* a baseline learned on the phone only detects change, so what an app did from the first day looks usual there.
 - **Fuller blocking** (the milestone v0.3, not the release 0.3.0): network access per app, and "notifications yes, hidden uploads no", which allows
   an app the network only while it is on screen. *Why:* notifications arrive through the system's push service,
   so most apps need no connection of their own in the background.
@@ -306,7 +309,8 @@ Data packs are signed with the key `RWSw7mCAus7/cGyV88xK46P7J51/oMhXNl/V6+25UHD8
 - **No internet permission in Datapavan Basic.** The app cannot open a network connection, and the build fails if
   anything adds the permission. Newer data arrives as signed packs that the user imports as files
   ([DATA-PACKS.md](docs/DATA-PACKS.md)), so the app itself contacts no server.
-- **Local-first.** All analysis happens on the device. Datapavan has no servers that receive user data.
+- **Local-first.** All analysis happens on the device. Datapavan has no servers that receive user data; only what you
+  write to the project by mail lies on its mail server ([PRIVACY.md](PRIVACY.md)).
 - **Zero telemetry.** Datapavan collects nothing about its users and contains no analytics SDKs. It learns
   from its own lab, never from its users' phones ([ADR 0016](docs/decisions/0016-no-user-data.md)).
 - **No Google Play Services.** It does not depend on Google's services.

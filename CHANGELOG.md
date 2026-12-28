@@ -10,8 +10,8 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 
 ### Added
 
-- Advanced: **when the microphone and the cameras were in use** (ADR 0060). While its VPN is on, "Now" says for how long, with
-  the time while the screen was off by itself, and the new pages "Microphone" and "Cameras" list each use of the last 24 hours.
+- Advanced: **when the microphone and the cameras were in use** (ADR 0060). While its VPN is on, "Now" says how many uses there
+  were, and for how long while the screen was off, and the new pages "Microphone" and "Cameras" list each use of the last 24 hours with its times.
   - Android tells apps that a microphone or a camera is in use, and never by which app. So each use lists the apps that may
     have done it, and why each is there; Android's own list, which can name the app from Android 12 on, is one tap away.
   - The page begins with what to do if someone else may have put an app on this phone.
@@ -52,7 +52,8 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
   in "Microphone" and "Cameras", the app that a use was, where the record leaves only one possible.
   - The guide begins with what to do if someone may have put an app on this phone, and says what the permission opens, that it stays
     until it is taken back, how to take it back, and how to turn USB debugging off again. Showing the record can be stopped in the app at any time.
-  - An app's page gives the hour of a last use for a day, then the day alone. The record's entries of phone calls are never read.
+  - An app's page gives the hour of a last use for a day, then the day alone; in Advanced on Android 10 and 11, for the microphone and the
+    cameras, the day alone from the start. The record's entries of phone calls are never read.
   - Not tried yet on a phone of another maker with Android 12 or later, nor on Android 17.
 - Basic says, while it is open, that the microphone or a camera is in use now. Android does not tell it by which app.
 - On Android 10, which lets no app read another app's special access: **Datapavan says when Android noted a change to it** (ADR 0059).
@@ -67,7 +68,7 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
   this copy. Its own copy is only a sign: a changed copy could show the same words. It does not say that a version is safe or the
   newest. A proof comes with a later data pack, or as a file from the release page that you import.
 - Both editions: **a way to say that Datapavan is wrong** (ADR 0039, gate 7). "Did Datapavan get something wrong?" stands on an
-  app's page, on "Phone", "Network" and "Is this copy genuine?", under the plan's card, and on Advanced's pages that say what it saw.
+  app's page, on "Phone", "Data use" and "Is this copy genuine?", under the plan's card, and on Advanced's pages that say what it saw.
   It opens a page that says what helps the project and where to write. Datapavan writes nothing for you, opens no other app and copies
   nothing. Above the address the page says not to write from a phone, or with a mail address, that someone may be watching.
 
@@ -88,7 +89,7 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 - Advanced: with Private DNS set to a provider whose own name had no answer on one network, as without any, apps could go without
   names for up to ten minutes on the next. Android now looks that name up again at once.
 - Advanced: with "Only Oblivious DoH" and Private DNS set to a provider, names come back within a minute or two of the relays
-  answering again, and not after up to ten.
+  answering again (up to four with a tool on), while the screen is on, and not after up to ten.
 
 ### Security
 
@@ -97,7 +98,8 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
   then goes out directly. What they were being sent did too: in our lab up to some 600 kB of a running download, without the address of the server
   it came from, but readable by the Wi-Fi or the mobile network you were on as far as the app itself did not encrypt it. For an app that goes
   through your circumvention tool, that is data which the tool should have hidden. Now Datapavan stops handing out downloads just before, and goes
-  on just after. They pause for about a tenth of a second and more often survive it. Versions up to 0.2.2 have this (read in their code, not measured on them).
+  on just after. They pause for a moment and more often survive it. When another app takes
+  the VPN's place, Datapavan hears of it only afterwards, and up to some 100 kB can still go that way. Versions up to 0.2.2 have this (read in their code, not measured on them).
 
 ## [0.2.2] - 2026-12-26
 
