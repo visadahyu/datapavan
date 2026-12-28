@@ -92,7 +92,7 @@
     <string name="past_mark_means">A mark does not mean that the app did something wrong, and a missing mark says nothing about it.</string>
     <!-- A button that opens and closes what is the same on every app's page: past_not_compared, past_since_unnamed, past_unseen, past_rule, past_limits and past_lag. -->
     <string name="past_how">How days are compared</string>
-    <!-- %1$s in each: a size, such as 240 KB. The first is all that was sent, the others what went to one kind of destination, by the name
+    <!-- %1$s in each: a size, such as 240 kB. The first is all that was sent, the others what went to one kind of destination, by the name
         or address that the app's own connection gave. What a DNS answer alone names stands below it (past_today_may), and past_may_means explains it;
         the split counts it with the kind. -->
     <string name="past_today">Sent in the background today: %1$s.</string>
@@ -219,7 +219,7 @@
     <string name="past_unnamed">Some connections of those days had no app\'s name, and could be this app\'s.</string>
     <string name="past_lag">Today\'s amounts can be about 15 minutes behind.</string>
     <!-- What is marked, whole: the amounts are those of the rules. The seven kinds of tracker are "a tracker", all else "elsewhere". -->
-    <string name="past_rule">Datapavan marks a day with 10 KB or more to a kind of tracker, when none of the days kept before had that much. It marks a first send of 100 KB or more, in all or to other destinations, trackers of the app\'s own company included. And it marks a day of more than twice the most before and at least 1 MB above it. Smaller changes are in the numbers, with no mark. So an app that began with a small day can go up by about 1 MB a day, and so can one already marked for a tracker. An app that stays just under these amounts has no mark.</string>
+    <string name="past_rule">Datapavan marks a day with 10 kB or more to a kind of tracker, when none of the days kept before had that much. It marks a first send of 100 kB or more, in all or to other destinations, trackers of the app\'s own company included. And it marks a day of more than twice the most before and at least 1 MB above it. Smaller changes are in the numbers, with no mark. So an app that began with a small day can go up by about 1 MB a day, and so can one already marked for a tracker. An app that stays just under these amounts has no mark.</string>
     <string name="past_limits">What an app sends while its notification could show is not compared. So an app whose notification could show all day has nothing to compare. An upload you started can go on after you leave the app, and then counts as sent in the background. Receiving takes some sending too, so a large download in the background can bring a mark. An app can also send later, or a little each day, and get no mark.</string>
     <!--
         In "Now": what is marked, on the app's row under its bytes, in the words above; and below the rows the apps marked with nothing
@@ -257,7 +257,7 @@
     <string name="events_channel_marks">Events to look at</string>
     <string name="setup_marks_title">Marks in the same notice</string>
     <string name="setup_marks_what">The notice can also count marks: the apps that on a day sent far more in the background than on the days before. It takes only the largest: a first send of 1 MB or more, or a day above three times the most before and at least 5 MB above it. It names no app and no kind of destination. With this on, the notice comes for such marks even if the switch above is off.</string>
-    <string name="setup_marks_bound">It counts no mark before 30 days that count: days on which, for six hours or more, Datapavan\'s VPN ran and could tell which app was in use. It then leaves out an app that had such marks on 3 of the last 28 days. If the marks of the others still come on more than 4 of the last 28 days, it counts none at all. Each of these two ends by itself as the days pass. Uses of the microphone and the cameras are not touched by this.</string>
+    <string name="setup_marks_bound">It counts no mark before 30 days that count: days on which, for six hours or more, Datapavan\'s VPN ran and could tell which app was in use. It then leaves out an app that had such marks on 3 or more of the last 28 days. If the marks of the others still come on more than 4 of the last 28 days, it counts none at all. Each of these two ends by itself as the days pass. Uses of the microphone and the cameras are not touched by this.</string>
     <string name="setup_marks_kept">For this Datapavan keeps, for 28 days, on which days an app had such a mark. Turning this off deletes that, and so does deleting the log.</string>
     <string name="setup_marks_switch">Count these marks in the notice</string>
     <!-- "Each app's largest days": the name of a setting, baseline_switch. -->
