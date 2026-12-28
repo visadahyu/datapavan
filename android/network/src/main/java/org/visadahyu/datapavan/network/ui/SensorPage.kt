@@ -46,6 +46,7 @@ import org.visadahyu.datapavan.network.log.SensorRecord
 import org.visadahyu.datapavan.network.sensors.HeldUse
 import org.visadahyu.datapavan.network.sensors.SensorKind
 import org.visadahyu.datapavan.network.sensors.SensorSnapshot
+import org.visadahyu.datapavan.safety.SayWrongLine
 
 /** Which of the two pages is open: of [kind], for the uses with one of [only] in their list alone where that is asked for, of the last day or of one kept. */
 internal data class SensorsAsked(
@@ -98,6 +99,7 @@ internal class SensorActions(
 internal enum class Press(val tag: String) {
     BACK("sensor-back"), PRIVACY("sensor-privacy"), WHAT_TO_DO("sensor-what-to-do"), SHOW_ALL("sensor-show-all"), SHOW_NEW("sensor-show-new"),
     SEE_DAYS("sensor-see-days"), SEE_LAST_DAY("sensor-see-last-day"), EARLIER("sensor-earlier"), LATER("sensor-later"),
+    WRONG("say-wrong"),
 }
 
 /** A part of a page, in the order it is drawn. */
@@ -150,6 +152,8 @@ internal fun sensorPage(view: SensorsView, asked: SensorsAsked, open: Boolean): 
     }
     if (asked.day == null) lastDay(view, asked) else keptDay(view, asked, asked.day)
     limits(view)
+    // After the limits: what the page cannot see is not a mistake, and whoever reads on knows it.
+    add(Part.Button(Press.WRONG, Say(org.visadahyu.datapavan.shared.R.string.say_wrong_line)))
 }
 
 /** The uses of the last 24 hours, from the log in memory. */
@@ -341,6 +345,7 @@ internal fun SensorPage(view: SensorsView, asked: SensorsAsked) {
 
 @Composable
 private fun PageButton(part: Part.Button, view: SensorsView, onClick: () -> Unit) {
+    if (part.press == Press.WRONG) return SayWrongLine(onClick)
     val modifier = Modifier.testTag(part.press.tag)
     if (part.press == Press.BACK) TextButton(onClick, modifier) { Text(stringOf(part.say, view)) } else OutlinedButton(onClick, modifier) { Text(stringOf(part.say, view)) }
 }

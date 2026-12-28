@@ -240,6 +240,8 @@ internal fun HistoryScreen(
                     view.app.packages,
                     blockingActions,
                 )
+                // After what the day adds up to and before its connections, of which there can be hundreds.
+                WrongLine()
             }
         }
         items(view.day?.entries.orEmpty()) { entry ->

@@ -367,6 +367,8 @@ private fun NowList(
                     OutlinedButton(onClick = onAll) { Text(stringResource(R.string.now_all_apps)) }
                 }
                 Facts(view, snapshot, onAllowAccess)
+                // At its head, not under the apps, where nobody comes who has many: each app's own page has the line too.
+                WrongLine()
                 WindowChoice(window, onWindow)
                 Text(stringResource(R.string.now_sort_note), style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = onSort) { Text(stringResource(R.string.now_sort)) }

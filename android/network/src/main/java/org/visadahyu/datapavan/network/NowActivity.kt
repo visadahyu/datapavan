@@ -580,7 +580,11 @@ class NowActivity : ComponentActivity() {
 
     /** The page's own buttons. */
     private fun pressed(press: Press) {
-        if (press == Press.PRIVACY) openPrivacySettings() else sensors.press(press)?.let(::showSensorDay)
+        when (press) {
+            Press.PRIVACY -> openPrivacySettings()
+            Press.WRONG -> org.visadahyu.datapavan.network.ui.openSayWrong(this)
+            else -> sensors.press(press)?.let(::showSensorDay)
+        }
     }
 
     /** Reads the kept day at [index] for the page, off the main thread. */

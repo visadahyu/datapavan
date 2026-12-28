@@ -107,7 +107,7 @@ internal class SensorsHeld(actions: SensorActions, recordable: Boolean = true) {
             Press.SEE_DAYS -> return 0
             Press.EARLIER -> return (asked.day ?: 0) + 1
             Press.LATER -> return (asked.day ?: 1) - 1
-            Press.PRIVACY, Press.WHAT_TO_DO -> Unit
+            Press.PRIVACY, Press.WHAT_TO_DO, Press.WRONG -> Unit
         }
         return null
     }

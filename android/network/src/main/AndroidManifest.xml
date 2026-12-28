@@ -126,6 +126,16 @@
             android:theme="@style/Theme.Network" />
 
         <!--
+            The page "If Datapavan is wrong" (ADR 0039, gate 7), in the network process, behind the lock: opened from this part's own screens, by
+            an intent that carries nothing. It starts no app. Not exported.
+        -->
+        <activity
+            android:name=".SayWrongActivity"
+            android:exported="false"
+            android:process=":network"
+            android:theme="@style/Theme.Network" />
+
+        <!--
             A PanicKit connection or disconnection a trigger app asked for, behind Advanced's lock: reached only from the
             responder in the audit's process, which forwards the trigger app's request for a result here. Not exported.
         -->
