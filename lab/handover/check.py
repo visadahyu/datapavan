@@ -518,7 +518,10 @@ def stretches(turns):
 
 
 def says_last(run, name):
-    """Whether the network part says the last stretch that the app saw, by when it was: one of its own lies over it, or there is none."""
+    """Whether the network part says the last stretch that the app saw, by when it was: one of its own lies over it, or there is none. Android 10
+    keeps no record of when a process ended (Stretches.endedAt), so a stretch after one is told there with no begin: that it is told is enough."""
+    if int(run.info.get("sdk", 0)) < 30 and any(at is None for _, _, at in run.said[name]):
+        return True
     seen = [(at, ms) for at, ms, _ in gaps(run.turns[name]) if ms is not None and ms >= TOLD_FROM]
     return not seen or any(at is not None and at <= sum(seen[-1]) and seen[-1][0] <= at + (ms or 0) for _, ms, at in run.said[name])
 
@@ -948,11 +951,11 @@ class MadeUp:
         self.folder, self.fault, self.clock = pathlib.Path(folder), fault, 1_000.0
         self.run, self.ports, self.frames, self.log = "h1", (8801, 8802), [], []
         # Android 10, its emulator started anew before each case but the first; at the others' pace, or never started anew.
-        self.sdk = 29 if fault in ("ten", "ten-fast", "ten-once") else 35
+        self.sdk = 29 if fault.partition(":")[0] in ("ten", "ten-fast", "ten-once", "ten-unknown", "ten-silent") else 35
         self.within = 400 if self.sdk == 29 and fault != "ten-fast" else 2_500
         lines = ["run h1", "format 2", f"sdk {self.sdk}", "release 15", "server 8801 8802", "cases " + ",".join(CASES)]
         for name, (phase, done, times) in CASES.items():
-            if name != "none" and fault in ("ten", "ten-fast"):
+            if name != "none" and fault.partition(":")[0] in ("ten", "ten-fast", "ten-unknown", "ten-silent"):
                 lines.append("started")
             lines += self.case(name, phase, done, times)
         if fault != "no-next-addresses":
@@ -1207,9 +1210,11 @@ class MadeUp:
             if fault == "as-one":
                 # Its third and fourth were watched as one: their lengths together, with the third one's begin.
                 told[2:4] = [(told[2][0] + told[3][0] - 3, told[2][1])]
+            if fault in ("ten-unknown", "ten-silent", "unknown-alone"):
+                told = []
             begun = (lambda at: "") if fault == "old-form" else (lambda at: f":{at}")
             told = told[1:] if fault == "old-form" else told
-            events.append(f"said {name}" + "".join(f" list:{ms}{begun(at)}" for ms, at in told) + (" itself:-:-" if fault == "unknown" else "")
+            events.append(f"said {name}" + "".join(f" list:{ms}{begun(at)}" for ms, at in told) + (" itself:-:-" if fault in ("unknown", "ten-unknown", "unknown-alone") else "")
                           + (" watched" if fault == "untold" else ""))
         if fault == "broke":
             # Its traffic was halted, and the rest of it is not told; a second word of the same case is none.
@@ -1344,6 +1349,12 @@ def self_test():
         assert code == 1 and "1 left" in text, text
     # Android 10's pace: told there alone, and a run without it, or without the fresh starts, is not judged.
     assert "Android 10's pace" not in text, text
+    # The process that Android 10 makes after one that crashed does not know when that one ended; from 11 on it does, and nothing said is never right.
+    code, text, _ = judged("ten-unknown:given-up")
+    assert code == 0 and "the network part says itself of a length not known" in text, text
+    for fault in ("ten-silent:given-up", "unknown-alone:given-up"):
+        code, text, _ = judged(fault)
+        assert code == 1 and "FAIL given-up: the network part says" in text, (fault, text)
     code, text, _ = judged("ten")
     assert code == 0 and "fact: Android 10's pace: at the most 1600 new flows of the fixtures between two starts of the emulator, 40 starts" in text, text
     for fault, flows in (("ten-fast", 10_000), ("ten-once", 52_000)):

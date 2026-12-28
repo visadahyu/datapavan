@@ -690,7 +690,7 @@ wait_for_input() {
     wake_input
 }
 # Where Android's input has no window (above), says so once and brings it back: the phone's screen off and on, which did it in
-# each of the six losses brought about on purpose on Android 15 (2026-12-28, docs/ci-flakes.md), where leaving the screen and
+# each of the seven losses brought about on purpose on Android 15 (2026-12-28, docs/ci-flakes.md), where leaving the screen and
 # opening it again did it in none; that comes after it, for a loss of another kind.
 wake_input() {
     local lost
