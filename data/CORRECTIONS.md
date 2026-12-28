@@ -19,10 +19,16 @@ Open a public issue at https://github.com/visadahyu/datapavan/issues with:
 Please do not send personal data from your phone. A screenshot of the app's own page in Datapavan is
 enough to show what it reports.
 
+If you do not want to write in public, write to security@datapavan.org instead. Both editions' page "If Datapavan is wrong" (from
+0.3.0) names the same two places. If someone may be watching your phone or your mail, do not write from there.
+
+What becomes public of a mail is the mistake: the entry, what was wrong with it and the public sources that show it. Never who told of
+it. An issue is public from the start, with the name of the account that opened it.
+
 ## How it is reviewed
 
-- A maintainer answers in the issue and checks the evidence against the primary source.
-- If the entry is wrong, the fix goes into the dataset with the issue linked in the commit, and into the
+- A maintainer answers in the issue and checks the evidence against the primary source. A mail may get no answer.
+- If the entry is wrong, the fix goes into the dataset with the issue, where there is one, linked in the commit, and into the
   next data pack. If it is right, the issue says why, with the sources.
 - A developer's own statement about its own signing keys is accepted once it is published on a channel
   it controls.

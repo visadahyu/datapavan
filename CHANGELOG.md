@@ -66,6 +66,10 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
   "Is this copy genuine?" checks, on the phone and with no connection, the other edition of Datapavan, the data pack in use and
   this copy. Its own copy is only a sign: a changed copy could show the same words. It does not say that a version is safe or the
   newest. A proof comes with a later data pack, or as a file from the release page that you import.
+- Both editions: **a way to say that Datapavan is wrong** (ADR 0039, gate 7). "Did Datapavan get something wrong?" stands on the
+  pages that say what Datapavan found, and opens one that says what helps the project and where to write. Datapavan writes nothing
+  for you, opens no other app and copies nothing. Above the address the page says not to write from a phone that someone may be
+  watching.
 
 ### Changed
 

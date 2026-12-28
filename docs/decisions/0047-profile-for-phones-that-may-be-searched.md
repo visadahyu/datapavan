@@ -28,6 +28,8 @@
 - Amended on 2026-12-26, as 0.3.0's units came into one tree: decision 3 gains the row on what went outside the tunnel (DESIGN
   §13.3's BH4), the switch "Only Oblivious DoH" in the names' row and the sensor log's 24 hours in its own; decision 6, what the
   clear forgets of the first; decision 8, what Android 10 and 11 show of the sensors (the maintainer, 2026-12-23).
+- Amended on 2026-12-28 with DESIGN §13.3's BH11: decision 3 gains the row on the page "If Datapavan is wrong" (ADR 0039, gate
+  7), and decision 11 its check.
 - Date: 2026-11-14
 
 ## Context
@@ -168,6 +170,7 @@ asks the question and keeps its own switch; each says that the other edition has
 | Text fields | As the keyboard decides | `IME_FLAG_NO_PERSONALIZED_LEARNING` on every field, as Signal's "Incognito keyboard" does; keyboards may ignore it, and the apps say so |
 | Copying a value (a fingerprint, a password) | Plain copy | Marked sensitive (`ClipDescription.EXTRA_IS_SENSITIVE`, Android 13 and later), so the clipboard's preview does not show it |
 | Exports the user starts (v0.4) | A file in shared storage | Allowed, after a line saying that the file lives outside the app and outside the profile's reach |
+| The page "If Datapavan is wrong" and the line that leads to it (both editions, ADR 0039, gate 7) | On the pages that say what Datapavan found | The same. It keeps nothing, copies nothing, opens no other app and says nothing of where it was opened from, so there is nothing to take away; and whoever answered "I'm not sure" has this profile too, and needs the way as much. In Advanced's network part it stands behind Advanced's own lock, as the pages that lead to it do. Above any address it says not to write from a phone that someone may be watching |
 | PanicKit | Answered at the user's choice (ADR 0040) | The wipe is the chosen answer (decision 7) |
 | Backups | None | None (already so) |
 
@@ -500,6 +503,8 @@ On the Android 10, 15 and 17 emulators and the Galaxy A40, with debug builds whe
   - no chained destination appears on any screen or in logcat;
   - `dumpsys notification` shows no ongoing notification but the neutral one, hidden on the lock screen;
   - the widget provider is disabled, and a widget placed before shows only the mark;
+  - the page "If Datapavan is wrong", opened from "Now" and left by its own way back and by Home, changed no file and nothing on
+    the clipboard, and is in no card in Recents (`scripts/verify-profile.sh`, step 3a);
   - `dumpsys activity recents` lists no visible task of either app once the user has left it;
   - the plan's round trip to Settings and back still works.
 - **Turning the profile on** deletes, at once, what it would not have kept; **turning it off** restores nothing.

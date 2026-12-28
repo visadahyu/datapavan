@@ -11,6 +11,8 @@
   of ADR 0042's point 6; what this decision says of 0.2.0, Advanced's first release and its notes, holds for 0.2.1.
 - What 0.2.2 meets of it, on 2026-12-26: gate 3 in part, since CI runs its emulator checks on Android 10, 12, 14 and 15;
   the other gates that 0.2.1 had not met are not met yet, and 0.2.2's notes (`docs/changelogs/notes/0.2.2.txt`) name each.
+- What 0.3.0's work meets of it, on 2026-12-28: gate 7's way to say that a finding is wrong, built and not released
+  ("How a user says that a finding is wrong", below).
 
 ## Context
 
@@ -103,6 +105,43 @@ unreviewed build of Advanced to identified testers.
 - **Two limits stay named.** A second human reviewer on every security change is not possible with one
   maintainer; the outside review before public release covers part of it. Hiding Advanced from other apps is not
   possible on stock Android (ADR 0041).
+
+## How a user says that a finding is wrong (gate 7, 2026-12-28)
+
+The pages of both editions that say what Datapavan found have one line, "Did Datapavan get something wrong?", and it opens one
+page, "If Datapavan is wrong". The page says what helps the project, where to write, and from which phone not to.
+**Datapavan hands nothing over.** It writes no report, opens no other app and copies nothing; no address on the page is a link.
+The user writes, from wherever they choose, and says as much as they want to.
+
+**Why so little.** The first design wrote a text with the app's name and handed it to the phone's mail app. Its audit found three
+harms in that:
+- [ADR 0016](0016-no-user-data.md), decision 4, allows a report the user sends only without the apps that the user installed. A
+  report on a finding would name them, a circumvention tool among them.
+- Opening a mail app from Datapavan can leave a trace on the phone before anything is sent, such as a draft. An answer weeks later is
+  a new one, at a time that the person does not choose.
+- An app's name and version are its maker's words, so a maker could write into the text.
+
+**What holds:**
+- The page names no app, no amount, no time and nothing that was found, and is the same from everywhere. So it stands under
+  [ADR 0047](0047-profile-for-phones-that-may-be-searched.md)'s profile too.
+- Its subject is Datapavan's mistake, never what may go on on the phone (ADR 0025): under a page on the microphone, "Is something
+  wrong here?" would read as an alarm.
+- Words of care stand above the address: someone who may be watched should not write from this phone. The page says that the project
+  cannot see who used the phone and cannot help in danger. They are safety texts under gate 4.
+- One line can be selected by hand, for the project to know which Datapavan it was: the edition, its version and code, the number of
+  the data pack in use and Android's version. Never the phone's maker or model.
+- The address is the one that [SECURITY.md](../../SECURITY.md) and [REVIEW.md](../REVIEW.md) name, so a changed copy that shows
+  another can be told.
+
+**Where the line stands:** in both editions on an app's page, under the plan's card, on "Phone" and on "Is this copy genuine?"; in
+Basic in the card on what is in use now; in Advanced in "Now" and on an app's history, before the apps and the connections, of which
+there can be hundreds; on "Microphone" and "Cameras"; and beside "Only Oblivious DoH". The widget, the tiles and the
+notifications lead to "Now". The guided check and the page on the phone's identity have none of their own: each opens from a page
+that has it, and leads back there. The unit tests hold each page to its line by the page's own list of sections (`SayWrongPlacesTest`
+in both parts, `SensorPageTest`), so that a page or a section added later comes by them.
+
+**The price:** fewer people will write than if a tap did it. The other parts of gate 7 are as they were: the test of the wording
+with people who are not experts is not done.
 
 ## The speed budget of direct apps' names (W8, part 1, 2026-11-20)
 
