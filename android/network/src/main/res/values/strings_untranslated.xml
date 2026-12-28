@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    For 0.3.0, in English only until ADR 0030's next round translates it into the seven other languages; the words then move into strings.xml.
+    Until then the plain-language gate holds this file (scripts/check.sh), and lint's check for missing translations is lifted for it alone. A
+    release needs it gone (docs/RELEASE.md, "Strings").
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- "Now", among the times apps were without the VPN: a setup again in which none was seen, on a phone too busy to look closely. %1$s: a time, or a
+         day and a time. -->
+    <string name="now_stretch_unseen">%1$s: Datapavan\'s VPN was set up again. Apps may have been without it for a moment: this phone was too busy for Datapavan to tell.</string>
+</resources>

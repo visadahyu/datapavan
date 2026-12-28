@@ -44,9 +44,10 @@ internal object Stretches {
     /**
      * One stretch: why, when it began by the phone's clock, and its length in ms, each null where nothing says it. [moved] is what
      * Android counted of the apps' traffic in it ([org.visadahyu.datapavan.network.outside.Outside]): null where nothing is said of
-     * it, as while it is not known yet, and of a setup again, which is too short to be counted at both ends.
+     * it, as while it is not known yet, and of a setup again, which is too short to be counted at both ends. A setup again in which no
+     * stretch was seen, and one could have been missed, has no length, and in [most] how long it can have been at the most.
      */
-    data class Stretch(val why: Why, val at: Long?, val lasted: Long?, val moved: Moved? = null)
+    data class Stretch(val why: Why, val at: Long?, val lasted: Long?, val moved: Moved? = null, val most: Long? = null)
 
     /** What all the apps that the tunnel carries moved in a stretch, together, at the least; [ways] is null where it is not known. */
     internal data class Moved(val ways: org.visadahyu.datapavan.network.outside.Ways?)
@@ -102,6 +103,10 @@ internal object Stretches {
         if (lasted > 0) add(Stretch(why, at, lasted))
     }
 
+    /** A setup again was not looked at for [most] ms from [at] on: apps may have been out for as long as that, or not at all. */
+    @Synchronized
+    fun unseen(why: Why, at: Long, most: Long) = add(Stretch(why, at, null, most = most))
+
     private fun add(one: Stretch) {
         flow.value = flow.value.plus(one)
     }
@@ -138,6 +143,9 @@ internal object Stretches {
  * How long apps are without the tunnel while it is set up again, seen as an app sees it: by whether a new socket gets the
  * tunnel's address, looked at every few milliseconds until the tunnel held for [SETTLED_MS]. [look] is given the time since
  * boot, so that a clock set anew changes no length.
+ *
+ * On a busy phone two looks can lie far apart, and a gap between them is not seen (docs/ci-flakes.md, runs 51631735082 and 52238563112:
+ * 27 ms of one). So it is kept how long the longest time was in which one could have been missed ([blind]).
  */
 internal class GapWatch(private val settledMs: Long = SETTLED_MS, private val mostMs: Long = MOST_MS) {
     private var began: Long? = null
@@ -151,8 +159,21 @@ internal class GapWatch(private val settledMs: Long = SETTLED_MS, private val mo
     var since: Long? = null
         private set
 
-    /** One look at [now]: whether the watch is over, the setup being [done] and the tunnel back for long enough. */
-    fun look(now: Long, inside: Boolean, done: Boolean): Boolean {
+    /** The longest time between two looks that both found the tunnel, from the begin of the one to the end of the other, and when it began. */
+    var blind = 0L
+        private set
+    var blindSince = 0L
+        private set
+    private var asked: Long? = null
+
+    /** One look, [from] when it began until [now]: whether the watch is over, the setup being [done] and the tunnel back for long enough. */
+    fun look(now: Long, inside: Boolean, done: Boolean, from: Long = now): Boolean {
+        val before = asked
+        if (before != null && inside && wasInside && now - before > blind) {
+            blind = now - before
+            blindSince = before
+        }
+        asked = from
         val start = began ?: now.also {
             began = it
             insideSince = it
@@ -171,18 +192,22 @@ internal class GapWatch(private val settledMs: Long = SETTLED_MS, private val mo
         /** The old tunnel may still answer as the setup returns, and go a moment after. */
         const val SETTLED_MS = 1_500L
         const val MOST_MS = 30_000L
+
+        /** From here on a time without a look is told: many times what two looks lie apart on a phone at rest, and what lab/handover asks of (TOLD_FROM). */
+        const val BLIND_MS = 20L
     }
 }
 
 /**
  * [GapWatch] on a thread of its own, from before a setup again ([begin]) until some time after it ([made]): [inside] says
  * whether a new socket gets the tunnel now, and [told] is given why, when by the time since boot, and for how long, where
- * apps were outside at all. A setup that begins while the one before is still watched is watched with it, as one stretch; and
+ * apps were outside at all; or [missed] the same, where none was seen and one of up to that length could have been missed. A setup that begins while the one before is still watched is watched with it, as one stretch; and
  * a tunnel that ended meanwhile ([cancel]) is no gap, but a stretch of its own ([Stretches.ended]).
  */
 internal class GapThread(
     private val inside: () -> Boolean,
     private val clock: () -> Long,
+    private val missed: (why: Stretches.Why, since: Long, most: Long) -> Unit = { _, _, _ -> },
     private val told: (why: Stretches.Why, since: Long, lasted: Long) -> Unit,
 ) {
     private var making = 0
@@ -201,8 +226,7 @@ internal class GapThread(
         Thread { watch(why, mine) }.apply {
             name = "network-gap"
             isDaemon = true
-            // Its looks are some milliseconds apart, and a gap can be as short as ten: on a busy phone one of 27 ms passed between two of them,
-            // and "Now" said nothing of it (docs/ci-flakes.md, runs 51631735082 and 52238563112). It runs for a second or two at each setup.
+            // Its looks are some milliseconds apart, and a gap can be as short as ten. It runs for a second or two at each setup.
             priority = Thread.MAX_PRIORITY
         }.start()
     }
@@ -220,12 +244,14 @@ internal class GapThread(
     private fun watch(why: Stretches.Why, mine: Any) {
         val watch = GapWatch()
         while (true) {
+            val from = clock()
             val now = inside()
             synchronized(this) {
                 if (watching !== mine) return
-                if (watch.look(clock(), now, done = making == 0)) {
+                if (watch.look(clock(), now, done = making == 0, from)) {
                     watching = null
-                    watch.since?.let { told(why, it, watch.outside) }
+                    val since = watch.since
+                    if (since != null) told(why, since, watch.outside) else if (watch.blind >= GapWatch.BLIND_MS) missed(why, watch.blindSince, watch.blind)
                     return
                 }
             }

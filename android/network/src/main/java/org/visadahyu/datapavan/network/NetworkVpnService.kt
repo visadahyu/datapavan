@@ -2384,9 +2384,12 @@ class NetworkVpnService : VpnService() {
     }
 
     /** Watches each setup again for "Now" ([Stretches]): how long the apps inside were without the tunnel. */
-    private val gaps = GapThread(::insideTunnel, SystemClock::elapsedRealtime) { why, since, lasted ->
-        Stretches.gap(why, System.currentTimeMillis() - SystemClock.elapsedRealtime() + since, lasted)
+    private val gaps = GapThread(::insideTunnel, SystemClock::elapsedRealtime, { why, since, most -> Stretches.unseen(why, byTheClock(since), most) }) { why, since, lasted ->
+        Stretches.gap(why, byTheClock(since), lasted)
     }
+
+    /** A moment of the time since the phone started, by its clock. */
+    private fun byTheClock(since: Long): Long = System.currentTimeMillis() - SystemClock.elapsedRealtime() + since
 
     /**
      * Whether a new socket of an app inside gets the tunnel's address now, as any of them could see it: one of the network
@@ -3358,7 +3361,7 @@ class NetworkVpnService : VpnService() {
             writer.println("stretches ${stretches.stretches.size + stretches.dropped}")
             // Each with when it began, by the phone's clock, for the check to lay beside what an app saw; and whether a setup again
             // is still looked at, whose stretch is then not told yet.
-            for (one in stretches.stretches) writer.println("stretch ${one.why.name.lowercase()} ${one.lasted ?: "-"} ${one.at ?: "-"}")
+            for (one in stretches.stretches) writer.println("stretch ${one.why.name.lowercase()} ${one.lasted ?: one.most ?: "-"} ${one.at ?: "-"}")
             writer.println("stretch-watched ${if (gaps.watched) "yes" else "no"}")
             // W6's DNS spike (docs/spikes/2026-11-shared-dns-cache.md): answers with a time to live of 0.
             val uncached = args.orEmpty().indexOf("dns-uncached").takeIf { it >= 0 }?.let { args?.getOrNull(it + 1) }

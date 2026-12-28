@@ -141,6 +141,21 @@ class StretchesTest {
         assertEquals(100, watch.outside)
     }
 
+    /** A gap between two looks is not seen, so how long one could have been missed is known: from the begin of the one look to the end of the next. */
+    @Test
+    fun howLongAGapCanHaveBeenMissedIsKnown() {
+        val watch = GapWatch(settledMs = 100)
+        watch.look(1, inside = true, done = true, from = 0)
+        watch.look(5, inside = true, done = true, from = 3)
+        assertEquals("two looks as they lie on a phone at rest", 5L to 0L, watch.blind to watch.blindSince)
+        watch.look(47, inside = true, done = true, from = 20)
+        assertEquals("the next was held up", 44L to 3L, watch.blind to watch.blindSince)
+        watch.look(50, inside = false, done = true, from = 48)
+        watch.look(150, inside = true, done = true, from = 149)
+        assertEquals("a time at whose end apps were outside is counted, and not missed", 44L to 100L, watch.blind to watch.outside)
+        assertEquals(3L to 0L, watched(from = 40, until = 40, made = 30).first.let { it.blind + 1 to it.outside })
+    }
+
     @Test
     fun aGapThatComesAfterTheSetupReturnedIsSeen() {
         assertEquals("the old tunnel answered a while longer", 50L, watched(from = 90, until = 140, made = 10).first.outside)
@@ -196,5 +211,22 @@ class StretchesTest {
         // Another tunnel, as after the user's stop and start: the watch of the one before says nothing of it.
         back.set(true)
         assertNull("the tunnel ended meanwhile", said.poll(200, TimeUnit.MILLISECONDS))
+    }
+
+    /** Where no gap was seen, one that could have been missed is told as such, and nothing where the looks lay close together. */
+    @Test
+    fun aGapThatMayHaveBeenMissedIsTold() {
+        fun watched(step: Long): Triple<Why, Long, Long>? {
+            val said = java.util.concurrent.LinkedBlockingQueue<Triple<Why, Long, Long>>()
+            val clock = AtomicLong()
+            val gaps = GapThread({ true }, { clock.addAndGet(step) }, { why, since, most -> said.put(Triple(why, since, most)) }) { _, _, _ -> error("none was seen") }
+            gaps.begin(Why.SET_UP)
+            gaps.made()
+            return said.poll(if (step < 10) 700 else 5_000, TimeUnit.MILLISECONDS)
+        }
+        assertEquals("from the begin of one look to the end of the next: three readings of the clock", Triple(Why.SET_UP, 100L, 300L), watched(step = 100))
+        assertNull(watched(step = 5))
+        Stretches.unseen(Why.SET_UP, 9_000, 41)
+        assertEquals(Stretch(Why.SET_UP, 9_000, null, most = 41), Stretches.told.value.stretches.first())
     }
 }

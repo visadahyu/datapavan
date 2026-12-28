@@ -508,6 +508,8 @@ private fun WithoutTheVpn(told: Stretches.Told) {
             Text(
                 if (at != null && lasted != null) {
                     stringResource(stretchWords(one.why), whenText(context, at), stretchLength(lasted))
+                } else if (at != null && one.most != null) {
+                    stringResource(R.string.now_stretch_unseen, whenText(context, at))
                 } else {
                     stringResource(stretchWordsUnknown(one.why))
                 },
