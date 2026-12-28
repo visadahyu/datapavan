@@ -616,27 +616,73 @@ keep_filter() {
     fi
 }
 
-# The window Android's window manager asked the focus for and its input has not had for seven seconds, from the device's own
-# record (the events buffer's input_focus lines, from Android 12 on), or nothing. No tap and no key reaches an app then,
-# though its screen is shown and can be read. Seen on CI's Android 15 three times (docs/ci-flakes.md, 2026-12-22 to
-# 2026-12-25), once with Google's launcher in the same state before the app's own screen opened. A window has the focus
-# within 0.8 s on a phone at work, and took 6.3 s at the longest in the first seconds after a boot, in the three logs read.
-input_without_window() {
+# The window Android's window manager asked the focus for and its input has not had yet, as "SECONDS WINDOW", the whole
+# seconds it has waited first, from the device's own record (the events buffer's input_focus lines, from Android 12 on), or
+# nothing. No tap and no key reaches an app then, though its screen is shown and can be read.
+input_waits() {
     local now
     sdk_below 31 && return 0
     now=$(adb shell date +%s </dev/null 2>/dev/null | tr -d '\r')
     [[ $now =~ ^[0-9]+$ ]] || return 0
-    { adb logcat -b events -v epoch -d -s input_focus </dev/null 2>/dev/null || true; } | tr -d '\r' | focus_never_came "$now"
+    input_focus_lines | focus_waits "$now"
 }
-# The reading of those lines, on its own so that scripts/input-focus-test.sh holds it to kept logs: $1 is now, in seconds.
-focus_never_came() {
+input_focus_lines() { { adb logcat -b events -v epoch -d -s input_focus </dev/null 2>/dev/null || true; } | tr -d '\r'; }
+# The same window once it has waited seven seconds, its name alone: Android's input has lost it. Seen on CI's Android 15
+# five times (docs/ci-flakes.md, 2026-12-22 to 2026-12-28). A window has the focus within 0.8 s on a phone at work, and took
+# 6.3 s at the longest in the first seconds after a boot, in the logs read.
+input_without_window() { input_waits | awk '$1 >= 7 { sub(/^[^ ]* /, ""); print }'; }
+# The reading of those lines, on its own so that scripts/input-focus-test.sh holds it to kept logs: $1 is now, in whole
+# seconds, so a window asked for in this second has waited 0.
+focus_waits() {
     awk -v now="$1" '
         match($0, /Focus request [0-9a-f]+ /) { asked = substr($0, RSTART + 14, RLENGTH - 15); name = $0
             sub(/.*Focus request [0-9a-f]+ /, "", name); sub(/,reason=.*/, "", name); at = $1; came = (has == asked); next }
         match($0, /Focus entering [0-9a-f]+ /) { has = substr($0, RSTART + 15, RLENGTH - 16); if (has == asked) came = 1; next }
         /Focus leaving / { has = "" }
         /Requesting to set focus to null window/ { asked = "" }
-        END { if (asked != "" && !came && now - at >= 7) print name }'
+        END { if (asked != "" && !came) printf "%d %s\n", (now > at ? now - at : 0), name }'
+}
+# For how many whole seconds the window asked for has had the focus with no change in the record, on its own for the same
+# test: 0 while it has not, and while Android's own stand-in for the home screen (FallbackHome, before the first unlock) has it.
+focus_quiet() {
+    awk -v now="$1" '
+        { last = $1 }
+        match($0, /Focus request [0-9a-f]+ /) { asked = substr($0, RSTART + 14, RLENGTH - 15); fallback = /FallbackHome/; next }
+        match($0, /Focus entering [0-9a-f]+ /) { has = substr($0, RSTART + 15, RLENGTH - 16); next }
+        /Focus leaving / { has = "" }
+        /Requesting to set focus to null window/ { asked = "" }
+        END { print (asked != "" && has == asked && !fallback && now > last) ? int(now - last) : 0 }'
+}
+# After a restart, waits until the home screen has had Android's input for five seconds with no change, a minute at most.
+# Android's launcher is made anew some ten seconds after the boot, and an app's screen opened and closed meanwhile falls
+# into the launcher's own transitions: on Android 15 the launcher then never comes back into sight for Android's input, nor
+# does the screen opened next. In the 109 logs of failed checks that hold this record the workload app's screen was opened 444
+# times: 249 times less than two seconds after the last change of the focus, the input being lost after 11 of these, and never
+# after the other 195 (docs/ci-flakes.md, 2026-12-28).
+home_settled() {
+    local now
+    sdk_below 31 && return 0
+    for _ in $(seq 1 60); do
+        now=$(adb shell date +%s </dev/null 2>/dev/null | tr -d '\r')
+        if [[ $now =~ ^[0-9]+$ ]] && [ "$(input_focus_lines | focus_quiet "$now")" -ge 5 ]; then return 0; fi
+        sleep 1
+    done
+    echo "  note: the home screen was not quiet for five seconds within a minute after the restart; going on" >&2
+}
+# Before a screen is read to be tapped or typed into: a window that still waits for Android's input is waited for until it
+# has it, or until it counts as lost, and is then woken (wake_input). On CI run 52267445475 (Android 15) the check looked five
+# to six seconds after the window had asked and then typed; the "isn't responding" dialog which that brought up had the
+# focus, and the loss no longer showed. On the kept logs' 3,878 readings of a screen this waits 24 times, 21 s in all, and
+# finds a loss in the five runs that had one and in no other.
+wait_for_input() {
+    local waits deadline=$((SECONDS + 15))
+    while :; do
+        waits=$(input_waits) || return 0
+        [ -n "$waits" ] || return 0
+        [ "${waits%% *}" -lt 7 ] && [ "$SECONDS" -lt "$deadline" ] || break
+        sleep 0.5
+    done
+    wake_input
 }
 # Where Android's input has no window (above), says so once and tries what may bring it back: the screen on top left and
 # opened again, then the phone's screen off and on. Whether either helps is not known yet: the run's log tells it.
@@ -679,7 +725,7 @@ wake_input() {
 # checks' robustness, H3).
 dump_screen() {
     local screen owner button kind
-    wake_input
+    wait_for_input
     for _ in 1 2 3; do
         fresh_dump || return 1
         screen=$(adb shell cat "$DUMP" 2>/dev/null) || return 1

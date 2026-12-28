@@ -141,7 +141,7 @@ reboot_and_unlock() {
         adb shell input keyevent KEYCODE_WAKEUP </dev/null
         adb shell wm dismiss-keyguard </dev/null >/dev/null 2>&1 || true
         sleep 3
-        grep -q 'RUNNING_UNLOCKED' <<<"$(adb shell dumpsys user </dev/null | tr -d '\r')" && return 0
+        grep -q 'RUNNING_UNLOCKED' <<<"$(adb shell dumpsys user </dev/null | tr -d '\r')" && { home_settled; return 0; }
     done
     fail "the emulator did not unlock after its restart"
 }
