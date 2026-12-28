@@ -803,7 +803,8 @@ do_early() {
     cat "$OUT/.early" >>"$OUT/run.log"
     grep -q '^crashed' "$OUT/.early" || die "no new process was made to crash"
     tunnel_down || die "the tunnel came back without the job"
-    note "event $1 early"
+    # How many: each may have had its tunnel for a moment, and the app a stretch without one before it.
+    note "event $1 early $(grep -c '^crashed' "$OUT/.early")"
     run_job
     back "$1" "$at" "$PID"
 }

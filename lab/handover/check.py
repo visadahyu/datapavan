@@ -188,6 +188,9 @@ SLOW_SDK, MOST_FLOWS = 29, 5_000
 # after what is done here: it keeps them in its process's memory alone, so a process that dies twice, or after the tunnel's end,
 # leaves some unsaid.
 TOLD_FROM, TELLS = 20, ("list", "together", "kept", "address", "whole", "spared", "busy", "itself", "quietly", "offon", "death", "update", "unkept", "early", "wiped", "held")
+# Where each new process may have a tunnel for a moment before it is ended too (0.4 s in run 52238563112, Android 15), the app sees a
+# stretch before each, and the process that is asked in the end was there after the last of them alone: that one it must say.
+LAST_ALONE = ("early",)
 # What the network part's own test says where Android's map says so, and what each of its datagrams begins with (own_filter.rs).
 OWN, OWN_MARK = {"held": "held", "clear": "clear", "none": "clear"}, b"datapavan own filter"
 FILTER = {"clear": "Android's ingress filter does not hold Advanced", "held": "ANDROID'S INGRESS FILTER HOLDS ADVANCED",
@@ -514,6 +517,12 @@ def stretches(turns):
     return [(ms, ways) for _, ms, ways in gaps(turns)]
 
 
+def says_last(run, name):
+    """Whether the network part says the last stretch that the app saw, by when it was: one of its own lies over it, or there is none."""
+    seen = [(at, ms) for at, ms, _ in gaps(run.turns[name]) if ms is not None and ms >= TOLD_FROM]
+    return not seen or any(at is not None and at <= sum(seen[-1]) and seen[-1][0] <= at + (ms or 0) for _, ms, at in run.said[name])
+
+
 def matched(run, name):
     """Beside each stretch that the app saw, the one of the network part's that lies over it, in words: for a count that does not come
     out. A setup that begins within SETTLED seconds of the last one's end is watched with it, and both are told as one, of their
@@ -739,7 +748,7 @@ def check(run):
                 missing.append(f"missing: {name}: the network part was not asked what it says of the stretches without the VPN")
             else:
                 seen = sum(1 for ms, _ in stretches(run.turns[name]) if ms is not None and ms >= TOLD_FROM)
-                bad = done in TELLS and len(run.said[name]) < seen
+                bad = not says_last(run, name) if done in LAST_ALONE else done in TELLS and len(run.said[name]) < seen
                 failed |= bad
                 if bad:
                     lines.append(f"FAIL {name}: the network part says {len(run.said[name])} stretches without the VPN, not the {seen} that the app saw: {matched(run, name)}")
@@ -767,6 +776,9 @@ def check(run):
         if phase != "before" and name not in HOLDS:
             found, most = stretches(run.turns[name]), GAPS.get(done, 1)
             most = times if most == "times" else most
+            if done in LAST_ALONE:
+                # One before each new process that was ended, and the one before the process that stays (run.sh says how many it ended).
+                most += next((int(e[1]) for e in run.events[name] if e[0] == done and len(e) > 1), 0)
             if any(ms is None for ms, _ in found):
                 failed = True
                 lines.append(f"FAIL {name}: the app was without the VPN to the case's end")
@@ -1064,7 +1076,8 @@ class MadeUp:
                 self.outside(name, range(100, 104))
                 self.turned(name, "direct", 1_500)
                 continue
-            events.append(f"event {name} {done}" + ((" made" if fault == "made" else " skipped") if done == "same" else ""))
+            events.append(f"event {name} {done}" + ((" made" if fault == "made" else " skipped") if done == "same" else "")
+                          + (" 1" if done == "early" else ""))
             if done == "together":
                 events[-1] += " 2 0" if fault == "apart" else " 1 1" if fault == "early" else " 1 0"
                 self.outside(name, range(100, 104))
@@ -1081,6 +1094,10 @@ class MadeUp:
             if done in ("list", "offon", "death", "update", "stopped", "forced", "launched", "other", "dead", "unkept", "early", "wiped", "held"):
                 self.outside(name, range(100 + 2 * i, 102 + 2 * i))
                 self.turned(name, "direct", 150 if done == "list" else 9_000)
+                for _ in range(2 if fault == "moments" else fault in ("moment", "moment-first")):
+                    # The first new process had its tunnel for 0.4 s before it was ended too.
+                    self.clock += 0.4
+                    self.turned(name, "direct", 2_000)
                 if done in ("other", "dead"):
                     # Inside the lab's own VPN, then without one again until the tunnel is started by hand.
                     self.clock += 1
@@ -1185,6 +1202,8 @@ class MadeUp:
         self.clock += 3
         if inside and fault != "not-asked":
             told = [(ms + 3, at - 1) for at, ms in self.lengths if ms >= 20][fault == "untold":]
+            # The process that is asked knows the last alone, or, as none should, the first alone.
+            told = told[-1:] if fault in ("moment", "moments") else told[:1] if fault == "moment-first" else told
             if fault == "as-one":
                 # Its third and fourth were watched as one: their lengths together, with the third one's begin.
                 told[2:4] = [(told[2][0] + told[3][0] - 3, told[2][1])]
@@ -1384,6 +1403,8 @@ def self_test():
     assert code == 0 and "fact: busy: the straight app's open connection broke off 1 times" in text, text
     code, text, _ = judged("unseen:whole")
     assert code == 0 and "ok   whole: once the tunnel is back nothing leaves outside it" in text and "routes made whole: never without the VPN" in text, text
+    code, text, _ = judged("moment:given-up")
+    assert code == 0 and "without the VPN 2 times, for 2000 to 9000 ms; the network part says list 2003 ms;" in text, text
     code, text, _ = judged("short:list")
     assert code == 2 and "missing: list: the case ended as the tunnel was back" in text, text
     # A case that broke off is judged by itself, and the others as ever; what it did till then is not told.
@@ -1415,6 +1436,10 @@ def self_test():
                        ("untold:death", "death: the network part says 0 stretches without the VPN, not the 1 that the app saw: none for the one at "),
                        ("as-one:list", "list: the network part says 5 stretches without the VPN, not the 6 that the app saw: list "),
                        ("old-form:list", "list: the network part says 5 stretches without the VPN, not the 6 that the app saw: it does not say when each began"),
+                       ("untold:given-up", "given-up: the network part says 0 stretches without the VPN, not the 1 that the app saw: none for the one at "),
+                       ("moment-first:given-up", "given-up: the network part says 1 stretches without the VPN, not the 2 that the app saw: list "),
+                       ("moments:given-up", "given-up: the app was without the VPN 3 times, 2 being the most"),
+                       ("moment:death", "death: the network part says 1 stretches without the VPN, not the 2 that the app saw: none for the one at "),
                        ("stands:death", "death: the notice says that the VPN is off once it is on again"),
                        ("stands:crash-loop", "crash-loop: the notice says that the VPN is off once it is on again"),
                        ("other-way:unkept", "unkept: the tunnel comes back by itself"), ("other-way:off-on", "off-on: the tunnel comes back by itself"),
