@@ -485,7 +485,7 @@ private fun AuditApp(
                         else -> Edition.BASIC
                     },
                     list = { DataPackStore.get(context, NativePacks).active.sequence },
-                    back = stringResource(R.string.back), onBack = back, modifier = Modifier.padding(insets),
+                    onBack = back, modifier = Modifier.padding(insets),
                 )
             }
         } else beneath.SaveableStateProvider(BENEATH) { when {

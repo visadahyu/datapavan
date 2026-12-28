@@ -60,7 +60,8 @@ class SayWrongTest {
         )
         assertEquals("If Datapavan is wrong", words["say_wrong_title"])
         assertEquals("Datapavan is the subject, not the phone (ADR 0025)", "Did Datapavan get something wrong?", words["say_wrong_line"])
-        assertEquals("every string of it is held here", words.size, SAY_WRONG.size - 1 + 2)
+        assertEquals("it opens from many pages, so it names none", "Back", words["say_wrong_back"])
+        assertEquals("every string of it is held here", words.size, SAY_WRONG.size - 1 + 3)
     }
 
     /** Whoever may be watched reads so before any place to write to. */

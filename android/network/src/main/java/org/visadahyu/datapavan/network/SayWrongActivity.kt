@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import org.visadahyu.datapavan.datapack.DataPackStore
@@ -50,7 +49,7 @@ class SayWrongActivity : ComponentActivity() {
                                 SayWrongPage(
                                     Edition.ADVANCED,
                                     list = { DataPackStore.read(applicationContext, NetworkPacks).active.sequence },
-                                    back = stringResource(R.string.history_back), onBack = ::finish, modifier = Modifier.safeDrawingPadding(),
+                                    onBack = ::finish, modifier = Modifier.safeDrawingPadding(),
                                 )
                             }
                         }

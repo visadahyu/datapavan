@@ -12,6 +12,8 @@
     -->
     <!-- The line, a button of text on each page that shows a finding. -->
     <string name="say_wrong_line">Did Datapavan get something wrong?</string>
+    <!-- The button at the top of the page. It names no page, since the page opens from many: the same word as the app's "back". -->
+    <string name="say_wrong_back">Back</string>
     <string name="say_wrong_title">If Datapavan is wrong</string>
     <string name="say_wrong_sends_nothing">Datapavan sends its makers nothing, so it cannot tell them of a mistake. You can write to them.</string>
     <!-- In bold, above the address; the next string stands right under it. -->

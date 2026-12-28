@@ -96,18 +96,18 @@ fun SayWrongLine(onClick: () -> Unit) {
  * other app and copies nothing here (ADR 0016, decision 4): neither address is a link, and only [versionsLine] can be selected by hand. The page is
  * the same from everywhere and keeps nothing, so it stands under ADR 0047's profile too.
  *
- * [list] reads the number of the data pack in use, by the process's own reader and off the main thread. [back] is the button's word in the
- * host's own strings, and [modifier] leaves room for the system's bars, since each host has its own way with both.
+ * [list] reads the number of the data pack in use, by the process's own reader and off the main thread. [modifier] leaves room for the system's
+ * bars, for which each host has its own way.
  */
 @Composable
-fun SayWrongPage(edition: Edition, list: () -> Int?, back: String, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun SayWrongPage(edition: Edition, list: () -> Int?, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current.applicationContext
     val versions by produceState<String?>(null) { value = withContext(Dispatchers.IO) { versionsOf(context, edition, list) } }
     Column(
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("say-wrong-page"),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        TextButton(onClick = onBack, modifier = Modifier.testTag("say-wrong-back")) { Text(back) }
+        TextButton(onClick = onBack, modifier = Modifier.testTag("say-wrong-back")) { Text(stringResource(R.string.say_wrong_back)) }
         Text(stringResource(R.string.say_wrong_title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         val body = MaterialTheme.typography.bodyLarge
         for (part in SAY_WRONG) when (part) {
