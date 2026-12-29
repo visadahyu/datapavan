@@ -1636,7 +1636,8 @@ screen_has_holding() {
     dump_screen || return 1
     # Read whole: under pipefail, a grep -q that stops reading early fails the pipe.
     screen=$(adb shell cat "$DUMP" 2>/dev/null | LC_ALL=C sed 's/\xe2\x81[\xa6-\xa9]//g') || return 1
-    grep -q "text=\"[^\"]*$1" <<<"$screen"
+    # A text with a quotation mark in it stands between single quotes in Android 15's dumps (screen_has).
+    grep -q -e "text=\"[^\"]*$1" -e "text='[^']*$1" <<<"$screen"
 }
 
 # Taps the element whose text holds $1, as a row of the network part's "Now", whose texts the screen may read as one; the
@@ -1657,7 +1658,7 @@ tap_holding() {
             continue
         fi
         read=$((read + 1))
-        bounds=$(LC_ALL=C sed 's/\xe2\x81[\xa6-\xa9]//g' <<<"$screen" | grep -o "text=\"[^\"]*$1[^\"]*\"[^>]*bounds=\"[^\"]*\"" | sed -n 1p |
+        bounds=$(LC_ALL=C sed 's/\xe2\x81[\xa6-\xa9]//g' <<<"$screen" | grep -o -e "text=\"[^\"]*$1[^\"]*\"[^>]*bounds=\"[^\"]*\"" -e "text='[^']*$1[^']*'[^>]*bounds=\"[^\"]*\"" | sed -n 1p |
             grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | paste -sd ' ') || bounds=""
         # shellcheck disable=SC2086 # the bounds are four words
         [ -z "$bounds" ] || bounds=$(shown_part $bounds) || bounds=""

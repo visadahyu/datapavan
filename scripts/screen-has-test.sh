@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The test of adb-ui.sh's questions to a screen (screen_has, has_id, selected_id) and of `installed`: no device, adb stubbed. The
+# The test of adb-ui.sh's questions to a screen (screen_has, screen_has_holding, has_id, selected_id) and of `installed`: no device, adb stubbed. The
 # stub writes its answer in two parts with a moment between them, as adb does with one longer than it takes at once, and what is
 # asked for stands in the first: a `grep -q` that ends there closes the pipe under the second part, and pipefail calls the find a
 # failure. And a text with a quotation mark in it stands between single quotes in Android 15's dumps: in CI runs 51873124287 and
@@ -42,6 +42,10 @@ asks 0 screen_has "Names get no answer"
 asks 1 screen_has "get no answer"
 asks 0 screen_has 'A "switch" is on'
 asks 1 screen_has '"switch" is on'
+asks 0 screen_has_holding "no answer now"
+asks 0 screen_has_holding 'switch" is on now'
+asks 0 screen_has_holding '\(no such words\|is on now\)'
+asks 1 screen_has_holding "no such words"
 asks 0 has_id names
 asks 1 has_id name
 asks 0 selected_id names
