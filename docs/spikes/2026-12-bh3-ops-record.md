@@ -448,7 +448,7 @@ says what the grant can open, and the build refuses the means. This spike neithe
 
 ## Not checked
 
-- Android 17, and phones: Google's emulator images only. The A40 is Android 11, so even its run leaves the rule's part by
+- Phones: Google's emulator images only (Android 17's on 2026-12-29, with the build and not with this spike: ADR 0060, the amendment of 2026-12-26, point 5). The A40 is Android 11, so even its run leaves the rule's part by
   the sound to be tried on a maker's phone of Android 12 or later.
 - The rule's own four cases on Android 10 and on 12 to 15: they ran on 11 and 16 alone.
 - Android 10's reset of unused apps' permissions, which Google Play services brings to it [doc: the page above]: the

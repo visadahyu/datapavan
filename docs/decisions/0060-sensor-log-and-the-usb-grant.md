@@ -1177,7 +1177,10 @@ that gives back the minute of a call which the log forgets after an hour; and an
 3. a yes in the app after the grant, once debugging is off again, and a way to stop without a computer (decision 4);
 4. **both together or neither:** where Android names one app of what a phone call touched, that app stands alone in place of all that were active; and
    in return an app's page gives the hour of a last use for 24 hours only and then its day (decisions 3 and 4);
-5. Android 17, which this record's tools do not run on GitHub, is to be tried once on an emulator of the project's own (decision 7).
+5. Android 17, which this record's tools do not run on GitHub, is to be tried once on an emulator of the project's own (decision 7). *Tried on 2026-12-29,*
+   on Google's Play image of it (`lab/sensor-log/run.sh --record`): 55 uses, every rule of `check_record.py` held, and no use was told as an app's that did
+   not make it. Two of the 52 cases' second cameras were refused by the emulator, so what they ask was not asked. That image tells an app that USB debugging
+   is on; whether Android 17 hides it hangs on a flag of its build, and the app believes an "on" and no "off".
 
 **Not taken:** naming at the end only and never while two uses overlap, which leaves unnamed what the log is for, a recorder beside the app in use, and stays
 the floor if a maker's phone shows a hole (Android 10 showed one the same night, in its own list of recordings, and has that floor: decision 4); the names out of the history and out of "Now" after a call's hour, which keeps every app that was active there,

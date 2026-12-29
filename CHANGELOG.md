@@ -54,12 +54,13 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
     until it is taken back, how to take it back, and how to turn USB debugging off again. Showing the record can be stopped in the app at any time.
   - An app's page gives the hour of a last use for a day, then the day alone; in Advanced on Android 10 and 11, for the microphone and the
     cameras, the day alone from the start. The record's entries of phone calls are never read.
-  - Not tried yet on a phone of another maker with Android 12 or later, nor on Android 17.
+  - Not tried yet on a phone of another maker with Android 12 or later. On Android 17 it was tried on an emulator, not on a phone.
 - Basic says, while it is open, that the microphone or a camera is in use now. Android does not tell it by which app.
 - On Android 10, which lets no app read another app's special access: **Datapavan says when Android noted a change to it** (ADR 0059).
   Back from Android's own page of an access, an app's page and the plan's card say that something changed there. Advanced also says it
   over an app's history, for changes while its VPN is on. Android does not tell what the access became, so neither does Datapavan.
-- On Android 17 the audit says that Android does not tell apps whether USB debugging is on, and where to look.
+- Android 17 can keep from apps whether USB debugging is on. Where it says "off", the audit no longer takes that for an answer: it says that
+  Android does not tell, and where to look.
 - An app's page says which push services it is built for, Google's, Huawei's, Amazon's, Xiaomi's or one that you choose
   (UnifiedPush), and whether Android lets it use the battery without limits.
 - Both editions: **whether a file of Datapavan was entered in a public record** (ADR 0062). From 0.3.0 on, the project enters each

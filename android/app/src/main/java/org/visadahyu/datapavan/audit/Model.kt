@@ -204,7 +204,8 @@ data class Debugging(val usb: Boolean, val options: Boolean, val wireless: Boole
 
     /**
      * From Android 17 every app but the system's reads "off" for USB debugging and developer options, whatever they are [code: `Settings.java` and
-     * `SettingsProvider.java`, android17-release]: a "1" is believed, a "0" is not. Wireless debugging is still told.
+     * `SettingsProvider.java`, android17-release], where a flag of its build has it so: Google's emulator image still tells the first (seen 2026-12-29). So a
+     * "1" is believed, a "0" is not. Wireless debugging is still told.
      */
     fun untold(sdk: Int): Boolean = sdk >= HIDDEN && !usb && !options
 
