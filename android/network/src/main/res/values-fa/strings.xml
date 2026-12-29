@@ -1744,4 +1744,14 @@
     <string name="access_changed">اندروید تغییری در «%1$s» برای این برنامه ثبت کرده است: %2$s. نمی‌گوید برنامه الان این دسترسی را دارد یا نه.</string>
     <string name="access_changed_install">برنامه‌ای که فقط درخواست نصب چیزی را می‌دهد هم می‌تواند باعث این شود.</string>
     <string name="access_changed_heard">Datapavan از چنین تغییرهایی فقط وقتی باخبر می‌شود که وی‌پی‌انش روشن است، و وقتی وی‌پی‌ان متوقف شود آن‌ها را فراموش می‌کند.</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-29; the comments on each stand in values/strings.xml. -->
+    <string name="now_stretch_unseen">%1$s: وی‌پی‌ان Datapavan دوباره راه افتاد. این گوشی آن‌قدر مشغول بود که Datapavan نتوانست تشخیص دهد برنامه‌ها برای لحظه‌ای بدون این وی‌پی‌ان بودند یا نه. اگر بودند، در آن لحظه مستقیم به اینترنت رفتند.</string>
+    <string name="log_shorter_title">سابقه‌ها برای همیشه پاک شوند؟</string>
+    <plurals name="log_shorter_days">
+        <item quantity="one">شما «%2$s» را انتخاب کردید. در سابقهٔ اتصال‌ها سابقه‌های %1$d روز هست که با این انتخاب نگه داشته نمی‌شوند. اگر ادامه دهید، Datapavan آن‌ها را پاک می‌کند.</item>
+        <item quantity="other">شما «%2$s» را انتخاب کردید. در سابقهٔ اتصال‌ها سابقه‌های %1$d روز هست که با این انتخاب نگه داشته نمی‌شوند. اگر ادامه دهید، Datapavan آن‌ها را پاک می‌کند.</item>
+    </plurals>
+    <string name="log_shorter_unknown">شما «%1$s» را انتخاب کردید. ممکن است در سابقهٔ اتصال‌ها سابقه‌های روزهایی باشد که با این انتخاب نگه داشته نمی‌شوند. اگر ادامه دهید، Datapavan آن‌ها را پاک می‌کند.</string>
+    <string name="log_shorter_yes">پاک کردن آن‌ها</string>
 </resources>

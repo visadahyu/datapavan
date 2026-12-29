@@ -216,7 +216,7 @@ from Google Play does not ask for the permission.
   whether it had an accessibility service on, was the phone's assistant or was the keyboard. Where Android's record had one
   app for such a use, with the grant above, it is that app alone. A day on which Datapavan's
   VPN ran for less than six hours has no such record; after a crash the count begins anew, and what came before it is in no
-  record; and with a log of one day there is none at all. So the sensor log
+  such record; and with a log of one day there is none at all. So the sensor log
   does not show when you had a phone call; only an app that records in pieces, with pauses between them, can leave a gap
   where one was. The rest of the connection log can show it: it keeps when each app connected, and your phone app or
   Google Play services may connect as you call or are called; and an app in a day's record that was open only once that
@@ -384,7 +384,7 @@ Android 10 that Datapavan can no longer ask which app a connection belongs to, e
 your tool until the phone restarts, and the tool's own lookups go to your network's resolver. They go there from some
 time before that, once Datapavan has taken the tool out of its VPN to be ready. If a WireGuard
 configuration is in use too, or Android blocks connections without a VPN, the apps in Datapavan's VPN have no
-connection until then. Apps you left out of it still go directly, unless Android blocks that. Datapavan says so
+connection until that restart. Apps you left out of it still go directly, unless Android blocks that. Datapavan says so
 before.
 
 Where the network you are on names a proxy in its own settings (a Wi-Fi network's, or a mobile network's APN proxy)

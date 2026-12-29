@@ -994,9 +994,9 @@
     <string name="record_refused_ended_policy">این اثبات با قواعدی ساخته شده که Datapavan دیگر برای فایل‌های تازه نمی‌پذیرد. دربارهٔ نسخهٔ شما چیزی نمی‌گوید.</string>
     <string name="record_refused_ended_key">این اثبات با کلیدی امضا شده که پروژه دیگر از آن استفاده نمی‌کند. فایلی که این اثبات برای آن است در میان فایل‌هایی نیست که پروژه هنوز تأییدشان می‌کند. تا وقتی آن فایل را با یک رایانه بررسی نکرده‌اید به آن تکیه نکنید: datapavan.org/check.</string>
     <string name="record_refused_unreadable">فایل خوانده نشد، یا نگه داشته نشد. دوباره تلاش کنید.</string>
-    <string name="finding_debugging_untold_title">اندروید نمی‌گوید که اشکال‌زدایی USB روشن است یا نه</string>
-    <string name="finding_debugging_untold_body">اندروید %1$s به برنامه‌ها نمی‌گوید که اشکال‌زدایی USB یا گزینه‌های توسعه‌دهندگان روشن است یا نه. گزینه‌های توسعه‌دهندگان را باز کنید و نگاه کنید.</string>
-    <string name="summary_phone_untold">اندروید نمی‌گوید که اشکال‌زدایی USB روشن است یا نه.</string>
+    <string name="finding_debugging_untold_title">ممکن است اندروید نگوید که اشکال‌زدایی USB روشن است یا نه</string>
+    <string name="finding_debugging_untold_body">ممکن است اندروید %1$s به برنامه‌ها نگوید که اشکال‌زدایی USB یا گزینه‌های توسعه‌دهندگان روشن است یا نه. گزینه‌های توسعه‌دهندگان را باز کنید و نگاه کنید.</string>
+    <string name="summary_phone_untold">ممکن است اندروید نگوید که اشکال‌زدایی USB روشن است یا نه.</string>
     <string name="record_page_title">ثبت اندروید از آخرین استفاده</string>
     <string name="record_safety">اگر ممکن است کس دیگری رمز این گوشی را بداند، یا برنامه‌ای روی آن گذاشته باشد، از اینجا شروع کنید. آن شخص ممکن است آنچه را این صفحه نشان می‌دهد ببیند، و اینکه چیزی را تغییر داده‌اید. فعلاً هیچ چیز را تغییر ندهید. اول با یک مرکز حمایت از افرادی که با آزار روبه‌رو هستند یا با کسی که به او اعتماد دارید صحبت کنید، از گوشی یا رایانه‌ای که دست این شخص به آن نمی‌رسد.</string>
     <string name="record_what_title">این چه چیزی را نشان می‌دهد</string>
@@ -1055,7 +1055,7 @@
     <string name="record_options_on">«%1$s» هنوز روشن است.</string>
     <string name="record_wireless_on">«%1$s» روشن است. این کار به آن نیازی نداشت.</string>
     <string name="record_all_off">اشکال‌زدایی USB و گزینه‌های توسعه‌دهندگان خاموش هستند.</string>
-    <string name="record_cannot_tell">اندروید %1$s به برنامه‌ها نمی‌گوید که اشکال‌زدایی USB روشن است یا نه. «%2$s» را باز کنید و نگاه کنید.</string>
+    <string name="record_cannot_tell">ممکن است اندروید %1$s به برنامه‌ها نگوید که اشکال‌زدایی USB روشن است یا نه. «%2$s» را باز کنید و نگاه کنید.</string>
     <string name="record_rights_unseen">Datapavan نمی‌تواند ببیند که رایانه‌ای هنوز حق وصل شدن دارد یا نه.</string>
     <string name="record_looked">خاموش است</string>
     <string name="record_not_now">بعداً نگاه می‌کنم</string>

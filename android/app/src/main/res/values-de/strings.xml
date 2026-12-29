@@ -995,9 +995,9 @@
     <string name="record_refused_ended_policy">Dieser Nachweis wurde nach Regeln erstellt, die Datapavan für neue Dateien nicht mehr akzeptiert. Er sagt nichts über Ihre Kopie.</string>
     <string name="record_refused_ended_key">Dieser Nachweis ist mit einem Schlüssel signiert, den das Projekt nicht mehr verwendet. Die Datei, für die er gilt, gehört nicht zu denen, hinter denen das Projekt noch steht. Verlassen Sie sich nicht auf diese Datei, bis Sie sie mit einem Computer geprüft haben: datapavan.org/check.</string>
     <string name="record_refused_unreadable">Die Datei ließ sich nicht lesen oder nicht speichern. Versuchen Sie es erneut.</string>
-    <string name="finding_debugging_untold_title">Android sagt nicht, ob USB-Debugging an ist</string>
-    <string name="finding_debugging_untold_body">Android %1$s teilt Apps nicht mit, ob USB-Debugging oder die Entwickleroptionen an sind. Öffnen Sie die Entwickleroptionen und sehen Sie nach.</string>
-    <string name="summary_phone_untold">Android sagt nicht, ob USB-Debugging an ist.</string>
+    <string name="finding_debugging_untold_title">Android sagt möglicherweise nicht, ob USB-Debugging an ist</string>
+    <string name="finding_debugging_untold_body">Android %1$s teilt Apps möglicherweise nicht mit, ob USB-Debugging oder die Entwickleroptionen an sind. Öffnen Sie die Entwickleroptionen und sehen Sie nach.</string>
+    <string name="summary_phone_untold">Android sagt möglicherweise nicht, ob USB-Debugging an ist.</string>
     <string name="record_page_title">Androids Vermerk der letzten Nutzung</string>
     <string name="record_safety">Beginnen Sie hier, falls jemand anderes den Code dieses Telefons kennen oder eine App darauf gebracht haben könnte. Diese Person sieht möglicherweise, was diese Seite zeigt und dass Sie etwas geändert haben. Ändern Sie noch nichts. Sprechen Sie zuerst mit einer Beratungsstelle für Menschen, die Gewalt erleben, oder mit einer Vertrauensperson, und zwar von einem Telefon oder Computer aus, zu dem diese Person keinen Zugang hat.</string>
     <string name="record_what_title">Was das zeigt</string>
@@ -1056,7 +1056,7 @@
     <string name="record_options_on">„%1$s“ sind noch an.</string>
     <string name="record_wireless_on">„%1$s“ ist an. Dieser Schritt brauchte es nicht.</string>
     <string name="record_all_off">USB-Debugging und Entwickleroptionen sind aus.</string>
-    <string name="record_cannot_tell">Android %1$s teilt Apps nicht mit, ob USB-Debugging an ist. Öffnen Sie „%2$s“ und sehen Sie nach.</string>
+    <string name="record_cannot_tell">Android %1$s teilt Apps möglicherweise nicht mit, ob USB-Debugging an ist. Öffnen Sie „%2$s“ und sehen Sie nach.</string>
     <string name="record_rights_unseen">Datapavan kann nicht sehen, ob ein Computer noch das Recht hat, sich zu verbinden.</string>
     <string name="record_looked">Es ist aus</string>
     <string name="record_not_now">Ich sehe später nach</string>

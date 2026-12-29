@@ -45,7 +45,7 @@
     <string name="profile_limit_private_space_advanced">Частное пространство Android не подходит для Datapavan Advanced: приложения в нём останавливаются, пока оно заблокировано, а VPN охватывает только приложения своего пространства.</string>
     <string name="wipe_now">Удалить всё сейчас</string>
     <string name="wipe_title">Удалить всё?</string>
-    <string name="wipe_body">Datapavan удалит всё, что хранит на этом телефоне, кроме этого переключателя, оформления, языка, пакетов данных и подключённого вами приложения тревожной кнопки. Это нельзя отменить.</string>
+    <string name="wipe_body">Datapavan удалит всё, что хранит на этом телефоне, кроме этого переключателя, оформления, языка, пакетов данных, импортированных вами подтверждений и подключённого вами приложения тревожной кнопки. Это нельзя отменить.</string>
     <string name="wipe_body_advanced">Собственный код Datapavan Advanced тоже остаётся. Пока его VPN работает, приложения, направленные через ваш инструмент или конфигурацию WireGuard, продолжают идти этим путём. То, что для этого нужно, например пароль вашего инструмента, остаётся в памяти, пока VPN не остановится: выключите VPN, чтобы удалить и это. Если Android запустит VPN после перезапуска телефона, все приложения будут удерживаться, пока вы снова не выберете их при настройке.</string>
     <string name="wipe_confirm">Удалить всё</string>
     <string name="panic_title">Приложение тревожной кнопки</string>
@@ -79,4 +79,21 @@
     <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-27; the comments on each stand in values/strings.xml. -->
     <string name="profile_limit_sensors">Datapavan не показывает, что использовало микрофон или камеру, пока экран был выключен. Собственная панель управления разрешениями Android показывает это за последние 24 часа.</string>
     <string name="profile_limit_sensors_no_list">Datapavan не показывает, что использовало микрофон или камеру, пока экран был выключен. Сам Android %1$s этого тоже не показывает. Возможно, производитель вашего телефона добавил собственный список.</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-29; the comments on each stand in values/strings.xml. -->
+    <string name="say_wrong_line">Datapavan в чём-то ошибся?</string>
+    <string name="say_wrong_back">Назад</string>
+    <string name="say_wrong_title">Если Datapavan ошибся</string>
+    <string name="say_wrong_sends_nothing">Datapavan ничего не отправляет своим разработчикам, поэтому не может сообщить им об ошибке. Вы можете написать им.</string>
+    <string name="say_wrong_not_here">Если кто-то, возможно, следит за этим телефоном или за вашей электронной почтой, не пишите отсюда.</string>
+    <string name="say_wrong_elsewhere">Используйте телефон или компьютер и адрес электронной почты, до которых этот человек не может добраться. Ответ может прийти через несколько недель. Проект не может видеть, кто пользовался вашим телефоном, и не может помочь вам, если вы в опасности.</string>
+    <string name="say_wrong_helps">Что поможет разработчикам</string>
+    <string name="say_wrong_said">Что сказал Datapavan и на какой странице.</string>
+    <string name="say_wrong_known">Что на самом деле не так и откуда вы это знаете.</string>
+    <string name="say_wrong_app">Название приложения, только если вы хотите его сообщить.</string>
+    <string name="say_wrong_versions">Эта строка:</string>
+    <string name="say_wrong_where">Куда писать</string>
+    <string name="say_wrong_mail">Пишите на %1$s. Почта зашифрована не на всём пути, поэтому не пишите того, что должно остаться в тайне.</string>
+    <string name="say_wrong_issue">Или создайте issue на %1$s. Прочитать issue может любой, поэтому не пишите там того, чего другим знать не следует. Если эту ошибку можно использовать против людей, напишите письмо, а не issue.</string>
+    <string name="say_wrong_answer">Проект читает то, что получает, но, возможно, не сможет ответить. Что происходит с вашим письмом, сказано в его политике конфиденциальности: %1$s.</string>
 </resources>

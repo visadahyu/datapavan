@@ -70,7 +70,7 @@
     <!-- "Delete everything now": in each edition's menu with the switch on, and on Datapavan Advanced's lock screen. -->
     <string name="wipe_now">Delete everything now</string>
     <string name="wipe_title">Delete everything?</string>
-    <string name="wipe_body">Datapavan deletes everything it keeps on this phone but this switch, the appearance, the language, the data packs and the panic app you connected. This cannot be undone.</string>
+    <string name="wipe_body">Datapavan deletes everything it keeps on this phone but this switch, the appearance, the language, the data packs, the proofs you imported and the panic app you connected. This cannot be undone.</string>
     <string name="wipe_body_advanced">Datapavan Advanced\'s own code stays too. While its VPN runs, apps sent through your tool or a WireGuard configuration keep going that way. What that needs, such as your tool\'s password, stays in memory until the VPN stops: turn the VPN off to delete it too. If Android starts the VPN after the phone restarts, every app is held until you choose them again in setup.</string>
     <string name="wipe_confirm">Delete everything</string>
 
@@ -119,4 +119,34 @@
     <string name="profile_limit_sensors">Datapavan does not show what used the microphone or a camera while the screen was off. Android\'s own privacy dashboard does, for the past 24 hours.</string>
     <!-- Android 10 and 11; %1$s: 10 or 11. -->
     <string name="profile_limit_sensors_no_list">Datapavan does not show what used the microphone or a camera while the screen was off. Android %1$s itself does not show it either. The maker of your phone may have added a list of its own.</string>
+
+    <!--
+        The page "If Datapavan is wrong", the same from every place that leads to it, and the line that leads there (0.3.0; ADR 0039, gate 7).
+        For translators: its subject is a mistake of Datapavan's, never what may go on on the phone. say_wrong_not_here and say_wrong_elsewhere are
+        words of care (gate 4): the reader may be watched by someone close to them, who may also read their mail, so both the device and the address
+        must be out of that person's reach. An answer is a new trace, at a time that the reader does not choose.
+    -->
+    <!-- The line, a button of text on each page that shows a finding. -->
+    <string name="say_wrong_line">Did Datapavan get something wrong?</string>
+    <!-- The button at the top of the page. It names no page, since the page opens from many: the same word as the app's "back". -->
+    <string name="say_wrong_back">Back</string>
+    <string name="say_wrong_title">If Datapavan is wrong</string>
+    <string name="say_wrong_sends_nothing">Datapavan sends its makers nothing, so it cannot tell them of a mistake. You can write to them.</string>
+    <!-- In bold, above the address; the next string stands right under it. -->
+    <string name="say_wrong_not_here">If someone may be watching this phone or your mail, do not write from here.</string>
+    <string name="say_wrong_elsewhere">Use a phone or computer, and a mail address, that this person cannot reach. An answer can come weeks later. The project cannot see who used your phone, and it cannot help you in danger.</string>
+    <!-- A heading over what a mail or an issue should say: the four strings after it. "Them" are the makers. -->
+    <string name="say_wrong_helps">What helps them</string>
+    <string name="say_wrong_said">What Datapavan said, and on which page.</string>
+    <string name="say_wrong_known">What is not so, and how you know it.</string>
+    <string name="say_wrong_app">The app\'s name, only if you want to tell it.</string>
+    <!-- Over one line in English, on a line of its own, such as "Datapavan Advanced 0.3.0 (4), list 4, Android 15". -->
+    <string name="say_wrong_versions">This line:</string>
+    <string name="say_wrong_where">Where</string>
+    <!-- %1$s: the project's mail address. -->
+    <string name="say_wrong_mail">Write to %1$s. Mail is not encrypted all the way, so leave out what must stay secret.</string>
+    <!-- %1$s: the address of the project's public list of issues. -->
+    <string name="say_wrong_issue">Or open an issue at %1$s. Anyone can read an issue, so leave out what others should not know. If the mistake could be used against people, write a mail and not an issue.</string>
+    <!-- %1$s: the address of the privacy policy on the project's website. -->
+    <string name="say_wrong_answer">The project reads what it gets, and may not be able to answer. Its privacy policy says what happens to your mail: %1$s.</string>
 </resources>

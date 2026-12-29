@@ -1242,10 +1242,10 @@
         On the phone's page, in the journal and, by the last, on the overview: Android 17 and later tell no app whether these are on. "Developer options" as
         android_label_developer_options has it; the finding's button opens them.
     -->
-    <string name="finding_debugging_untold_title">Android does not tell whether USB debugging is on</string>
+    <string name="finding_debugging_untold_title">Android may not tell whether USB debugging is on</string>
     <!-- %1$s: Android's version, 17 or later. -->
-    <string name="finding_debugging_untold_body">Android %1$s does not tell apps whether USB debugging or developer options are on. Open developer options and look.</string>
-    <string name="summary_phone_untold">Android does not tell whether USB debugging is on.</string>
+    <string name="finding_debugging_untold_body">Android %1$s may not tell apps whether USB debugging or developer options are on. Open developer options and look.</string>
+    <string name="summary_phone_untold">Android may not tell whether USB debugging is on.</string>
     <!--
         The page "Android's record of last use", in the audit's settings (ADR 0060, decision 4; ui/RecordGuide.kt): the mode granted once over USB, in
         both editions but Basic for Google Play. The first of them stands above every other and is a care text (ADR 0039, gate 4), as are those on who can see
@@ -1320,7 +1320,7 @@
     <string name="record_wireless_on">\"%1$s\" is on. This step did not need it.</string>
     <string name="record_all_off">USB debugging and developer options are off.</string>
     <!-- %1$s: Android's version, 17 or later; %2$s: "Developer options". -->
-    <string name="record_cannot_tell">Android %1$s does not tell apps whether USB debugging is on. Open \"%2$s\" and look.</string>
+    <string name="record_cannot_tell">Android %1$s may not tell apps whether USB debugging is on. Open \"%2$s\" and look.</string>
     <string name="record_rights_unseen">Datapavan cannot see whether a computer still has the right to connect.</string>
     <string name="record_looked">It is off</string>
     <string name="record_not_now">I will look later</string>

@@ -2318,6 +2318,21 @@
     <!-- Once, below them all. -->
     <string name="access_changed_heard">Datapavan hears of such changes only while its VPN is on, and forgets them when the VPN stops.</string>
 
+    <!-- "Now", among the times apps were without the VPN: a setup again in which none was seen, on a phone too busy to look closely. %1$s: a time, or a
+         day and a time. -->
+    <string name="now_stretch_unseen">%1$s: Datapavan\'s VPN was set up again. This phone was too busy for Datapavan to tell whether apps were without it for a moment. If they were, they went to the internet directly then.</string>
+    <!-- Asked before a shorter time to keep the log is taken ("Keep records for": none, 1, 7 or 30 days), where the log holds days that it would delete. -->
+    <string name="log_shorter_title">Delete records for good?</string>
+    <!-- %1$d: how many days of the log would go. %2$s: the choice, as its button names it, for example "7 days" or "Don't keep any". -->
+    <plurals name="log_shorter_days">
+        <item quantity="one">You chose \"%2$s\". The log holds records of %1$d day that this does not keep. If you go on, Datapavan deletes them.</item>
+        <item quantity="other">You chose \"%2$s\". The log holds records of %1$d days that this does not keep. If you go on, Datapavan deletes them.</item>
+    </plurals>
+    <!-- In its place where Datapavan could not count the days. %1$s: the choice, as above. -->
+    <string name="log_shorter_unknown">You chose \"%1$s\". The log may hold records of days that this does not keep. If you go on, Datapavan deletes them.</string>
+    <!-- The button that deletes them; the other one is "Cancel". -->
+    <string name="log_shorter_yes">Delete them</string>
+
     <!-- Android's own labels (ADR 0054): AOSP's text at the release most phones run, each copied in every language
          from AOSP's own translation, never translated, for where the phone gives none. scripts/android-labels.py holds
          them to AOSP; an _apiN string is the text from Android's API level N on. -->

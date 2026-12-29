@@ -45,7 +45,7 @@
     <string name="profile_limit_private_space_advanced">Das vertrauliche Profil von Android eignet sich nicht für Datapavan Advanced: Die Apps darin werden angehalten, solange es gesperrt ist, und ein VPN deckt nur die Apps seines eigenen Profils ab.</string>
     <string name="wipe_now">Jetzt alles löschen</string>
     <string name="wipe_title">Alles löschen?</string>
-    <string name="wipe_body">Datapavan löscht alles, was es auf diesem Telefon speichert, bis auf diesen Schalter, die Darstellung, die Sprache, die Datenpakete und die Panik-App, die Sie verbunden haben. Das lässt sich nicht rückgängig machen.</string>
+    <string name="wipe_body">Datapavan löscht alles, was es auf diesem Telefon speichert, bis auf diesen Schalter, die Darstellung, die Sprache, die Datenpakete, die Nachweise, die Sie importiert haben, und die Panik-App, die Sie verbunden haben. Das lässt sich nicht rückgängig machen.</string>
     <string name="wipe_body_advanced">Auch der eigene Code von Datapavan Advanced bleibt. Solange sein VPN läuft, gehen Apps, die Sie über Ihr Tool oder eine WireGuard-Konfiguration leiten, weiter diesen Weg. Was dafür nötig ist, etwa das Passwort Ihres Tools, bleibt im Arbeitsspeicher, bis das VPN stoppt: Schalten Sie das VPN aus, um auch das zu löschen. Startet Android das VPN nach einem Neustart des Telefons, wird jede App zurückgehalten, bis Sie sie in der Einrichtung erneut auswählen.</string>
     <string name="wipe_confirm">Alles löschen</string>
     <string name="panic_title">Panik-App</string>
@@ -79,4 +79,21 @@
     <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-27; the comments on each stand in values/strings.xml. -->
     <string name="profile_limit_sensors">Datapavan zeigt nicht, was das Mikrofon oder eine Kamera genutzt hat, während der Bildschirm aus war. Androids eigenes Privatsphäredashboard zeigt es für die letzten 24 Stunden.</string>
     <string name="profile_limit_sensors_no_list">Datapavan zeigt nicht, was das Mikrofon oder eine Kamera genutzt hat, während der Bildschirm aus war. Auch Android %1$s selbst zeigt es nicht. Der Hersteller Ihres Telefons hat vielleicht eine eigene Liste hinzugefügt.</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-29; the comments on each stand in values/strings.xml. -->
+    <string name="say_wrong_line">Hat sich Datapavan geirrt?</string>
+    <string name="say_wrong_back">Zurück</string>
+    <string name="say_wrong_title">Wenn Datapavan sich irrt</string>
+    <string name="say_wrong_sends_nothing">Datapavan sendet nichts an seine Entwickler, daher kann es ihnen keinen Fehler melden. Sie können ihnen schreiben.</string>
+    <string name="say_wrong_not_here">Falls möglicherweise jemand dieses Telefon oder Ihre E-Mails überwacht, schreiben Sie nicht von hier aus.</string>
+    <string name="say_wrong_elsewhere">Verwenden Sie ein Telefon oder einen Computer und eine E-Mail-Adresse, zu denen diese Person keinen Zugang hat. Eine Antwort kann Wochen später kommen. Das Projekt kann nicht sehen, wer Ihr Telefon benutzt hat, und es kann Ihnen nicht helfen, wenn Sie in Gefahr sind.</string>
+    <string name="say_wrong_helps">Was den Entwicklern hilft</string>
+    <string name="say_wrong_said">Was Datapavan gesagt hat und auf welcher Seite.</string>
+    <string name="say_wrong_known">Was nicht stimmt und woher Sie das wissen.</string>
+    <string name="say_wrong_app">Der Name der App, nur wenn Sie ihn nennen möchten.</string>
+    <string name="say_wrong_versions">Diese Zeile:</string>
+    <string name="say_wrong_where">Wohin schreiben</string>
+    <string name="say_wrong_mail">Schreiben Sie an %1$s. E-Mails sind nicht auf dem ganzen Weg verschlüsselt, lassen Sie also weg, was geheim bleiben muss.</string>
+    <string name="say_wrong_issue">Oder eröffnen Sie ein Issue unter %1$s. Ein Issue kann jeder lesen, lassen Sie also weg, was andere nicht wissen sollen. Falls der Fehler gegen Menschen verwendet werden könnte, schreiben Sie eine E-Mail und kein Issue.</string>
+    <string name="say_wrong_answer">Das Projekt liest, was es bekommt, und kann vielleicht nicht antworten. Was mit Ihrer E-Mail geschieht, steht in seinen Hinweisen zum Datenschutz: %1$s.</string>
 </resources>

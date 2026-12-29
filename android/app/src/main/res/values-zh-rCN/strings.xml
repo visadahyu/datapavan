@@ -969,9 +969,9 @@
     <string name="record_refused_ended_policy">此证明依据的规则，Datapavan 已不再接受用于新文件。它没有说明您的副本的任何情况。</string>
     <string name="record_refused_ended_key">此证明由本项目已停止使用的密钥签名。它所对应的文件，不在本项目仍然认可的文件之列。在用电脑检查之前，请不要依赖该文件：datapavan.org/check。</string>
     <string name="record_refused_unreadable">无法读取或保存该文件。请重试。</string>
-    <string name="finding_debugging_untold_title">Android 没有说明 USB 调试是否已开启</string>
-    <string name="finding_debugging_untold_body">Android %1$s 不会告诉应用 USB 调试或开发者选项是否已开启。请打开开发者选项查看。</string>
-    <string name="summary_phone_untold">Android 没有说明 USB 调试是否已开启。</string>
+    <string name="finding_debugging_untold_title">Android 可能不会说明 USB 调试是否已开启</string>
+    <string name="finding_debugging_untold_body">Android %1$s 可能不会告诉应用 USB 调试或开发者选项是否已开启。请打开开发者选项查看。</string>
+    <string name="summary_phone_untold">Android 可能不会说明 USB 调试是否已开启。</string>
     <string name="record_page_title">Android 的最近一次使用记录</string>
     <string name="record_safety">如果可能有其他人知道这部手机的密码，或在上面放了应用，请从这里开始。对方可能会看到此页面显示的内容，也可能会看到您做过更改。请先不要更改任何内容。请先用此人接触不到的手机或电脑，与为遭受虐待的人提供支持的机构或您信任的人谈谈。</string>
     <string name="record_what_title">这会显示什么</string>
@@ -1030,7 +1030,7 @@
     <string name="record_options_on">“%1$s”仍处于开启状态。</string>
     <string name="record_wireless_on">“%1$s”已开启。这一步并不需要它。</string>
     <string name="record_all_off">USB 调试和开发者选项已关闭。</string>
-    <string name="record_cannot_tell">Android %1$s 不会告诉应用 USB 调试是否已开启。请打开“%2$s”查看。</string>
+    <string name="record_cannot_tell">Android %1$s 可能不会告诉应用 USB 调试是否已开启。请打开“%2$s”查看。</string>
     <string name="record_rights_unseen">Datapavan 看不到是否仍有电脑拥有连接的权利。</string>
     <string name="record_looked">已关闭</string>
     <string name="record_not_now">我稍后再看</string>

@@ -1800,4 +1800,15 @@
     <string name="access_changed">Android a noté un changement de « %1$s » pour cette appli : %2$s. Il n\'indique pas si l\'appli a cet accès maintenant.</string>
     <string name="access_changed_install">Une appli qui demande seulement à installer quelque chose peut aussi en être la cause.</string>
     <string name="access_changed_heard">Datapavan n\'apprend de tels changements que pendant que son VPN est activé, et les oublie quand le VPN s\'arrête.</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-29; the comments on each stand in values/strings.xml. -->
+    <string name="now_stretch_unseen">%1$s : le VPN de Datapavan a été reconfiguré. Ce téléphone était trop occupé pour que Datapavan puisse savoir si les applis ont été un instant sans ce VPN. Si c\'est le cas, elles sont alors allées directement sur Internet.</string>
+    <string name="log_shorter_title">Supprimer définitivement des entrées ?</string>
+    <plurals name="log_shorter_days">
+        <item quantity="one">Vous avez choisi « %2$s ». Le journal des connexions contient des entrées de %1$d jour que ce choix ne conserve pas. Si vous continuez, Datapavan les supprime.</item>
+        <item quantity="many">Vous avez choisi « %2$s ». Le journal des connexions contient des entrées de %1$d jours que ce choix ne conserve pas. Si vous continuez, Datapavan les supprime.</item>
+        <item quantity="other">Vous avez choisi « %2$s ». Le journal des connexions contient des entrées de %1$d jours que ce choix ne conserve pas. Si vous continuez, Datapavan les supprime.</item>
+    </plurals>
+    <string name="log_shorter_unknown">Vous avez choisi « %1$s ». Le journal des connexions contient peut-être des entrées de jours que ce choix ne conserve pas. Si vous continuez, Datapavan les supprime.</string>
+    <string name="log_shorter_yes">Les supprimer</string>
 </resources>

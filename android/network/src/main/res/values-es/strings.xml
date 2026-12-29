@@ -1798,4 +1798,15 @@
     <string name="access_changed">Android anotó un cambio en «%1$s» para esta app: %2$s. No indica si la app tiene ahora este acceso.</string>
     <string name="access_changed_install">También puede causarlo una app que solo pide instalar algo.</string>
     <string name="access_changed_heard">Datapavan se entera de estos cambios solo mientras su VPN está activada, y los olvida cuando la VPN se detiene.</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-29; the comments on each stand in values/strings.xml. -->
+    <string name="now_stretch_unseen">%1$s: la VPN de Datapavan se volvió a configurar. Este teléfono estaba demasiado ocupado para que Datapavan pudiera saber si las apps estuvieron un momento sin ella. Si lo estuvieron, en ese momento fueron directamente a internet.</string>
+    <string name="log_shorter_title">¿Borrar registros para siempre?</string>
+    <plurals name="log_shorter_days">
+        <item quantity="one">Elegiste «%2$s». El registro de conexiones contiene registros de %1$d día que no se conservan con esta opción. Si continúas, Datapavan los borra.</item>
+        <item quantity="many">Elegiste «%2$s». El registro de conexiones contiene registros de %1$d días que no se conservan con esta opción. Si continúas, Datapavan los borra.</item>
+        <item quantity="other">Elegiste «%2$s». El registro de conexiones contiene registros de %1$d días que no se conservan con esta opción. Si continúas, Datapavan los borra.</item>
+    </plurals>
+    <string name="log_shorter_unknown">Elegiste «%1$s». Es posible que el registro de conexiones contenga registros de días que no se conservan con esta opción. Si continúas, Datapavan los borra.</string>
+    <string name="log_shorter_yes">Borrarlos</string>
 </resources>

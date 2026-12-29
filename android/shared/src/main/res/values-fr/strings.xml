@@ -45,7 +45,7 @@
     <string name="profile_limit_private_space_advanced">L\'espace privé d\'Android ne convient pas à Datapavan Advanced : ses applis s\'arrêtent tant qu\'il est verrouillé, et un VPN ne couvre que les applis de son propre espace.</string>
     <string name="wipe_now">Tout supprimer maintenant</string>
     <string name="wipe_title">Tout supprimer ?</string>
-    <string name="wipe_body">Datapavan supprime tout ce qu\'il conserve sur ce téléphone, sauf cet interrupteur, l\'apparence, la langue, les paquets de données et l\'appli de panique que vous avez connectée. Cette action est irréversible.</string>
+    <string name="wipe_body">Datapavan supprime tout ce qu\'il conserve sur ce téléphone, sauf cet interrupteur, l\'apparence, la langue, les paquets de données, les preuves que vous avez importées et l\'appli de panique que vous avez connectée. Cette action est irréversible.</string>
     <string name="wipe_body_advanced">Le code propre à Datapavan Advanced reste aussi. Tant que son VPN est activé, les applis que vous faites passer par votre outil ou par une configuration WireGuard continuent d\'y passer. Ce qu\'il faut pour cela, comme le mot de passe de votre outil, reste en mémoire jusqu\'à l\'arrêt du VPN : désactivez le VPN pour l\'effacer aussi. Si Android lance le VPN après un redémarrage du téléphone, toutes les applis sont mises en attente jusqu\'à ce que vous les choisissiez de nouveau dans la configuration.</string>
     <string name="wipe_confirm">Tout supprimer</string>
     <string name="panic_title">Appli de panique</string>
@@ -79,4 +79,21 @@
     <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-27; the comments on each stand in values/strings.xml. -->
     <string name="profile_limit_sensors">Datapavan ne montre pas ce qui a utilisé le micro ou un appareil photo pendant que l\'écran était éteint. Le tableau de bord Confidentialité d\'Android lui-même le montre, pour les dernières 24 heures.</string>
     <string name="profile_limit_sensors_no_list">Datapavan ne montre pas ce qui a utilisé le micro ou un appareil photo pendant que l\'écran était éteint. Android %1$s lui-même ne le montre pas non plus. Le fabricant de votre téléphone a peut-être ajouté sa propre liste.</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-29; the comments on each stand in values/strings.xml. -->
+    <string name="say_wrong_line">Datapavan s\'est-il trompé ?</string>
+    <string name="say_wrong_back">Retour</string>
+    <string name="say_wrong_title">Si Datapavan se trompe</string>
+    <string name="say_wrong_sends_nothing">Datapavan n\'envoie rien à ses développeurs, il ne peut donc pas leur signaler une erreur. Vous pouvez leur écrire.</string>
+    <string name="say_wrong_not_here">S\'il est possible que quelqu\'un surveille ce téléphone ou vos e-mails, n\'écrivez pas d\'ici.</string>
+    <string name="say_wrong_elsewhere">Utilisez un téléphone ou un ordinateur, et une adresse e-mail, auxquels cette personne n\'a pas accès. Une réponse peut arriver des semaines plus tard. Le projet ne peut pas voir qui a utilisé votre téléphone, et il ne peut pas vous aider si vous êtes en danger.</string>
+    <string name="say_wrong_helps">Ce qui aide les développeurs</string>
+    <string name="say_wrong_said">Ce que Datapavan a dit, et sur quelle page.</string>
+    <string name="say_wrong_known">Ce qui n\'est pas exact, et comment vous le savez.</string>
+    <string name="say_wrong_app">Le nom de l\'appli, seulement si vous voulez l\'indiquer.</string>
+    <string name="say_wrong_versions">Cette ligne :</string>
+    <string name="say_wrong_where">Où écrire</string>
+    <string name="say_wrong_mail">Écrivez à %1$s. Un e-mail n\'est pas chiffré de bout en bout, n\'y mettez donc pas ce qui doit rester secret.</string>
+    <string name="say_wrong_issue">Ou ouvrez un ticket sur %1$s. Tout le monde peut lire un ticket, n\'y mettez donc pas ce que d\'autres ne doivent pas savoir. Si l\'erreur peut être utilisée contre des personnes, écrivez un e-mail et non un ticket.</string>
+    <string name="say_wrong_answer">Le projet lit ce qu\'il reçoit, et ne pourra peut-être pas répondre. Sa politique de confidentialité dit ce que devient votre e-mail : %1$s.</string>
 </resources>

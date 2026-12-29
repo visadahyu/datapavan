@@ -1960,4 +1960,18 @@
     <string name="access_changed">دوّن Android تغييرًا في «%1$s» لهذا التطبيق: %2$s. ولا يذكر ما إذا كان لدى التطبيق هذا الوصول الآن.</string>
     <string name="access_changed_install">قد يسبّب هذا أيضًا تطبيق لا يفعل سوى طلب تثبيت شيء ما.</string>
     <string name="access_changed_heard">لا يعلم Datapavan بتغييرات كهذه إلا ما دامت شبكة VPN الخاصة به تعمل، وينساها عندما تتوقف.</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-29; the comments on each stand in values/strings.xml. -->
+    <string name="now_stretch_unseen">%1$s: أُعيد إعداد شبكة VPN الخاصة بـ Datapavan. كان هذا الهاتف مشغولًا إلى حدّ أن Datapavan لم يستطع معرفة ما إذا كانت التطبيقات دون هذه الشبكة للحظة. وإن كانت كذلك، فقد وصلت إلى الإنترنت مباشرةً حينها.</string>
+    <string name="log_shorter_title">حذف السجلات نهائيًا؟</string>
+    <plurals name="log_shorter_days">
+        <item quantity="zero">اخترت «%2$s». في سجل الاتصالات سجلات %1$d يوم لا يُحتفظ بها مع هذا الاختيار. إذا تابعت، فسيحذفها Datapavan.</item>
+        <item quantity="one">اخترت «%2$s». في سجل الاتصالات سجلات يوم واحد لا يُحتفظ بها مع هذا الاختيار. إذا تابعت، فسيحذفها Datapavan.</item>
+        <item quantity="two">اخترت «%2$s». في سجل الاتصالات سجلات يومين لا يُحتفظ بها مع هذا الاختيار. إذا تابعت، فسيحذفها Datapavan.</item>
+        <item quantity="few">اخترت «%2$s». في سجل الاتصالات سجلات %1$d أيام لا يُحتفظ بها مع هذا الاختيار. إذا تابعت، فسيحذفها Datapavan.</item>
+        <item quantity="many">اخترت «%2$s». في سجل الاتصالات سجلات %1$d يومًا لا يُحتفظ بها مع هذا الاختيار. إذا تابعت، فسيحذفها Datapavan.</item>
+        <item quantity="other">اخترت «%2$s». في سجل الاتصالات سجلات %1$d يوم لا يُحتفظ بها مع هذا الاختيار. إذا تابعت، فسيحذفها Datapavan.</item>
+    </plurals>
+    <string name="log_shorter_unknown">اخترت «%1$s». قد تكون في سجل الاتصالات سجلات أيام لا يُحتفظ بها مع هذا الاختيار. إذا تابعت، فسيحذفها Datapavan.</string>
+    <string name="log_shorter_yes">حذف السجلات</string>
 </resources>

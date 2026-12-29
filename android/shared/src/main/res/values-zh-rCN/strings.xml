@@ -45,7 +45,7 @@
     <string name="profile_limit_private_space_advanced">Android 的私密空间不适合 Datapavan Advanced：锁定时其中的应用会停止运行，而且 VPN 只覆盖它所在空间中的应用。</string>
     <string name="wipe_now">立即删除所有内容</string>
     <string name="wipe_title">删除所有内容？</string>
-    <string name="wipe_body">Datapavan 会删除它在这部手机上保存的所有内容，但此开关、外观、语言、数据包以及您连接的紧急应用除外。此操作无法撤销。</string>
+    <string name="wipe_body">Datapavan 会删除它在这部手机上保存的所有内容，但此开关、外观、语言、数据包、您导入的证明以及您连接的紧急应用除外。此操作无法撤销。</string>
     <string name="wipe_body_advanced">Datapavan Advanced 自己的密码也会保留。在它的 VPN 运行期间，通过您的工具或某个 WireGuard 配置连接的应用会继续这样连接。为此所需的内容（例如您的工具的密码）会留在内存中，直到 VPN 停止：关闭 VPN 即可将其一并删除。如果手机重启后 Android 启动了 VPN，它会暂停所有应用联网，直到您在设置流程中重新选择这些应用。</string>
     <string name="wipe_confirm">删除所有内容</string>
     <string name="panic_title">紧急应用</string>
@@ -79,4 +79,21 @@
     <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-27; the comments on each stand in values/strings.xml. -->
     <string name="profile_limit_sensors">Datapavan 不会显示屏幕关闭期间是什么使用了麦克风或相机。Android 自己的隐私信息中心会显示过去 24 小时的情况。</string>
     <string name="profile_limit_sensors_no_list">Datapavan 不会显示屏幕关闭期间是什么使用了麦克风或相机。Android %1$s 本身也不会显示。您的手机厂商可能添加了自己的列表。</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-29; the comments on each stand in values/strings.xml. -->
+    <string name="say_wrong_line">Datapavan 弄错了什么吗？</string>
+    <string name="say_wrong_back">返回</string>
+    <string name="say_wrong_title">如果 Datapavan 弄错了</string>
+    <string name="say_wrong_sends_nothing">Datapavan 不向其开发者发送任何内容，因此无法把错误告诉他们。您可以写信给他们。</string>
+    <string name="say_wrong_not_here">如果可能有人在监视这部手机或您的邮件，请不要从这里写信。</string>
+    <string name="say_wrong_elsewhere">请使用此人接触不到的手机或电脑，以及此人无法进入的电子邮箱。回复可能会在几周后才到。本项目无法看到谁用过您的手机，也无法在您遇到危险时帮助您。</string>
+    <string name="say_wrong_helps">哪些信息对开发者有帮助</string>
+    <string name="say_wrong_said">Datapavan 说了什么，在哪个页面上。</string>
+    <string name="say_wrong_known">哪里与事实不符，以及您是怎么知道的。</string>
+    <string name="say_wrong_app">应用的名称，仅在您愿意告知时。</string>
+    <string name="say_wrong_versions">这一行：</string>
+    <string name="say_wrong_where">发送到哪里</string>
+    <string name="say_wrong_mail">请写邮件至 %1$s。邮件并非全程加密，因此请不要写入必须保密的内容。</string>
+    <string name="say_wrong_issue">或者在 %1$s 提交 issue。任何人都能看到 issue，因此请不要写入不应让他人知道的内容。如果这个错误可能被用来对付他人，请写邮件，不要提交 issue。</string>
+    <string name="say_wrong_answer">本项目会阅读收到的内容，但可能无法回复。其隐私政策说明了您的邮件会被如何处理：%1$s。</string>
 </resources>

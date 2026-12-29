@@ -1852,4 +1852,16 @@
     <string name="access_changed">Android записал изменение доступа «%1$s» для этого приложения: %2$s. Он не сообщает, есть ли у приложения этот доступ сейчас.</string>
     <string name="access_changed_install">Это может вызвать и приложение, которое только запрашивает установку чего-либо.</string>
     <string name="access_changed_heard">Datapavan узнаёт о таких изменениях, только пока его VPN включён, и забывает о них, когда VPN останавливается.</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-29; the comments on each stand in values/strings.xml. -->
+    <string name="now_stretch_unseen">%1$s: VPN Datapavan был настроен заново. Этот телефон был слишком загружен, и Datapavan не смог определить, оставались ли приложения на мгновение без этого VPN. Если да, то в это время они выходили в интернет напрямую.</string>
+    <string name="log_shorter_title">Удалить записи навсегда?</string>
+    <plurals name="log_shorter_days">
+        <item quantity="one">Вы выбрали «%2$s». В журнале подключений есть записи за %1$d день, которые при таком выборе не хранятся. Если вы продолжите, Datapavan их удалит.</item>
+        <item quantity="few">Вы выбрали «%2$s». В журнале подключений есть записи за %1$d дня, которые при таком выборе не хранятся. Если вы продолжите, Datapavan их удалит.</item>
+        <item quantity="many">Вы выбрали «%2$s». В журнале подключений есть записи за %1$d дней, которые при таком выборе не хранятся. Если вы продолжите, Datapavan их удалит.</item>
+        <item quantity="other">Вы выбрали «%2$s». В журнале подключений есть записи за %1$d дня, которые при таком выборе не хранятся. Если вы продолжите, Datapavan их удалит.</item>
+    </plurals>
+    <string name="log_shorter_unknown">Вы выбрали «%1$s». В журнале подключений могут быть записи за дни, которые при таком выборе не хранятся. Если вы продолжите, Datapavan их удалит.</string>
+    <string name="log_shorter_yes">Удалить их</string>
 </resources>

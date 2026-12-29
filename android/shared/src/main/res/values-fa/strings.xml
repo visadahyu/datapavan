@@ -45,7 +45,7 @@
     <string name="profile_limit_private_space_advanced">فضای خصوصی Android برای Datapavan Advanced مناسب نیست: برنامه‌های آن فضا وقتی قفل است متوقف می‌شوند، و یک وی‌پی‌ان فقط برنامه‌های فضای خودش را پوشش می‌دهد.</string>
     <string name="wipe_now">پاک کردن همه چیز همین حالا</string>
     <string name="wipe_title">همه چیز پاک شود؟</string>
-    <string name="wipe_body">Datapavan همهٔ آنچه را روی این گوشی نگه می‌دارد پاک می‌کند، جز این کلید، ظاهر، زبان، بسته‌های داده و برنامهٔ اضطراری‌ای که وصل کرده‌اید. این کار را نمی‌توان برگرداند.</string>
+    <string name="wipe_body">Datapavan همهٔ آنچه را روی این گوشی نگه می‌دارد پاک می‌کند، جز این کلید، ظاهر، زبان، بسته‌های داده، اثبات‌هایی که وارد کرده‌اید و برنامهٔ اضطراری‌ای که وصل کرده‌اید. این کار را نمی‌توان برگرداند.</string>
     <string name="wipe_body_advanced">کد خود Datapavan Advanced هم می‌ماند. تا وقتی وی‌پی‌ان آن روشن است، برنامه‌هایی که از فیلترشکن خود یا یک پیکربندی WireGuard عبور می‌دهید از همان راه می‌روند. آنچه برای این کار لازم است، مثل رمز عبور فیلترشکن شما، تا خاموش شدن وی‌پی‌ان در حافظهٔ موقت می‌ماند: برای پاک کردن آن هم وی‌پی‌ان را خاموش کنید. اگر اندروید پس از راه‌اندازی دوبارهٔ گوشی وی‌پی‌ان را شروع کند، همهٔ برنامه‌ها در انتظار نگه داشته می‌شوند تا وقتی که دوباره در راه‌اندازی آن‌ها را انتخاب کنید.</string>
     <string name="wipe_confirm">پاک کردن همه چیز</string>
     <string name="panic_title">برنامهٔ اضطراری</string>
@@ -79,4 +79,21 @@
     <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-27; the comments on each stand in values/strings.xml. -->
     <string name="profile_limit_sensors">Datapavan نشان نمی‌دهد که وقتی صفحه خاموش بود چه چیزی از میکروفون یا دوربین استفاده کرد. داشبورد حریم خصوصی خود اندروید این را برای ۲۴ ساعت گذشته نشان می‌دهد.</string>
     <string name="profile_limit_sensors_no_list">Datapavan نشان نمی‌دهد که وقتی صفحه خاموش بود چه چیزی از میکروفون یا دوربین استفاده کرد. خود اندروید %1$s هم آن را نشان نمی‌دهد. شاید سازندهٔ گوشی شما فهرستی از خودش اضافه کرده باشد.</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-29; the comments on each stand in values/strings.xml. -->
+    <string name="say_wrong_line">Datapavan در چیزی اشتباه کرده است؟</string>
+    <string name="say_wrong_back">بازگشت</string>
+    <string name="say_wrong_title">اگر Datapavan اشتباه کرده است</string>
+    <string name="say_wrong_sends_nothing">Datapavan هیچ چیزی برای سازندگانش نمی‌فرستد، پس نمی‌تواند آن‌ها را از یک اشتباه باخبر کند. شما می‌توانید برایشان بنویسید.</string>
+    <string name="say_wrong_not_here">اگر ممکن است کسی این گوشی یا ایمیل شما را زیر نظر داشته باشد، از اینجا ننویسید.</string>
+    <string name="say_wrong_elsewhere">از گوشی یا رایانه‌ای و نشانی ایمیلی استفاده کنید که دست این شخص به هیچ‌کدام نمی‌رسد. پاسخ ممکن است هفته‌ها بعد برسد. پروژه نمی‌تواند ببیند چه کسی از گوشی شما استفاده کرده است، و اگر در خطر باشید نمی‌تواند به شما کمک کند.</string>
+    <string name="say_wrong_helps">چه چیزی به سازندگان کمک می‌کند</string>
+    <string name="say_wrong_said">آنچه Datapavan گفت، و در کدام صفحه.</string>
+    <string name="say_wrong_known">چه چیزی درست نیست، و از کجا می‌دانید.</string>
+    <string name="say_wrong_app">نام برنامه، فقط اگر می‌خواهید آن را بگویید.</string>
+    <string name="say_wrong_versions">این سطر:</string>
+    <string name="say_wrong_where">کجا بنویسید</string>
+    <string name="say_wrong_mail">به %1$s بنویسید. همهٔ مسیر ایمیل رمزگذاری‌شده نیست، پس آنچه را باید محرمانه بماند ننویسید.</string>
+    <string name="say_wrong_issue">یا در %1$s یک issue باز کنید. هر کسی می‌تواند یک issue را بخواند، پس آنچه را دیگران نباید بدانند ننویسید. اگر ممکن است از این اشتباه علیه افراد استفاده شود، ایمیل بنویسید، نه issue.</string>
+    <string name="say_wrong_answer">پروژه آنچه را به دستش می‌رسد می‌خواند، و ممکن است نتواند پاسخ بدهد. سیاست حریم خصوصی آن می‌گوید با ایمیل شما چه می‌شود: %1$s.</string>
 </resources>

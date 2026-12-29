@@ -174,7 +174,14 @@ walk_setup() {
     click profile-answer-no
     begin; click profile-question-continue; walk setup-retention
     click setup-retention-0
-    begin; click setup-next; sleep 4; walk setup-tool
+    begin; click setup-next; sleep 4
+    # Where walk_new left a day in the log, keeping none asks first (ADR 0037, amended on 2026-12-29).
+    if [ -n "$kept_day" ]; then
+        walk log-shorter
+        kept_day=""
+        begin; click log-shorter-confirm; sleep 4
+    fi
+    walk setup-tool
     begin; click setup-next; walk setup-start
     begin; click setup-skip; sleep 4; walk setup-checklist
     adb shell cmd statusbar add-tile "$PKG/org.visadahyu.datapavan.network.tiles.NetworkTile" >/dev/null
@@ -232,9 +239,15 @@ walk_new() {
     done
     start_activity "$NETWORK" --activity-clear-top --ez now true; sleep 6
     begin; click now-app; walk history
+    # A day of ten days ago in the log, for the question that walk_setup then meets.
+    adb shell dumpsys activity service "$PKG/$SERVICE" log-retention 30 </dev/null | grep_whole -q 'log-retention 30 set' || fail "the log's retention was not set"
+    adb shell dumpsys activity service "$PKG/$SERVICE" log-test-day "$(($(adb shell date +%s </dev/null | tr -d '\r') / 86400 - 10))" </dev/null |
+        grep_whole -q 'log-test-day [0-9]* written' || fail "no day was written into the log"
+    kept_day=yes
     start_activity "$NETWORK" --activity-clear-top --ez stop true
 }
 
+kept_day=""
 talkback_on
 for locale in ${WALK_LOCALES:-en fa ar}; do
     adb shell cmd locale set-app-locales "$PKG" --locales "$locale"

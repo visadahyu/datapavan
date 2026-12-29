@@ -60,7 +60,7 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
   Back from Android's own page of an access, an app's page and the plan's card say that something changed there. Advanced also says it
   over an app's history, for changes while its VPN is on. Android does not tell what the access became, so neither does Datapavan.
 - Android 17 can keep from apps whether USB debugging is on. Where it says "off", the audit no longer takes that for an answer: it says that
-  Android does not tell, and where to look.
+  Android may not tell, and where to look.
 - An app's page says which push services it is built for, Google's, Huawei's, Amazon's, Xiaomi's or one that you choose
   (UnifiedPush), and whether Android lets it use the battery without limits.
 - Both editions: **whether a file of Datapavan was entered in a public record** (ADR 0062). From 0.3.0 on, the project enters each

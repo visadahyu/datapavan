@@ -1087,9 +1087,9 @@
     <string name="record_refused_ended_policy">أُعدّ هذا الإثبات وفق قواعد لم يعد Datapavan يقبلها للملفات الجديدة. وهو لا يقول شيئًا عن نسختك.</string>
     <string name="record_refused_ended_key">هذا الإثبات موقَّع بمفتاح توقف المشروع عن استخدامه. والملف الذي يخصّه ليس من الملفات التي لا يزال المشروع يؤكدها. لا تعتمد على ذلك الملف إلى أن تفحصه بجهاز كمبيوتر: datapavan.org/check.</string>
     <string name="record_refused_unreadable">تعذّرت قراءة الملف أو الاحتفاظ به. حاول مرة أخرى.</string>
-    <string name="finding_debugging_untold_title">لا يخبر Android بما إذا كان تصحيح أخطاء USB مفعّلًا</string>
-    <string name="finding_debugging_untold_body">لا يخبر Android %1$s التطبيقات بما إذا كان تصحيح أخطاء USB أو خيارات المطورين مفعّلة. افتح خيارات المطورين وانظر.</string>
-    <string name="summary_phone_untold">لا يخبر Android بما إذا كان تصحيح أخطاء USB مفعّلًا.</string>
+    <string name="finding_debugging_untold_title">قد لا يخبر Android بما إذا كان تصحيح أخطاء USB مفعّلًا</string>
+    <string name="finding_debugging_untold_body">قد لا يخبر Android %1$s التطبيقات بما إذا كان تصحيح أخطاء USB أو خيارات المطورين مفعّلة. افتح خيارات المطورين وانظر.</string>
+    <string name="summary_phone_untold">قد لا يخبر Android بما إذا كان تصحيح أخطاء USB مفعّلًا.</string>
     <string name="record_page_title">سجل Android لآخر استخدام</string>
     <string name="record_safety">ابدأ من هنا إذا كان من المحتمل أن شخصًا آخر يعرف رمز هذا الهاتف، أو قد وضع تطبيقًا عليه. قد يرى ذلك الشخص ما تعرضه هذه الصفحة، وأنك غيّرت شيئًا. لا تغيّر أي شيء الآن. تحدّث أولًا إلى خدمة تدعم الأشخاص الذين يواجهون الإساءة، أو إلى شخص موضع ثقتك، من هاتف أو جهاز كمبيوتر لا يستطيع هذا الشخص الوصول إليه.</string>
     <string name="record_what_title">ما الذي يعرضه هذا</string>
@@ -1148,7 +1148,7 @@
     <string name="record_options_on">لا تزال «%1$s» مفعّلة.</string>
     <string name="record_wireless_on">«%1$s» مفعّل. ولم تكن هذه الخطوة تحتاج إليه.</string>
     <string name="record_all_off">تصحيح أخطاء USB وخيارات المطورين متوقفة.</string>
-    <string name="record_cannot_tell">لا يخبر Android %1$s التطبيقات بما إذا كان تصحيح أخطاء USB مفعّلًا. افتح «%2$s» وانظر.</string>
+    <string name="record_cannot_tell">قد لا يخبر Android %1$s التطبيقات بما إذا كان تصحيح أخطاء USB مفعّلًا. افتح «%2$s» وانظر.</string>
     <string name="record_rights_unseen">لا يستطيع Datapavan أن يرى ما إذا كان جهاز كمبيوتر لا يزال يملك حق الاتصال.</string>
     <string name="record_looked">إنه متوقف</string>
     <string name="record_not_now">سأنظر لاحقًا</string>

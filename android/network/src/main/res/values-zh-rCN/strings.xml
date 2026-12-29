@@ -1691,4 +1691,13 @@
     <string name="access_changed">Android 记录到此应用的“%1$s”发生了变化：%2$s。它没有说明该应用现在是否拥有此访问权限。</string>
     <string name="access_changed_install">仅仅请求安装某些内容的应用也可能导致这种情况。</string>
     <string name="access_changed_heard">只有在自己的 VPN 开启时，Datapavan 才会得知此类变化，并会在该 VPN 停止时忘记它们。</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-29; the comments on each stand in values/strings.xml. -->
+    <string name="now_stretch_unseen">%1$s：Datapavan 的 VPN 重新设置过。当时这部手机太忙，Datapavan 无法判断应用是否有一瞬间没有使用该 VPN。如果有，应用当时是直接访问互联网的。</string>
+    <string name="log_shorter_title">永久删除记录？</string>
+    <plurals name="log_shorter_days">
+        <item quantity="other">您选择了“%2$s”。连接日志中有 %1$d 天的记录按此选择不会保留。如果继续，Datapavan 会删除这些记录。</item>
+    </plurals>
+    <string name="log_shorter_unknown">您选择了“%1$s”。连接日志中可能有一些日子的记录按此选择不会保留。如果继续，Datapavan 会删除这些记录。</string>
+    <string name="log_shorter_yes">删除记录</string>
 </resources>

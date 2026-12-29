@@ -1027,9 +1027,9 @@
     <string name="record_refused_ended_policy">Это подтверждение сделано по правилам, которые Datapavan больше не принимает для новых файлов. О вашей копии оно ничего не говорит.</string>
     <string name="record_refused_ended_key">Это подтверждение подписано ключом, который проект больше не использует. Файла, к которому оно относится, нет среди тех, за которые проект по-прежнему ручается. Не полагайтесь на этот файл, пока не проверите его на компьютере: datapavan.org/check.</string>
     <string name="record_refused_unreadable">Не удалось прочитать или сохранить файл. Попробуйте ещё раз.</string>
-    <string name="finding_debugging_untold_title">Android не сообщает, включена ли отладка по USB</string>
-    <string name="finding_debugging_untold_body">Android %1$s не сообщает приложениям, включены ли отладка по USB или раздел «Для разработчиков». Откройте раздел «Для разработчиков» и посмотрите.</string>
-    <string name="summary_phone_untold">Android не сообщает, включена ли отладка по USB.</string>
+    <string name="finding_debugging_untold_title">Android может не сообщать, включена ли отладка по USB</string>
+    <string name="finding_debugging_untold_body">Android %1$s может не сообщать приложениям, включены ли отладка по USB или раздел «Для разработчиков». Откройте раздел «Для разработчиков» и посмотрите.</string>
+    <string name="summary_phone_untold">Android может не сообщать, включена ли отладка по USB.</string>
     <string name="record_page_title">Запись Android о последнем использовании</string>
     <string name="record_safety">Начните отсюда, если кто-то другой может знать код этого телефона или мог поставить на него приложение. Этот человек может видеть, что показывает эта страница и что вы что-то изменили. Пока ничего не меняйте. Сначала поговорите со службой, которая помогает людям, столкнувшимся с насилием, или с тем, кому доверяете. Делайте это с телефона или компьютера, до которого этот человек не может добраться.</string>
     <string name="record_what_title">Что это показывает</string>
@@ -1088,7 +1088,7 @@
     <string name="record_options_on">Раздел «%1$s» всё ещё включён.</string>
     <string name="record_wireless_on">«%1$s» включена. Для этого шага она была не нужна.</string>
     <string name="record_all_off">Отладка по USB и раздел «Для разработчиков» выключены.</string>
-    <string name="record_cannot_tell">Android %1$s не сообщает приложениям, включена ли отладка по USB. Откройте «%2$s» и посмотрите.</string>
+    <string name="record_cannot_tell">Android %1$s может не сообщать приложениям, включена ли отладка по USB. Откройте «%2$s» и посмотрите.</string>
     <string name="record_rights_unseen">Datapavan не видит, осталось ли у какого-нибудь компьютера право подключаться.</string>
     <string name="record_looked">Выключено</string>
     <string name="record_not_now">Посмотрю позже</string>

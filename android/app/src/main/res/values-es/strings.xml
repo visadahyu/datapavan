@@ -1006,9 +1006,9 @@
     <string name="record_refused_ended_policy">Este comprobante se hizo con reglas que Datapavan ya no acepta para archivos nuevos. No dice nada sobre tu copia.</string>
     <string name="record_refused_ended_key">Este comprobante está firmado con una clave que el proyecto dejó de usar. El archivo al que corresponde no está entre los que el proyecto sigue respaldando. No confíes en ese archivo hasta que lo hayas comprobado con una computadora: datapavan.org/check.</string>
     <string name="record_refused_unreadable">No se pudo leer o guardar el archivo. Vuelve a intentarlo.</string>
-    <string name="finding_debugging_untold_title">Android no indica si la depuración por USB está activada</string>
-    <string name="finding_debugging_untold_body">Android %1$s no les dice a las apps si la depuración por USB o las opciones para desarrolladores están activadas. Abre las opciones para desarrolladores y míralo.</string>
-    <string name="summary_phone_untold">Android no indica si la depuración por USB está activada.</string>
+    <string name="finding_debugging_untold_title">Puede que Android no indique si la depuración por USB está activada</string>
+    <string name="finding_debugging_untold_body">Puede que Android %1$s no les diga a las apps si la depuración por USB o las opciones para desarrolladores están activadas. Abre las opciones para desarrolladores y míralo.</string>
+    <string name="summary_phone_untold">Puede que Android no indique si la depuración por USB está activada.</string>
     <string name="record_page_title">Registro de Android del último uso</string>
     <string name="record_safety">Empieza aquí si es posible que otra persona conozca el código de este teléfono o haya puesto una app en él. Es posible que esa persona vea lo que muestra esta página y vea que cambiaste algo. No cambies nada todavía. Habla primero con un servicio de apoyo a personas que sufren maltrato o abusos, o con alguien de confianza, desde un teléfono o una computadora a los que esa persona no pueda acceder.</string>
     <string name="record_what_title">Qué muestra esto</string>
@@ -1067,7 +1067,7 @@
     <string name="record_options_on">«%1$s» siguen activadas.</string>
     <string name="record_wireless_on">«%1$s» está activada. Este paso no la necesitaba.</string>
     <string name="record_all_off">La depuración por USB y las opciones para desarrolladores están desactivadas.</string>
-    <string name="record_cannot_tell">Android %1$s no les dice a las apps si la depuración por USB está activada. Abre «%2$s» y míralo.</string>
+    <string name="record_cannot_tell">Puede que Android %1$s no les diga a las apps si la depuración por USB está activada. Abre «%2$s» y míralo.</string>
     <string name="record_rights_unseen">Datapavan no puede ver si alguna computadora conserva el derecho a conectarse.</string>
     <string name="record_looked">Está desactivada</string>
     <string name="record_not_now">Lo miraré después</string>

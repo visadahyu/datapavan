@@ -45,7 +45,7 @@
     <string name="profile_limit_private_space_advanced">لا تناسب المساحة الخاصة في Android تطبيق Datapavan Advanced: فتطبيقاتها تتوقف ما دامت مقفلة، ولا تشمل شبكة VPN إلا تطبيقات المساحة التي تنتمي إليها.</string>
     <string name="wipe_now">حذف كل شيء الآن</string>
     <string name="wipe_title">حذف كل شيء؟</string>
-    <string name="wipe_body">يحذف Datapavan كل ما يحتفظ به على هذا الهاتف، باستثناء مفتاح التبديل هذا والمظهر واللغة وحزم البيانات وتطبيق الذعر الذي ربطته. لا يمكن التراجع عن ذلك.</string>
+    <string name="wipe_body">يحذف Datapavan كل ما يحتفظ به على هذا الهاتف، باستثناء مفتاح التبديل هذا والمظهر واللغة وحزم البيانات والإثباتات التي استوردتها وتطبيق الذعر الذي ربطته. لا يمكن التراجع عن ذلك.</string>
     <string name="wipe_body_advanced">ويبقى أيضًا رمز Datapavan Advanced الخاص به. وما دامت شبكة VPN الخاصة به تعمل، تواصل التطبيقات التي تمرّ عبر أداتك أو عبر تكوين WireGuard المرور بهذه الطريقة. ويبقى ما يلزم لذلك، مثل كلمة مرور أداتك، في الذاكرة حتى تتوقف شبكة VPN: أوقِفها لحذفه أيضًا. وإذا شغّل Android شبكة VPN بعد إعادة تشغيل الهاتف، تبقى كل التطبيقات في الانتظار حتى تختارها مرة أخرى في الإعداد.</string>
     <string name="wipe_confirm">حذف كل شيء</string>
     <string name="panic_title">تطبيق الذعر</string>
@@ -79,4 +79,21 @@
     <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-27; the comments on each stand in values/strings.xml. -->
     <string name="profile_limit_sensors">لا يعرض Datapavan ما استخدم الميكروفون أو كاميرا بينما كانت الشاشة مطفأة. أما لوحة بيانات الخصوصية في Android نفسه فتعرض ذلك لآخر 24 ساعة.</string>
     <string name="profile_limit_sensors_no_list">لا يعرض Datapavan ما استخدم الميكروفون أو كاميرا بينما كانت الشاشة مطفأة. ولا يعرضه Android %1$s نفسه أيضًا. ربما أضافت الشركة المصنّعة لهاتفك قائمة خاصة بها.</string>
+
+    <!-- 0.3.0's texts, translated in ADR 0030's round of 2026-12-29; the comments on each stand in values/strings.xml. -->
+    <string name="say_wrong_line">هل أخطأ Datapavan في شيء؟</string>
+    <string name="say_wrong_back">رجوع</string>
+    <string name="say_wrong_title">إذا أخطأ Datapavan</string>
+    <string name="say_wrong_sends_nothing">لا يرسل Datapavan أي شيء إلى مطوّريه، لذا لا يستطيع إخبارهم بخطأ. يمكنك أن تكتب إليهم.</string>
+    <string name="say_wrong_not_here">إذا كان من المحتمل أن شخصًا ما يراقب هذا الهاتف أو بريدك الإلكتروني، فلا تكتب من هنا.</string>
+    <string name="say_wrong_elsewhere">استخدم هاتفًا أو جهاز كمبيوتر وعنوان بريد إلكتروني لا يستطيع هذا الشخص الوصول إلى أيٍّ منها. قد يصل الرد بعد أسابيع. لا يستطيع المشروع أن يرى من استخدم هاتفك، ولا يستطيع مساعدتك إذا كنت في خطر.</string>
+    <string name="say_wrong_helps">ما الذي يساعد المطوّرين</string>
+    <string name="say_wrong_said">ما قاله Datapavan، وفي أي صفحة.</string>
+    <string name="say_wrong_known">ما هو غير صحيح، وكيف عرفت ذلك.</string>
+    <string name="say_wrong_app">اسم التطبيق، فقط إذا أردت ذكره.</string>
+    <string name="say_wrong_versions">هذا السطر:</string>
+    <string name="say_wrong_where">إلى أين تكتب</string>
+    <string name="say_wrong_mail">اكتب إلى %1$s. لا يكون البريد الإلكتروني مشفّرًا في كل مراحل طريقه، لذا لا تذكر ما يجب أن يبقى سرًّا.</string>
+    <string name="say_wrong_issue">أو افتح مسألة (issue) على %1$s. يستطيع أي شخص قراءة المسألة، لذا لا تذكر فيها ما لا ينبغي أن يعرفه الآخرون. وإذا كان من الممكن استخدام الخطأ ضد أشخاص، فاكتب رسالة بريد إلكتروني لا مسألة.</string>
+    <string name="say_wrong_answer">يقرأ المشروع ما يصله، وقد لا يستطيع الرد. وتوضح سياسة الخصوصية الخاصة به ما يحدث لرسالتك: %1$s.</string>
 </resources>

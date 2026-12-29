@@ -1018,9 +1018,9 @@
     <string name="record_refused_ended_policy">Cette preuve a été faite selon des règles que Datapavan n\'accepte plus pour les nouveaux fichiers. Elle ne dit rien de votre copie.</string>
     <string name="record_refused_ended_key">Cette preuve est signée avec une clé que le projet n\'utilise plus. Le fichier qu\'elle concerne n\'est pas parmi ceux dont le projet se porte encore garant. Ne vous fiez pas à ce fichier avant de l\'avoir vérifié avec un ordinateur : datapavan.org/check.</string>
     <string name="record_refused_unreadable">Le fichier n\'a pas pu être lu ou conservé. Réessayez.</string>
-    <string name="finding_debugging_untold_title">Android n\'indique pas si le débogage USB est activé</string>
-    <string name="finding_debugging_untold_body">Android %1$s n\'indique pas aux applis si le débogage USB ou les options pour les développeurs sont activés. Ouvrez les options pour les développeurs et regardez.</string>
-    <string name="summary_phone_untold">Android n\'indique pas si le débogage USB est activé.</string>
+    <string name="finding_debugging_untold_title">Android n\'indique peut-être pas si le débogage USB est activé</string>
+    <string name="finding_debugging_untold_body">Android %1$s n\'indique peut-être pas aux applis si le débogage USB ou les options pour les développeurs sont activés. Ouvrez les options pour les développeurs et regardez.</string>
+    <string name="summary_phone_untold">Android n\'indique peut-être pas si le débogage USB est activé.</string>
     <string name="record_page_title">Relevé d\'Android de la dernière utilisation</string>
     <string name="record_safety">Commencez ici si quelqu\'un d\'autre peut connaître le code de ce téléphone, ou a pu y mettre une appli. Il se peut que cette personne voie ce que cette page affiche et voie que vous avez changé quelque chose. Ne changez rien pour l\'instant. Parlez-en d\'abord à un service d\'aide aux personnes victimes de violences, ou à une personne de confiance, depuis un téléphone ou un ordinateur auquel la personne en question n\'a pas accès.</string>
     <string name="record_what_title">Ce que cela montre</string>
@@ -1079,7 +1079,7 @@
     <string name="record_options_on">« %1$s » : toujours activé.</string>
     <string name="record_wireless_on">« %1$s » est activé. Cette étape n\'en avait pas besoin.</string>
     <string name="record_all_off">Le débogage USB et les options pour les développeurs sont désactivés.</string>
-    <string name="record_cannot_tell">Android %1$s n\'indique pas aux applis si le débogage USB est activé. Ouvrez « %2$s » et regardez.</string>
+    <string name="record_cannot_tell">Android %1$s n\'indique peut-être pas aux applis si le débogage USB est activé. Ouvrez « %2$s » et regardez.</string>
     <string name="record_rights_unseen">Datapavan ne peut pas voir si un ordinateur a encore le droit de se connecter.</string>
     <string name="record_looked">Il est désactivé</string>
     <string name="record_not_now">Je regarderai plus tard</string>
