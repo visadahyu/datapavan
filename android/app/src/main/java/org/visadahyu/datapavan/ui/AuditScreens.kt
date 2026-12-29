@@ -461,6 +461,7 @@ private fun AuditApp(
             "number" -> numberOpen = true
             "journal" -> journaling = true
             "wrong" -> wrongOpen = true
+            "record" -> recordOpen = true
             "app" -> selected = argument
             "check" -> checking = argument
         }

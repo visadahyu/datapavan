@@ -132,7 +132,10 @@ val allowedExportedAdvanced: Map<String, String> = mapOf(
     "org.visadahyu.datapavan.network.widget.NowWidget" to "",
 )
 val allowedExportedInDebug = if (advanced) {
-    mapOf("org.visadahyu.datapavan.network.MainActivity" to "", "org.visadahyu.datapavan.network.setup.SetupActivity" to "")
+    mapOf(
+        "org.visadahyu.datapavan.network.MainActivity" to "", "org.visadahyu.datapavan.network.setup.SetupActivity" to "",
+        "org.visadahyu.datapavan.network.GuideActivity" to "",
+    )
 } else {
     emptyMap()
 }

@@ -16,7 +16,8 @@
 #
 # WALK_ONLY=setup walks only W9 part 2's screens: Advanced's onboarding, opened as Settings' "Set up again", with the answers
 # of a user who answers "No", its setup checklist, and the two Quick Settings tiles in SystemUI's panel, whose state and
-# subtitle TalkBack says (W9 part 2's S-tier verdict). Without it every screen is walked, these last.
+# subtitle TalkBack says (W9 part 2's S-tier verdict). WALK_ONLY=new walks only the pages since 0.2.2 (walk_new). Without it every
+# screen is walked, these two last.
 #
 # Needs ANDROID_SERIAL set to an emulator with TalkBack, Advanced's debug APK and build/speech-log/speech-log.apk
 # (scripts/speech-log/build.sh). Every setting it changes is put back at the end.
@@ -27,6 +28,8 @@ OUT="${1:-$ROOT/build/talkback}"
 PKG=org.visadahyu.datapavan.advanced
 NETWORK=org.visadahyu.datapavan.network.MainActivity
 SETUP=org.visadahyu.datapavan.network.setup.SetupActivity
+GUIDE=org.visadahyu.datapavan.network.GuideActivity
+SERVICE=org.visadahyu.datapavan.network.NetworkVpnService
 # Advanced holds Basic's classes, so its audit's activity is named in full.
 AUDIT=org.visadahyu.datapavan.MainActivity
 TALKBACK=com.google.android.marvin.talkback/com.google.android.marvin.talkback.TalkBackService
@@ -181,11 +184,65 @@ walk_setup() {
     adb shell cmd statusbar collapse >/dev/null
 }
 
+# Waits, at most some 30 s, until the audit's page shows and not its progress: a page has a heading. In Persian, after the
+# language had changed, the record page's tree was once taken while the phone was still being looked at (2026-12-29).
+audited() {
+    local _
+    for _ in $(seq 1 15); do
+        tell tree
+        sleep 2
+        adb logcat -d -s DatapavanTree:I | grep_whole -q '|heading|' && return 0
+    done
+    fail "the audit's page did not come in $locale"
+}
+# The pages since 0.2.2, and what 0.2.x never walked: Android's record of last use with its steps on a computer, a tool's
+# guide, and with the VPN on, where alone they are, the network screen with a WireGuard configuration, "Now" with its apps,
+# "Microphone", "Cameras" and an app's history. The configuration is made for the walk: its keys are random and its server is
+# a documentation address (RFC 5737), and no app is sent through it.
+random_key() { head -c 32 /dev/urandom | base64; }
+walk_new() {
+    adb shell am force-stop "$PKG"
+    # The page as it opens before the permission, its steps, and the page once a computer gave it (the install's -g gave it too).
+    adb shell pm revoke "$PKG" android.permission.GET_APP_OPS_STATS </dev/null
+    begin; start_activity "$AUDIT" --es screen_for_tests record; audited; walk record
+    begin; click record-show-steps; walk record-steps
+    adb shell am force-stop "$PKG"
+    adb shell pm grant "$PKG" android.permission.GET_APP_OPS_STATS </dev/null
+    begin; start_activity "$AUDIT" --es screen_for_tests record; audited; walk record-given
+    adb shell am force-stop "$PKG"
+    begin; start_activity "$GUIDE" --es guide happ; sleep 4; walk guide
+    allow_vpn "$PKG" || fail "Android's VPN consent could not be given"
+    adb shell am force-stop "$PKG"
+    start_activity "$NETWORK" --ez start true
+    within 30 vpn_is_up "$PKG" || fail "the tunnel did not come up in $locale: $VPN_READ"
+    # Kept over a new install, so made once: in the first language, or in a walk before.
+    if ! adb shell dumpsys activity service "$PKG/$SERVICE" tunnel-store </dev/null | grep_whole -qE '^ *tunnel-slot 1 '; then
+        printf '[Interface]\nPrivateKey = %s\nAddress = 10.66.0.2/32\n[Peer]\nPublicKey = %s\nEndpoint = 192.0.2.10:51820\nAllowedIPs = 0.0.0.0/0\n' "$(random_key)" "$(random_key)" |
+            adb shell run-as "$PKG" sh -c "'mkdir -p files && cat > files/walk.conf'"
+        adb shell dumpsys activity service "$PKG/$SERVICE" tunnel-store-add walk.conf - - </dev/null | grep_whole -q 'tunnel-store-added 1' ||
+            fail "the walk's WireGuard configuration was not kept"
+        adb shell run-as "$PKG" rm -f files/walk.conf </dev/null
+    fi
+    adb shell input keyevent KEYCODE_HOME
+    begin; start_activity "$NETWORK" --activity-clear-top; sleep 4; WALK_MAX=${WALK_MAX:-240} walk network-running
+    begin; start_activity "$NETWORK" --activity-clear-top --ez now true; sleep 8; WALK_MAX=${WALK_MAX:-160} walk now-running
+    for page in microphone cameras; do
+        start_activity "$NETWORK" --activity-clear-top --ez now true; sleep 6
+        begin; click "now-$page"; walk "$page"
+    done
+    start_activity "$NETWORK" --activity-clear-top --ez now true; sleep 6
+    begin; click now-app; walk history
+    start_activity "$NETWORK" --activity-clear-top --ez stop true
+}
+
 talkback_on
 for locale in ${WALK_LOCALES:-en fa ar}; do
     adb shell cmd locale set-app-locales "$PKG" --locales "$locale"
     if [ "${WALK_ONLY:-}" = setup ]; then
         walk_setup
+        continue
+    elif [ "${WALK_ONLY:-}" = new ]; then
+        walk_new
         continue
     fi
     adb shell am force-stop "$PKG"
@@ -214,6 +271,7 @@ for locale in ${WALK_LOCALES:-en fa ar}; do
     adb shell am force-stop "$PKG"
     start_activity "$NETWORK" --activity-clear-top --ez now true; sleep 4
     begin; click now-pause; walk now-paused
+    walk_new
     walk_setup
 done
 

@@ -34,7 +34,7 @@ CODES = {"fa": ("fa", "fas"), "ar": ("ar", "ara")}
 # Screens opened by a click, where TalkBack should say something on arriving.
 # Not "now-paused": its confirmation is a line shown only while the VPN runs, and the walk runs with the VPN off.
 # Advanced's onboarding and checklist (W9, part 2) open as windows of their own, named by their window's title.
-CLICKED = re.compile(r"^(apps|phone|network|settings.*|review|app|check|setup-what)$")
+CLICKED = re.compile(r"^(apps|phone|network|settings.*|review|app|check|setup-what|microphone|cameras|history)$")
 # SystemUI's Quick Settings panel, walked for the tiles' words (W9, part 2): its headings are SystemUI's, not the app's;
 # what must hold there is that each tile is said with its state and subtitle.
 SYSTEM_PANELS = {"qs-tiles"}
@@ -167,6 +167,11 @@ def check(path):
         if "\t" not in s or not walking:
             continue
         text = s.split("\t", 1)[1]
+        # A row of "Now" is one item that says each of an app's places in turn: what it says of one place, its network's name
+        # say, it may say of the next, which begins with the place's address on its own.
+        if re.fullmatch(r"\u2066[^\u2069]+\u2069", text):
+            block = []
+            continue
         # TalkBack's own words ("Button", "Double-tap to activate") may come twice in one step; a sentence of the app
         # may not.
         if len(text) >= 12 and not HINT.match(text) and text in block:

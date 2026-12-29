@@ -22,5 +22,13 @@
             android:name="org.visadahyu.datapavan.network.setup.SetupActivity"
             android:exported="true"
             tools:replace="android:exported" />
+        <!--
+            0.3.0: a tool's guide, for scripts/talkback-walk.sh, whose emulator has none of the tools; the guide's name is all it
+            is given, as from the network screen's link.
+        -->
+        <activity
+            android:name="org.visadahyu.datapavan.network.GuideActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
     </application>
 </manifest>

@@ -25,7 +25,7 @@ not work for you.
 | Large text on the same screens of Basic: every text grows at Android's largest font size and display size with bold text | CI (English, Persian), locally (more languages) | the same script's large pass: each text's height compared with its height at the default size; the pictures read by eye, since a text cut off inside a box that grew does not show in the numbers |
 | A keyboard's Tab (or a switch, which moves the same focus) reaches every button that Basic's summary and settings first show, in reading order | CI (English, Persian) | the same script's keyboard walk: Tab after Tab, the focused element read from each dump |
 | The colours of both themes | CI | `ThemeTest`: every text colour on every ground |
-| What TalkBack says on arriving at each screen and item by item, in which language and voice, and each screen's accessibility tree (roles, headings, states, names, each text's language), on 27 screens in each language so far ([the latest walk](#the-latest-talkback-walk)); every screen of both editions, which ADR 0039's gate 9 asks before Datapavan Advanced's first release: not done for 0.2.1 or 0.2.2, whose notes name the gate; planned for January 2027 | locally, last on 2026-12-05; 0.2.2's new screens are not walked yet (below) | `scripts/talkback-walk.sh` on an emulator with TalkBack, with a speech engine and an accessibility service of our own that write down what TalkBack says and what each screen holds; `scripts/talkback-check.py` reads the record |
+| What TalkBack says on arriving at each screen and item by item, in which language and voice, and each screen's accessibility tree (roles, headings, states, names, each text's language), on 27 screens in each language until 2026-12-05 and 9 of 0.3.0's pages on 2026-12-29 ([the latest walks](#the-latest-talkback-walk)); every screen of both editions, which ADR 0039's gate 9 asks before Datapavan Advanced's first release: not done for 0.2.1 or 0.2.2, whose notes name the gate; planned for January 2027 | locally, last whole on 2026-12-05; the pages since 0.2.2 on 2026-12-29 (below) | `scripts/talkback-walk.sh` on an emulator with TalkBack, with a speech engine and an accessibility service of our own that write down what TalkBack says and what each screen holds; `scripts/talkback-check.py` reads the record |
 | Every page of the website: axe-core's WCAG 2.0 to 2.2 A and AA rules, reflow at 320 px, text spacing, text at 200%, a keyboard walk with the contrast of each focus ring, forced colours | locally, before each deployment | `scripts/a11y-site.sh` |
 | What the website can be held to without a browser: languages and directions, headings, names, the language list, landmarks, zoom, the colours of both schemes, each language's site map against the pages built, links to the repository's files | CI, every change | `scripts/check-site.py` |
 | People who use a screen reader every day, and people who use large text or magnification | asked before Datapavan Advanced's first release; not done for 0.2.1 or 0.2.2, whose notes name the gate; planned for March 2027, which depends on finding the people | the test with real users that gates it ([ADR 0045](decisions/0045-three-editions-of-one-app.md), decision 8) |
@@ -71,6 +71,19 @@ Read again when a screen or a page is added or changed:
   own colours already pass WCAG AA in both themes, and do not change with that setting yet: a known gap, below.
 
 ## The latest TalkBack walk
+
+On 2026-12-29, the pages that 0.2.2 and the work for 0.3.0 added (`WALK_ONLY=new scripts/talkback-walk.sh`), with TalkBack 17.0
+at its default settings on Android 17 (an emulator), in English, Persian and Arabic: 9 screens in each language. They are
+the page on Android's record of last use before its permission, with its steps on a computer, and with the permission; a
+tool's guide; and with the VPN on, the network screen with a WireGuard configuration, "Now" with its apps, "Microphone",
+"Cameras" and an app's history.
+
+- **Nothing was found wrong with the app.** Every item has a name, every page a heading, and each page opened by a tap is
+  said by name as it opens. The microphone's and cameras' pages were walked with no use on them, and the history with none kept.
+- **Not translated yet,** and so read in English words by a Persian or an Arabic voice: the button "Did Datapavan get
+  something wrong?" and the page behind it. The whole walk is made again once 0.3.0's last texts are translated.
+- One page's tree was taken in Persian while the phone was still being looked at, by the script's haste; what TalkBack said of
+  the page was right. The script now waits for the page.
 
 On 2026-12-05, after W9 part 4's translations (round B), with TalkBack 17.0 at its default settings on Android 17 (an
 emulator), with Datapavan Advanced set to English, Persian and Arabic on a phone set to English: 27 screens in each
