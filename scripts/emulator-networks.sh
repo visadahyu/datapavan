@@ -125,6 +125,24 @@ wifi_routes_again() {
     return 1
 }
 
+# Before each check of a shard (scripts/emulator-shard.sh): waits at most $1 seconds until the emulator's Wi-Fi is connected, and brings it back whole where
+# the kernel has no IPv4 route for it (wifi_routes_again). On such an emulator nothing reaches the test's server by any app, and each check failed at a step
+# of its own, none of which named the cause (docs/ci-flakes.md: runs 51209061008, 51959399251, 52498142332 and 52556814405). Never fails: a check that turned
+# Wi-Fi off by itself, or an emulator that will not have it, is the check's to judge.
+wifi_whole() {
+    local deadline=$((SECONDS + $1))
+    until up WIFI; do
+        [ "$SECONDS" -lt "$deadline" ] || return 0
+        sleep 2
+    done
+    # The routes come a moment after Android's "connected".
+    for _ in 1 2 3; do
+        ! wifi_routed || return 0
+        sleep 2
+    done
+    wifi_routes_again || echo "  its Wi-Fi still has no IPv4 route in the kernel ($(networks))"
+}
+
 # The emulator came up with Wi-Fi and without its mobile data network, and turning mobile data off and on did not
 # bring it, four runs out of five (CI, 2026-11-20 and 2026-11-21: runs 44796928789, 44877347782, 44899858955 and
 # 44905337897, in the WireGuard check; docs/ci-flakes.md). So before a check fails for it, the radios are restarted

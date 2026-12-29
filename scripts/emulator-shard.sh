@@ -49,6 +49,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Its log helpers (log_mark, no_crash_since); sourcing it changes nothing else.
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
+# shellcheck source=scripts/emulator-networks.sh
+. "$ROOT/scripts/emulator-networks.sh"
 SHARDS="network chain chain-off activity audit audit-data screens dns proxies blocking profile onboarding wireguard"
 
 # The shards of Android version $1, one per line: every version's, and Android 10's own, which is about an error that only
@@ -343,7 +345,10 @@ case "${1:-}" in
         pinned_image "$fingerprint" || exit 1
         # The device's time before the shard's first check, from which shard_crashes reads.
         SHARD_MARK=$(log_mark) || { echo "== Emulator shard $shard: the device's clock could not be read for its crash mark" >&2; exit 1; }
+        wait=30
         for check in $checks; do
+            wifi_whole "$wait"
+            wait=0
             check_began=$SECONDS
             # Each check's output is kept for its NOT RUN and KNOWN FAILURE lines and its last line, whatever its result.
             log=$(mktemp)
