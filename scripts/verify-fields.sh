@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# A text field stands clear of the keyboard while its user types in it (`ui.clearOfKeyboard`): on Android 15 the custom resolver's address stayed under
-# the keyboard once it was tapped, and what was typed could not be seen (docs/ci-flakes.md, 2026-12-28). In Datapavan Advanced's network screen, the
-# longest page with fields, the two fields of the user's own resolver are tapped by turns, so that each tap gives the focus anew with the keyboard away:
-# with the field across the keyboard's edge to be, just under it, further under, and at the page's lowest; each with Android's animations off, as "Remove
-# animations" and GitHub's emulators have them, and on. After each tap, and again after a word is typed, the whole field is on the page above the keyboard, with the word in it.
-# Every place is tried before the check says which failed. Nothing is saved: the resolver is never tested.
+# A text field stays in view while its user types in it, in Datapavan Advanced's network screen, the longest page with fields: the two fields of the
+# user's own resolver.
+# - They are tapped by turns, so that each tap gives the focus anew with the keyboard away: with the field across the keyboard's edge to be, just under
+#   it, further under, and at the page's lowest; each with Android's animations off, as "Remove animations" and GitHub's emulators have them, and on.
+#   After each tap, and again after a word is typed, the whole field is on the page above the keyboard, with the word in it. Every place is tried before
+#   the check says which failed.
+# - What stands above the field grows, and shrinks again, after the last letter, and the field stays where it was (`heldWhileTyped`): on Android 15 a
+#   text that grew by itself a second after the tap had pushed it under the keyboard (docs/ci-flakes.md, 2026-12-28). The VPN is on for this part, and
+#   Android's strict Private DNS, set and taken off, is what changes the text, which the check then finds on the page.
+# Nothing is saved: the resolver is never tested.
 #
 # It tests the Advanced that smoke-network.sh, before it in the network shard, installed, and installs nothing itself.
 #
@@ -25,6 +29,8 @@ installed "$PKG" || { echo "verify-fields.sh: $PKG is not installed; run smoke-n
 declare -A had
 for key in $SCALES; do had[$key]=$(adb shell settings get global "$key" </dev/null | tr -d '\r'); done
 had_keyboard=$(adb shell settings get secure show_ime_with_hard_keyboard </dev/null | tr -d '\r')
+had_dns_mode=$(adb shell settings get global private_dns_mode </dev/null | tr -d '\r')
+had_dns_host=$(adb shell settings get global private_dns_specifier </dev/null | tr -d '\r')
 scales() {
     local key
     for key in $SCALES; do adb shell settings put global "$key" "$1" </dev/null; done
@@ -38,6 +44,8 @@ cleanup() {
     adb shell am force-stop "$PKG" </dev/null >/dev/null 2>&1 || true
     for key in $SCALES; do put_back global "$key" "${had[$key]}" 2>/dev/null || true; done
     put_back secure show_ime_with_hard_keyboard "$had_keyboard" 2>/dev/null || true
+    put_back global private_dns_mode "$had_dns_mode" 2>/dev/null || true
+    put_back global private_dns_specifier "$had_dns_host" 2>/dev/null || true
     adb shell pm clear "$PKG" </dev/null >/dev/null 2>&1 || true
 }
 check_evidence_on cleanup
@@ -99,7 +107,9 @@ whole() { [ -n "$TOP" ] && [ "$TOP" -ge "$PAGE_TOP" ] && [ "$BOTTOM" -le "$PAGE_
 where_now() { if [ -n "$TOP" ]; then echo "at $TOP to $BOTTOM"; else echo "not on the page"; fi; }
 
 missed=()
+moved=()
 rounds=0
+changes=0
 # Taps the field $1 with its top at $2 px, which $3 names, and types a word in it; the keyboard is away before and after.
 try() {
     local field=$1 place=$2 where=$3 word at said=""
@@ -124,6 +134,81 @@ try() {
     [ -z "$said" ] || missed+=("$field, $where: $said")
     adb shell input keyevent KEYCODE_BACK </dev/null
     within 10 keyboard_away "$field" || fail "the keyboard did not go ($where)"
+}
+
+# Android's Private DNS as the network part has it: $1, "strict dns.google" or "plain", with its text on the network screen, which is drawn from it.
+private_dns_is() { [ "$(network_service_says "$PKG" | sed -n 's/^ *private-dns //p')" = "$1" ]; }
+private_dns_set() {
+    if [ "$1" = plain ]; then
+        adb shell settings put global private_dns_mode off </dev/null
+    else
+        adb shell settings put global private_dns_specifier "${1#strict }" </dev/null
+        adb shell settings put global private_dns_mode hostname </dev/null
+    fi
+    # Android itself has named a provider for up to a minute after the setting was gone (scripts/verify-network.sh).
+    within 75 private_dns_is "$1" || fail "the network part does not read Private DNS as $1 but as '$(network_service_says "$PKG" | sed -n 's/^ *private-dns //p')'; Android names '$(adb shell dumpsys connectivity </dev/null | tr -d '\r' | grep -oE 'PrivateDnsServerName: [^ ]+' | paste -sd ' ')'"
+}
+# What the names' section says of where names go, in SAYS: strict (Private DNS takes them) or plain (one of its own lines); and in ROOM how many px that
+# takes, from the section's title down to the choice of a resolver under it. Fails where one screen never held both.
+names_say() {
+    local read _
+    scroll_to "How apps that go directly look up names" || fail "the names' section was not found"
+    for _ in 1 2 3 4; do
+        if dump_screen && read=$(adb shell cat "$DUMP" </dev/null | python3 -I -c '
+import re, sys
+from xml.etree import ElementTree
+texts = [(n.get("text"), int(re.findall(r"-?\d+", n.get("bounds"))[1])) for n in ElementTree.fromstring(sys.stdin.read()).iter("node") if n.get("text")]
+at = dict(reversed(texts))
+top, end = at["How apps that go directly look up names"], at["Where names go:"]
+said = " ".join(t for t, y in texts if top < y < end)
+own = "No app has looked up a name|Names now go|does not answer on this network|No encrypted way answers"
+print("strict" if "names to dns.google, past Datapavan" in said else "plain" if re.search(own, said) else "nothing", end - top)' 2>/dev/null); then
+            read -r SAYS ROOM <<<"$read"
+            return 0
+        fi
+        drag_up
+    done
+    fail "the names' section was not read whole"
+}
+# Goes down the page by half screens, which do not fling, until the field $1 is on it.
+down_to() {
+    for _ in $(seq 1 25); do
+        has_id "$1" && return 0
+        drag_up
+    done
+    return 1
+}
+# Types a word in the field $1, makes what stands above it change by setting Private DNS to $2, and looks where the field stands before and after; then
+# goes up the page and reads that the text did change, and its height with it: a page on which nothing moved asked nothing.
+change_above() {
+    local field=$1 to=$2 where=$3 before word room=$ROOM
+    changes=$((changes + 1))
+    word=c$changes
+    down_to "$field" || fail "$field was not found ($where)"
+    put_at "$field" $((KEYBOARD + 20)) || fail "$field could not be put under the keyboard's edge ($where)"
+    adb shell input tap "$X" $(((TOP + BOTTOM) / 2)) </dev/null
+    within 10 keyboard_shows "$field" || fail "the keyboard did not come for $field ($where)"
+    adb shell input text "$word" </dev/null
+    sleep 1
+    look "$field" || fail "the screen could not be read after a word was typed ($where)"
+    { whole && [[ $TEXT == *"$word"* ]]; } || fail "$field is not in view with the word typed in it ($where): $(where_now), holding '$TEXT'"
+    before=$TOP
+    private_dns_set "$to"
+    # The screen draws what the network part says within a second or two.
+    sleep 3
+    look "$field" || fail "the screen could not be read after the page changed ($where)"
+    if whole && [ $((TOP - before)) -le 4 ] && [ $((TOP - before)) -ge -4 ]; then
+        echo "  $field, $where: held at $TOP"
+    else
+        echo "  $field, $where: moved from $before, now $(where_now)"
+        moved+=("$field, $where: from $before, now $(where_now)")
+    fi
+    adb shell input keyevent KEYCODE_BACK </dev/null
+    within 10 keyboard_away "$field" || fail "the keyboard did not go ($where)"
+    names_say
+    [ "$SAYS" = "${to%% *}" ] || fail "the names' section says '$SAYS' and not '${to%% *}': what changed above the field is not known ($where)"
+    echo "    the text above it took $room px before and takes $ROOM"
+    [ $((ROOM - room)) -ge 40 ] || [ $((ROOM - room)) -le -40 ] || fail "the text above the field changed and took no other room: nothing was asked ($where)"
 }
 
 run_mark=$(log_mark)
@@ -157,6 +242,27 @@ for scale in 0 1; do
         done
     done
 done
+
+echo "== what stands above the field changes"
+adb shell settings put global private_dns_mode off </dev/null
+# With a service chosen, its line on where names go now is one line, against the five on strict Private DNS. Under Oblivious DoH the two can take the
+# same room to the pixel: the first form of this step moved nothing in 15 of 16 changes, and passed with the field not held (run 52484464786).
+{ scroll_to "Quad9, blocks harmful sites" && tap_text "Quad9, blocks harmful sites"; } || fail "no service could be chosen"
+{ scroll_to "Your own resolver" && tap_text "Your own resolver"; } || fail "the user's own resolver could not be opened again"
+allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
+scroll_to_top
+tap_text "Turn on" || fail "no button to turn the network part on"
+within 40 vpn_is_up "$PKG" || fail "the tunnel did not come up: $VPN_READ"
+within 30 private_dns_is plain || fail "the network part does not read Private DNS as plain once it is off"
+names_say
+[ "$SAYS" = plain ] || fail "the names' section says '$SAYS' before anything was changed"
+for scale in 0 1; do
+    scales "$scale"
+    change_above dns-custom-addresses "strict dns.google" "a text grown above it, animations $scale"
+    change_above dns-custom-at plain "the text gone above it, animations $scale"
+done
 [ ${#missed[@]} -eq 0 ] || fail "${#missed[@]} of $rounds taps left the field out of view: $(printf '%s | ' "${missed[@]}")"
+[ ${#moved[@]} -eq 0 ] || fail "in ${#moved[@]} of $changes changes above it the field did not stay in its place: $(printf '%s | ' "${moved[@]}")"
 no_crash_since "$run_mark" || fail "$(crash_said $? verify-fields.sh "$PKG")"
 ok "in $rounds taps the field stood whole above the keyboard with what was typed in it, at every place, with Android's animations on and off"
+ok "in $changes changes of the text above it, grown and gone, the field that was typed in stayed in its place"

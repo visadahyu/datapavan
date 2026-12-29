@@ -91,6 +91,8 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
   names for up to ten minutes on the next. Android now looks that name up again at once.
 - Advanced: with "Only Oblivious DoH" and Private DNS set to a provider, names come back within a minute or two of the relays
   answering again (up to four with a tool on), while the screen is on, and not after up to ten.
+- Advanced: a field in the network screen, as the one for your own resolver, could slip under the keyboard while you typed in it,
+  until the next letter: what Datapavan says above it on where names go now had just grown. The field now stays where it is.
 
 ### Security
 

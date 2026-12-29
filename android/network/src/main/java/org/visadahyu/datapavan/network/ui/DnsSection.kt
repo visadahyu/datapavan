@@ -489,7 +489,7 @@ private fun Custom(view: DnsView, typing: Boolean, actions: DnsActions, onTyping
             singleLine = true,
             isError = refused,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.semantics { if (refused) error(refusal) }.testTag("dns-custom-at"),
+            modifier = Modifier.heldWhileTyped().semantics { if (refused) error(refusal) }.testTag("dns-custom-at"),
         )
         OutlinedTextField(
             value = addresses,
@@ -502,7 +502,7 @@ private fun Custom(view: DnsView, typing: Boolean, actions: DnsActions, onTyping
             isError = refused,
             supportingText = if (refused) ({ Text(refusal) }) else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.semantics { if (refused) error(refusal) }.testTag("dns-custom-addresses"),
+            modifier = Modifier.heldWhileTyped().semantics { if (refused) error(refusal) }.testTag("dns-custom-addresses"),
         )
     }
     OutlinedButton(

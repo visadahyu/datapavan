@@ -438,7 +438,7 @@ private fun NameField(value: String, onValueChange: (String) -> Unit, modifier: 
         singleLine = true,
         isError = empty,
         supportingText = if (empty) ({ Text(reason, modifier = Modifier.clearAndSetSemantics {}) }) else null,
-        modifier = modifier.semantics { if (empty) error(reason) },
+        modifier = modifier.heldWhileTyped().semantics { if (empty) error(reason) },
     )
 }
 
