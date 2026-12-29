@@ -35,6 +35,8 @@ CODES = {"fa": ("fa", "fas"), "ar": ("ar", "ara")}
 # Not "now-paused": its confirmation is a line shown only while the VPN runs, and the walk runs with the VPN off.
 # Advanced's onboarding and checklist (W9, part 2) open as windows of their own, named by their window's title.
 CLICKED = re.compile(r"^(apps|phone|network|settings.*|review|app|check|setup-what|microphone|cameras|history)$")
+# A question in a window of its own: a few lines, whose title TalkBack says as it opens ("Dialog", then the title), so there is no heading to go by.
+DIALOGS = {"log-shorter"}
 # SystemUI's Quick Settings panel, walked for the tiles' words (W9, part 2): its headings are SystemUI's, not the app's;
 # what must hold there is that each tile is said with its state and subtitle.
 SYSTEM_PANELS = {"qs-tiles"}
@@ -126,7 +128,12 @@ def check(path):
                 if any(a == b for a, b in zip(said_parts, said_parts[1:])):
                     problems.append(f"the tile {label!r} says a word twice: {s[:60]!r}")
         return problems
-    if not any(n[3] == "heading" for n in nodes):
+    if screen in DIALOGS:
+        first = speech.index("gesture next done") if "gesture next done" in speech else len(speech)
+        title = next((re.sub(r"\s*\{[^}]*\}", "", n[4]) for n in nodes if n[4]), "")
+        if not title or not any(title in s for s in speech[:first]):
+            problems.append(f"its title was not said as it opened: {title[:50]!r}")
+    elif not any(n[3] == "heading" for n in nodes):
         problems.append("no heading")
     if locale in CODES:
         own = CODES[locale]

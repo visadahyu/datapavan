@@ -16,8 +16,8 @@
 #
 # WALK_ONLY=setup walks only W9 part 2's screens: Advanced's onboarding, opened as Settings' "Set up again", with the answers
 # of a user who answers "No", its setup checklist, and the two Quick Settings tiles in SystemUI's panel, whose state and
-# subtitle TalkBack says (W9 part 2's S-tier verdict). WALK_ONLY=new walks only the pages since 0.2.2 (walk_new). Without it every
-# screen is walked, these two last.
+# subtitle TalkBack says (W9 part 2's S-tier verdict). WALK_ONLY=new walks only the pages since 0.2.2 (walk_new), and
+# WALK_ONLY=network the network screen alone; WALK_PAGES="number settings:privacy" walks those of the audit's pages. Without it every screen is walked, the first two last.
 #
 # Needs ANDROID_SERIAL set to an emulator with TalkBack, Advanced's debug APK and build/speech-log/speech-log.apk
 # (scripts/speech-log/build.sh). Every setting it changes is put back at the end.
@@ -247,7 +247,22 @@ walk_new() {
     start_activity "$NETWORK" --activity-clear-top --ez stop true
 }
 
-kept_day=""
+# A day in the log for walk_setup's question: walk_new writes it; WALK_KEPT_DAY=yes says that one is there from a walk before.
+kept_day=${WALK_KEPT_DAY:-}
+# Longer than the others: past 80 items since 0.3.0's texts.
+walk_network() { begin; start_activity "$NETWORK"; WALK_MAX=${WALK_MAX:-240} walk network-screen; }
+# One of the audit's pages opened by itself, walked once it shows and not while the phone is still looked at: in the whole walk of 2026-12-29 four of the
+# Persian ones were read too early.
+walk_page() {
+    local name=${1%%:*}
+    [ "$name" != settings ] || name=settings-${1#*:}
+    adb shell am force-stop "$PKG"
+    begin
+    if [ "$1" = plan ]; then start_w -a org.visadahyu.datapavan.action.OPEN_PLAN -f 0x1000c000 -n "$PKG/$AUDIT" >/dev/null
+    else start_activity "$AUDIT" --es screen_for_tests "$1"; fi
+    audited
+    walk "$name"
+}
 talkback_on
 for locale in ${WALK_LOCALES:-en fa ar}; do
     adb shell cmd locale set-app-locales "$PKG" --locales "$locale"
@@ -257,6 +272,13 @@ for locale in ${WALK_LOCALES:-en fa ar}; do
     elif [ "${WALK_ONLY:-}" = new ]; then
         walk_new
         continue
+    elif [ "${WALK_ONLY:-}" = network ]; then
+        adb shell am force-stop "$PKG"
+        walk_network
+        continue
+    elif [ -n "${WALK_PAGES:-}" ]; then
+        for page in $WALK_PAGES; do walk_page "$page"; done
+        continue
     fi
     adb shell am force-stop "$PKG"
     begin; start_activity "$AUDIT"; sleep 6; walk summary
@@ -264,21 +286,16 @@ for locale in ${WALK_LOCALES:-en fa ar}; do
     begin; click settings; walk settings
     # The settings' pages, the strict review, the guided check, the journal, the phone's identity, the page on the number and the SIM and the one on a mistake of Datapavan's are opened directly (debug builds'
     # screen_for_tests): TalkBack keeps its focus in a list, so a list cannot be scrolled to the way in.
-    for page in data_sources own_copy privacy licences about; do
-        adb shell am force-stop "$PKG"
-        begin; start_activity "$AUDIT" --es screen_for_tests "settings:$page"; sleep 4; walk "settings-$page"
-    done
-    for screen in review journal identity number question wrong "check:$CHECKED"; do
-        adb shell am force-stop "$PKG"
-        begin; start_activity "$AUDIT" --es screen_for_tests "$screen"; sleep 4; walk "${screen%%:*}"
+    for screen in settings:{data_sources,own_copy,privacy,licences,about} review journal identity number question wrong "check:$CHECKED"; do
+        walk_page "$screen"
     done
     adb shell am force-stop "$PKG"
     begin; start_activity "$AUDIT"; sleep 6
     begin; click nav-apps
     begin; click app-row; walk app
-    begin; start_w -a org.visadahyu.datapavan.action.OPEN_PLAN -f 0x1000c000 -n "$PKG/$AUDIT" >/dev/null; walk plan
+    walk_page plan
     adb shell am force-stop "$PKG"
-    begin; start_activity "$NETWORK"; walk network-screen
+    walk_network
     begin; start_activity "$NETWORK" --activity-clear-top --ez now true; walk now
     # Opened again, so that the pause is at the top: the walk scrolled "Now" down.
     adb shell am force-stop "$PKG"

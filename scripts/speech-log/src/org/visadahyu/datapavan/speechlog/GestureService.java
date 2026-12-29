@@ -63,18 +63,21 @@ public class GestureService extends AccessibilityService {
             case "click": {
                 // An element of a lazy list exists only once it is scrolled to: scroll forward until it does, at most 15
                 // times, and if it is not below, backward, at most 30 times.
-                AccessibilityNodeInfo node = find(getRootInActiveWindow(), id);
+                AccessibilityNodeInfo node = find(fresh(), id);
                 for (int action : new int[] {AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD}) {
                     int tries = action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD ? 15 : 30;
-                    for (int i = 0; node == null && i < tries; i++) {
-                        AccessibilityNodeInfo list = scrollable(getRootInActiveWindow());
-                        if (list == null || !list.performAction(action)) break;
+                    // A page that still moves refuses the next scroll, so one refusal is not its end: three in a row are (Android 17,
+                    // 2026-12-29, the question of ADR 0047, whose button lies four screens down).
+                    for (int i = 0, refused = 0; node == null && i < tries && refused < 3; i++) {
+                        AccessibilityNodeInfo list = scrollable(fresh());
+                        if (list == null) break;
+                        refused = list.performAction(action) ? 0 : refused + 1;
                         try {
-                            Thread.sleep(300);
+                            Thread.sleep(500);
                         } catch (InterruptedException e) {
                             break;
                         }
-                        node = find(getRootInActiveWindow(), id);
+                        node = find(fresh(), id);
                     }
                 }
                 while (node != null && !node.isClickable()) node = node.getParent();
@@ -150,6 +153,15 @@ public class GestureService extends AccessibilityService {
             if (found != null) return found;
         }
         return null;
+    }
+
+    /**
+     * The active window's nodes as they are now. The service keeps a copy that Android's events bring up to date, which wait while a click scrolls on this
+     * same thread: without this the click looks for its element in the page as it stood before the first scroll (Android 17, 2026-12-29).
+     */
+    private AccessibilityNodeInfo fresh() {
+        if (android.os.Build.VERSION.SDK_INT >= 33) clearCache();
+        return getRootInActiveWindow();
     }
 
     private static AccessibilityNodeInfo scrollable(AccessibilityNodeInfo node) {
