@@ -202,6 +202,9 @@ if ! wait_up 90 wifi; then
             fail "the emulator did not have both Wi-Fi and mobile data ($(networks); $(wifi_state)), even after airplane mode, the modem registered again and a new boot; this is the emulator, not the network part"
     fi
 fi
+# The switch below goes to Wi-Fi where mobile data is the default: the emulator's may be connected with no IPv4 route, and then reaches no peer, whatever the
+# network part does (docs/ci-flakes.md, run 52498142332).
+wifi_routes_again || fail "the emulator's Wi-Fi has no IPv4 route in the kernel, after it was turned off and on too ($(networks)); this is the emulator, not the network part"
 wait_settled 60 || fail "the emulator's networks kept changing for 60 s ($(networks)); this is the emulator, not the network part"
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 # ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
@@ -263,6 +266,7 @@ echo "ok: two configurations at once, the workload app through the first peer an
 # in, inside the silence. The peer's last answers reach the shell only where the network part tells it the tunnel's new
 # address: a new socket on the new network, and a packet from it.
 wait_up 30 wifi || fail "not both Wi-Fi and mobile data before the switch ($(networks)), so the switch has nowhere to go"
+wifi_routed || fail "the emulator's Wi-Fi lost its IPv4 route before the switch ($(networks)), so the switch has nowhere to go; this is the emulator, not the network part"
 # Wi-Fi goes off where it is the default; Android may already use mobile data as the default while Wi-Fi is up
 # (verify-network.sh, CI, 2026-11-12), and then mobile data goes off, which moves the default to Wi-Fi.
 from=$(default_network)
@@ -298,6 +302,7 @@ else
     cat "$WORK/peer-before" >&2
     echo "The peer now, ${SECONDS} s into the check, the default moved ${moved} s after the first tick:" >&2
     peer_knows >&2
+    echo "The emulator's Wi-Fi $(wifi_routed && echo "has an" || echo "has NO") IPv4 route" >&2
     fail "the peer's answers after the network switch did not reach the routed app: $(tr '\n' ' ' <"$WORK/ticks")"
 fi
 if ! wait_settled 90; then
