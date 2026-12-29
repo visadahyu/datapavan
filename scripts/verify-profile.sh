@@ -216,16 +216,18 @@ clip_now() {
 # resolver's address, selected by a long press on it, and copied by the keyboard's Copy key, through Compose's clipboard,
 # which ProtectedContent hands to SensitiveCopy (W9 part 1's review C3). The address is never tested, so nothing is saved.
 copy_from_field() {
-    local word=$1 bounds
+    local word=$1 bounds tapped
     scroll_high "Your own resolver" || fail "the network screen shows no custom resolver"
     tap_text "Your own resolver" || fail "the custom resolver could not be chosen"
     within 10 scroll_high -id dns-custom-at || fail "no custom resolver's address field"
     tap_id dns-custom-at || fail "the custom resolver's address field could not be tapped"
+    # Where the dump before the tap had it, for a failure's line.
+    tapped=$(adb shell cat "$DUMP" | grep -o 'resource-id="dns-custom-at"[^>]*bounds="[^"]*"' | head -1 | grep -o 'bounds="[^"]*"' || true)
     sleep 1
     adb shell input text "$word"
     sleep 1
     dump_screen || fail "the screen could not be read"
-    adb shell cat "$DUMP" | grep_whole -q "text=\"$word\"" || fail "the custom resolver's address does not hold $word"
+    adb shell cat "$DUMP" | grep_whole -q "text=\"$word\"" || fail "the custom resolver's address does not hold $word (tapped at ${tapped:-unknown})"
     bounds=$(adb shell cat "$DUMP" | grep -o 'resource-id="dns-custom-at"[^>]*bounds="[^"]*"' | head -1 | grep -o 'bounds="[^"]*"' |
         grep -o '[0-9]\+' | tr '\n' ' ')
     [ -n "$bounds" ] || fail "the custom resolver's address field has no bounds"

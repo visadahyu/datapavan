@@ -61,8 +61,9 @@ shards_of() {
 # The checks of shard $1, in order.
 checks_of() {
     case $1 in
-        # The network part in Datapavan Advanced: its smoke test, and its engine end to end.
-        network) echo smoke-network.sh verify-network.sh ;;
+        # The network part in Datapavan Advanced: its smoke test, which installs it, the fields its user types in against the
+        # keyboard, and its engine end to end.
+        network) echo smoke-network.sh verify-fields.sh verify-network.sh ;;
         # Its chaining through a test tool, which walks the long network screen some twenty times: out of the network shard since
         # CI run 51958581811, where it was cut at the shard's 44 minutes on Android 14 with every step passing; 0.3.0's texts make
         # that screen longer, and on Android 10 it took 38 minutes by itself. Its second half, with the chain off, an app left out

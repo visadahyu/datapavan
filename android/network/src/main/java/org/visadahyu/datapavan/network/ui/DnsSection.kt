@@ -502,7 +502,7 @@ private fun Custom(view: DnsView, typing: Boolean, actions: DnsActions, onTyping
             isError = refused,
             supportingText = if (refused) ({ Text(refusal) }) else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-            modifier = Modifier.semantics { if (refused) error(refusal) },
+            modifier = Modifier.semantics { if (refused) error(refusal) }.testTag("dns-custom-addresses"),
         )
     }
     OutlinedButton(

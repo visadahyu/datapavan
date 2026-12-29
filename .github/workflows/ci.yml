@@ -444,7 +444,8 @@ jobs:
   # On a real Android system, in shards that run side by side, each on a freshly booted emulator of its own
   # (scripts/emulator-shard.sh says which check is in which):
   # - network: the network part's smoke test (every language, its tunnel on and off with every app inside it,
-  #   scripts/smoke-network.sh) and its engine end to end (TCP, UDP, DNS, refused and unreachable
+  #   scripts/smoke-network.sh), the fields its user types in clear of the keyboard with Android's animations on and off
+  #   (scripts/verify-fields.sh), and its engine end to end (TCP, UDP, DNS, refused and unreachable
   #   destinations, each flow's owner, a network switch, scripts/verify-network.sh);
   # - chain: its chaining through a test tool's SOCKS5 proxy on the phone (the tool found, TCP, UDP and lookups through it, a
   #   wrong password refused, nothing direct once it stops, scripts/verify-chain.sh);
