@@ -102,6 +102,19 @@ class SetupActivity : ComponentActivity() {
 
     private var retentionAsked by mutableStateOf(false)
     private var retentionDays by mutableIntStateOf(0)
+
+    /** "Set up again" asks for the retention of a log that has days: a shorter one that would delete some is taken on a second tap. */
+    private var shorter by mutableStateOf<org.visadahyu.datapavan.network.log.ShorterLog?>(null)
+    private val retentionTaps by lazy {
+        org.visadahyu.datapavan.network.log.RetentionTaps.of(
+            this,
+            choose = { days ->
+                ConnectionLog.of(this).choose(days)
+                pass(SetupStep.RETENTION)
+            },
+            ask = { shorter = it },
+        )
+    }
     private var search by mutableStateOf<ToolSearch?>(null)
     private var guides by mutableStateOf<List<GuideLink>>(emptyList())
     private var facts by mutableStateOf<Checklist.Facts?>(null)
@@ -163,7 +176,11 @@ class SetupActivity : ComponentActivity() {
         org.visadahyu.datapavan.network.lock.LockGate.track(this)
         lifecycle.addObserver(
             object : DefaultLifecycleObserver {
-                override fun onStart(owner: LifecycleOwner) = startCounting()
+                override fun onStart(owner: LifecycleOwner) {
+                    startCounting()
+                    // A question left open may name days that went since, or were added.
+                    retentionTaps.cancelled()
+                }
 
                 override fun onStop(owner: LifecycleOwner) {
                     // A rotation hands over; a leave under the profile closes the lock, and back into the audit only the
@@ -249,10 +266,10 @@ class SetupActivity : ComponentActivity() {
                 onStored = { answerStored() },
                 onDone = ::profileAnswered,
             )
-            SetupStep.RETENTION -> RetentionScreen(onChosen = { days ->
-                ConnectionLog.of(this).choose(days)
-                pass(SetupStep.RETENTION)
-            })
+            SetupStep.RETENTION -> RetentionScreen(
+                present = retentionDays.takeIf { retentionAsked }, shorter = shorter, onYes = retentionTaps::confirmed, onNo = retentionTaps::cancelled,
+                onChosen = retentionTaps::tapped,
+            )
             SetupStep.TOOL -> ToolScreen(search, guides, onSearch = ::searchTool, onGuide = ::openGuide, onNext = { pass(SetupStep.TOOL) })
             SetupStep.START -> StartScreen(start, guides, startActions)
         }

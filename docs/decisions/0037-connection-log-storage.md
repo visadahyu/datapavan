@@ -9,6 +9,7 @@
   for each day that counts for the flags.
 - Amended on 2026-12-28, by the maintainer: decisions 1 and 2, the sums of the days that are over, sealed under a key of their own and opened
   together by one use of the private key.
+- Amended on 2026-12-29, by the maintainer: decision 3, a shorter retention asks before it deletes days.
 
 ## Context
 
@@ -160,6 +161,12 @@ Option 3.
    which ADR 0034 does not give Advanced. After a restart, the next start of the network part's process expires
    the log. Retention "none" also deletes, at each of those moments, whatever is left, until nothing is. A failure
    on the log's thread is counted and never reaches the tunnel.
+   **A shorter retention asks first (2026-12-29).** It deletes the days past it at once and for good. On the network screen a tap can land on it
+   by mistake, all the more as what stands above the choices grows while the VPN starts, and a lost month cannot be compared again (ADR 0061,
+   decision 4). So where the log holds days that the new retention does not keep, the screen names the choice and how many days go, and they go
+   on a second tap alone; where it cannot count them, or not within a second and a half, it asks too. "Set up again" does the same, and its step
+   stands at the user's own answer. A question left open closes as the screen is left. A choice that deletes no day is taken at once. "Delete the log now" stays one tap, for
+   someone whose phone is about to be checked.
 4. **What is not a row.** Lookups that apps send to the network part's own DNS address are counted per app and day, not
    stored one by one; their names live in the flows they named. Flows chained through a tool (W6) keep their
    destination only when the user turns that on.

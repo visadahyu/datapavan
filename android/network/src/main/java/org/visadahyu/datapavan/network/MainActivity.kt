@@ -87,6 +87,20 @@ class MainActivity : ComponentActivity() {
     private val retention = mutableIntStateOf(0)
     private val deleted = mutableStateOf(false)
 
+    /** A shorter retention that would delete days of the log: the screen says how many, and takes it on a second tap ([RetentionTaps]). */
+    private val shorter = mutableStateOf<org.visadahyu.datapavan.network.log.ShorterLog?>(null)
+    private val retentionTaps by lazy {
+        org.visadahyu.datapavan.network.log.RetentionTaps.of(
+            this,
+            choose = { days ->
+                ConnectionLog.of(this).choose(days)
+                retention.intValue = days
+                deleted.value = false
+            },
+            ask = { shorter.value = it },
+        )
+    }
+
     /** Whether the phone has a screen lock (a PIN, pattern or password), read again each time the screen opens. */
     private val screenLock = mutableStateOf(false)
 
@@ -359,12 +373,9 @@ class MainActivity : ComponentActivity() {
                     tunnelActions = tunnelActions,
                     onStart = { requestStart() },
                     onStop = ::askStop,
-                    onRetention = { days ->
-                        log.choose(days)
-                        retention.intValue = days
-                        deleted.value = false
-                    },
+                    onRetention = retentionTaps::tapped,
                     onDelete = {
+                        retentionTaps.cancelled()
                         log.wipe { gone -> runOnUiThread { deleted.value = gone } }
                         // The numbers learned of the same connections go with it, and begin anew where they are kept.
                         days.startAgain { showBaseline() }
@@ -418,6 +429,10 @@ class MainActivity : ComponentActivity() {
                 if (lockdownAsk.value) {
                     org.visadahyu.datapavan.network.setup.LockdownStopDialog(onYes = ::stopTunnel, onNo = { lockdownAsk.value = false })
                 }
+                // Under ADR 0047's profile no retention can be chosen, so none is taken from a question left open before it.
+                shorter.value?.takeIf { !profile }?.let {
+                    org.visadahyu.datapavan.network.ui.ShorterLogDialog(it, onYes = { retentionTaps.confirmed(it) }, onNo = retentionTaps::cancelled)
+                }
                 }
                 }
             }
@@ -461,6 +476,10 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 org.visadahyu.datapavan.network.lock.AppLock.gate.first { it == org.visadahyu.datapavan.network.lock.AppLock.Gate.OPEN }
                 ConnectionLog.of(this@MainActivity).expire()
+                // A question left open may name days that went since, or were added.
+                retentionTaps.cancelled()
+                // Chosen in the checklist, or set to none by ADR 0047's switch, while this screen was away.
+                retention.intValue = ConnectionLog.of(this@MainActivity).retentionDays
                 // The screen lock is set in Settings, so it can only have changed while this screen was away.
                 screenLock.value = getSystemService(KeyguardManager::class.java)?.isDeviceSecure == true
                 // The tool may have been started, stopped or installed while this screen was away.

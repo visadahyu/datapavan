@@ -46,6 +46,7 @@ import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.chain.ToolSearch
 import org.visadahyu.datapavan.network.guides.GuideLink
 import org.visadahyu.datapavan.network.log.ConnectionLog
+import org.visadahyu.datapavan.network.log.ShorterLog
 import org.visadahyu.datapavan.network.tiles.Tiles
 import org.visadahyu.datapavan.network.ui.AndroidLabelsNote
 import org.visadahyu.datapavan.network.ui.chainGuideLinks
@@ -216,10 +217,14 @@ internal val MARKS_WORDS = listOf(R.string.setup_marks_what, R.string.setup_mark
 /** What is said before the switch of the summary's line on the sensors, in its order. */
 internal val SENSORS_WORDS = listOf(R.string.setup_sensors_what, R.string.setup_sensors_who, R.string.setup_sensors_noticed, R.string.setup_sensors_gone)
 
-/** Step 3: how long the log keeps flows, each choice explained, none chosen in advance (ADR 0040, decision 2). */
+/**
+ * Step 3: how long the log keeps flows, each choice explained, none chosen in advance (ADR 0040, decision 2). In "Set up again" it stands at the
+ * user's own answer, [present], and a shorter one is asked about first where it deletes days ([ShorterLogDialog]).
+ */
 @Composable
-internal fun RetentionScreen(onChosen: (Int) -> Unit) = Page("setup-retention") {
-    var chosen by rememberSaveable { mutableStateOf<Int?>(null) }
+internal fun RetentionScreen(present: Int?, shorter: ShorterLog?, onYes: (ShorterLog) -> Unit, onNo: () -> Unit, onChosen: (Int) -> Unit) = Page("setup-retention") {
+    var chosen by rememberSaveable { mutableStateOf(present) }
+    shorter?.let { org.visadahyu.datapavan.network.ui.ShorterLogDialog(it, onYes = { onYes(it) }, onNo = onNo) }
     Title(R.string.setup_retention_title)
     Body(stringResource(R.string.setup_retention_body))
     RetentionChoice(chosen) { chosen = it }
@@ -233,7 +238,6 @@ internal fun RetentionScreen(onChosen: (Int) -> Unit) = Page("setup-retention") 
 internal fun RetentionChoice(chosen: Int?, onChoose: (Int) -> Unit) {
     Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         for (days in ConnectionLog.RETENTION_CHOICES) {
-            val label = if (days == 0) stringResource(R.string.log_keep_none) else pluralStringResource(R.plurals.log_keep_days, days, days)
             val note = when (days) {
                 0 -> R.string.setup_retention_none
                 1 -> R.string.setup_retention_day
@@ -250,7 +254,7 @@ internal fun RetentionChoice(chosen: Int?, onChoose: (Int) -> Unit) {
             ) {
                 RadioButton(selected = chosen == days, onClick = null)
                 Column(Modifier.padding(start = 12.dp)) {
-                    Text(label, style = MaterialTheme.typography.bodyLarge)
+                    Text(org.visadahyu.datapavan.network.ui.retentionLabel(days), style = MaterialTheme.typography.bodyLarge)
                     Note(stringResource(note))
                     if (days == 1) Note(stringResource(R.string.log_one_day_calls))
                     if (days == ConnectionLog.KEPT_TO_COMPARE) Note(stringResource(R.string.log_30_compares))

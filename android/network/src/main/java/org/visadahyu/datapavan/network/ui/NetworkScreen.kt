@@ -13,12 +13,14 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.ui.platform.testTag
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -43,6 +45,7 @@ import org.visadahyu.datapavan.safety.ScreenProtection
 import org.visadahyu.datapavan.network.PrivateDns
 import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.log.ConnectionLog
+import org.visadahyu.datapavan.network.log.ShorterLog
 import org.visadahyu.datapavan.ui.isolate
 
 /**
@@ -385,11 +388,6 @@ private fun LogSettings(
         if (!profile) Text(stringResource(R.string.log_keep), style = MaterialTheme.typography.bodyMedium)
         if (!profile) Column(Modifier.selectableGroup()) {
             for (days in ConnectionLog.RETENTION_CHOICES) {
-                val label = if (days == 0) {
-                    stringResource(R.string.log_keep_none)
-                } else {
-                    pluralStringResource(R.plurals.log_keep_days, days, days)
-                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -399,7 +397,7 @@ private fun LogSettings(
                 ) {
                     // The row is the control; the button only shows the choice.
                     RadioButton(selected = days == retentionDays, onClick = null)
-                    Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
+                    Text(retentionLabel(days), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
                 }
             }
         }
@@ -417,6 +415,33 @@ private fun LogSettings(
             )
         }
     }
+}
+
+/** The words of a retention's choice, wherever it is chosen or named. */
+@Composable
+internal fun retentionLabel(days: Int): String =
+    if (days == 0) stringResource(R.string.log_keep_none) else pluralStringResource(R.plurals.log_keep_days, days, days)
+
+/** Before a [shorter] retention is taken that does not keep every day of the log: which choice it was, and how many days go, at once and for good. */
+@Composable
+internal fun ShorterLogDialog(shorter: ShorterLog, onYes: () -> Unit, onNo: () -> Unit) {
+    val choice = retentionLabel(shorter.days)
+    AlertDialog(
+        onDismissRequest = onNo,
+        // The dialog is a window of its own: its tags as resource ids too, for the emulator check.
+        modifier = Modifier.semantics { testTagsAsResourceId = true },
+        title = { Text(stringResource(R.string.log_shorter_title)) },
+        text = {
+            Text(
+                shorter.lost?.let { pluralStringResource(R.plurals.log_shorter_days, it, it, choice) } ?: stringResource(R.string.log_shorter_unknown, choice),
+                modifier = Modifier.testTag("log-shorter"),
+            )
+        },
+        confirmButton = { TextButton(onClick = onYes, modifier = Modifier.testTag("log-shorter-confirm")) { Text(stringResource(R.string.log_shorter_yes)) } },
+        dismissButton = {
+            TextButton(onClick = onNo, modifier = Modifier.testTag("log-shorter-cancel")) { Text(stringResource(org.visadahyu.datapavan.shared.R.string.profile_cancel)) }
+        },
+    )
 }
 
 /**

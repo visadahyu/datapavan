@@ -873,14 +873,29 @@ private class Run(private val context: Context, private val seed: Long, private 
         log.onConnection("PRAGMA max_page_count = ${log.onConnection("PRAGMA page_count")}")
     }
 
+    /** The log's own count of the days that a retention of [days] does not keep, which lets expiry run first, as any read does. */
+    private fun lostBy(days: Int): Int? {
+        var told: Int? = null
+        log.lostBy(days) { told = it }
+        log.settle(SETTLE)
+        expireModel()
+        return told
+    }
+
     private fun retention(days: Int = ConnectionLog.RETENTION_CHOICES.filter { it != retention }.let { it[random.nextInt(it.size)] }): Boolean {
         note("retention $days")
+        // What the screen says before a shorter one is chosen ([ConnectionLog.lostBy]) is what goes then: the days the file held and holds no more.
+        val told = if (days < retention) lostBy(days) else null
+        val failuresBefore = failures
+        val held = log.stored().first.keys
         val begins = stored == 0
         val forgotten = forgets.get()
         log.retentionDays = days
         if (forgets.get() == forgotten) throw Violation("a retention of $days was chosen, and what was read of the days was not forgotten")
         stored = days
         log.settle(SETTLE)
+        val went = (held - log.stored().first.keys).size
+        if (told != null && failures == failuresBefore && told != went) throw Violation("a retention of $days was said to delete $told days, and $went went")
         if (begins) newHistory()
         expireModel()
         return true

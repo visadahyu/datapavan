@@ -230,6 +230,24 @@ class ConnectionLog internal constructor(
         Counts(records.size, records.values.sum(), keys.values.sum())
     }
 
+    /**
+     * How many of the days that the log holds a retention of [days] does not keep, for the screen to say before it is chosen ([RetentionTaps]): [told] on
+     * the log's thread, with null where the log could not be read.
+     */
+    internal fun lostBy(days: Int, told: (Int?) -> Unit) = submit(
+        guarded {
+            tidyOrCount()
+            told(
+                try {
+                    lost(storedNow().first.keys, days, today())
+                } catch (e: Exception) {
+                    failure("The log's days were not counted", e)
+                    null
+                },
+            )
+        },
+    )
+
     /** Debug builds: rows and key rows by day, as the file holds them now, without running expiry first. */
     internal fun stored(): Pair<Map<Long, Int>, Map<Long, Int>> = onWorker(emptyMap<Long, Int>() to emptyMap()) { storedNow() }
 
@@ -857,6 +875,9 @@ class ConnectionLog internal constructor(
         private const val DEFAULT_RETENTION = 0
         private const val NOTHING_KEPT = Long.MIN_VALUE
         val RETENTION_CHOICES = listOf(0, 1, 7, 30)
+
+        /** How many of the [stored] days (since 1970, local) a retention of [days] does not keep, where [today] is the last: with none, every one. */
+        internal fun lost(stored: Collection<Long>, days: Int, today: Long): Int = if (days == 0) stored.size else stored.count { it <= today - days }
 
         /** How many days the log must keep for an app's days to be compared (ADR 0061, decision 4). */
         const val KEPT_TO_COMPARE = 30

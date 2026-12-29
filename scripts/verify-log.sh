@@ -9,7 +9,8 @@
 # scripted session the shell's bytes in the log are within 5 % of Android's own count (M4's bar), both
 # counted as IP packets on the tunnel; that expiry does not wait for traffic (a day past retention is
 # never read, and leaves the file when the network part starts again; a shorter retention deletes at once; "none"
-# leaves no file and no key); and then runs the log's model test (LogModel, debug builds) inside the network part.
+# leaves no file and no key); that on the screen a shorter retention asks before it deletes days; and then runs the
+# log's model test (LogModel, debug builds) inside the network part.
 #
 #   scripts/verify-log.sh [path/to/Datapavan-Advanced-debug.apk]
 #
@@ -404,6 +405,95 @@ adb shell am force-stop "$PKG"
 start_network
 ! raw_days records | grep_whole -qx "$past" && ! raw_days keys | grep_whole -qx "$past" || fail "day $past, past retention, is still in the file after the network part started again"
 echo "ok: a day past retention is never read, and leaves the file when the network part starts again"
+
+# On the screen, a shorter retention that deletes days of the log asks first, naming the choice and how many days go, and one that deletes none is taken at
+# once; so does "Set up again", whose step stands at the user's own answer (ADR 0037, amended on 2026-12-29): what stands above the choices grows as the
+# VPN starts, and a tap meant for another choice deleted days for good.
+if [ -n "$english" ]; then
+    earlier=$((now - 3))
+    for day in "$((now - 10))" "$earlier" "$now"; do
+        network_dump log-test-day "$day" | grep_whole -q "^log-test-day $day written$" || fail "no test record for day $day"
+    done
+    kept_days() { raw_days records | sort -nu | paste -sd ' '; }
+    keeps() { log_line | grep_whole -qE "^$1 days "; }
+    # Whether the question is on the screen and names the choice $1 and records of $2; what it says stays in $said.
+    said=""
+    asked() {
+        has_id log-shorter || return 1
+        said=$(texts_under log-shorter)
+        grep -qF "You chose \"$1\". The log holds records of $2 that this does not keep." <<<"$said"
+    }
+    # Taps "Cancel", and holds the log to the retention $1 and the days $2 that it had.
+    cancels() {
+        tap_id log-shorter-cancel || fail "the question on a shorter retention has no way back"
+        within 10 gone_id log-shorter || fail "the question on a shorter retention stayed after \"Cancel\""
+        keeps "$1" && [ "$(kept_days)" = "$2" ] || fail "\"Cancel\" did not leave the log as it was: $(log_line), days $(kept_days), not $2"
+    }
+    # Taps the choice $1 on the network screen until the question names it and $2, three times at most: the lines above the choices grow while the VPN
+    # starts, and can move a choice from under a tap (CI run 51555118924), which then asks about another or about none. The days stay as they were.
+    asks() {
+        local before retention
+        before=$(kept_days)
+        retention=$(log_line | cut -d' ' -f1)
+        for _ in 1 2 3; do
+            tap_text "$1" || fail "no choice of \"$1\" on the network screen"
+            within 10 asked "$1" "$2" && break
+            keeps "$retention" || fail "choosing \"$1\" set another retention with no question: $(log_line), days $(kept_days), not $before"
+            ! has_id log-shorter || cancels "$retention" "$before"
+        done
+        asked "$1" "$2" || fail "choosing \"$1\" three times did not ask about records of $2; it last said \"$said\""
+        [ "$(kept_days)" = "$before" ] || fail "days went before the question was answered: $before, now $(kept_days)"
+    }
+    # Taps the choice $1, which deletes no day, until the log keeps $2 days, with no question.
+    takes() {
+        for _ in 1 2 3; do
+            tap_text "$1" || fail "no choice of \"$1\" on the network screen"
+            within 10 keeps "$2" && break
+            ! has_id log-shorter || fail "choosing \"$1\" asked, with no day to go: $(texts_under log-shorter)"
+        done
+        keeps "$2" || fail "choosing \"$1\" three times did not set the retention: $(log_line)"
+    }
+    adb shell input keyevent KEYCODE_WAKEUP
+    # The screen reads the retention as it opens.
+    start_w -n "$PKG/$NETWORK_SCREEN" -f 0x10008000 >/dev/null
+    asks "Don't keep any" "3 days"
+    cancels 30 "$((now - 10)) $earlier $now"
+    asks "7 days" "1 day"
+    tap_id log-shorter-confirm || fail "the question on a shorter retention has no button to go on"
+    within 10 keeps 7 || fail "the yes did not set the retention: $(log_line)"
+    [ "$(kept_days)" = "$earlier $now" ] || fail "7 days on the screen left the days $(kept_days), not $earlier $now"
+    takes "30 days" 30
+    takes "7 days" 7
+    [ "$(kept_days)" = "$earlier $now" ] || fail "choices that keep every day left the days $(kept_days), not $earlier $now"
+    echo "ok: on the screen, a shorter retention asks before it deletes days, names the choice and how many go, and deletes them on a yes alone; one that deletes none is taken at once"
+
+    # The replay, by its file, its first two steps passed: the network screen leads to it as the settings do.
+    setup_is() { adb shell run-as "$PKG" sh -c "'printf \"$1\" > /data/data/$PKG/no_backup/setup'" </dev/null; }
+    setup_is 'seen=what,profile\nsummary=off\nagain=what,profile\n'
+    start_w -n "$PKG/$NETWORK_SCREEN" -f 0x10008000 >/dev/null
+    within 20 has_id setup-retention || fail "the replay did not come to the retention"
+    grep -q 'checked="true"' <<<"$(adb shell cat "$DUMP" </dev/null | grep -o 'resource-id="setup-retention-7"[^>]*')" || fail "the replay does not stand at the retention kept, 7 days"
+    tap_whole_id setup-retention-1 || fail "no choice of one day in the replay"
+    # "Next" until the question has its number: where the log's thread was busy for a second and a half, it comes without one.
+    next_asks() {
+        for _ in 1 2 3; do
+            scroll_to_id setup-next && tap_id setup-next || fail "no Next under the retention in the replay"
+            within 10 asked "1 day" "1 day" && return 0
+            ! has_id log-shorter || cancels 7 "$earlier $now"
+        done
+        fail "the replay did not ask before one day deletes one: $(log_line), days $(kept_days); it last said \"$said\""
+    }
+    next_asks
+    cancels 7 "$earlier $now"
+    has_id setup-retention || fail "\"Cancel\" left the replay's step"
+    next_asks
+    tap_id log-shorter-confirm || fail "the replay's question has no button to go on"
+    within 15 has_id setup-tool || fail "the yes did not lead to the next step"
+    keeps 1 && [ "$(kept_days)" = "$now" ] || fail "one day in the replay left $(log_line), days $(kept_days), not $now"
+    setup_is 'seen=what,profile,retention,tool,start\nsummary=off\n'
+    network_dump log-retention 30 | grep_whole -q '^log-retention 30 set$' || fail "retention could not be set back to 30 days"
+    echo "ok: \"Set up again\" stands at the retention kept, and asks before a shorter one deletes days"
+fi
 
 # A shorter retention deletes at once what it no longer keeps; "none" leaves no file and no key.
 earlier=$((now - 3))

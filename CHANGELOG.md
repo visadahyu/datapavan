@@ -78,6 +78,9 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 - Advanced: "Now", the summary and the tile say that Datapavan saw no app send, and not that none did, where an app was left out of the
   VPN in the time they speak of, or the VPN came up only within it: Datapavan does not see what is sent then. Until now they said it
   of every app (ADR 0046).
+- Advanced: **keeping the connection log for a shorter time asks first,** where that deletes days of it, and says how many. Until now the days went at
+  once and for good, also at a tap that was meant for another choice. "Set up again" asks too, and shows how long you keep the log now. "Delete the
+  log now" stays one tap (ADR 0037).
 - The policy says what of this stays in memory, for how long, and what a connection log keeps.
 
 ### Fixed
@@ -93,6 +96,8 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
   answering again (up to four with a tool on), while the screen is on, and not after up to ten.
 - Advanced: a field in the network screen, as the one for your own resolver, could slip under the keyboard while you typed in it,
   until the next letter: what Datapavan says above it on where names go now had just grown. The field now stays where it is.
+- Advanced: the network screen went on showing the time that the connection log had been kept for, after you had changed it in the setup checklist or
+  turned "Keep nothing on this phone" on, until it was opened anew.
 
 ### Security
 
