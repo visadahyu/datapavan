@@ -1502,11 +1502,26 @@ tap_whole_id() {
     tap_id "$1"
 }
 
+# Waits, for at most six dumps, until the element tagged $1 stands in the same place in two dumps one after the other. A page that still fills moves
+# what stands below: on "Now" the words on a time without the VPN came above the line between the dump and the tap, which then reached the row that
+# had taken its place (docs/ci-flakes.md, 2026-12-29). Never fails: where the element goes on moving, the tap after it says so.
+at_rest() {
+    local place before="" _
+    for _ in 1 2 3 4 5 6; do
+        dump_screen || return 0
+        place=$(adb shell cat "$DUMP" </dev/null | grep -o "resource-id=\"$1\"[^>]*bounds=\"[^\"]*\"" | head -1 | grep -o 'bounds="[^"]*"' || true)
+        [ -n "$place" ] && [ "$place" = "$before" ] && return 0
+        before=$place
+    done
+    echo "at_rest: $1 did not stand still over 6 dumps (${before:-not on the screen})" >&2
+}
+
 # Taps the line "Did Datapavan get something wrong?" on the page in front (ADR 0039, gate 7), runs what else it is given on the page that opens, such
 # as a capture, and goes back by that page's own button. True once the line shows again without a scroll: back leads to where it was tapped, not to
 # the top of a page or to another. When it gives up, it says why on stderr.
 say_wrong_and_back() {
     scroll_to_id_from_top say-wrong || { echo "say_wrong_and_back: no line on the page in front, down to its end" >&2; return 1; }
+    at_rest say-wrong
     tap_whole_id say-wrong || { echo "say_wrong_and_back: the line could not be tapped" >&2; return 1; }
     within 10 has_id say-wrong-page || { echo "say_wrong_and_back: the line opened no page within 10 s" >&2; return 1; }
     if [ $# -gt 0 ]; then "$@" || return 1; fi
