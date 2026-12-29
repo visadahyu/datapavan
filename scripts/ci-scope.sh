@@ -533,6 +533,15 @@ TABLE
     # The table of pinned images the matrix reads.
     "$ROOT/scripts/emulator-image.sh" test || failed=1
 
+    # Each check that a shard names is there and may be run: one without its mode failed every shard that named it, some
+    # twenty minutes into the run (2026-12-29, verify-fields.sh).
+    local named shard
+    for shard in $("$ROOT/scripts/emulator-shard.sh" list 10; "$ROOT/scripts/emulator-shard.sh" list); do
+        for named in $("$ROOT/scripts/emulator-shard.sh" checks "$shard"); do
+            [ -x "$ROOT/scripts/$named" ] || { echo "the $shard shard's $named is not a file that may be run" >&2; failed=1; }
+        done
+    done
+
     # ci.yml's matrix is the shards this rule chose, from scripts/emulator-shard.sh's list, which the proofs read, each on
     # the version's pinned image (scripts/emulator-images.tsv), the versions lane on each version but 15.
     local listed expected android api shard

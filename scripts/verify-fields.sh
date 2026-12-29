@@ -2,8 +2,8 @@
 # A text field stands clear of the keyboard while its user types in it (`ui.clearOfKeyboard`): on Android 15 the custom resolver's address stayed under
 # the keyboard once it was tapped, and what was typed could not be seen (docs/ci-flakes.md, 2026-12-28). In Datapavan Advanced's network screen, the
 # longest page with fields, the two fields of the user's own resolver are tapped by turns, so that each tap gives the focus anew with the keyboard away:
-# with the field across the keyboard's edge to be, wholly under it, and at the page's lowest; each with Android's animations on, and off, as "Remove
-# animations" has them. After each tap, and again after a word is typed, the whole field is on the page above the keyboard, with the word in it.
+# with the field across the keyboard's edge to be, just under it, further under, and at the page's lowest; each with Android's animations off, as "Remove
+# animations" and GitHub's emulators have them, and on. After each tap, and again after a word is typed, the whole field is on the page above the keyboard, with the word in it.
 # Every place is tried before the check says which failed. Nothing is saved: the resolver is never tested.
 #
 # It tests the Advanced that smoke-network.sh, before it in the network shard, installed, and installs nothing itself.
@@ -68,7 +68,8 @@ if page is None:
 print(*page, *field)' "$1") || return 1
     read -r PAGE_TOP PAGE_BOTTOM X TOP BOTTOM TEXT <<<"$read"
 }
-# Drags the page by $1 px, down, or up where negative, 500 at most, with no fling; the first 21 px are Android's touch slop.
+# Drags the page by $1 px, down, or up where negative, 500 at most; the first 21 px are Android's touch slop. It may glide some px further, which
+# put_at reads and mends.
 drag() {
     local by=$1 middle=$(((PAGE_TOP + PAGE_BOTTOM) / 2))
     [ "$by" -le 500 ] || by=500
@@ -77,16 +78,16 @@ drag() {
     adb shell input swipe 540 $((middle - by / 2)) 540 $((middle + by / 2)) 700 </dev/null
     sleep 0.5
 }
-# Puts the top of the field $1 at $2 px, within 30, the keyboard away.
+# Puts the top of the field $1 at $2 px, within 12, the keyboard away.
 put_at() {
     local _
-    for _ in 1 2 3 4 5 6 7 8; do
+    for _ in $(seq 1 12); do
         look "$1" || return 1
         if [ -z "$TOP" ]; then
             drag -400
             continue
         fi
-        [ $((TOP - $2)) -gt 30 ] || [ $((TOP - $2)) -lt -30 ] || return 0
+        [ $((TOP - $2)) -gt 12 ] || [ $((TOP - $2)) -lt -12 ] || return 0
         drag $(($2 - TOP))
     done
     return 1
@@ -138,15 +139,19 @@ FULL=$PAGE_BOTTOM
 HIGH=$((PAGE_TOP + (FULL - PAGE_TOP) / 5))
 put_at dns-custom-at "$HIGH" || fail "the resolver's field could not be put high on the page"
 HEIGHT=$((BOTTOM - TOP))
-for scale in 1 0; do
+for scale in 0 1; do
     scales "$scale"
     echo "== Android's animations at $scale"
-    try dns-custom-at "$HIGH" "high on the page, animations $scale"
-    for place in edge under lowest; do
-        for field in dns-custom-addresses dns-custom-at; do
+    # Nine taps and nine for the two fields by turns: the first of the second nine is of the field that was not tapped last.
+    fields=(dns-custom-at dns-custom-addresses)
+    [ "$scale" = 0 ] || fields=(dns-custom-addresses dns-custom-at)
+    try "${fields[0]}" "$HIGH" "high on the page, animations $scale"
+    for place in edge near under lowest; do
+        for field in "${fields[1]}" "${fields[0]}"; do
             case $place in
                 edge) try "$field" $((KEYBOARD - HEIGHT / 2)) "across the keyboard's edge, animations $scale" ;;
-                under) try "$field" $((KEYBOARD + 60)) "under the keyboard, animations $scale" ;;
+                near) try "$field" $((KEYBOARD + 20)) "just under the keyboard's edge, animations $scale" ;;
+                under) try "$field" $((KEYBOARD + 120)) "under the keyboard, animations $scale" ;;
                 lowest) try "$field" $((FULL - HEIGHT - 40)) "at the page's lowest, animations $scale" ;;
             esac
         done
