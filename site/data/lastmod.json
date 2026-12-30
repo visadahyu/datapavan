@@ -2021,11 +2021,11 @@
  },
  "/fr/guides/byebyedpi/": {
   "date": "2026-12-30",
-  "sha256": "dcb84eab42124b5d6b74848868840849fe2b6f3e62e4508abbf8263eedb6afa6"
+  "sha256": "0a86ce5ae894181d390db93f519fad049ef0761a850df15298cc9024292c1be7"
  },
  "/fr/guides/clash-meta/": {
   "date": "2026-12-30",
-  "sha256": "4a9d9973cf86ca0d9e886ffabc68132356ab5db68708afa1d27230539b21d03e"
+  "sha256": "d4d34a704f18126d9daf3dd6ddff615d62c56c1920cfff536bcdeb8ccfa68b34"
  },
  "/fr/guides/defyx/": {
   "date": "2026-12-30",
@@ -2033,15 +2033,15 @@
  },
  "/fr/guides/dnstt-xyz/": {
   "date": "2026-12-30",
-  "sha256": "d82b06657ad27c0cf7a5954d2044b86f0f181e9a77493b672abcc247a82d62cf"
+  "sha256": "bb1b10e7fe4940d0bd921ca2930e1f6444c611bd3d7302e97145704dd02e19d1"
  },
  "/fr/guides/exclave/": {
   "date": "2026-12-30",
-  "sha256": "b994e532f0bccc2a353c540c09e87552c5611f879647cf691b2068fc338505a4"
+  "sha256": "94f1614e6425f7384728af369d9d6b32034ac0743396081c075aff22f00c13aa"
  },
  "/fr/guides/flclash/": {
   "date": "2026-12-30",
-  "sha256": "74fb0a68646e3434a5eb55da23b79534d898318d978e56b9a7e8001bbf634fc1"
+  "sha256": "61a97a0d3bf84997b7f3612963a17cdf88f290e21a911854fd08bad4a2c41818"
  },
  "/fr/guides/geph/": {
   "date": "2026-12-30",
@@ -2053,7 +2053,7 @@
  },
  "/fr/guides/hiddify/": {
   "date": "2026-12-30",
-  "sha256": "93a69d183994c273845a7bf577bc05a52386debb0bd0ca934cbf0f6d99869e09"
+  "sha256": "a24be40dc156d3a6892be3c1be88270cede5082765626d0eeae8c8719d742871"
  },
  "/fr/guides/http-injector/": {
   "date": "2026-12-30",
@@ -2061,11 +2061,11 @@
  },
  "/fr/guides/husi/": {
   "date": "2026-12-30",
-  "sha256": "497b06d42505e55cb7ac1d6b4edd5a3ba7411446856415010477222c91b00013"
+  "sha256": "bc48e4109479f5bb7654affe81ca1f4aafdaf4c50d4690b66df997888de22b85"
  },
  "/fr/guides/invizible/": {
   "date": "2026-12-30",
-  "sha256": "4ad91e0f21143ac56235c6fa73362bf9f979f7dbad5e4562c3f3def178adac5e"
+  "sha256": "8d10dd6cf9e249857d227a2919482835e1364ab5a530c5d09bc1092a6d12e7bf"
  },
  "/fr/guides/karing/": {
   "date": "2026-12-30",
@@ -2085,7 +2085,7 @@
  },
  "/fr/guides/masterdnsvpn-gg/": {
   "date": "2026-12-30",
-  "sha256": "6f2206514b100b003b1550c80ac793563fe31fbbb135816487f8cb58ad2836de"
+  "sha256": "665317acacf262c4a08161d44ba6c96da4878ad5dbbf5a9d168b559c32f9c0bb"
  },
  "/fr/guides/masterdnsvpn/": {
   "date": "2026-12-30",
@@ -2093,7 +2093,7 @@
  },
  "/fr/guides/mdv-hn/": {
   "date": "2026-12-30",
-  "sha256": "cd06ef282e0dd231f339fe5fc20d200e609298e587c9f6794c8b0e6364a262be"
+  "sha256": "5653ad70ed65158e84f822957f88b4ed2cfc0790aceb9a068b9b26ca37d78f4b"
  },
  "/fr/guides/mullvad/": {
   "date": "2026-12-30",
@@ -2101,7 +2101,7 @@
  },
  "/fr/guides/nekobox/": {
   "date": "2026-12-30",
-  "sha256": "310b4965c1bb8cf2bdaea30834f9709d53167a5d892ef5d8238b1511a78b97a5"
+  "sha256": "72faf1ac6c03f1f6e2d33aa8262b1fa3200f181de8a5f56df6d06f99e180bc5e"
  },
  "/fr/guides/netmod/": {
   "date": "2026-12-30",
@@ -2113,7 +2113,7 @@
  },
  "/fr/guides/oblivion/": {
   "date": "2026-12-30",
-  "sha256": "a7a131b1f9b5be28f36303afbdbb2062967ec5fcffa333417c04390045264e23"
+  "sha256": "2b8da9cace9fa2b7b195a101302f63bbe2f7bcdf82730efe6fdf89b29f80f96b"
  },
  "/fr/guides/openvpn-android/": {
   "date": "2026-12-30",
@@ -2125,7 +2125,7 @@
  },
  "/fr/guides/orbot/": {
   "date": "2026-12-30",
-  "sha256": "fe9eda59c23ae646358619a3d937ecb0851bc77bbc91b8bcec729100b9a1d6ad"
+  "sha256": "535edfb07acfc873227f2c9ad70fb1323a2d80e2b3fda47d6bbbce5a4755ff8a"
  },
  "/fr/guides/outline/": {
   "date": "2026-12-30",
@@ -2145,19 +2145,19 @@
  },
  "/fr/guides/sagernet/": {
   "date": "2026-12-30",
-  "sha256": "af431abe004597fc39a6d4510460fcaafaf8b33cfc10c47713c6523010dcad66"
+  "sha256": "f911b91d1fdbd5671d0b4ed10b0f843595440451a8116661c2e337ff93ca9fed"
  },
  "/fr/guides/shadowsocks/": {
   "date": "2026-12-30",
-  "sha256": "e62e0c039a45f15d41acfeb0b95a054022007ac6f0b797012a9ce085536f5062"
+  "sha256": "ee958f937708340ae4f71a28a182ed81f1014418c4ad19798880d943c477e418"
  },
  "/fr/guides/sing-box/": {
   "date": "2026-12-30",
-  "sha256": "c9a6882010d6739638b3560be213493ca2f0b8d3eef938e8d4bff6122a67d001"
+  "sha256": "a50e77afcc7d8f5523382452ca13f7212b003caebf55b7f2461135055ab35894"
  },
  "/fr/guides/slipnet/": {
   "date": "2026-12-30",
-  "sha256": "4714f781fc84a86df7167ad4a50d6e58654864e5f694d9e72a7ae043ec95695b"
+  "sha256": "6d8d4b32fbc897deb59fa560ac082c0ba93518590c8c559b03959bda4d51eb6b"
  },
  "/fr/guides/surfboard/": {
   "date": "2026-12-30",
@@ -2173,7 +2173,7 @@
  },
  "/fr/guides/v2rayng/": {
   "date": "2026-12-30",
-  "sha256": "522baf81d1d980562a3d9c10c103d38610a97277f5cd43dac16292c516f8b06d"
+  "sha256": "8149b2373ab3c79fd047db986b04c45aabd2ca95efecdb63736f8f5e3e9786d9"
  },
  "/fr/guides/v2raytun/": {
   "date": "2026-12-30",
@@ -2185,11 +2185,11 @@
  },
  "/fr/guides/wg-tunnel/": {
   "date": "2026-12-30",
-  "sha256": "8fe7380e1e82c92e147b67dd90e30244b5ef10e86793173ada140611fef3e01a"
+  "sha256": "d5090d13792108ce16001125a0b20cb0795fbc0a4287173743d9178de4920569"
  },
  "/fr/guides/whitedns/": {
   "date": "2026-12-30",
-  "sha256": "ec7f8454a1c6240b6421c4a4679e27099a6e4a71bdc0cd87fc21a52f96fc9395"
+  "sha256": "6f01f51810647526a2f2b55dc63176f6c82bc44408bba1a360e0e1be084ae7d5"
  },
  "/fr/guides/windscribe/": {
   "date": "2026-12-30",
@@ -2201,7 +2201,7 @@
  },
  "/fr/guides/zedsecure/": {
   "date": "2026-12-30",
-  "sha256": "ba85f762841c58be06fcb01f6a36c2b96078924fed2d6edc8b588a1e653d1d55"
+  "sha256": "e176513984db2c9ee7dbf60b43621c7adee084dac6bc59c529920d3bbb9db3b4"
  },
  "/fr/learn/": {
   "date": "2026-12-30",
