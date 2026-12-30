@@ -38,8 +38,8 @@ and fewer by criterion. That is why the walks and the test with real users are p
 Read again when a screen or a page is added or changed:
 
 - **Reaching a page more than one way (2.4.5).** On the site, every page is in the site map of its language, which
-  every page's footer links, beside the header's navigation and the footer's own links; the guides, which are in
-  English, Russian and Persian only, are in every language's map, marked as English in the others, and in their own index. `check-site.py` holds each
+  every page's footer links, beside the header's navigation and the footer's own links; the guides are in their own
+  index too. `check-site.py` holds each
   map to the pages built. The apps are not a set of web pages, and EN 301 549 does not apply 2.4.5 to software; each
   screen is reached from the bottom bar or from the screen before it, and the plan also from its launcher shortcut.
 - **The same thing named the same way (3.2.3, 3.2.4).** The bottom bar's four destinations keep their order and
@@ -167,7 +167,6 @@ What the walk found:
 - **No independent audit yet.** The checks above are the project's own and automated tools' own. A review by
   people who use assistive technology every day comes with Datapavan Advanced's test with real users; a professional
   accessibility audit is not planned yet.
-- **The website's guides are in English, Russian and Persian only.** Every page in another language says so where it links them.
 
 ## Tell us
 

@@ -5,147 +5,358 @@
 # the page quotes the English one.
 # Columns: guide, key, lang and text as in guide-labels.tsv; source, the line that holds the text.
 v2rayng	settings	ru	Настройки	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ru/strings.xml#L174
+v2rayng	settings	zh	设置	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-zh-rCN/strings.xml#L174
+v2rayng	settings	ar	الإعدادات	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ar/strings.xml#L174
 v2rayng	settings	fa	تنظیمات	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-fa/strings.xml#L174
 v2rayng	mode_settings	ru	Настройки режима	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ru/strings.xml#L316
+v2rayng	mode_settings	zh	模式设置	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-zh-rCN/strings.xml#L316
+v2rayng	mode_settings	ar	إعدادات الوضع	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ar/strings.xml#L316
 v2rayng	mode_settings	fa	تنظیمات حالت	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-fa/strings.xml#L316
 v2rayng	mode	ru	Режим	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ru/strings.xml#L305
+v2rayng	mode	zh	模式	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-zh-rCN/strings.xml#L305
+v2rayng	mode	ar	الوضع	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ar/strings.xml#L305
 v2rayng	mode	fa	حالت	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-fa/strings.xml#L305
 v2rayng	proxy_only	ru	Прокси	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ru/strings.xml#L483
+v2rayng	proxy_only	zh	仅代理	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-zh-rCN/strings.xml#L477
+v2rayng	proxy_only	ar	بروكسي فقط	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ar/strings.xml#L487
 v2rayng	proxy_only	fa	فقط پروکسی	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-fa/strings.xml#L479
 v2rayng	core_settings	ru	Настройки ядра	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ru/strings.xml#L176
+v2rayng	core_settings	zh	核心设置	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-zh-rCN/strings.xml#L176
+v2rayng	core_settings	ar	إعدادات النواة	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ar/strings.xml#L176
 v2rayng	core_settings	fa	تنظیمات هسته	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-fa/strings.xml#L176
 v2rayng	socks_user	ru	Пользователь локального прокси (необязательно)	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ru/strings.xml#L263
+v2rayng	socks_user	zh	本地代理用户名（可选）	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-zh-rCN/strings.xml#L263
+v2rayng	socks_user	ar	اسم مستخدم الوكيل المحلي (اختياري)	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ar/strings.xml#L263
 v2rayng	socks_user	fa	نام کاربری پروکسی محلی (اختیاری)	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-fa/strings.xml#L263
 v2rayng	socks_password	ru	Пароль локального прокси (необязательно)	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ru/strings.xml#L265
+v2rayng	socks_password	zh	本地代理密码（可选）	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-zh-rCN/strings.xml#L265
+v2rayng	socks_password	ar	كلمة مرور الوكيل المحلي (اختيارية)	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ar/strings.xml#L265
 v2rayng	socks_password	fa	رمز عبور پروکسی محلی (اختیاری)	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-fa/strings.xml#L265
 v2rayng	start	ru	Запустить службу	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ru/strings.xml#L536
+v2rayng	start	zh	启动服务	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-zh-rCN/strings.xml#L530
+v2rayng	start	ar	بدء الخدمة	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ar/strings.xml#L540
 v2rayng	start	fa	شروع سرویس	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-fa/strings.xml#L532
 clash-meta	settings	ru	Настройки	https://github.com/MetaCubeX/ClashMetaForAndroid/blob/f454fa8c569ea2a2396f2fe453ac8263832001d8/design/src/main/res/values-ru/strings.xml#L18
+clash-meta	settings	zh	设置	https://github.com/MetaCubeX/ClashMetaForAndroid/blob/f454fa8c569ea2a2396f2fe453ac8263832001d8/design/src/main/res/values-zh/strings.xml#L70
 clash-meta	network	ru	Сеть	https://github.com/MetaCubeX/ClashMetaForAndroid/blob/f454fa8c569ea2a2396f2fe453ac8263832001d8/design/src/main/res/values-ru/strings.xml#L117
+clash-meta	network	zh	网络	https://github.com/MetaCubeX/ClashMetaForAndroid/blob/f454fa8c569ea2a2396f2fe453ac8263832001d8/design/src/main/res/values-zh/strings.xml#L56
 clash-meta	route_system_traffic	ru	Маршрутизировать системный трафик	https://github.com/MetaCubeX/ClashMetaForAndroid/blob/f454fa8c569ea2a2396f2fe453ac8263832001d8/design/src/main/res/values-ru/strings.xml#L124
+clash-meta	route_system_traffic	zh	自动路由系统流量	https://github.com/MetaCubeX/ClashMetaForAndroid/blob/f454fa8c569ea2a2396f2fe453ac8263832001d8/design/src/main/res/values-zh/strings.xml#L66
 clash-meta	override	ru	Переопределение	https://github.com/MetaCubeX/ClashMetaForAndroid/blob/f454fa8c569ea2a2396f2fe453ac8263832001d8/design/src/main/res/values-ru/strings.xml#L119
+clash-meta	override	zh	覆写	https://github.com/MetaCubeX/ClashMetaForAndroid/blob/f454fa8c569ea2a2396f2fe453ac8263832001d8/design/src/main/res/values-zh/strings.xml#L122
 clash-meta	general	ru	Основные	https://github.com/MetaCubeX/ClashMetaForAndroid/blob/f454fa8c569ea2a2396f2fe453ac8263832001d8/design/src/main/res/values-ru/strings.xml#L144
+clash-meta	general	zh	常规	https://github.com/MetaCubeX/ClashMetaForAndroid/blob/f454fa8c569ea2a2396f2fe453ac8263832001d8/design/src/main/res/values-zh/strings.xml#L123
 clash-meta	mixed_port	ru	Смешанный порт	https://github.com/MetaCubeX/ClashMetaForAndroid/blob/f454fa8c569ea2a2396f2fe453ac8263832001d8/design/src/main/res/values-ru/strings.xml#L150
+clash-meta	mixed_port	zh	复合端口	https://github.com/MetaCubeX/ClashMetaForAndroid/blob/f454fa8c569ea2a2396f2fe453ac8263832001d8/design/src/main/res/values-zh/strings.xml#L127
 clash-meta	authentication	ru	Аутентификация	https://github.com/MetaCubeX/ClashMetaForAndroid/blob/f454fa8c569ea2a2396f2fe453ac8263832001d8/design/src/main/res/values-ru/strings.xml#L152
+clash-meta	authentication	zh	认证	https://github.com/MetaCubeX/ClashMetaForAndroid/blob/f454fa8c569ea2a2396f2fe453ac8263832001d8/design/src/main/res/values-zh/strings.xml#L186
 clash-meta	tap_to_start	ru	Нажмите для запуска	https://github.com/MetaCubeX/ClashMetaForAndroid/blob/f454fa8c569ea2a2396f2fe453ac8263832001d8/design/src/main/res/values-ru/strings.xml#L3
+clash-meta	tap_to_start	zh	点此启动	https://github.com/MetaCubeX/ClashMetaForAndroid/blob/f454fa8c569ea2a2396f2fe453ac8263832001d8/design/src/main/res/values-zh/strings.xml#L77
+nekobox	settings	fr	Préférences	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-fr/strings.xml#L193
+nekobox	settings	es	Ajustes	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-es/strings.xml#L193
 nekobox	settings	ru	Настройки	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-ru/strings.xml#L399
+nekobox	settings	zh	设置	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-zh-rCN/strings.xml#L121
+nekobox	settings	ar	إعدادات	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-ar/strings.xml#L183
 nekobox	settings	fa	تنظیمات	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-fa/strings.xml#L199
+nekobox	general_settings	fr	Paramètres de l'appli	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-fr/strings.xml#L39
+nekobox	general_settings	es	Ajustes de la app	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-es/strings.xml#L58
 nekobox	general_settings	ru	Настройки приложения	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-ru/strings.xml#L168
+nekobox	general_settings	zh	软件设置	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-zh-rCN/strings.xml#L51
+nekobox	general_settings	ar	إعدادات التطبيقات	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-ar/strings.xml#L112
 nekobox	general_settings	fa	تنظیمات برنامه	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-fa/strings.xml#L62
+nekobox	service_mode	fr	Mode service	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-fr/strings.xml#L41
+nekobox	service_mode	es	Modo de servicio	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-es/strings.xml#L48
 nekobox	service_mode	ru	Сервисный режим	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-ru/strings.xml#L393
+nekobox	service_mode	zh	运行模式	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-zh-rCN/strings.xml#L41
+nekobox	service_mode	ar	وضع الخدمة	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-ar/strings.xml#L38
 nekobox	service_mode	fa	حالت سرویس	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-fa/strings.xml#L52
+nekobox	proxy_only	fr	Agent seulement	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-fr/strings.xml#L85
+nekobox	proxy_only	es	Solo proxy	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-es/strings.xml#L49
 nekobox	proxy_only	ru	Только прокси	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-ru/strings.xml#L394
+nekobox	proxy_only	zh	仅代理	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-zh-rCN/strings.xml#L42
+nekobox	proxy_only	ar	البروکسی فقط	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-ar/strings.xml#L36
 nekobox	proxy_only	fa	فقط به حالت پراکسی	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-fa/strings.xml#L53
+nekobox	connect	fr	Connecter	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-fr/strings.xml#L192
+nekobox	connect	es	Conectar	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-es/strings.xml#L190
 nekobox	connect	ru	Подключиться	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-ru/strings.xml#L94
+nekobox	connect	zh	连接	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-zh-rCN/strings.xml#L118
+nekobox	connect	ar	الاتصال	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-ar/strings.xml#L185
 nekobox	connect	fa	اتصال	https://github.com/MatsuriDayo/NekoBoxForAndroid/blob/5768494d8ae3c74a057bb6d46c0f8dc071b0d821/app/src/main/res/values-fa/strings.xml#L196
+orbot	more	fr	Plus	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-fr-rFR/strings.xml#L145
+orbot	more	de	Mehr	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-de/strings.xml#L155
+orbot	more	es	Mas	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-es-rES/strings.xml#L156
 orbot	more	ru	Ещё	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-ru/strings.xml#L157
+orbot	more	zh	更多	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-zh-rCN/strings.xml#L142
+orbot	more	ar	المزيد	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-ar/strings.xml#L91
 orbot	more	fa	بیشتر	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-fa/strings.xml#L156
+orbot	settings	fr	Paramètres	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-fr-rFR/strings.xml#L5
+orbot	settings	de	Orbot-Einstellungen	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-de/strings.xml#L5
+orbot	settings	es	Ajustes de Orbot	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-es-rES/strings.xml#L5
 orbot	settings	ru	Настройки Orbot	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-ru/strings.xml#L5
+orbot	settings	zh	Orbot 设置	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-zh-rCN/strings.xml#L5
+orbot	settings	ar	إعدادات اوربوت	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-ar/strings.xml#L5
 orbot	settings	fa	تنظیمات Orbot	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-fa/strings.xml#L5
+orbot	general	fr	Général	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-fr-rFR/strings.xml#L9
+orbot	general	de	Allgemein	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-de/strings.xml#L12
 orbot	general	ru	Общие	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-ru/strings.xml#L10
+orbot	general	zh	常规	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-zh-rCN/strings.xml#L9
+orbot	general	ar	عام	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-ar/strings.xml#L11
 orbot	general	fa	عمومی	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-fa/strings.xml#L10
+orbot	power_user	fr	Mode utilisateur avancé	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-fr-rFR/strings.xml#L119
+orbot	power_user	de	Power-User-Modus	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-de/strings.xml#L129
+orbot	power_user	es	Modo de usuario avanzado	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-es-rES/strings.xml#L136
 orbot	power_user	ru	Режим опытного пользователя	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-ru/strings.xml#L136
+orbot	power_user	zh	高级用户模式	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-zh-rCN/strings.xml#L136
+orbot	power_user	ar	وضع المستخدم المتقدم	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-ar/strings.xml#L152
 orbot	power_user	fa	حالت کاربری حرفه‌ای	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-fa/strings.xml#L136
+orbot	connect	fr	Se connecter	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-fr-rFR/strings.xml#L128
+orbot	connect	de	Verbinden	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-de/strings.xml#L139
+orbot	connect	es	Conectar	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-es-rES/strings.xml#L134
 orbot	connect	ru	Подключить	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-ru/strings.xml#L130
+orbot	connect	zh	连接	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-zh-rCN/strings.xml#L129
+orbot	connect	ar	اتصل	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-ar/strings.xml#L94
 orbot	connect	fa	وصل‌شدن	https://github.com/guardianproject/orbot-android/blob/b002beadb6e86984dad918302587d70cdb0c9ce6/app/src/main/res/values-fa/strings.xml#L129
 sing-box	dashboard	ru	Главная	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-ru-rRU/strings.xml#L50
+sing-box	dashboard	zh	仪表	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-zh-rCN/strings.xml#L50
 sing-box	dashboard	fa	داشبورد	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-fa/strings.xml#L50
 sing-box	profiles	ru	Профили	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-ru-rRU/strings.xml#L51
+sing-box	profiles	zh	配置	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-zh-rCN/strings.xml#L51
 sing-box	profiles	fa	پروفایل‌ها	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-fa/strings.xml#L51
 sing-box	create_manually	ru	Создать вручную	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-ru-rRU/strings.xml#L160
+sing-box	create_manually	zh	手动创建	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-zh-rCN/strings.xml#L160
 sing-box	create_manually	fa	ایجاد دستی	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-fa/strings.xml#L160
 sing-box	profile_name	ru	Имя	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-ru-rRU/strings.xml#L141
+sing-box	profile_name	zh	名称	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-zh-rCN/strings.xml#L141
 sing-box	profile_name	fa	نام	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-fa/strings.xml#L141
 sing-box	profile_type_local	ru	Локальный	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-ru-rRU/strings.xml#L153
+sing-box	profile_type_local	zh	本地	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-zh-rCN/strings.xml#L153
 sing-box	profile_type_local	fa	محلی	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-fa/strings.xml#L153
 sing-box	profile_create	ru	Создать	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-ru-rRU/strings.xml#L146
+sing-box	profile_create	zh	创建	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-zh-rCN/strings.xml#L146
 sing-box	profile_create	fa	ایجاد	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-fa/strings.xml#L146
 sing-box	json_editor	ru	Редактор JSON	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-ru-rRU/strings.xml#L167
+sing-box	json_editor	zh	JSON 编辑器	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-zh-rCN/strings.xml#L167
 sing-box	json_editor	fa	ویرایشگر JSON	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-fa/strings.xml#L167
 sing-box	json_viewer	ru	Просмотр JSON	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-ru-rRU/strings.xml#L166
+sing-box	json_viewer	zh	JSON 查看器	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-zh-rCN/strings.xml#L166
 sing-box	json_viewer	fa	نمایشگر JSON	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-fa/strings.xml#L166
 sing-box	start	ru	Начать	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-ru-rRU/strings.xml#L24
+sing-box	start	zh	启动	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-zh-rCN/strings.xml#L24
 sing-box	start	fa	شروع	https://github.com/SagerNet/sing-box-for-android/blob/f87c2ebdb7e34754be751bb5e58926db2fed8f8c/app/src/main/res/values-fa/strings.xml#L24
+exclave	settings	fr	Préférences	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-fr/strings.xml#L178
+exclave	settings	es	Ajustes	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-es/strings.xml#L37
 exclave	settings	ru	Настройки	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-ru/strings.xml#L226
+exclave	settings	zh	设置	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-zh-rCN/strings.xml#L105
+exclave	settings	ar	إعدادات	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-ar/strings.xml#L182
 exclave	settings	fa	تنظیمات	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-fa/strings.xml#L211
+exclave	general_settings	fr	Paramètres de l'appli	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-fr/strings.xml#L36
+exclave	general_settings	es	Ajustes de la aplicación	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-es/strings.xml#L81
 exclave	general_settings	ru	Настройки приложения	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-ru/strings.xml#L38
+exclave	general_settings	zh	软件设置	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-zh-rCN/strings.xml#L46
+exclave	general_settings	ar	إعدادات التطبيقات	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-ar/strings.xml#L117
 exclave	general_settings	fa	تنظیمات برنامه	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-fa/strings.xml#L9
+exclave	service_mode	fr	Mode Service	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-fr/strings.xml#L38
+exclave	service_mode	es	Modo de servicio	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-es/strings.xml#L333
 exclave	service_mode	ru	Сервисный режим	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-ru/strings.xml#L45
+exclave	service_mode	zh	服务模式	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-zh-rCN/strings.xml#L35
+exclave	service_mode	ar	وضع الخدمة	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-ar/strings.xml#L50
 exclave	service_mode	fa	حالت سرویس	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-fa/strings.xml#L19
+exclave	proxy_only	fr	Proxy seulement	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-fr/strings.xml#L83
+exclave	proxy_only	es	Solo proxy	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-es/strings.xml#L190
 exclave	proxy_only	ru	Только прокси	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-ru/strings.xml#L44
+exclave	proxy_only	zh	仅代理	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-zh-rCN/strings.xml#L36
+exclave	proxy_only	ar	البروکسی فقط	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-ar/strings.xml#L47
 exclave	proxy_only	fa	فقط پروکسی	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-fa/strings.xml#L18
+exclave	inbound_settings	fr	Paramètres entrants	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-fr/strings.xml#L153
+exclave	inbound_settings	es	Ajustes de entrada	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-es/strings.xml#L184
 exclave	inbound_settings	ru	Входящие настройки	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-ru/strings.xml#L39
+exclave	inbound_settings	zh	入站设置	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-zh-rCN/strings.xml#L45
+exclave	inbound_settings	ar	إعدادات الواردة	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-ar/strings.xml#L118
 exclave	inbound_settings	fa	تنظیمات ورودی	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-fa/strings.xml#L10
+exclave	socks_username	fr	Nom d'utilisateur	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-fr/strings.xml#L208
+exclave	socks_username	es	Usuario	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-es/strings.xml#L168
 exclave	socks_username	ru	Имя пользователя	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-ru/strings.xml#L9
+exclave	socks_username	zh	用户名	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-zh-rCN/strings.xml#L199
+exclave	socks_username	ar	اسم مستخدِم	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-ar/strings.xml#L80
 exclave	socks_username	fa	نام کاربری	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-fa/strings.xml#L87
+exclave	socks_password	fr	Mot de passe	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-fr/strings.xml#L150
+exclave	socks_password	es	Contraseña	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-es/strings.xml#L167
 exclave	socks_password	ru	Пароль	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-ru/strings.xml#L8
+exclave	socks_password	zh	密码	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-zh-rCN/strings.xml#L62
+exclave	socks_password	ar	كلمة المرور	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-ar/strings.xml#L79
 exclave	socks_password	fa	رمز عبور	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-fa/strings.xml#L88
+exclave	connect	fr	Connecter	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-fr/strings.xml#L177
+exclave	connect	es	Conectar	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-es/strings.xml#L75
 exclave	connect	ru	Подключить	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-ru/strings.xml#L228
+exclave	connect	zh	连接	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-zh-rCN/strings.xml#L102
+exclave	connect	ar	الاتصال	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-ar/strings.xml#L184
 exclave	connect	fa	اتصال	https://github.com/dyhkwong/Exclave/blob/feb707b49720aa503b20e1ebbc05404be333fd8d/app/src/main/res/values-fa/strings.xml#L213
 byebyedpi	settings	ru	Настройки	https://github.com/romanvht/ByeByeDPI/blob/96a3c1ff555043d915af814aa4f0e9a572c89aba/app/src/main/res/values/strings.xml#L23
 byebyedpi	general	ru	Общие	https://github.com/romanvht/ByeByeDPI/blob/96a3c1ff555043d915af814aa4f0e9a572c89aba/app/src/main/res/values/strings.xml#L67
 byebyedpi	mode	ru	Режим	https://github.com/romanvht/ByeByeDPI/blob/96a3c1ff555043d915af814aa4f0e9a572c89aba/app/src/main/res/values/strings.xml#L39
 byebyedpi	connect	ru	Подключить	https://github.com/romanvht/ByeByeDPI/blob/96a3c1ff555043d915af814aa4f0e9a572c89aba/app/src/main/res/values/strings.xml#L6
+wg-tunnel	settings	fr	Réglages	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-fr/strings.xml#L67
+wg-tunnel	settings	de	Einstellungen	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-de/strings.xml#L65
+wg-tunnel	settings	es	Ajustes	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-es/strings.xml#L67
 wg-tunnel	settings	ru	Настройки	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-ru/strings.xml#L67
+wg-tunnel	settings	zh	设置	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-zh-rCN/strings.xml#L66
 wg-tunnel	settings	fa	تنظیمات	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-fa/strings.xml#L66
+wg-tunnel	tunnels	de	Tunnel	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-de/strings.xml#L6
+wg-tunnel	tunnels	es	Túneles	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-es/strings.xml#L6
 wg-tunnel	tunnels	ru	Туннели	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-ru/strings.xml#L6
+wg-tunnel	tunnels	zh	隧道列表	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-zh-rCN/strings.xml#L6
 wg-tunnel	tunnels	fa	تونل‌ها	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-fa/strings.xml#L6
+wg-tunnel	backend_mode	fr	Mode application	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-fr/strings.xml#L212
+wg-tunnel	backend_mode	de	App-Modus	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-de/strings.xml#L201
+wg-tunnel	backend_mode	es	Modo de la app	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-es/strings.xml#L212
 wg-tunnel	backend_mode	ru	Режим приложения	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-ru/strings.xml#L234
+wg-tunnel	backend_mode	zh	应用模式	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-zh-rCN/strings.xml#L207
 wg-tunnel	backend_mode	fa	حالت برنامه	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-fa/strings.xml#L196
+wg-tunnel	local_proxy	fr	Proxy local	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-fr/strings.xml#L416
+wg-tunnel	local_proxy	de	Lokaler Proxy	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-de/strings.xml#L384
+wg-tunnel	local_proxy	es	Proxy local	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-es/strings.xml#L409
 wg-tunnel	local_proxy	ru	Локальный прокси	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-ru/strings.xml#L450
+wg-tunnel	local_proxy	zh	本地代理	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-zh-rCN/strings.xml#L389
+wg-tunnel	proxy_credentials	fr	Identifiants de connexion au serveur proxy	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-fr/strings.xml#L218
+wg-tunnel	proxy_credentials	de	Proxy-Anmeldeinformationen	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-de/strings.xml#L205
+wg-tunnel	proxy_credentials	es	Credenciales del proxy	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-es/strings.xml#L218
 wg-tunnel	proxy_credentials	ru	Учётные данные прокси	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-ru/strings.xml#L242
+wg-tunnel	proxy_credentials	zh	代理凭证	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-zh-rCN/strings.xml#L213
 wg-tunnel	proxy_credentials	fa	اعتبارنامه‌های پروکسی	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-fa/strings.xml#L201
+wg-tunnel	username	fr	Nom d'utilisateur	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-fr/strings.xml#L216
+wg-tunnel	username	de	Benutzername	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-de/strings.xml#L203
+wg-tunnel	username	es	Usuario	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-es/strings.xml#L216
 wg-tunnel	username	ru	Пользователь	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-ru/strings.xml#L240
+wg-tunnel	username	zh	用户名	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-zh-rCN/strings.xml#L211
 wg-tunnel	username	fa	نام کاربری	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-fa/strings.xml#L199
+wg-tunnel	password	fr	Mot de passe	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-fr/strings.xml#L217
+wg-tunnel	password	de	Passwort	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-de/strings.xml#L204
+wg-tunnel	password	es	Contraseña	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-es/strings.xml#L217
 wg-tunnel	password	ru	Пароль	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-ru/strings.xml#L241
+wg-tunnel	password	zh	密码	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-zh-rCN/strings.xml#L212
 wg-tunnel	password	fa	رمز عبور	https://github.com/wgtunnel/android/blob/db07ccd45f49608f48b9ae86ff0a366c195da15b/app/src/main/res/values-fa/strings.xml#L200
+shadowsocks	settings	fr	Paramètres	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-fr/strings.xml#L82
+shadowsocks	settings	de	Einstellungen	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-de/strings.xml#L73
+shadowsocks	settings	es	Preferencias	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-es/strings.xml#L76
 shadowsocks	settings	ru	Настройки	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-ru/strings.xml#L76
+shadowsocks	settings	zh	设置选项	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-zh-rCN/strings.xml#L76
 shadowsocks	settings	fa	تنظیمات	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-fa/strings.xml#L76
+shadowsocks	service_mode	fr	Mode Service	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-fr/strings.xml#L151
+shadowsocks	service_mode	de	Service-Modus	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-de/strings.xml#L140
+shadowsocks	service_mode	es	Modo de servicio	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-es/strings.xml#L144
 shadowsocks	service_mode	ru	Режим работы	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-ru/strings.xml#L151
+shadowsocks	service_mode	zh	服务模式	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-zh-rCN/strings.xml#L148
 shadowsocks	service_mode	fa	حالت سرویس	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-fa/strings.xml#L148
+shadowsocks	proxy_only	fr	Proxy seul	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-fr/strings.xml#L152
+shadowsocks	proxy_only	de	Nur Proxy	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-de/strings.xml#L141
+shadowsocks	proxy_only	es	Sólo Proxy	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-es/strings.xml#L145
 shadowsocks	proxy_only	ru	Только прокси	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-ru/strings.xml#L152
+shadowsocks	proxy_only	zh	仅代理	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-zh-rCN/strings.xml#L149
 shadowsocks	proxy_only	fa	فقط پروکسی	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-fa/strings.xml#L149
+shadowsocks	connect	fr	Connexion	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-fr/strings.xml#L78
+shadowsocks	connect	de	Verbinden	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-de/strings.xml#L69
+shadowsocks	connect	es	Conectar	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-es/strings.xml#L72
 shadowsocks	connect	ru	Подключить	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-ru/strings.xml#L72
+shadowsocks	connect	zh	连接	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-zh-rCN/strings.xml#L72
 shadowsocks	connect	fa	اتصال	https://github.com/shadowsocks/shadowsocks-android/blob/970eb2bf127fe68463d90c2b4d4a06f76d451160/core/src/main/res/values-fa/strings.xml#L72
+invizible	hide_ip	fr	Masquer l'IP avec TOR	https://github.com/Gedsh/InviZible/blob/c5847fc9d7e82b4aca0ab7b961a76d45e7629620/tordnscrypt/src/main/res/values-fr/strings.xml#L335
+invizible	hide_ip	de	Verschleiere deine IP mit TOR	https://github.com/Gedsh/InviZible/blob/c5847fc9d7e82b4aca0ab7b961a76d45e7629620/tordnscrypt/src/main/res/values-de/strings.xml#L333
+invizible	hide_ip	es	Ocultar IP con TOR	https://github.com/Gedsh/InviZible/blob/c5847fc9d7e82b4aca0ab7b961a76d45e7629620/tordnscrypt/src/main/res/values-es/strings.xml#L335
 invizible	hide_ip	ru	Скрыть IP с помощью TOR	https://github.com/Gedsh/InviZible/blob/c5847fc9d7e82b4aca0ab7b961a76d45e7629620/tordnscrypt/src/main/res/values-ru/strings.xml#L357
+invizible	hide_ip	zh	使用 TOR 隐藏 IP	https://github.com/Gedsh/InviZible/blob/c5847fc9d7e82b4aca0ab7b961a76d45e7629620/tordnscrypt/src/main/res/values-zh/strings.xml#L337
+invizible	hide_ip	ar	أخفِ عنوان IP باستخدام تور	https://github.com/Gedsh/InviZible/blob/c5847fc9d7e82b4aca0ab7b961a76d45e7629620/tordnscrypt/src/main/res/values-ar/strings.xml#L338
 invizible	hide_ip	fa	پنهان‌سازی IP توسط تور	https://github.com/Gedsh/InviZible/blob/c5847fc9d7e82b4aca0ab7b961a76d45e7629620/tordnscrypt/src/main/res/values-fa/strings.xml#L353
+husi	settings	es	Ajustes	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/commonMain/composeResources/values-es/strings.xml#L32
 husi	settings	ru	Настройки	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/commonMain/composeResources/values-ru/strings.xml#L44
+husi	settings	zh	设置	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/commonMain/composeResources/values-zh-rCN/strings.xml#L24
+husi	settings	ar	إعدادات	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/commonMain/composeResources/values-ar/strings.xml#L35
 husi	settings	fa	تنظیمات	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/commonMain/composeResources/values-fa/strings.xml#L31
+husi	general_settings	es	Ajustes de la app	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/commonMain/composeResources/values-es/strings.xml#L14
 husi	general_settings	ru	Настройки приложения	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/commonMain/composeResources/values-ru/strings.xml#L10
+husi	general_settings	zh	软件设置	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/commonMain/composeResources/values-zh-rCN/strings.xml#L11
+husi	general_settings	ar	إعدادات التطبيقات	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/commonMain/composeResources/values-ar/strings.xml#L23
 husi	general_settings	fa	تنظیمات برنامه	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/commonMain/composeResources/values-fa/strings.xml#L14
+husi	service_mode	es	Modo de servicio	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-es/strings.xml#L26
 husi	service_mode	ru	Режим работы	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-ru/strings.xml#L22
+husi	service_mode	zh	运行模式	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-zh-rCN/strings.xml#L23
+husi	service_mode	ar	وضع الخدمة	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-ar/strings.xml#L21
 husi	service_mode	fa	حالت سرویس	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-fa/strings.xml#L27
+husi	proxy_only	es	Solo proxy	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-es/strings.xml#L27
 husi	proxy_only	ru	Только прокси	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-ru/strings.xml#L21
+husi	proxy_only	zh	仅代理	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-zh-rCN/strings.xml#L24
+husi	proxy_only	ar	البروکسی فقط	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-ar/strings.xml#L20
 husi	proxy_only	fa	فقط پروکسی	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-fa/strings.xml#L28
+husi	inbound_settings	es	Ajustes de entrada	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-es/strings.xml#L32
 husi	inbound_settings	ru	Настройки входящих соединений	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-ru/strings.xml#L18
+husi	inbound_settings	zh	入站设置	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-zh-rCN/strings.xml#L30
+husi	inbound_settings	ar	إعدادات الواردة	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-ar/strings.xml#L54
 husi	inbound_settings	fa	تنظیمات ورودی	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-fa/strings.xml#L32
+husi	inbound_username	es	Nombre de usuario entrante	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-es/strings.xml#L238
 husi	inbound_username	ru	Имя пользователя Mixed-прокси	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-ru/strings.xml#L235
+husi	inbound_username	zh	入站用户名	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-zh-rCN/strings.xml#L285
 husi	inbound_username	fa	نام کاربری ورودی	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-fa/strings.xml#L225
+husi	inbound_password	es	Contraseña entrante	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-es/strings.xml#L245
 husi	inbound_password	ru	Пароль Mixed-прокси	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-ru/strings.xml#L234
+husi	inbound_password	zh	入站密码	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-zh-rCN/strings.xml#L286
 husi	inbound_password	fa	رمز عبور ورودی	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/jvmMain/composeResources/values-fa/strings.xml#L226
+husi	connect	es	Conectar	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/commonMain/composeResources/values-es/strings.xml#L31
 husi	connect	ru	Подключиться	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/commonMain/composeResources/values-ru/strings.xml#L45
+husi	connect	zh	连接	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/commonMain/composeResources/values-zh-rCN/strings.xml#L23
+husi	connect	ar	الاتصال	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/commonMain/composeResources/values-ar/strings.xml#L36
 husi	connect	fa	اتصال	https://github.com/xchacha20-poly1305/husi/blob/36a2258f06acbc932080b60bea519ca81c82feec/composeApp/src/commonMain/composeResources/values-fa/strings.xml#L30
+sagernet	settings	fr	Préférences	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-fr/strings.xml#L196
+sagernet	settings	es	Ajustes	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-es/strings.xml#L47
 sagernet	settings	ru	Настройки	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-ru/strings.xml#L260
+sagernet	settings	zh	设置	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-zh-rCN/strings.xml#L119
+sagernet	settings	ar	إعدادات	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-ar/strings.xml#L185
 sagernet	settings	fa	تنظیمات	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-fa/strings.xml#L243
+sagernet	general_settings	fr	Paramètres de l'appli	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-fr/strings.xml#L42
+sagernet	general_settings	es	Ajustes de la Aplicacion	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-es/strings.xml#L103
 sagernet	general_settings	ru	Настройки приложения	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-ru/strings.xml#L43
+sagernet	general_settings	zh	软件设置	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-zh-rCN/strings.xml#L50
+sagernet	general_settings	ar	إعدادات التطبيقات	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-ar/strings.xml#L111
 sagernet	general_settings	fa	تنظیمات برنامه	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-fa/strings.xml#L10
+sagernet	service_mode	fr	Mode service	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-fr/strings.xml#L44
+sagernet	service_mode	es	Modo de servicio	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-es/strings.xml#L385
 sagernet	service_mode	ru	Сервисный режим	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-ru/strings.xml#L50
+sagernet	service_mode	zh	运行模式	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-zh-rCN/strings.xml#L39
+sagernet	service_mode	ar	وضع الخدمة	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-ar/strings.xml#L37
 sagernet	service_mode	fa	حالت سرویس	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-fa/strings.xml#L20
+sagernet	proxy_only	fr	Agent seulement	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-fr/strings.xml#L86
+sagernet	proxy_only	es	Proxy solamente	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-es/strings.xml#L231
 sagernet	proxy_only	ru	Только прокси	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-ru/strings.xml#L49
+sagernet	proxy_only	zh	仅代理	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-zh-rCN/strings.xml#L40
+sagernet	proxy_only	ar	البروکسی فقط	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-ar/strings.xml#L34
 sagernet	proxy_only	fa	فقط پروکسی	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-fa/strings.xml#L19
+sagernet	connect	fr	Connecter	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-fr/strings.xml#L195
+sagernet	connect	es	Conectar	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-es/strings.xml#L97
 sagernet	connect	ru	Подключиться	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-ru/strings.xml#L262
+sagernet	connect	zh	连接	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-zh-rCN/strings.xml#L116
+sagernet	connect	ar	الاتصال	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-ar/strings.xml#L187
 sagernet	connect	fa	اتصال	https://github.com/SagerNet/SagerNet/blob/3593fc10b6889367774f37b32c2e5f89fedb5226/app/src/main/res/values-fa/strings.xml#L245
+zedsecure	settings	es	Ajustes	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-es/strings.xml#L89
 zedsecure	settings	ru	Настройки	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-ru/strings.xml#L95
+zedsecure	settings	zh	设置	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-zh/strings.xml#L95
 zedsecure	settings	fa	تنظیمات	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-fa/strings.xml#L105
+zedsecure	mode_settings	es	Modo	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-es/strings.xml#L431
 zedsecure	mode_settings	ru	Режим	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-ru/strings.xml#L458
+zedsecure	mode_settings	zh	模式	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-zh/strings.xml#L458
 zedsecure	mode_settings	fa	حالت	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-fa/strings.xml#L453
+zedsecure	mode	es	Modo	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-es/strings.xml#L528
 zedsecure	mode	ru	Режим	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-ru/strings.xml#L562
+zedsecure	mode	zh	模式	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-zh/strings.xml#L562
 zedsecure	mode	fa	حالت	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-fa/strings.xml#L551
+zedsecure	proxy_only	es	Solo proxy	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-es/strings.xml#L279
 zedsecure	proxy_only	ru	Только прокси	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-ru/strings.xml#L300
+zedsecure	proxy_only	zh	仅代理	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-zh/strings.xml#L300
 zedsecure	proxy_only	fa	فقط پروکسی	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-fa/strings.xml#L418
+zedsecure	connect	es	Conectar	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-es/strings.xml#L96
 zedsecure	connect	ru	Подключить	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-ru/strings.xml#L104
+zedsecure	connect	zh	连接	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-zh/strings.xml#L104
 zedsecure	connect	fa	اتصال	https://github.com/CluvexStudio/ZedSecure/blob/11b9bb7949cb99cbf3a9009665a26c8c853f4e18/shared/src/commonMain/composeResources/values-fa/strings.xml#L114
 masterdnsvpn-gg	home	ru	Профили	https://github.com/RevocGG/MasterDnsVPN-AndroidGG/blob/88fe4fef79b67ca98543d4ee58a85962857e5721/android/app/src/main/res/values-ru/strings.xml#L10
+masterdnsvpn-gg	home	zh	配置文件	https://github.com/RevocGG/MasterDnsVPN-AndroidGG/blob/88fe4fef79b67ca98543d4ee58a85962857e5721/android/app/src/main/res/values-zh/strings.xml#L10
 masterdnsvpn-gg	home	fa	پروفایل‌ها	https://github.com/RevocGG/MasterDnsVPN-AndroidGG/blob/88fe4fef79b67ca98543d4ee58a85962857e5721/android/app/src/main/res/values-fa/strings.xml#L10
 masterdnsvpn-gg	start	ru	Запустить	https://github.com/RevocGG/MasterDnsVPN-AndroidGG/blob/88fe4fef79b67ca98543d4ee58a85962857e5721/android/app/src/main/res/values-ru/strings.xml#L128
+masterdnsvpn-gg	start	zh	启动	https://github.com/RevocGG/MasterDnsVPN-AndroidGG/blob/88fe4fef79b67ca98543d4ee58a85962857e5721/android/app/src/main/res/values-zh/strings.xml#L128
 masterdnsvpn-gg	start	fa	شروع	https://github.com/RevocGG/MasterDnsVPN-AndroidGG/blob/88fe4fef79b67ca98543d4ee58a85962857e5721/android/app/src/main/res/values-fa/strings.xml#L128
