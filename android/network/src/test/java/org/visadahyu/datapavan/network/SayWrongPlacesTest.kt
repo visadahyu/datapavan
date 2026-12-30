@@ -49,7 +49,7 @@ class SayWrongPlacesTest {
             .filterNot { it in setOf("Column", "Row", "Text", "TextButton", "OutlinedButton", "LazyColumn") }.toList()
         assertEquals(
             listOf(
-                "HistoryMarkLines", "AccessLines", "SensorSection", "InternetSection", "SendingLines", "AppProxySwitch", "AppChoiceLines", "ToolLogSwitch", "LockFacts", "HistoryBlockingLines",
+                "HistoryMarkLines", "AccessLines", "SensorSection", "InternetSection", "NotWorking", "SendingLines", "AppProxySwitch", "AppChoiceLines", "ToolLogSwitch", "LockFacts", "HistoryBlockingLines",
                 "WrongLine",
             ),
             sections,

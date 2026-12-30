@@ -62,7 +62,7 @@ class LogJsonTest {
         val line = LogJson.line(bare)
         assertTrue(line, line.contains(""""uid":null,"""))
         assertTrue(line, line.contains(""""address":"2001:db8:0:0:0:0:0:1","""))
-        assertTrue(line, line.endsWith(""""proxy":null,"blockedSdk":"","blocked":false}"""))
+        assertTrue(line, line.endsWith(""""proxy":null,"blockedSdk":"","blocked":false,"cut":false}"""))
         assertTrue(LogJson.line(segment.copy(proxy = proxy.copy(local = null))).contains(""""local":null,"""))
     }
 
@@ -83,7 +83,7 @@ class LogJsonTest {
         val line = LogJson.line(segment)
         val proxyPart = line.substringAfter(""""proxy":""").substringBefore('}')
         assertEquals(fields(LogRecord.Proxy::class.java) + setOf("declared", "kept"), keys(proxyPart))
-        assertEquals(fields(LogRecord.Segment::class.java) + setOf("kind", "blocked"), keys(line.replace(proxyPart, "")) + "proxy")
+        assertEquals(fields(LogRecord.Segment::class.java) + setOf("kind", "blocked", "cut"), keys(line.replace(proxyPart, "")) + "proxy")
         val lookups = LogRecord.Lookups(uid = 1, start = 1, end = 2, count = 3, wireUp = 4, wireDown = 5)
         assertEquals(fields(LogRecord.Lookups::class.java) + "kind", keys(LogJson.line(lookups)))
     }

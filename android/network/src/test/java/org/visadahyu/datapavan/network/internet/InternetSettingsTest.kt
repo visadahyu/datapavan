@@ -11,13 +11,17 @@ class InternetSettingsTest {
 
     private class Memory : BlockingSettings.Store {
         val strings = mutableMapOf<String, Set<String>>()
-        override fun boolean(key: String) = false
-        override fun putBoolean(key: String, value: Boolean) = Unit
+        val booleans = mutableMapOf<String, Boolean>()
+        override fun boolean(key: String) = booleans[key] == true
+        override fun putBoolean(key: String, value: Boolean) { booleans[key] = value }
         override fun long(key: String) = 0L
         override fun putLong(key: String, value: Long) = Unit
         override fun strings(key: String) = strings[key].orEmpty()
         override fun putStrings(key: String, value: Set<String>) { strings[key] = value }
-        override fun clear() = strings.clear()
+        override fun clear() {
+            strings.clear()
+            booleans.clear()
+        }
     }
 
     private val memory = Memory()
