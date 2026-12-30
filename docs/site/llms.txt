@@ -15,7 +15,10 @@ Datapavan is a free, open-source privacy app for Android phones, under the Apach
   - [VPNs and circumvention tools](https://datapavan.org/news/category/vpns/): News about VPN apps and circumvention tools: what they do with the traffic and data they carry, and the flaws found in them.
   - [Laws, rulings and fines](https://datapavan.org/news/category/law/): News about laws, court rulings and fines that change what companies may do with the data on a phone.
   - [Datapavan's own findings](https://datapavan.org/news/category/own-findings/): What Datapavan itself found in other makers' apps, in its lab on its own phones and in the apps' public source code.
+  - [Free Android VPN apps: 29 of 281 leaked users' traffic](https://datapavan.org/news/free-vpn-apps-audit-281/) (2026-12-28)
+  - [Signal, WhatsApp: a group may not all see the same chat](https://datapavan.org/news/encrypted-group-chats-differ/) (2026-12-27)
   - [iPhone AirDrop flaw could open files without a tap](https://datapavan.org/news/airdrop-opens-files-without-tap/) (2026-12-24)
+  - [Lantern VPN: its Android signing key was exposed](https://datapavan.org/news/lantern-signing-key-exposed/) (2026-12-23)
   - [iOS 27.3.1 fixes a backup flaw that may have been used in targeted attacks on iPhones](https://datapavan.org/news/apple-ios-27-3-1-zero-day/) (2026-12-21)
   - [Impostors took The Intercept's Signal username](https://datapavan.org/news/signal-username-newsroom-taken/) (2026-12-21)
   - [Google Messages could run an attacker's code through RCS, with no tap; Google has closed the way in](https://datapavan.org/news/google-messages-rcs-zero-click/) (2026-12-21)
