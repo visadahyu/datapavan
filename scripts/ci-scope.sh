@@ -62,7 +62,7 @@ VERSIONS_BRANCH=${VERSIONS_BRANCH:-gate2}
 # pattern: a new script needs everything until someone has looked at who reads it, and `test` below fails if anything else
 # comes to read one of these. scripts/check.sh is not among them: the build runs it too.
 SITE_SCRIPTS=(a11y-site a11y-site.sh check-site.py check-translations.py check-truth-test.py check-truth.py font-fallbacks.mjs
-    genuine-page.py indexnow.py lastmod.py site-images.sh)
+    genuine-page.py guide-labels.py guides.py indexnow.py lastmod.py site-images.sh)
 
 site_script() {
     local name
@@ -85,6 +85,10 @@ site_script_readers() {
                 # Comments that name the check a file is held to.
                 "check-truth.py .github/workflows/ci.yml") continue ;;
                 "check-translations.py android/app/src/main/res/values/strings_untranslated.xml") continue ;;
+                # Comments that name the writer of the website's guides, whose words are the network part's; and another script,
+                # whose name ends in this one's.
+                "guides.py android/network/src/main/res/values"*"/strings.xml" | "guides.py android/network/src/"*/guides/Guide*.kt) continue ;;
+                "guides.py scripts/battery-guides.py" | "guides.py android/network/src/main/java/"*/BatteryGuides.kt) continue ;;
                 *" scripts/check.sh")
                     awk '/^data_gates\(\) \{/ { skip = 1 } !skip { print } /^}/ { skip = 0 }' "$1/scripts/check.sh" |
                         grep -qF "scripts/$name" || continue ;;
@@ -440,7 +444,10 @@ emulator scripts/test-tool/src/Tool.java
 emulator scripts/testdata/README.md
 emulator scripts/check.sh
 emulator scripts/number-page.py
-emulator scripts/guides.py
+none     scripts/guides.py
+none     scripts/guide-labels.py
+none     site/guide-labels.tsv
+emulator scripts/battery-guides.py
 emulator scripts/check-site.py.sh
 emulator scripts/a11y-check.py
 emulator scripts/a11y-site-next.sh

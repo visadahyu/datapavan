@@ -2,7 +2,7 @@
 """The tools' own words in the seven languages of the website's translated guides (ADR 0041, "Limits": a translated page quotes
 each tool's labels in its language from the tool's own files).
 
-  scripts/guide-labels.py           reads them and writes data/tools/guide-labels-site.tsv (network: GitHub, through gh)
+  scripts/guide-labels.py           reads them and writes site/guide-labels.tsv (network: GitHub, through gh)
   scripts/guide-labels.py --check   the same, and compares with the file instead of writing it
 
 Run by hand when a guide is read again at a new version: CI has no need of it, and scripts/guides.py checks the file. A
@@ -20,7 +20,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data/tools"
-OUT = DATA / "guide-labels-site.tsv"
+# Beside the website and not in data/tools: every file there goes into both editions and into the data pack.
+OUT = ROOT / "site/guide-labels.tsv"
 # The languages of the translated guides, each with the folders of an Android app's translation into it, the first that has a
 # word winning, and the letters its words must have where they are not Latin.
 LANGS = {
@@ -36,7 +37,8 @@ SOURCE = re.compile(r"^https://github\.com/([^/]+/[^/]+)/blob/([0-9a-f]{40})/(.+
 HEAD = """# SPDX-License-Identifier: CC0-1.0
 # The labels of guide-labels.tsv in the languages of the website's translated guides, as each tool's own translation has
 # them at guides.tsv's commit: written by scripts/guide-labels.py, never by hand and never translated by the project. The app
-# does not carry this file: it reads a label from the installed tool. No row: the tool has no such word in that language, and
+# does not carry this file: it reads a label from the installed tool. The words are the tools' authors', as data/tools/LICENSE
+# says of guide-labels.tsv, and the project claims no right in them. No row: the tool has no such word in that language, and
 # the page quotes the English one.
 # Columns: guide, key, lang and text as in guide-labels.tsv; source, the line that holds the text.
 """

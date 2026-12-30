@@ -5,7 +5,7 @@ Checks data/tools/guides.tsv, guide-steps.tsv and guide-labels.tsv against tools
 English strings, and writes the website's pages from the same data and words, so that the site says what the network
 part says. The pages are in the site's eight languages (SITE_LANGS): each in the network part's own strings of that
 language, translated and reviewed with the app (ADR 0030), with the tools' labels in the tool's own words of that
-language (guide-labels.tsv, and guide-labels-site.tsv, which scripts/guide-labels.py reads from the tools' sources).
+language (guide-labels.tsv, and site/guide-labels.tsv, which scripts/guide-labels.py reads from the tools' sources).
 
   scripts/guides.py                 the data check (scripts/check.sh data runs it)
   scripts/guides.py --site DIR      the check, then the pages into DIR (scripts/build-site.sh: site/content/guides)
@@ -25,7 +25,7 @@ What it holds the data to:
   need none; no source is a release, a store listing or a file to install;
 - a guide tried on a phone was read at the version tried;
 - every string of the guides has its translation in each of the site's languages, with the same places; every row of
-  guide-labels-site.tsv is a label that a step uses, in one of them, from the tool's own translation at the guide's commit;
+  site/guide-labels.tsv is a label that a step uses, in one of them, from the tool's own translation at the guide's commit;
 - after the first six (the tool usage matrix's order), the tools with a proxy mode follow tools.tsv's order.
 """
 import html
@@ -105,7 +105,7 @@ class Data:
     def load(directory=DATA, strings_path=STRINGS):
         return Data(table(directory / "guides.tsv"), table(directory / "guide-steps.tsv"), table(directory / "guide-labels.tsv"),
                     table(directory / "tools.tsv"), table(directory / "sources.tsv"), strings(strings_path),
-                    table(directory / "guide-labels-site.tsv"), translations())
+                    table(ROOT / "site/guide-labels.tsv"), translations())
 
     def guide(self, name):
         return next(g for g in self.guides if g["guide"] == name)
@@ -133,7 +133,7 @@ def check(data):
     """Every problem with the data, as lines; none when it holds."""
     bad = []
     for kind, widths, want in (("guides.tsv", data.width["guides"], 12), ("guide-steps.tsv", data.width["steps"], 5),
-                               ("guide-labels.tsv", data.width["labels"], 6), ("guide-labels-site.tsv", data.width["site"], 5)):
+                               ("guide-labels.tsv", data.width["labels"], 6), ("site/guide-labels.tsv", data.width["site"], 5)):
         for n, width in enumerate(widths):
             if width != want:
                 bad.append(f"{kind}: row {n + 1} has {width} columns, not {want}")
@@ -317,7 +317,7 @@ def check_labels(data):
 
 
 def check_translations(data):
-    """The pages in the site's other languages: their words, and the tools' labels in guide-labels-site.tsv."""
+    """The pages in the site's other languages: their words, and the tools' labels in site/guide-labels.tsv."""
     bad = []
     for lang, words in data.translated.items():
         for name, text in data.words.items():
@@ -326,7 +326,7 @@ def check_translations(data):
     pages = {g["guide"]: g for g in data.guides}
     seen = set()
     for x in data.site_labels:
-        where = f"guide-labels-site.tsv: {x['guide']} {x['key']} {x['lang']}"
+        where = f"site/guide-labels.tsv: {x['guide']} {x['key']} {x['lang']}"
         english = data.label(x["guide"], x["key"])
         if x["guide"] not in pages or english is None:
             bad.append(f"{where}: guide-labels.tsv has no such label")
