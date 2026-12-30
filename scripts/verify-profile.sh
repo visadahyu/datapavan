@@ -618,7 +618,8 @@ wrong_page_reads() {
 say_wrong_and_back wrong_page_reads || fail "under the profile, the line in \"Now\" does not lead to its page and back"
 [ "$(files_of "$PKG")" = "$files_before" ] || fail "the page left or took a file: $(diff <(echo "$files_before") <(files_of "$PKG") | grep '^[<>]' | tr '\n' ' ')"
 [ "$(hash_of "$PKG")" = "$hash_before" ] || fail "the page changed a file"
-# Left by Home from the page itself.
+# Left by Home from the page itself. Under the profile "Now" fills anew as it comes back, and moves the line.
+at_rest say-wrong
 tap_whole_id say-wrong || fail "the line could not be tapped again"
 within 10 has_id say-wrong-page || fail "the line did not open its page again"
 adb shell input keyevent KEYCODE_HOME

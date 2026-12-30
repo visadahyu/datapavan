@@ -788,8 +788,8 @@ do_offon() {
     notice_goes "$1"
 }
 # The network part crashed, and each new process of it in its first moments, by a loop on the emulator, until Android makes none
-# for 12 s: where it gave the process up for its crashes it runs no job in it either (ADR 0034). The job that it holds is run, here at once.
-EARLY='old=%s; z=" $(pidof zygote64 zygote) "; SECONDS=0; last=0; while [ $((SECONDS - last)) -lt 12 ] && [ $SECONDS -lt 70 ]; do for p in $(pidof %s:network); do case " $old " in *" $p "*) continue;; esac; case "$z" in *" $(($(ps -o PPID= -p $p))) "*) kill -6 $p && echo crashed $p; last=$SECONDS;; esac; old="$old $p"; done; done'
+# for 12 s, or for 30 s after the first, since Android 10 put that off by 10.2 s once (run 52746202064): where it gave the process up for its crashes it runs no job in it either (ADR 0034). The job that it holds is run, here at once.
+EARLY='old=%s; z=" $(pidof zygote64 zygote) "; SECONDS=0; last=0; still=30; while [ $((SECONDS - last)) -lt $still ] && [ $SECONDS -lt 70 ]; do for p in $(pidof %s:network); do case " $old " in *" $p "*) continue;; esac; case "$z" in *" $(($(ps -o PPID= -p $p))) "*) kill -6 $p && echo crashed $p; last=$SECONDS; still=12;; esac; old="$old $p"; done; done'
 do_early() {
     local at loop
     find_network
