@@ -114,7 +114,7 @@ checks_of() {
         # on this computer (scripts/blocklab.py, Python's standard library alone), skipped, and saying so, where it cannot
         # start, unless BLOCKING_REQUIRED=1, as on CI, where a table with no code-dependent grade fails too. Then internet per
         # app (ADR 0067) with the same fixture and lab, which says that nothing of a cut app reached it.
-        blocking) echo verify-blocking.sh verify-internet.sh ;;
+        blocking) echo verify-blocking.sh verify-internet.sh verify-maker-letter.sh ;;
         # ADR 0047's profile for phones that may be searched, its wipes, the PanicKit responder against the project's own
         # fixture (scripts/panic-fixture) and Advanced's own lock (W9, part 1), in both editions; it sets and removes
         # a PIN, so it has an emulator of its own. Then N5 (ADR 0047, decision 7): Android's always-on start after a
@@ -282,6 +282,7 @@ last_line_rule() {
         verify-proofs.sh) echo "== the public record's check passed" ;;
         verify-blocking.sh) [ "${BLOCKING_REQUIRED:-}" != 1 ] || echo '== the blocking check passed' ;;
         verify-internet.sh) [ "${BLOCKING_REQUIRED:-}" != 1 ] || echo '== the check of internet per app passed' ;;
+        verify-maker-letter.sh) [ "${BLOCKING_REQUIRED:-}" != 1 ] || echo "== the check of the letter to an app's maker passed" ;;
     esac
 }
 
