@@ -3,6 +3,8 @@ package org.visadahyu.datapavan.blockfixture;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.system.ErrnoException;
+import android.system.OsConstants;
 import android.util.Log;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -56,7 +58,7 @@ public class BlockActivity extends Activity {
             try {
                 result = run(action);
             } catch (Exception e) {
-                result = "failed " + e.getClass().getSimpleName();
+                result = "failed " + e.getClass().getSimpleName() + " " + e.getMessage();
             }
             Log.i(TAG, action + " " + result);
             Log.i(TAG, "done");
@@ -155,6 +157,10 @@ public class BlockActivity extends Activity {
             }
         } catch (PortUnreachableException e) {
             return "unreachable";
+        } catch (IOException e) {
+            // On Android 10 the second datagram's send fails by the first one's answer with a plain IOException.
+            if (e.getCause() instanceof ErrnoException && ((ErrnoException) e.getCause()).errno == OsConstants.ECONNREFUSED) return "unreachable";
+            throw e;
         }
     }
 

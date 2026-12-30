@@ -186,6 +186,8 @@ tries=$(dump | sed -n "s/^ *internet-tries $A_UID //p")
 ok "A has no internet: no address, a refusal, \"port unreachable\", and the lab heard nothing, no handshake either ($tries tries counted)"
 [ "$(lookup "$B" "$FRESH")" = "ok $HOST" ] && [[ $(hello "$B") == ok\ * ]] && [[ $(quic "$B") == ok\ * ]] || fail "B lost something of its internet beside A's"
 ok "B, beside it, has all of its own"
+# The history reads the log, which takes the engine's records now and then.
+dump log-flush >/dev/null
 page_of "$A"
 scroll_to "Refused: you limited this app" || fail "A's history does not say that its connection was refused by the user's choice"
 ok "A's history says that it was refused, and by whose choice"
