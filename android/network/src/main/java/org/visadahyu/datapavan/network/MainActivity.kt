@@ -414,6 +414,10 @@ class MainActivity : ComponentActivity() {
                     internet = internet.value,
                     internetNames = internetNames.value,
                     onInternetApp = { startActivity(NowActivity.intent(this, it)) },
+                    onInternetUnnamed = { let ->
+                        org.visadahyu.datapavan.network.internet.InternetChange.change(this) { it.unnamedLet = let }
+                        readBlocking()
+                    },
                     profile = profile,
                     codeSet = org.visadahyu.datapavan.network.lock.AppLock.of(this).hasCode,
                     onLock = {

@@ -28,6 +28,15 @@ class FrozenTest {
         assertEquals("direct", Frozen.routeOf(listOf("org.example.chat"), routes, setOf("org.example.chat"), true, false, setOf("org.example.chat"), tool = null))
     }
 
+    /** While an app's internet is cut the engine asks about every UID it was not told of (ADR 0067): Android's own parts among them, which no package holds. */
+    @Test
+    fun androids_own_parts_with_no_package_keep_their_way_while_an_app_is_cut() {
+        assertEquals("direct", Frozen.routeWithNoPackage(1_021, routed = false))
+        assertEquals("another user's", "direct", Frozen.routeWithNoPackage(1_001_021, routed = false))
+        assertEquals("nothing can be said of it where apps are routed", "", Frozen.routeWithNoPackage(1_021, routed = true))
+        assertEquals("an app since removed", "", Frozen.routeWithNoPackage(10_123, routed = false))
+    }
+
     /**
      * A wipe while the tunnel runs: the frozen copy keeps the chain and the routes as they were, so a chained app
      * installed again after the wipe, with a new UID, is asked of the frozen copy and goes the tool's way, never

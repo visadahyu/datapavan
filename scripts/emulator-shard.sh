@@ -112,8 +112,9 @@ checks_of() {
         proxies) echo verify-proxies.sh verify-tool-port.sh verify-local-network.sh ;;
         # Tracker blocking and its undo (W8, part 3a, ADR 0053): the project's blocking fixture against the blocking lab
         # on this computer (scripts/blocklab.py, Python's standard library alone), skipped, and saying so, where it cannot
-        # start, unless BLOCKING_REQUIRED=1, as on CI, where a table with no code-dependent grade fails too.
-        blocking) echo verify-blocking.sh ;;
+        # start, unless BLOCKING_REQUIRED=1, as on CI, where a table with no code-dependent grade fails too. Then internet per
+        # app (ADR 0067) with the same fixture and lab, which says that nothing of a cut app reached it.
+        blocking) echo verify-blocking.sh verify-internet.sh ;;
         # ADR 0047's profile for phones that may be searched, its wipes, the PanicKit responder against the project's own
         # fixture (scripts/panic-fixture) and Advanced's own lock (W9, part 1), in both editions; it sets and removes
         # a PIN, so it has an emulator of its own. Then N5 (ADR 0047, decision 7): Android's always-on start after a
@@ -280,6 +281,7 @@ last_line_rule() {
         verify-labels.sh) [ "${LABELS_REQUIRED:-}" != 1 ] || echo "== Android's own labels checked on the emulator" ;;
         verify-proofs.sh) echo "== the public record's check passed" ;;
         verify-blocking.sh) [ "${BLOCKING_REQUIRED:-}" != 1 ] || echo '== the blocking check passed' ;;
+        verify-internet.sh) [ "${BLOCKING_REQUIRED:-}" != 1 ] || echo '== the check of internet per app passed' ;;
     esac
 }
 

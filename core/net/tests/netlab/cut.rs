@@ -9,7 +9,7 @@ use datapavan_net::{
     AppRoute, ChainSetting, CutApp, CutSetting, Outcome as FlowOutcome, ProxySetting,
     TunnelSetting, answers,
 };
-use std::sync::atomic::{AtomicI64, AtomicUsize};
+use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize};
 
 /// Ports that the phone names Android's own resolver for, no app, and two apps installed since the network part last said
 /// which there are.
@@ -22,6 +22,7 @@ const NEW_APP: u32 = 10_700;
 const NEWER_APP: u32 = 10_701;
 const WIFI: u8 = 1;
 const MOBILE: u8 = 2;
+const IN_USE: u8 = 4;
 /// The handles of two networks.
 const HOME: i64 = 0x64_0000_0001;
 const STREET: i64 = 0x65_0000_0001;
@@ -35,6 +36,10 @@ static BENEATH: AtomicI64 = AtomicI64::new(HOME);
 static ASKED: AtomicUsize = AtomicUsize::new(0);
 static UNBOUND: AtomicUsize = AtomicUsize::new(0);
 static BOUND: Mutex<Vec<i64>> = Mutex::new(Vec::new());
+/// How long the phone says that [`APP`] may go on, in milliseconds, how long it takes to say so, and how often it was asked.
+static LEFT: AtomicU64 = AtomicU64::new(0);
+static TAKES: AtomicU64 = AtomicU64::new(0);
+static USED: AtomicUsize = AtomicUsize::new(0);
 /// The engine, for the phone's answer about an app installed since.
 static ENGINE: OnceLock<Arc<Engine>> = OnceLock::new();
 
@@ -74,6 +79,13 @@ impl Platform for Phone {
             ENGINE.get()?.cut(cut(&[APP, NEW_APP], WIFI | MOBILE));
         }
         Some(AppRoute::Direct)
+    }
+
+    fn in_use(&self, uid: u32) -> Duration {
+        assert_eq!(uid, APP);
+        USED.fetch_add(1, Ordering::Relaxed);
+        std::thread::sleep(Duration::from_millis(TAKES.load(Ordering::Relaxed)));
+        Duration::from_millis(LEFT.load(Ordering::Relaxed))
     }
 }
 
@@ -329,7 +341,7 @@ fn nothing_of_a_cut_app_leaves() -> Outcome {
             let flows = engine.flows();
             assert_eq!(flows.len(), 4);
             for flow in flows {
-                assert_eq!((flow.uid, flow.outcome), (Some(APP), FlowOutcome::Refused));
+                assert_eq!((flow.uid, flow.outcome), (Some(APP), FlowOutcome::Cut));
             }
 
             let mut beside = second_app_connect(server, SECOND_PORTS.start).await?;
@@ -612,6 +624,105 @@ fn what_is_open_ends_at_its_next_byte_once_the_hour_is_over() -> Outcome {
     )
 }
 
+/// Decision 3: an app that is let through while it is in use alone. Not in use, nothing of it leaves, no handshake either. In use, its
+/// connection and its lookup wait for the phone's word, which takes its time, and go. Its open flows were quiet past the time:
+/// over TCP the first bytes either way are held and pass once the phone said "in use"; over UDP the app's datagram too, from the
+/// port it had, and only what comes from outside meanwhile is let fall, and its mapping stays. Once the phone says "no",
+/// the next byte or datagram ends each. The app beside it is never asked about.
+#[test]
+#[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+fn an_app_kept_to_its_use_goes_on_while_it_is_in_use() -> Outcome {
+    phone(
+        "cut::an_app_kept_to_its_use_goes_on_while_it_is_in_use",
+        cut(&[APP], IN_USE),
+        |engine| async move {
+            let say = Arc::new(tokio::sync::Notify::new());
+            let (server, seen) = witness((SERVER, 0), Arc::default()).await?;
+            let (speaker, _) = witness((SERVER, 0), Arc::clone(&say)).await?;
+            let (echo, socket, heard) = datagrams((SERVER, 0)).await?;
+            let (_, _, looked_up) = datagrams((OTHER, 53)).await?;
+            engine.network_changed(Some(IpAddr::V4(OTHER)), false);
+            let dns = SocketAddr::from((Addresses::COMMON.dns4, 53));
+            let quiet = Duration::from_millis(1_200);
+
+            let mut beside = second_app_connect(server, SECOND_PORTS.start).await?;
+            assert_eq!(exchange(&mut beside, b"beside").await?, b"beside");
+            assert_eq!(USED.load(Ordering::Relaxed), 0);
+            let before = active_opens()?;
+            assert!(met_refusal(&tries(0, server).await?));
+            assert!(met_refusal(&sends(0, echo, b"unused").await?));
+            let answer = sends(0, dns, &query_example()).await??;
+            assert_eq!(answer, empty(&query_example()));
+            assert_eq!(active_opens()? - before, 1, "the app's own alone");
+            assert_eq!((seen.accepted(), heard_by(&heard).len()), (1, 0));
+            assert_eq!(heard_by(&looked_up).len(), 0);
+            assert!(USED.load(Ordering::Relaxed) >= 3);
+
+            // The user opens it; Android's record comes late.
+            LEFT.store(1_000, Ordering::Relaxed);
+            TAKES.store(400, Ordering::Relaxed);
+            let opens =
+                tokio::spawn(async move { app_connect(server).await.map_err(|e| e.to_string()) });
+            tokio::time::sleep(Duration::from_millis(250)).await;
+            assert_eq!(seen.accepted(), 1, "not before the phone's word");
+            let mut writes = opens.await??;
+            TAKES.store(0, Ordering::Relaxed);
+            assert_eq!(exchange(&mut writes, b"one").await?, b"one");
+            assert_ne!(
+                sends(0, dns, &query_example()).await??,
+                empty(&query_example())
+            );
+            let mut listens = app_connect(speaker).await?;
+            assert_eq!(exchange(&mut listens, b"one").await?, b"one");
+            let (up, down) = (app_socket().await?, app_socket().await?);
+            for app in [&up, &down] {
+                app.send_to(b"one", echo).await?;
+                assert_eq!(app_receive(app).await?.0, b"one");
+            }
+            let ports: Vec<SocketAddr> = heard_by(&heard).iter().map(|(from, _)| *from).collect();
+
+            // Quiet past its time, and still in use.
+            tokio::time::sleep(quiet).await;
+            TAKES.store(200, Ordering::Relaxed);
+            assert_eq!(exchange(&mut writes, b"two").await?, b"two");
+            tokio::time::sleep(quiet).await;
+            say.notify_waiters();
+            let mut said = [0u8; 4];
+            within("what the server said", listens.read_exact(&mut said)).await?;
+            assert_eq!(&said, b"late");
+            tokio::time::sleep(quiet).await;
+            up.send_to(b"two", echo).await?;
+            assert_eq!(app_receive(&up).await?.0, b"two");
+            assert_eq!(heard_by(&heard).last(), Some(&(ports[0], b"two".to_vec())));
+            tokio::time::sleep(quiet).await;
+            socket.send_to(b"falls", ports[1]).await?;
+            tokio::time::sleep(Duration::from_millis(400)).await;
+            socket.send_to(b"passes", ports[1]).await?;
+            assert_eq!(app_receive(&down).await?.0, b"passes");
+
+            // The user has left it.
+            LEFT.store(0, Ordering::Relaxed);
+            tokio::time::sleep(quiet).await;
+            let before = (seen.heard(), heard_by(&heard).len());
+            assert_eq!(seen.ended(), [], "nothing woke");
+            writes.write_all(b"three").await?;
+            say.notify_waiters();
+            for connection in [&mut writes, &mut listens] {
+                let (read, end) = read_to_end_or_error(connection).await?;
+                assert_eq!((read, end), (vec![], Some(io::ErrorKind::ConnectionReset)));
+            }
+            up.send_to(b"three", echo).await?;
+            socket.send_to(b"three", ports[1]).await?;
+            let mut buffer = [0u8; 16];
+            let came = timeout(Duration::from_millis(600), down.recv_from(&mut buffer)).await;
+            assert!(came.is_err(), "{came:?}");
+            assert_eq!((seen.heard(), heard_by(&heard).len()), before);
+            assert_eq!(exchange(&mut beside, b"beside").await?, b"beside");
+            Ok(())
+        },
+    )
+}
+
 /// Decision 4: what leaves directly of an app cut on one kind of network is bound to the network it was judged for, so that
 /// nothing of it leaves by another in the moment before the engine hears of the change. The app beside it is not bound.
 #[test]
@@ -655,6 +766,44 @@ fn an_app_cut_on_another_network_is_bound_to_this_one() -> Outcome {
                     .await
                     .is_ok()
             );
+            Ok(())
+        },
+    )
+}
+
+/// Decision 4, for what was open before the choice: a mapping's socket is of no network, and would go on by another as Android changes to
+/// it. The app's next datagram opens one that is bound; and once Android has gone on, nothing of it leaves.
+#[test]
+#[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+fn a_mapping_older_than_the_choice_does_not_go_on_unbound() -> Outcome {
+    phone(
+        "cut::a_mapping_older_than_the_choice_does_not_go_on_unbound",
+        CutSetting::default(),
+        |engine| async move {
+            let (echo, socket, heard) = datagrams((SERVER, 0)).await?;
+            let app = app_socket().await?;
+            let says = async |said: &[u8]| {
+                app.send_to(said, echo).await?;
+                Ok::<_, Box<dyn std::error::Error>>(app_receive(&app).await?.0 == said)
+            };
+            assert!(says(b"before").await?);
+            let bound = || BOUND.lock().unwrap_or_else(PoisonError::into_inner).clone();
+            assert_eq!(bound(), []);
+            engine.cut(cut(&[APP], MOBILE));
+            let mapped = heard_by(&heard)[0].0;
+            socket.send_to(b"to the old one", mapped).await?;
+            let mut buffer = [0u8; 32];
+            let came = timeout(Duration::from_millis(200), app.recv_from(&mut buffer)).await;
+            assert!(came.is_err(), "{came:?}");
+            assert!(says(b"after").await?);
+            assert_eq!(bound(), [HOME]);
+            assert_ne!(heard_by(&heard)[1].0, mapped);
+            // Handed again: the mapping that is bound goes on.
+            let mut hour = cut(&[APP], MOBILE);
+            hour.apps[0].until = Duration::from_secs(1);
+            engine.cut(hour);
+            assert!(says(b"on").await?);
+            assert_eq!(bound(), [HOME]);
             Ok(())
         },
     )

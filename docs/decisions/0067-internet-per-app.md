@@ -52,8 +52,8 @@ but for decision 2 (g).
 
 (e) **What Android names no app for** is refused while any app is cut, connections and pings alike, as it is while apps go through a tool: a cut that such flows escape is no cut. This can break something in another app: on Android 11 to 17 a socket kept
 open was never without a name in the lab, and one closed at once nearly always was ([platform gaps](../platform-gaps/README.md), `short-lived`), as an app sends that wakes a computer or switches a lamp. So the row of unnamed traffic in "Now" says what was
-refused; every app's page names it among the causes while any app is cut (5 (c)); and one switch, off until the user turns it on, lets them through, and says what that costs. Lookups that Android names no app for (Android 10; Private DNS set to a
-provider; some makers) are answered as before, since they are every app's: there the names a cut app asks for still go out, and the screen says so.
+refused; every app's page names it among the causes while any app is cut (5 (c)); and one switch, off until the user turns it on, lets them through, and says what that costs. Lookups that Android's own resolver asks in its own name (Android 10; Private DNS set to a
+provider; some makers) are answered as before, since they are every app's: there the names a cut app asks for still go out, and the screen says so. A lookup with no owner at all is refused like the rest, with the empty answer.
 
 (f) **From the tunnel's first packet:** the choices are handed to the engine with the chain, before the tunnel is set up. If they cannot be read, every app that had one is held, as where the chain's settings cannot be opened.
 
@@ -62,13 +62,16 @@ later, up to 30 seconds, while the held SYN takes its repeats; and past the stop
 
 ### 3. In use, at the moment it is asked
 
-(a) **The question** is asked when a connection of such an app opens, a lookup among them (an app that opens looks a name up first), or a byte comes past the time last granted: from the task that opens the flow, never on the engine's loop or under a lock. The
-answer is a time left: the last moment in use plus 30 seconds. So an app in use is asked about at most twice a minute, and nothing is asked with a timer.
+(a) **The question** is asked when a connection of such an app opens, a lookup among them (an app that opens looks a name up first), or a byte comes on an open one past the time last granted: from a task of its own, never on the engine's loop or under a lock. The
+answer is a time left: the last moment in use plus 30 seconds. Once two thirds of it are over, the next byte asks ahead and passes meanwhile, so that a call or a download of an app in use never waits; an app in use is asked about some three times a minute, and nothing
+is asked with a timer. On a connection that was quiet for longer the first byte waits: what the app sends is held until the answer, and so is what its server sends on a direct connection over TCP; a datagram from outside, or a packet out of a WireGuard tunnel, is
+let fall, which TCP and QUIC send again, and the connection stays. It ends once the answer is "not in use".
 
 (b) **The answer** comes from one reader for the whole phone, which carries the state on from reading to reading as ADR 0046's does, reads Android's record up to now, and answers all that wait at once. If the events do not say "in use", the flow waits: up to three
 seconds while Android's word on the app's importance says that it is on screen, else 150 ms (600 where that cannot be asked). Then it is refused.
 
-(c) With the screen off and the time over, it is refused without asking, unless the app has the notification's switch on and runs such a service. A refusal is remembered for 100 ms for its app; and the reader reads at most ten times a second for all apps together.
+(c) With the screen off and the time over, it is refused without asking, unless the app has the notification's switch on and runs such a service. One question at a time is out for an app, the next at the earliest 100 ms after a
+"no"; who comes while one is out waits for the next, since the user may have opened the app in between; and the reader reads at most ten times a second for all apps together.
 
 (d) **Without usage access** the choice "only while you use it" cannot be made: its row says what it needs. If the access is taken away later, such an app is refused, a notice names no app and says that a choice waits, and the network screen says which. *It
 fails closed:* the user asked for the cut.
@@ -108,7 +111,8 @@ kept as the apps left out are.
 
 ### 8. Size
 
-The arm64 library's bound is 2 MiB, and its last recorded size left 55,720 bytes (2026-12-28), as much as blocking alone took. The engine's part may take 24 KiB over all its units, measured at each; past that the maintainer decides what gives way.
+The arm64 library's bound is 2 MiB (2,097,152 bytes). Before the first unit it was 2,066,208 bytes, after it 2,081,960: 15,752 for the engine's cut, and 15,192 left. (This record's first text said 55,720 left, a size recorded two days earlier, before other work of
+0.3.0 came in.) The engine's part may take 24 KiB over all its units, measured at each; past that the maintainer decides what gives way.
 
 ## Checks
 

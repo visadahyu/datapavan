@@ -120,6 +120,13 @@ internal object Owners {
     @Volatile
     var covered = false
 
+    /**
+     * Whether the engine lets through what has no name, as the service last handed it the choices of internet per app (ADR 0067, decision
+     * 2 (g)): until it does, with an app limited, the questions go on past the stop, or every app would lose its internet there ([told]).
+     */
+    @Volatile
+    var letThrough = false
+
     /** Called off the main thread where something is to be done or said anew ([Standing]). */
     @Volatile
     var changed: (() -> Unit)? = null
@@ -152,7 +159,7 @@ internal object Owners {
      * Whether the engine was told what flows without a name do, for each of the user's rules that needs their app: until
      * then the questions go on past the stop, within the reserve, so that no flow meets a rule the engine has not.
      */
-    private val told: Boolean get() = setting.rules.let { (!it.tool || handed != Unnamed.AS_BEFORE) && (!it.blocking || covered) }
+    private val told: Boolean get() = setting.rules.let { (!it.tool || handed != Unnamed.AS_BEFORE) && (!it.blocking || covered) && (!it.cut || letThrough) }
 
     /** The stage the questions go by: as [stage], but past the stop, within the reserve, until the engine was [told]. */
     private val asking: Stage get() = stage.let { if (it == Stage.STOPPED && !told && count() < bounds.reserve) Stage.NEEDED else it }
@@ -212,6 +219,7 @@ internal object Owners {
         toolOut = NOBODY
         handed = Unnamed.AS_BEFORE
         covered = false
+        letThrough = false
         setting = Setting()
     }
 

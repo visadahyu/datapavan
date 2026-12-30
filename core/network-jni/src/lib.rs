@@ -769,6 +769,30 @@ impl Platform for Service {
         }
     }
 
+    /// `NetworkVpnService.inUseLeft(uid)`: how many milliseconds the app may go on, whose internet the user allowed only while
+    /// they use it (ADR 0067, decision 3); a failed call, and what is no time, is 0. Called off the event loop.
+    fn in_use(&self, uid: u32) -> Duration {
+        let Ok(uid) = i32::try_from(uid) else {
+            return Duration::ZERO;
+        };
+        let mut left = 0;
+        let done = self.attached(&mut |env| {
+            left = env
+                .call_method(
+                    &self.service,
+                    jni_str!("inUseLeft"),
+                    jni_sig!("(I)J"),
+                    &[JValue::Int(uid)],
+                )?
+                .j()?;
+            Ok(())
+        });
+        match u64::try_from(left) {
+            Ok(left) if done.is_ok() => Duration::from_millis(left),
+            _ => Duration::ZERO,
+        }
+    }
+
     /// `NetworkVpnService.toolRefused(stranger)`, which posts a search for the tool to its main thread, at most one at a
     /// time and a few seconds apart, notes for the chain section whether another app held the port (E9), and returns at
     /// once (W9, the threat model's fixes, C1).
@@ -2359,6 +2383,7 @@ fn flow_line(f: &Flow) -> String {
         Outcome::Unreachable => "unreachable",
         Outcome::Failed => "failed",
         Outcome::Blocked => "blocked",
+        Outcome::Cut => "cut",
     };
     let name = f.name.as_deref().unwrap_or("-");
     // A DNS name holds no space.

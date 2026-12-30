@@ -36,6 +36,7 @@
 //! **A tunnel that does not answer** holds its apps: packets wait in the core's bounded queue or are lost,
 //! and the tunnel's state says it does not answer. No code path here leads to a direct socket.
 
+use super::cut::Stand;
 use super::logbook::{FlowBytes, Segments};
 use super::tcp::{Parts, Waiting, way_now};
 use super::udp::UdpFlows;
@@ -283,6 +284,8 @@ struct Tflow {
     reset_up: bool,
     /// When it closed, or its app last sent since, for the last segments' linger.
     closed: Option<Instant>,
+    /// The question about its app's use that it waits for ([`Shared::stand`]).
+    awaited: u32,
     /// Option B's prototype: what a TCP flow to a stand-in tries next while its SYN has no answer.
     #[cfg(feature = "standins-b")]
     next: Option<Box<Next>>,
@@ -334,6 +337,7 @@ impl Tflow {
             reset: false,
             reset_up: false,
             closed: None,
+            awaited: 0,
             #[cfg(feature = "standins-b")]
             next: None,
         }
@@ -563,6 +567,27 @@ impl Tunnel {
         self.told = None;
         let heard = self.received.is_some_and(|received| received > told);
         if !heard && let Some(datagram) = self.core.handshake() {
+            self.out(datagram, counters);
+        }
+    }
+
+    /// Forgets the apps' packets that wait for a handshake, or for the socket: one may be an app's whose internet was cut since
+    /// (ADR 0067, decision 2 (d)), and would leave once the server answers, up to 90 s later. The library cannot drop its queue, so a
+    /// core of the same keys takes its place, and asks for a handshake where one was under way. Other apps' packets there are lost, as
+    /// by a full queue, and sent again by their apps.
+    fn forget_waiting(&mut self, counters: &Counters) {
+        let waiting = self.core.waiting();
+        if waiting == 0 {
+            // A session's own: only data, type 4, holds an app's packet.
+            self.pending.retain(|datagram| datagram.first() != Some(&4));
+            return;
+        }
+        Counters::add(&counters.tunnel_lost, waiting as u64);
+        self.pending.clear();
+        self.core = Box::new(GotaTun::new(&self.config));
+        if std::mem::take(&mut self.handshaking)
+            && let Some(datagram) = self.core.handshake()
+        {
             self.out(datagram, counters);
         }
     }
@@ -893,9 +918,24 @@ impl Tunnels {
     }
 
     /// Ends the flows in the tunnels whose app's internet is cut now (ADR 0067, decision 2 (d)), idle ones too: the app's next
-    /// packet is decided again, and what their servers still send goes nowhere.
+    /// packet is decided again, what their servers still send goes nowhere, and what waits in their tunnels does not leave.
     pub(super) fn end_cut(&self, shared: &Shared) {
-        self.end_flows(&|flow| shared.cut(flow.uid));
+        let mut theirs = Vec::new();
+        {
+            let mut table = lock(&self.table);
+            let cut = table.flows.values().filter(|flow| shared.cut_off(flow.uid));
+            theirs.extend(cut.map(|flow| flow.tunnel));
+            theirs.sort_unstable();
+            theirs.dedup();
+            for t in &theirs {
+                if let Some(tunnel) = table.tunnels.get_mut(t) {
+                    tunnel.forget_waiting(&shared.counters);
+                }
+            }
+        }
+        if !theirs.is_empty() {
+            self.end_flows(&|flow| shared.cut_off(flow.uid));
+        }
     }
 
     fn end_flows(&self, ends: &dyn Fn(&Tflow) -> bool) {
@@ -1860,10 +1900,17 @@ fn carry_up(
         return None;
     }
     // Its app's internet is cut: its time ran out, or it was cut as the flow opened (ADR 0067). The flow ends, and the packet
-    // is decided again likewise.
-    if shared.cut(flow.uid) {
-        later.ended = table.over(key);
-        return Some((Forwarded::Anew, later));
+    // is decided again likewise. While the phone is asked whether the app is in use, the packet is let fall and the flow stays.
+    match shared.stand(flow.uid, &mut flow.awaited) {
+        Stand::Goes => {}
+        Stand::Waits => {
+            Counters::add(&counters.skipped, 1);
+            return Some((Forwarded::Held(None), later));
+        }
+        Stand::Ends => {
+            later.ended = table.over(key);
+            return Some((Forwarded::Anew, later));
+        }
     }
     let t = flow.tunnel;
     flow.last = Instant::now();
@@ -2053,10 +2100,14 @@ fn back(
             let Some(flow) = table.flows.get_mut(&key) else {
                 return (None, later);
             };
-            // Its app's time ran out (ADR 0067, decision 2 (d)): the flow ends, and nothing more of it comes in.
-            if shared.cut(flow.uid) {
+            // Its app's time ran out (ADR 0067, decision 2 (d)): the flow ends, and nothing more of it comes in; nor while the
+            // phone is asked whether the app is in use, but then the flow stays.
+            let stand = shared.stand(flow.uid, &mut flow.awaited);
+            if stand != Stand::Goes {
                 Counters::add(&counters.tunnel_unmatched, 1);
-                later.ended = table.over(key);
+                if stand == Stand::Ends {
+                    later.ended = table.over(key);
+                }
                 return (None, later);
             }
             flow.last = now;
@@ -5668,6 +5719,141 @@ pub(super) mod tests {
         assert!(!held(&up) && !held(&down));
         assert_eq!(hears(beside), (true, vec![]));
         assert_eq!(sends(beside), Some((false, vec![])));
+    }
+
+    /// ADR 0067, decision 2 (d): what a cut app sent before its tunnel's handshake was answered does not leave once it is. The handshake
+    /// goes on, by a new one, for the apps beside it; a tunnel with nothing of the app's keeps what waits in it.
+    #[test]
+    fn what_a_cut_app_left_waiting_in_its_tunnel_does_not_leave() {
+        use super::super::{CutApp, CutSetting};
+        let shared = Arc::new(shared());
+        let tunnels = vec![
+            configured(1, "0.0.0.0/0", false),
+            configured(2, "0.0.0.0/0", false),
+        ];
+        shared
+            .tunnels
+            .set(&setting(tunnels, &[(10_300, 1), (10_301, 2)], false));
+        let at = shared.addresses;
+        let server = SocketAddr::from(([192, 0, 2, 7], 443));
+        for (t, uid, port) in [(1, 10_300, 5_001_u16), (2, 10_301, 5_002)] {
+            let key = (UDP, SocketAddr::from((at.tun4, port)), server);
+            let ends = (SocketAddr::from(([10, 77, 0, 2], port)), server);
+            let flow = Tflow::new((t, Some(uid)), (u64::from(port), None), ends, false, 0);
+            assert!(shared.tunnels.open(key, flow, Instant::now()).is_ok());
+            for _ in 0..3 {
+                let mut packet = packet::udp(key.1, key.2, b"up").unwrap_or_default();
+                let Ok(parsed) = packet::parse(&packet) else {
+                    unreachable!("a datagram")
+                };
+                let mut table = lock(&shared.tunnels.table);
+                let sent = carry_up(&mut table, &shared, key, (&mut packet, &parsed), false);
+                assert!(matches!(sent, Some((Forwarded::Sent(_), _))));
+            }
+        }
+        let waits = |t| {
+            let table = lock(&shared.tunnels.table);
+            table.tunnels.get(&t).map(|tunnel| {
+                let kinds: Vec<u8> = tunnel.pending.iter().map(|d| d[0]).collect();
+                (tunnel.core.waiting(), kinds, tunnel.handshaking)
+            })
+        };
+        assert_eq!(waits(1), Some((3, vec![1], true)));
+        let first = |t| {
+            let table = lock(&shared.tunnels.table);
+            table.tunnels.get(&t).map(|t| t.pending[0].clone())
+        };
+        let before = first(1);
+        shared.set_cut(CutSetting {
+            apps: vec![CutApp {
+                uid: 10_300,
+                kinds: 3,
+                until: Duration::ZERO,
+            }],
+            ..CutSetting::default()
+        });
+        assert_eq!(waits(1), Some((0, vec![1], true)), "a handshake alone");
+        assert_ne!(first(1), before, "of the new core's");
+        assert_eq!(waits(2), Some((3, vec![1], true)), "another tunnel's");
+
+        // With a session, only its datagrams that wait for the socket are an app's.
+        let (mut tunnel, _) = counting(Some(5), Vec::new());
+        tunnel.pending = vec![vec![1; 148], vec![4; 96], vec![2; 92]];
+        tunnel.forget_waiting(&shared.counters);
+        assert_eq!(tunnel.pending, [vec![1; 148], vec![2; 92]]);
+    }
+
+    /// ADR 0067, decision 3 (a), in a tunnel: past its app's time in use a packet either way is let fall and its flow stays while
+    /// the phone is asked, goes on where the app is in use, and ends where it is not.
+    #[test]
+    fn a_flow_in_a_tunnel_stays_while_the_phone_is_asked_about_its_app() {
+        use super::super::clock::ManualClock;
+        use super::super::{CutApp, CutSetting};
+        let clock = ManualClock::at(1_794_873_600_000);
+        let mut shared = shared();
+        shared.clock = clock.clone();
+        let shared = Arc::new(shared);
+        let tunnel = vec![configured(1, "0.0.0.0/0", false)];
+        shared.tunnels.set(&setting(tunnel, &[(10_300, 1)], false));
+        shared.set_cut(CutSetting {
+            apps: vec![CutApp {
+                uid: 10_300,
+                kinds: 4,
+                until: Duration::ZERO,
+            }],
+            ..CutSetting::default()
+        });
+        let at = shared.addresses;
+        let server = SocketAddr::from(([192, 0, 2, 7], 443));
+        let open = |port: u16| {
+            let key = (UDP, SocketAddr::from((at.tun4, port)), server);
+            let ends = (SocketAddr::from(([10, 77, 0, 2], port)), server);
+            let flow = Tflow::new((1, Some(10_300)), (u64::from(port), None), ends, false, 0);
+            assert!(shared.tunnels.open(key, flow, Instant::now()).is_ok());
+            key
+        };
+        let (up, down) = (open(5_001), open(5_002));
+        let sends = || {
+            let mut packet = packet::udp(up.1, up.2, b"up").unwrap_or_default();
+            let Ok(parsed) = packet::parse(&packet) else {
+                unreachable!("a datagram")
+            };
+            let mut table = lock(&shared.tunnels.table);
+            let sent = carry_up(&mut table, &shared, up, (&mut packet, &parsed), false);
+            sent.map(|(forwarded, later)| {
+                let what = match forwarded {
+                    Forwarded::Sent(_) => "sent",
+                    Forwarded::Held(None) => "fell",
+                    Forwarded::Anew => "anew",
+                    _ => "else",
+                };
+                (what, later.ended)
+            })
+        };
+        let hears = || {
+            let to = SocketAddr::from(([10, 77, 0, 2], down.1.port()));
+            let packet = packet::udp(down.2, to, b"down").unwrap_or_default();
+            let (heard, later) = back(&mut lock(&shared.tunnels.table), &shared, 1, packet);
+            (heard.is_some(), later.ended)
+        };
+        let used = |seconds| {
+            assert!(shared.answered_in_use(10_300, Duration::from_secs(seconds)));
+        };
+        for _ in 0..2 {
+            assert_eq!(sends(), Some(("fell", vec![])));
+            assert_eq!(hears(), (false, vec![]));
+            used(30);
+            assert_eq!(sends(), Some(("sent", vec![])));
+            assert_eq!(hears(), (true, vec![]));
+            clock.pass(30_000);
+        }
+        // Handed again with an app beside it: what the phone alone can tell ends nothing.
+        shared.tunnels.end_cut(&shared);
+        assert_eq!(sends(), Some(("fell", vec![])));
+        assert_eq!(hears(), (false, vec![]));
+        used(0);
+        assert_eq!(sends(), Some(("anew", vec![5_001])));
+        assert_eq!(hears(), (false, vec![5_002]));
     }
 
     #[test]

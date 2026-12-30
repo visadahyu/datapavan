@@ -1,6 +1,7 @@
 package org.visadahyu.datapavan.blockfixture;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Bundle;
 import android.util.Log;
 import java.io.ByteArrayOutputStream;
@@ -33,6 +34,9 @@ import java.security.SecureRandom;
  *       "first" and "second" (written by the engine's own test helper, scripts/blocking-fixture/quic-hello.hex), to
  *       host:port: "quic unreachable" when an ICMP port unreachable came back, "quic ok N" for the lab's echo, or
  *       "quic silent".</li>
+ *   <li>{@code keep}: {@link KeepService} started, which connects to host:port "times" times, a second apart, whatever becomes of
+ *       this screen: "keep started";</li>
+ *   <li>{@code stay}: nothing, and the screen stays: "stay shown", with no "done".</li>
  * </ul>
  */
 public class BlockActivity extends Activity {
@@ -43,6 +47,10 @@ public class BlockActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         final String action = String.valueOf(getIntent().getStringExtra("action"));
+        if (action.equals("stay")) {
+            Log.i(TAG, "stay shown");
+            return;
+        }
         new Thread(() -> {
             String result;
             try {
@@ -69,6 +77,9 @@ public class BlockActivity extends Activity {
                 return stream(("GET /collect HTTP/1.1\r\nHost: " + extra("name") + "\r\nUser-Agent: fixture\r\n\r\n")
                     .getBytes(StandardCharsets.US_ASCII));
             case "quic": return quic();
+            case "keep":
+                startForegroundService(new Intent(this, KeepService.class).putExtras(getIntent()));
+                return "started";
             default: return "failed unknown";
         }
     }

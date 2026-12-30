@@ -641,6 +641,7 @@ async fn open(mut held: Held, _waiting: Waiting, parts: Parts) {
         Ok(_) if listener.port == 0 => Outcome::Refused,
         Ok(_) => Outcome::Opened,
         Err(_) if blocked.is_some() => Outcome::Blocked,
+        Err(_) if shared.cut(uid) => Outcome::Cut,
         Err(error) if error.kind() == io::ErrorKind::ConnectionRefused => Outcome::Refused,
         Err(error) if is_unreachable(error) => Outcome::Unreachable,
         Err(_) => Outcome::Failed,
@@ -760,7 +761,7 @@ async fn open(mut held: Held, _waiting: Waiting, parts: Parts) {
         Err(_) => {
             // The SYN never reached Android's stack, so no old connection can linger on the port.
             lock(&nat).release(held.ticket);
-            if matches!(outcome, Outcome::Refused | Outcome::Blocked) {
+            if matches!(outcome, Outcome::Refused | Outcome::Blocked | Outcome::Cut) {
                 refusal(&held)
             } else {
                 packet::unreachable(&held.packet, &held.parsed, Unreachable::Host)
@@ -1445,7 +1446,7 @@ async fn relay(
     let opened = upstream.opened;
     let served =
         shared.is_tunnel_dns(opened.destination.ip()) && shared.resolver.serves(&upstream.stream);
-    let cut = || !served && shared.cut(opened.uid);
+    let cut = async || !served && !shared.passes(opened.uid).await;
     let ended = {
         let (app_read, app_write) = app.split();
         let (mut up_read, mut up_write) = upstream.stream.split();
@@ -1467,7 +1468,7 @@ async fn relay(
                         }
                         None => Ok(app_read.read(&mut buffer).await),
                     };
-                    if cut() {
+                    if cut().await {
                         return End::Cut;
                     }
                     let n = match read {
@@ -1550,7 +1551,7 @@ async fn relay(
                     Ok(n) => n,
                     Err(_) => return End::Failed,
                 };
-                if cut() {
+                if cut().await {
                     return End::Cut;
                 }
                 #[cfg(feature = "lab-trace")]
@@ -1591,7 +1592,7 @@ async fn relay(
         let mut news = std::pin::pin!(shared.cut_news());
         'ends: loop {
             // At its start too: it was cut since its server accepted. The next news are waited for before it is asked.
-            if cut() {
+            if !served && shared.cut_off(opened.uid) {
                 break End::Cut;
             }
             tokio::select! {

@@ -49,6 +49,7 @@ class OwnersTest {
         // The engine as the service tells it, first with the tool inside the tunnel.
         Owners.handed = Owners.unnamed
         Owners.covered = true
+        Owners.letThrough = true
         return memory
     }
 
@@ -119,6 +120,11 @@ class OwnersTest {
         Owners.covered = false
         assertEquals("nor blocking", 1, cost { assertEquals(APP, uid()) })
         Owners.covered = true
+        assertEquals(0, cost { assertEquals(NOBODY, uid()) })
+        phone(count = 24_000, Rules(cut = true))
+        Owners.letThrough = false
+        assertEquals("with an app's internet cut, nor that what has no name goes through", 1, cost { assertEquals(APP, uid()) })
+        Owners.letThrough = true
         assertEquals(0, cost { assertEquals(NOBODY, uid()) })
         phone(count = 30_000, Rules(tool = true))
         Owners.handed = Unnamed.AS_BEFORE

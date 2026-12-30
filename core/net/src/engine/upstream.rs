@@ -76,14 +76,26 @@ pub(super) async fn owner(
     local: SocketAddr,
     remote: SocketAddr,
 ) -> Option<u32> {
-    let platform = Arc::clone(&shared.platform);
-    let uid = super::on_pool(move || platform.owner(protocol, local, remote))
-        .await
-        .flatten();
+    let mut again = super::cut::FIRST_NAME_TRIES;
+    let uid = loop {
+        let platform = Arc::clone(&shared.platform);
+        let uid = super::on_pool(move || platform.owner(protocol, local, remote))
+            .await
+            .flatten();
+        if again == 0 || !shared.asks_again(uid) {
+            break uid;
+        }
+        again -= 1;
+        tokio::time::sleep(super::cut::FIRST_NAME_PAUSE).await;
+    };
     if let Some(uid) = uid
         && !shared.is_unnamed(Some(uid), protocol, remote)
     {
         where_to(shared, uid).await;
+    }
+    // An app that its time in use alone lets through is asked about here, before its way is chosen (ADR 0067, decision 3).
+    if uid.is_some() && shared.asks_first() {
+        shared.passes(uid).await;
     }
     uid
 }
@@ -150,15 +162,18 @@ pub(super) async fn protect_on(
 /// Protects a direct socket of the app `uid`, off the event loop, as [`protect`]; and binds it to the network the app is
 /// judged for here, where the user cut the app on another kind of network ([`Shared::cut_network`]): refused once the
 /// network beneath is another, as [`protect_on`] is, so that Android's change to it in between does not carry the flow over.
+/// Gives the handle of that network, 0 for a socket that is not bound.
 pub(super) async fn protect_app(
     shared: &Arc<Shared>,
     fd: BorrowedFd<'_>,
     uid: Option<u32>,
-) -> io::Result<()> {
-    match shared.cut_network(uid)? {
-        0 => protect(shared, fd).await,
-        network => protect_on(shared, fd, network).await,
+) -> io::Result<i64> {
+    let network = shared.cut_network(uid)?;
+    match network {
+        0 => protect(shared, fd).await?,
+        network => protect_on(shared, fd, network).await?,
     }
+    Ok(network)
 }
 
 /// A direct connection of the app `uid` to `target`; `None` too while Android is still asked whose it is, which no

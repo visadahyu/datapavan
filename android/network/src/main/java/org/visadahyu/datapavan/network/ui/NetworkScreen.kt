@@ -92,6 +92,7 @@ internal fun NetworkScreen(
     internet: org.visadahyu.datapavan.network.internet.InternetView = org.visadahyu.datapavan.network.internet.InternetView(),
     internetNames: Map<String, String> = emptyMap(),
     onInternetApp: (String) -> Unit = {},
+    onInternetUnnamed: (Boolean) -> Unit = {},
     /** ADR 0047's switch (W9, part 1): the retention's choice hidden while it is on, "Delete everything now" shown. */
     profile: Boolean = false,
     /** Whether Advanced's own code is set, for "Lock now". */
@@ -281,7 +282,7 @@ internal fun NetworkScreen(
                     onListLeft = onLeftOutListLeft,
                     limitedApps = internet.choices.keys,
                 )
-                InternetListSection(internet, internetNames, onInternetApp)
+                InternetListSection(internet, internetNames, onInternetApp, onInternetUnnamed)
             }
             LogSettings(
                 retentionDays, deleted, logLock, screenLock, onRetention, onDelete, profile = profile,

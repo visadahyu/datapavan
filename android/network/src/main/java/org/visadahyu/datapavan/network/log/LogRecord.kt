@@ -5,7 +5,7 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
 /**
- * One record of the connection log, as the engine writes it (core/net/src/log.rs, version 9). The
+ * One record of the connection log, as the engine writes it (core/net/src/log.rs, version 10). The
  * bytes are kept as they are, sealed; this reads them back, and reads versions 1 to 8 too, which releases before and debug
  * builds on test phones wrote (version 4 was also W7's, version 5 W8 part 2a's), as ADR 0044's decision 4
  * asked: a day sealed then stays readable until it expires. A record of another version is skipped and
@@ -78,6 +78,9 @@ sealed interface LogRecord {
     ) : LogRecord {
         /** Whether tracker blocking refused it (version 6): its lookups answered with no address, or its connection refused. */
         val blocked: Boolean get() = outcome == OUTCOME_BLOCKED
+
+        /** Whether it was refused since the user cut its app's internet (version 10; ADR 0067): nothing of it left the phone. */
+        val cut: Boolean get() = outcome == OUTCOME_CUT
     }
 
     /**
@@ -199,16 +202,18 @@ sealed interface LogRecord {
 
     companion object {
         /** The version the engine writes. */
-        const val VERSION: Byte = 9
+        const val VERSION: Byte = 10
 
         /** The version of a proxy's flags for local and unsure (bits 5 and 6; the proxy record's unit B). */
         const val VERSION_7: Byte = 7
 
         /**
          * A segment's outcome (its [Segment.outcome]): opened, refused, unreachable, failed, and since version 6
-         * blocked, a flow tracker blocking refused (ADR 0053).
+         * blocked, a flow tracker blocking refused (ADR 0053); and since version 10 cut, one of an app whose internet the
+         * user cut (ADR 0067), which the engine writes once in ten minutes for each app and destination.
          */
         const val OUTCOME_BLOCKED = 4
+        const val OUTCOME_CUT = 5
 
         /** A proxy's kind (version 5): SOCKS5, SOCKS4, an HTTP `CONNECT`, a plain request to an HTTP proxy, and inferred, Telegram's MTProto, WhatsApp's and Signal's. */
         const val PROXY_SOCKS5 = 1

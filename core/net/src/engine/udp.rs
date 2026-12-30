@@ -12,6 +12,7 @@
 use super::blocks::QuicGate;
 use super::budget::{Full, Place};
 use super::chain::{Chain, Route, connect_proxy, io_error};
+use super::cut::Stand;
 use super::errors::{Queued, Tally, Told};
 use super::logbook::FlowBytes;
 use super::lookups;
@@ -396,6 +397,10 @@ struct Mapping {
     main_open: bool,
     /// Hands its task the relay of its own association opened anew.
     reopened: mpsc::UnboundedSender<Relay>,
+    /// The question about its app's use that it waits for ([`Shared::stand`]).
+    awaited: u32,
+    /// The handle of the network its socket is bound to, 0 for none ([`Shared::cut_network`]).
+    network: i64,
 }
 
 /// A relay of the tool's opened anew for a mapping's own association: its socket, and the request's
@@ -1502,11 +1507,17 @@ impl Mapping {
     /// Whether the mapping may still carry its app's datagrams: once the chain was set again, whether
     /// the app's datagrams still leave its way. A mapping that may not ends (ADR 0044, decision 1: when
     /// the chain changes), so that the app's next datagram opens one on the new route; so does one whose app's internet is
-    /// cut, by a setting, the network or the time (ADR 0067, decision 2 (d)).
-    fn keeps_its_way(&mut self, shared: &Shared) -> bool {
-        if shared.cut(self.uid) {
-            return false;
+    /// cut, by a setting, the network or the time (ADR 0067, decision 2 (d)). While the phone is asked whether the app is in
+    /// use, nothing passes and the mapping stays.
+    fn stands(&mut self, shared: &Shared) -> Stand {
+        let stand = shared.stand(self.uid, &mut self.awaited);
+        if stand == Stand::Goes && !self.keeps_its_way(shared) {
+            return Stand::Ends;
         }
+        stand
+    }
+
+    fn keeps_its_way(&mut self, shared: &Shared) -> bool {
         let chains = shared.chains.load(Ordering::Acquire);
         if chains == self.chains {
             return true;
@@ -1519,6 +1530,12 @@ impl Mapping {
             shared.app_route(self.uid)
         };
         if !Exit::of(route).is_some_and(|exit| self.exit.same(&exit)) {
+            return false;
+        }
+        // Its app got a choice by the network since it opened, or lost it: the next one's socket is bound, or not (ADR
+        // 0067, decision 4), so that Android's change to another network does not carry this one over.
+        let direct = matches!(self.exit, Exit::Direct);
+        if direct && shared.cut_network(self.uid).ok() != Some(self.network) {
             return false;
         }
         self.chains = chains;
@@ -2931,7 +2948,7 @@ impl UdpTable {
         };
         if mapping.uid == wanted.uid
             && mapping.exit.same(&wanted.exit)
-            && mapping.keeps_its_way(shared)
+            && mapping.stands(shared) != Stand::Ends
         {
             if !mapping.main_open {
                 let own = mapping
@@ -3104,10 +3121,15 @@ impl UdpTable {
         shared: &Shared,
     ) -> Option<ToPeer> {
         let mapping = self.mappings.get_mut(&app)?;
-        if !mapping.keeps_its_way(shared) {
-            let id = mapping.id;
-            self.end(app, id, shared);
-            return None;
+        match mapping.stands(shared) {
+            Stand::Goes => {}
+            // It waits as a new destination's does, while Android is asked whose it is and the phone whether that app is in use.
+            Stand::Waits => return None,
+            Stand::Ends => {
+                let id = mapping.id;
+                self.end(app, id, shared);
+                return None;
+            }
         }
         if !mapping.knows(destination) {
             return None;
@@ -3282,8 +3304,10 @@ impl UdpTable {
             return LetIn::Gone;
         };
         // While a chain sends the app elsewhere, nothing comes in on its direct path.
-        if !mapping.keeps_its_way(shared) {
-            return LetIn::Gone;
+        match mapping.stands(shared) {
+            Stand::Goes => {}
+            Stand::Waits => return LetIn::Filtered,
+            Stand::Ends => return LetIn::Gone,
         }
         let now = Instant::now();
         let mut scope = mapping.main();
@@ -3332,8 +3356,10 @@ impl UdpTable {
         let Some(mapping) = self.mapping(app, id) else {
             return LetIn::Gone;
         };
-        if !mapping.keeps_its_way(shared) {
-            return LetIn::Gone;
+        match mapping.stands(shared) {
+            Stand::Goes => {}
+            Stand::Waits => return LetIn::Filtered,
+            Stand::Ends => return LetIn::Gone,
         }
         let Some(mut scope) = mapping.scope(via) else {
             return LetIn::Gone;
@@ -3914,7 +3940,7 @@ async fn open_mapped(key: (SocketAddr, SocketAddr), uid: Option<u32>, context: C
             let (_, mut flow) = begin_udp(shared, app, destination, uid);
             flow.outcome = if cut {
                 shared.cut_tried(uid, false);
-                Outcome::Refused
+                Outcome::Cut
             } else {
                 Outcome::Unreachable
             };
@@ -4564,7 +4590,7 @@ fn send_waiting(
 fn still_open(table: &mut UdpTable, (app, id): (SocketAddr, u64), shared: &Shared) -> Option<Made> {
     match table
         .mapping(app, id)
-        .map(|mapping| mapping.keeps_its_way(shared))
+        .map(|mapping| mapping.stands(shared) != Stand::Ends)
     {
         None => Some(Made::Done),
         Some(false) => {
@@ -4769,16 +4795,16 @@ async fn mapping_for(
     let made = match &wanted.exit {
         Exit::Direct => mapped_socket(shared, wanted.uid, destination)
             .await
-            .map(|socket| (socket, None)),
+            .map(|(socket, network)| (socket, None, network)),
         Exit::Tool(chain) => associate(shared, chain)
             .await
-            .map(|(socket, control)| (socket, Some(control))),
+            .map(|(socket, control)| (socket, Some(control), 0)),
     };
     let mut table = lock(flows);
     if told.is_some() {
         table.opening.remove(&app);
     }
-    let (socket, control) = match made {
+    let (socket, control, network) = match made {
         Ok(made) => made,
         Err(error) => {
             if let Some(told) = &told {
@@ -4842,6 +4868,8 @@ async fn mapping_for(
             owns_opening: 0,
             main_open: true,
             reopened,
+            awaited: 0,
+            network,
         },
     );
     drop(table);
@@ -4894,19 +4922,19 @@ enum Mapped {
 
 /// A mapping's socket on the direct path, for the app `uid`: protected, on the unspecified address of the destination's
 /// IP version and a port the kernel picks, not connected, with the ICMP errors that answer its
-/// datagrams queued, and the hop limit of each datagram it reads given.
+/// datagrams queued, and the hop limit of each datagram it reads given; and the network it is bound to, 0 for none.
 async fn mapped_socket(
     shared: &Arc<Shared>,
     uid: Option<u32>,
     destination: SocketAddr,
-) -> io::Result<UdpSocket> {
+) -> io::Result<(UdpSocket, i64)> {
     let socket = UdpSocket::bind(packet::unspecified_like(&destination)).await?;
-    protect_app(shared, socket.as_fd(), uid).await?;
+    let network = protect_app(shared, socket.as_fd(), uid).await?;
     // Without the queue, the errors are lost, as most userspace NATs lose them; the mapping still works.
     let _ = errors::keep(&socket, destination.is_ipv4());
     // Without it, the answers reach the app with the engine's own hop limit, as before unit 11b.
     let _ = hops::ask(&socket, destination.is_ipv4());
-    Ok(socket)
+    Ok((socket, network))
 }
 
 /// A UDP relay of the tool for a mapping: a socket connected to the relay, and the request's
@@ -5201,8 +5229,13 @@ fn read_mapped(
             Some(mapping) => {
                 // While a chain sends the app elsewhere, nothing comes in on its direct path: its
                 // errors neither.
-                if !mapping.keeps_its_way(shared) {
-                    return ended(read);
+                match mapping.stands(shared) {
+                    Stand::Goes => {}
+                    Stand::Waits => {
+                        read.told.dropped();
+                        continue;
+                    }
+                    Stand::Ends => return ended(read),
                 }
                 // Option B's prototype: an error about a datagram to a B stand-in's name's address is the
                 // stand-in's (engine/standins_b.rs).
@@ -5741,7 +5774,8 @@ async fn answer_lookup(
     tun: Arc<Tun>,
 ) {
     let (app, destination) = key;
-    let answer = lookups::answer(&shared, &chain, &query, uid).await;
+    let answer = Box::pin(lookups::answer(&shared, &chain, &query, uid));
+    let answer = shared.unless_cut(uid, &query, answer).await;
     if let Some(packet) = answer.and_then(|answer| packet::udp(destination, app, &answer)) {
         shared.lookup_answered(uid, packet.len());
         send_to_app(&tun, &shared, &packet).await;
@@ -5762,9 +5796,10 @@ async fn answer_resolved(
     let (app, destination) = key;
     // Option B's prototype answers them under its `forced-all` alone (engine/standins_b.rs, step 8).
     #[cfg(feature = "standins-b")]
-    let answer = super::standins_b::answer_own(&shared, &query, false, uid).await;
+    let answer = super::standins_b::answer_own(&shared, &query, false, uid);
     #[cfg(not(feature = "standins-b"))]
-    let answer = super::resolver::answer(&shared, &query, false, uid).await;
+    let answer = super::resolver::answer(&shared, &query, false, uid);
+    let answer = shared.unless_cut(uid, &query, Box::pin(answer)).await;
     // A messenger's lookups through the network part count for its hellos (ADR 0052, the fix round's S-M3), and the
     // app's for the network's own proxy (S2's review, M2).
     if let Some(answer) = &answer {
@@ -5861,7 +5896,7 @@ pub(super) fn begin_udp(
 }
 
 /// A UDP flow whose way could not be opened: it is recorded, its waiting datagrams are dropped, and an
-/// unreachable destination gets the app one ICMP error, quoting its first datagram, as does a refused one, another.
+/// unreachable destination gets the app one ICMP error, quoting its first datagram, as does a cut app's, another.
 async fn udp_failed(
     key: (SocketAddr, SocketAddr),
     flow: Flow,
@@ -5871,7 +5906,7 @@ async fn udp_failed(
 ) {
     let told = match flow.outcome {
         Outcome::Unreachable => Some(Unreachable::Host),
-        Outcome::Refused => Some(Unreachable::Port),
+        Outcome::Cut => Some(Unreachable::Port),
         _ => None,
     };
     let uid = flow.uid;
@@ -6387,6 +6422,8 @@ mod tests {
             owns_opening: 0,
             main_open: true,
             reopened: mpsc::unbounded_channel().0,
+            awaited: 0,
+            network: 0,
         })
     }
 

@@ -1,9 +1,11 @@
 package org.visadahyu.datapavan.network.internet
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.provider.Settings
 import org.visadahyu.datapavan.audit.hasUsageAccess
 import org.visadahyu.datapavan.network.LeftOut
+import org.visadahyu.datapavan.network.activity.AppNames
 import org.visadahyu.datapavan.network.chain.ChainSettings
 import org.visadahyu.datapavan.network.proxy.ProxyChoice
 import org.visadahyu.datapavan.network.ui.AppInternet
@@ -26,7 +28,23 @@ internal data class InternetView(
     val self: String = "",
     /** How many of the choices kept could not be read ([InternetSettings.unread]). */
     val unread: Int = 0,
+    /** Whether the user lets through what Android names no app for ([InternetSettings.unnamedLet]). */
+    val unnamedLet: Boolean = false,
+    /** The apps with a choice that are installed, one for each UID, as the screens name them. */
+    val limited: List<AppNames.Named> = emptyList(),
 ) {
+    /** What Android named no app for and was refused since the screen came on. */
+    val unnamedTries: Long get() = tries?.get(InternetTries.UNNAMED) ?: 0
+
+    /**
+     * The limited apps that "Now" has no row for, as [rows] says, since nothing of theirs passed, but that tried, or have their hour; of [only]
+     * alone where the user sees one app.
+     */
+    fun quiet(rows: Set<Int?>, only: String? = null): List<AppNames.Named> = limited.filter { app ->
+        val internet = of(app.uid, app.packages)
+        app.uid !in rows && (only == null || only in app.packages) && ((internet.tries ?: 0) > 0 || internet.allowedUntil != null)
+    }
+
     /** What the row and the page of the app of [packages], which Android names by [uid], say of its internet. */
     fun of(uid: Int?, packages: List<String>): AppInternet = AppInternet(
         choice = InternetChoices.together(packages.map { choices[it] ?: InternetChoice.ALLOWED }),
@@ -50,12 +68,21 @@ internal data class InternetView(
         private const val FIRST_APP = 10_000
         private const val USER = 100_000
 
+        private fun uidOf(context: Context, packageName: String): Int? = try {
+            @Suppress("DEPRECATION")
+            context.packageManager.getApplicationInfo(packageName, 0).uid
+        } catch (e: PackageManager.NameNotFoundException) {
+            null
+        }
+
         /** As the store and the phone have them at [now]; [tries] from the running engine. Off the main thread: the store may ask the Keystore. */
         fun read(context: Context, now: Long, tries: Map<Int, Long>?): InternetView {
             val settings = InternetSettings.of(context)
             val chain = ChainSettings.of(context)
+            val choices = settings.choices()
+            val names = AppNames.of(context.packageManager, context.packageName)
             return InternetView(
-                choices = settings.choices(),
+                choices = choices,
                 allowed = settings.allowed(now),
                 tries = tries,
                 tool = chain.lastTool?.packageName?.takeIf { chain.on && (chain.allApps || chain.apps.isNotEmpty()) },
@@ -64,6 +91,9 @@ internal data class InternetView(
                 usageAccess = hasUsageAccess(context),
                 self = context.packageName,
                 unread = settings.unread(),
+                unnamedLet = settings.unnamedLet,
+                // Only where the engine counts for them: the network screen, which reads this each second, names its list itself.
+                limited = if (tries == null) emptyList() else choices.keys.mapNotNullTo(sortedSetOf()) { uidOf(context, it) }.map(names::of),
             )
         }
     }

@@ -109,6 +109,16 @@ class LogTest {
         assertNull("a byte after it", LogRecord.parse(blocked + 0))
     }
 
+    /** Version 10's addition (ADR 0067): the outcome 5 of a flow refused since the user cut its app's internet, which no row blocked. */
+    @Test
+    fun readsAFlowThatItsAppsCutRefused() {
+        val engines = EngineRecords.records.first { it.first is LogRecord.Segment }.second
+        val outcome = 1 + 1 + 8 + 4 + 6 * 8 + 1
+        val record = LogRecord.parse(engines.copyOf().also { it[outcome] = LogRecord.OUTCOME_CUT.toByte() }) as LogRecord.Segment
+        assertEquals(true to false, record.cut to record.blocked)
+        assertEquals(false, (LogRecord.parse(engines) as LogRecord.Segment).cut)
+    }
+
     /**
      * Version 8 (the proxy record's unit S2): route 3, a flow through the network's own proxy, as the engine's
      * `encodes_a_segments_route_after_its_state` writes it, with no tunnel's number; a record of version 7 with it, or a

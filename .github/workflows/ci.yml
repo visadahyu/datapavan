@@ -472,7 +472,8 @@ jobs:
   #   scripts/verify-sim.sh), out of the audit shard so that each fits the emulator step's 35 minutes;
   # - screens: screenshots in every language with an accessibility check (scripts/screenshots.sh);
   # - blocking: tracker blocking and its undo (W8, part 3a, ADR 0053), the project's blocking fixture against the
-  #   blocking lab on the runner's loopback (scripts/verify-blocking.sh, scripts/blocklab.py), a skip failing;
+  #   blocking lab on the runner's loopback (scripts/verify-blocking.sh, scripts/blocklab.py), then internet per app with
+  #   the same two (ADR 0067, scripts/verify-internet.sh), a skip failing;
   # - dns: the network part's encrypted resolver for the apps that go directly, against the DNS lab's resolvers on the
   #   runner (W8, part 1, ADR 0042, scripts/verify-dns.sh), a skip failing;
   # - proxies: apps' built-in proxies named, against the proxy lab's SOCKS5, HTTP and MTProto proxies on the runner (W8,

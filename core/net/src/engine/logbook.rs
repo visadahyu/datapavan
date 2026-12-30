@@ -673,7 +673,9 @@ impl Shared {
     /// The log's part of [`Shared::record_via`]. Its destination stays out of the log when the chain it
     /// went through said so, or the chain now does: the switch is honoured either way.
     fn log_flow(&self, flow: &Flow, via: Option<&super::Chain>) -> Option<Arc<FlowBytes>> {
-        if self.is_tunnel_dns(flow.destination.ip()) {
+        if self.is_tunnel_dns(flow.destination.ip())
+            || flow.outcome == Outcome::Cut && !self.cut_is_news(flow)
+        {
             return None;
         }
         // R10's tie (option (c)): a flow of the chained tool, decided at its birth; and for any tool's, the trackers'
@@ -895,8 +897,8 @@ impl Shared {
             return true;
         };
         let counter = match outcome {
-            // A flow blocking refused is counted where it is refused (`Shared::count_block`).
-            Outcome::Opened | Outcome::Blocked => None,
+            // A flow blocking refused, or its app's cut, is counted where it is refused (`Shared::count_block`, `cut_tried`).
+            Outcome::Opened | Outcome::Blocked | Outcome::Cut => None,
             Outcome::Refused => Some(&self.counters.refused),
             Outcome::Unreachable => Some(&self.counters.unreachable),
             Outcome::Failed => Some(&self.counters.failed),
@@ -2026,7 +2028,7 @@ mod tests {
         );
         let mut text = String::from(
             "# The network part's connection log: one batch of records as the engine writes them\n\
-             # (core/net/src/log.rs, version 9), in hex. Written by the engine's test the_kotlin_sides_fixture_is_what_the_engine_writes\n\
+             # (core/net/src/log.rs, version 10), in hex. Written by the engine's test the_kotlin_sides_fixture_is_what_the_engine_writes\n\
              # (core/net/src/engine/logbook.rs), which fails when the engine writes otherwise; run it with\n\
              # DATAPAVAN_WRITE_FIXTURE=1 to write it anew. Read by LogTest and LogDaysTest. Not edited by hand.\n",
         );

@@ -232,6 +232,8 @@ internal fun NowScreen(
     toolActions: ToolChoiceActions = ToolChoiceActions(),
     /** From an app's history, "Now" for that app: by its package. */
     onOnly: (String) -> Unit = {},
+    /** From an app's history, the network screen, where its way and the names' way are set. */
+    onNetwork: () -> Unit = {},
     /** The history of an app that is marked and has no row: by its UID, at the day of the mark. */
     onMarked: (Int, Int) -> Unit = { _, _ -> },
 ) {
@@ -267,7 +269,7 @@ internal fun NowScreen(
             BackHandler(onBack = onCloseHistory)
             HistoryScreen(
                 history, view.groups[history.app.uid], view.trackers, view.companies, onDay, onCloseHistory, view.tunnelNames, onLogSwitch,
-                view.blocking, blockingActions, view.proxies, view.choices, onChoice, onToolChoice, view.sensors, onOnly,
+                view.blocking, blockingActions, view.proxies, view.choices, onChoice, onToolChoice, view.sensors, onOnly, onNetwork,
             )
         } else if (view.sensors.asked != null) {
             BackHandler { view.sensors.actions.onPress(Press.BACK) }
@@ -390,6 +392,9 @@ private fun NowList(
             val names = marked.associate { it.uid to label(view.names[it.uid], it.uid) }
             MarkedQuiet(MarkRows.quiet(marked, rows) { names.getValue(it) }, onMarked)
             if (view.marksClosed) Text(stringResource(R.string.now_marks_closed), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("now-marks-closed"))
+        }
+        item {
+            InternetQuiet(context, view.blocking.internet, keys.filterTo(HashSet()) { it in byUid }, view.only, blockingActions.internet) { onHistory(it, false) }
         }
         // Below the apps, of whom it speaks: beside the section on the microphone and the cameras, which tells of the same time with the
         // screen off, its names would read as the answer to who recorded (ADR 0060; the maintainer, 2026-12-26).

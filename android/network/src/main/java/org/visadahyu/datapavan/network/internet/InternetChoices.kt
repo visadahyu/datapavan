@@ -104,14 +104,15 @@ object InternetHandover {
 
     /**
      * What the engine must know of the phone: whether Android is still asked whose a connection is ([named]), whether each question costs it a
-     * descriptor ([paced]), and the network beneath, its [kind] (0 none known, 1 Wi-Fi, 2 Ethernet, 3 mobile data, 4 other) and its [handle].
+     * descriptor ([paced]), and the network beneath, its [kind] (0 none known, 1 Wi-Fi, 2 Ethernet, 3 mobile data, 4 other) and its [handle]; and whether the
+     * user lets through what Android names no app for ([unnamedLet]).
      */
-    data class Phone(val named: Boolean = true, val paced: Boolean = false, val kind: Int = 0, val handle: Long = 0)
+    data class Phone(val named: Boolean = true, val paced: Boolean = false, val kind: Int = 0, val handle: Long = 0, val unnamedLet: Boolean = false)
 
     /** [choices] by UID; [left] the time left of an allowance by UID, at most [HOUR_MS]. */
     fun text(choices: Map<Int, InternetChoice>, left: Map<Int, Long>, phone: Phone): String = buildList {
         val cut = choices.filterValues { it.cuts }.toSortedMap()
-        add("unnamed ${if (cut.isNotEmpty() && phone.named) 1 else 0}")
+        add("unnamed ${if (cut.isNotEmpty() && phone.named && !phone.unnamedLet) 1 else 0}")
         add("paced ${if (phone.paced) 1 else 0}")
         add("network ${phone.kind} ${phone.handle}")
         for ((uid, choice) in cut) add("cut $uid ${kinds(choice)} ${(left[uid] ?: 0).coerceIn(0, HOUR_MS)}")
@@ -146,11 +147,21 @@ object InternetByUid {
         }
         return InternetHandover.text(cut, left, phone)
     }
+
+    /** The UIDs that may go on while they show a notification too: where every package kept to its use has the switch on ([InternetChoices.together]). */
+    fun shown(choices: Map<String, InternetChoice>, uidOf: (String) -> Int?, packagesOf: (Int) -> List<String>): Set<Int> =
+        choices.keys.mapNotNullTo(sortedSetOf()) { uidOf(it) }.filterTo(sortedSetOf()) { uid ->
+            val those = packagesOf(uid).ifEmpty { choices.keys.filter { uidOf(it) == uid } }
+            InternetChoices.together(those.map { choices[it] ?: InternetChoice.ALLOWED }).whileShown
+        }
 }
 
 /** What the engine refused, as [org.visadahyu.datapavan.network.Engine.nativeInternetTries] tells it: memory only, never kept. */
 object InternetTries {
-    /** By UID, lookups and connections together; the UID of what has no name is -1. A line that is not one is skipped. */
+    /** The UID that stands for what has no name. */
+    const val UNNAMED = -1
+
+    /** By UID, lookups and connections together; that of what has no name is [UNNAMED]. A line that is not one is skipped. */
     fun parse(text: String): Map<Int, Long> = text.lineSequence().mapNotNull { line ->
         val parts = line.split('\t')
         val uid = parts[0].toUIntOrNull()?.toInt() ?: return@mapNotNull null

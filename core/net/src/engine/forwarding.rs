@@ -214,12 +214,21 @@ async fn stage(shared: Arc<Shared>, app: TcpStream, proxy: TcpStream, rescue: Bo
         }
         Way::Reset => return reset(&[&app, &proxy]),
         way => {
-            let Some(other) = other_way(&shared, &app, &rescue, way, proxy).await else {
+            let other = tokio::select! {
+                biased;
+                // The relay has ended with it, and its end of the pair; nothing the stage holds goes on (ADR 0067).
+                () = shared.until_uid_cut(rescue.uid) => return reset(&[&app]),
+                other = other_way(&shared, &app, &rescue, way, proxy) => other,
+            };
+            let Some(other) = other else {
                 return;
             };
             (other, held, None, Ok(()))
         }
     };
+    if shared.cut_off(Some(rescue.uid)) {
+        return reset(&[&app, &other]);
+    }
     if other.write_all(&first).await.is_err() || fed.is_err() {
         Counters::add(
             &shared.counters.beneath.forward_reset,
@@ -228,7 +237,7 @@ async fn stage(shared: Arc<Shared>, app: TcpStream, proxy: TcpStream, rescue: Bo
         return reset(&[&app, &other]);
     }
     drop(first);
-    pump(&shared, app, other, framer).await;
+    pump(&shared, rescue.uid, app, other, framer).await;
 }
 
 /// Where a first head sends its flow ([`way`]).
@@ -389,9 +398,11 @@ fn refuse(shared: &Shared, app: &TcpStream, rescue: &Rescue, id: Option<u64>) {
 
 /// The connection both ways until both end: the app's bytes framed and rewritten by `framer`, or carried as they are
 /// through a tunnel or to the server; the other side's copied unread, its close passed on. A failure either way, or a
-/// refusal of the framer after what came before it, resets both, so that the relay resets the app.
+/// refusal of the framer after what came before it, resets both, so that the relay resets the app; so does the cut of the
+/// app's internet, at once, whatever was still to leave (ADR 0067, decision 2 (d)).
 async fn pump(
     shared: &Shared,
+    uid: u32,
     mut app: TcpStream,
     mut other: TcpStream,
     mut framer: Option<Forward>,
@@ -401,26 +412,31 @@ async fn pump(
         let (mut from_other, mut to_other) = other.split();
         let up = carry(shared, &mut from_app, &mut to_other, framer.as_mut());
         let down = carry(shared, &mut from_other, &mut to_app, None);
-        tokio::pin!(up, down);
+        let cut = shared.until_uid_cut(uid);
+        tokio::pin!(up, down, cut);
         let (mut up_end, mut down_end) = (None, None);
         loop {
             tokio::select! {
+                biased;
+                () = &mut cut => break None,
                 end = &mut up, if up_end.is_none() => up_end = Some(end),
                 end = &mut down, if down_end.is_none() => down_end = Some(end),
             }
             if up_end == Some(false) || down_end == Some(false) {
-                break true;
+                break Some(true);
             }
             if up_end.is_some() && down_end.is_some() {
-                break false;
+                break Some(false);
             }
         }
     };
-    if failed {
+    if failed == Some(true) {
         // The bytes each side was already given reach it first, as the relay waits for them before its own reset
         // (the review's m4): a reset never cuts the end of an answer the stage already took from the proxy.
         super::tcp::drain(&app).await;
         super::tcp::drain(&other).await;
+    }
+    if failed != Some(false) {
         reset(&[&app, &other]);
     }
 }
@@ -506,6 +522,81 @@ mod tests {
         }
         unopened(&shared, &rescue(next));
         assert_eq!(outcome(next), Some(Outcome::Refused));
+    }
+
+    /// ADR 0067, decision 2 (d): the app's internet is cut while the stage asks the proxy for a tunnel. The proxy's "yes" comes
+    /// after, and nothing of what the app said goes to it. And while the stage carries the connection: both sides are reset at
+    /// once, though bytes wait to leave.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_stage_sends_nothing_more_once_its_app_is_cut() -> io::Result<()> {
+        use super::super::beneath::tests::{Lab, UID, engine, held};
+        use super::super::{CutApp, CutSetting};
+        let cut = |kinds| CutSetting {
+            apps: vec![CutApp {
+                uid: UID,
+                kinds,
+                until: std::time::Duration::ZERO,
+            }],
+            ..CutSetting::default()
+        };
+        let within = std::time::Duration::from_secs(1);
+        let (shared, _) = engine(Lab::default(), SocketAddr::from(([127, 0, 0, 1], 9)));
+        let destination = SocketAddr::from(([198, 51, 100, 7], 80));
+        let (mut app, staged) = pair().await?;
+        let (mut proxy, to_proxy) = pair().await?;
+        let rescue = Rescue {
+            beneath: held(&shared),
+            target: destination,
+            destination,
+            flow: Arc::new(0.into()),
+            uid: UID,
+            began: Instant::now(),
+            failed: None,
+            remembered: true,
+            named: None,
+            direct: false,
+            probe: None,
+        };
+        let running = tokio::spawn(stage(
+            Arc::clone(&shared),
+            staged,
+            to_proxy,
+            Box::new(rescue),
+        ));
+        app.write_all(b"SECRET words of no request\r\n\r\n").await?;
+        let mut asked = vec![0u8; 1_024];
+        let n = tokio::time::timeout(within, proxy.read(&mut asked)).await??;
+        assert!(asked[..n].starts_with(b"CONNECT "), "{n}");
+        shared.set_cut(cut(3));
+        // The stage may have closed it already.
+        let _ = proxy.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await;
+        let mut heard = Vec::new();
+        let _ = tokio::time::timeout(within, proxy.read_to_end(&mut heard)).await?;
+        assert_eq!(heard, b"");
+        assert!(tokio::time::timeout(within, running).await.is_ok());
+
+        shared.set_cut(CutSetting::default());
+        let (mut app, staged) = pair().await?;
+        let (mut proxy, to_proxy) = pair().await?;
+        let carrying = Arc::clone(&shared);
+        let running =
+            tokio::spawn(async move { pump(&carrying, UID, staged, to_proxy, None).await });
+        app.write_all(b"before").await?;
+        let mut before = [0u8; 6];
+        proxy.read_exact(&mut before).await?;
+        // More than every buffer between the two holds, which the proxy does not read.
+        let writes = tokio::spawn(async move { app.write_all(&vec![7u8; 64 << 20]).await });
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+        shared.set_cut(cut(3));
+        assert!(
+            tokio::time::timeout(within, running).await.is_ok(),
+            "it waits for nothing to leave"
+        );
+        assert!(writes.await?.is_err(), "the app's side is reset");
+        let end = proxy.read_to_end(&mut heard).await;
+        let end = end.map_err(|error| error.kind());
+        assert_eq!(end, Err(io::ErrorKind::ConnectionReset));
+        Ok(())
     }
 
     /// A rescued flow no way carried is recorded by the direct way's failure, and `Refused` where the direct way ran out

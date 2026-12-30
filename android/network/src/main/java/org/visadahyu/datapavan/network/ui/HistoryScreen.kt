@@ -85,6 +85,9 @@ internal data class HistoryView(
      * again while the page is open, whatever day it shows, and never of the log. Null while it was not read.
      */
     val sending: List<SendingSay>? = null,
+    /** The way the user sends the app, and whether a name gets no answer where the user's own way for names fails (ADR 0067, decision 5 (c)). */
+    val way: AppWay = AppWay.Direct,
+    val namesHeld: Boolean = false,
 )
 
 /**
@@ -128,6 +131,7 @@ internal fun HistoryScreen(
     sensors: SensorsView = SensorsView(),
     /** "Now" for this app alone, by its package. */
     onOnly: (String) -> Unit = {},
+    onNetwork: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val names = RowNames(blocking.facts, companies, trackers)
@@ -163,6 +167,10 @@ internal fun HistoryScreen(
                 }
                 // What of the internet it may use, above all that says what it did there (ADR 0067, decision 5).
                 InternetSection(context, blocking.internet.of(view.app.uid, view.app.packages), view.app.packages, blockingActions.internet)
+                NotWorking(
+                    context, view.app.packages, blocking,
+                    appBlocking(blocking, view.app.uid, view.app.packages, { names.name(it, view.hideHosts) }, names::company, view.hideHosts), view, blockingActions, onNetwork,
+                )
                 // Of now, and so above the days.
                 SendingLines(view.sending.orEmpty(), "history-sending")
                 // Android's PAC proxy connects for other apps, the apps left out included (B5): said once, on its page.
@@ -306,6 +314,9 @@ internal fun HistoryScreen(
                         }
                     }
                     entryBlocking(entry, blocking, view.app.uid, names::name, view.hideHosts)?.let { EntryBlockingLines(it) }
+                    if (entry.cut) {
+                        Text(stringResource(if (view.app.uid == null) R.string.internet_refused_unnamed else R.string.internet_refused), style = MaterialTheme.typography.bodyMedium)
+                    }
                     Text(stringResource(R.string.history_state, stateName(entry.state)), style = MaterialTheme.typography.bodyMedium)
                     if (org.visadahyu.datapavan.network.log.AppState.why(entry.state) != 0) {
                         Text(whyName(org.visadahyu.datapavan.network.log.AppState.why(entry.state)), style = MaterialTheme.typography.bodySmall)

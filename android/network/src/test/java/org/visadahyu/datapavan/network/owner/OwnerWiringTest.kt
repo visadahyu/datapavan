@@ -105,7 +105,7 @@ class OwnerWiringTest {
     /** After each change that may move it, the turn is taken: a stage's, the chain's, a route's, the tool's, its UID's, a hold's end. */
     @Test
     fun theTurnIsTakenAfterEveryChange() {
-        body("ownersChanged").has("ownersTurn()", "if (owners.near && !owners.covered) blocking.apply(full = false)", "owners.news()?.let", "OwnerWords.notice(this, it)")
+        body("ownersChanged").has("if (owners.near && !owners.letThrough) applyInternet()", "ownersTurn()", "if (owners.near && !owners.covered) blocking.apply(full = false)", "owners.news()?.let", "OwnerWords.notice(this, it)")
         val commands = body("onStartCommand")
         commands.has("ACTION_APPLY_CHAIN -> if (active) applyRoutes().also { ownersTurn() }")
         commands.has("ACTION_APPLY_TUNNELS -> if (active) applyTunnels().also { ownersTurn() }")

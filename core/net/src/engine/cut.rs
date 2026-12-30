@@ -24,14 +24,24 @@
 //! in between does not carry it over. What Android names no app for may be a cut app's, and is refused while one is cut, if
 //! the setting says so; the lookups of Android's own resolver, which are every app's, go on
 //! ([`Shared::lookup_route`] decides them first).
+//!
+//! **"Only while you use it"** is asked of the phone (decision 3), which answers with a time left: when a flow of such an app
+//! opens, before its way is chosen ([`super::upstream::owner`]), and when a byte comes on an open one past that time
+//! ([`Shared::stand`]). One question at a time is out for an app, on the pool of threads that may block; whoever comes while one
+//! is out waits for the next, since the user may have opened the app in between. What waits: a flow that opens, a relayed
+//! connection's bytes either way, and an app's datagram on the direct path; what comes from outside to a mapping, and a packet
+//! of a tunnel, is let fall, and its flow stays. While bytes pass, the next one after two thirds of the time asks ahead, so
+//! that nothing of an app in use waits.
 
 use super::proxied::app_of;
-use super::{Clock, Shared, lock};
+use super::{Flow, Shared, lock};
 use crate::Number;
 use crate::local::Transport;
 use std::io;
+use std::net::SocketAddr;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 use tokio::sync::Notify;
 use tokio::sync::futures::Notified;
@@ -48,6 +58,22 @@ const PACE_FIRST: Duration = Duration::from_millis(250);
 const PACE_LONGEST: Duration = Duration::from_secs(30);
 /// How long after the last reset the next one goes at once again.
 const PACE_QUIET: Duration = Duration::from_mins(1);
+
+/// How long the phone may take to say whether an app is in use: Android's record can come late, and the network part waits for
+/// it up to three seconds (ADR 0067, decision 3 (b)). No answer by then is "no".
+const IN_USE_BOUND: Duration = Duration::from_secs(4);
+/// The next question about an app begins at the earliest so long after it was said not to be in use.
+const IN_USE_AGAIN: Duration = Duration::from_millis(100);
+
+/// Until Android has named one flow of this engine's, a flow it names no app for is asked about so many times more, so long
+/// apart, before the cut refuses it: Android names none until the VPN is connected, some moments after its first packets.
+pub(super) const FIRST_NAME_TRIES: u32 = 5;
+pub(super) const FIRST_NAME_PAUSE: Duration = Duration::from_millis(100);
+
+/// The connection log has a refused try of an app to one destination once in so long (ADR 0067, decision 7 (b)), and keeps in mind
+/// at most so many of them; past that nothing more is written, the counts go on.
+const LOGGED_AGAIN: Duration = Duration::from_mins(10);
+const LOGGED: usize = 1_024;
 
 /// One app the user cut, on some networks or on all.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -135,22 +161,66 @@ impl CutSetting {
         }
     }
 
-    /// Whether `app` is refused now.
-    fn refuses(&self, app: &CutApp, clock: &dyn Clock) -> bool {
-        if !app.until.is_zero() && clock.since_boot() < app.until {
-            return false;
+    /// What the choice says of `app` at `now`, where the phone last said that it may go on until `used`.
+    fn verdict(&self, app: &CutApp, used: Duration, now: Duration) -> Verdict {
+        if !app.until.is_zero() && now < app.until {
+            Verdict::Goes
+        } else if app.kinds & self.here() != 0 {
+            Verdict::Cut
+        } else if app.kinds & IN_USE != 0 && now >= used {
+            Verdict::Asks
+        } else {
+            Verdict::Goes
         }
-        app.kinds & self.here() != 0 || (app.kinds & IN_USE != 0 && !in_use(app.uid))
     }
 }
 
-/// Whether the app `uid`, which its time in use alone lets through, is in use now. Nobody says yet (ADR 0067's unit 3 asks
-/// the network part): never, so that such an app is refused as a cut one.
-fn in_use(_uid: u32) -> bool {
-    false
+/// What the choice says of an app at a moment.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Verdict {
+    Goes,
+    /// Refused by the user's word, on this network.
+    Cut,
+    /// Let through by its time in use alone, which is over: only the phone knows.
+    Asks,
 }
 
-/// What was refused of one app since it was cut, for "Now", in memory only, and how late its next reset comes.
+/// What an open flow of an app may do with a byte or a packet now ([`Shared::stand`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Stand {
+    Goes,
+    /// Not before the phone said whether the app is in use, which it is being asked.
+    Waits,
+    /// Its app's internet is cut: the flow ends.
+    Ends,
+}
+
+/// What the phone said of an app that its time in use alone lets through, and the question about it.
+#[derive(Clone, Copy, Debug, Default)]
+struct Use {
+    /// Until when it may go on, in time since the phone started; and from when on a byte that passes asks ahead.
+    until: Duration,
+    ahead: Duration,
+    /// How many questions about it were put; the last one answered "not in use", and when.
+    asked: u32,
+    denied: u32,
+    denied_at: Duration,
+    question: Question,
+}
+
+/// Where the question about an app is.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Question {
+    #[default]
+    None,
+    /// To be put, at the earliest [`IN_USE_AGAIN`] after the last "no".
+    Due,
+    /// Put; and whether somebody came since, who waits for the next one.
+    Out(bool),
+}
+
+/// What was refused of one app since it was cut, for "Now", in memory only, how late its next reset comes, and what the
+/// phone said of its use.
 #[derive(Clone, Copy, Debug, Default)]
 struct Tries {
     lookups: u64,
@@ -159,6 +229,8 @@ struct Tries {
     wait: Duration,
     /// When the last one went, in time since the phone started.
     last: Duration,
+    /// Whether it is in use.
+    used: Use,
 }
 
 impl Tries {
@@ -185,6 +257,10 @@ struct State {
     tries: Vec<Tries>,
     /// And of what has no name.
     unnamed: Tries,
+    /// The apps whose question is due, to be put by the engine's loop ([`ask_in_use`]).
+    due: Vec<u32>,
+    /// The refused tries in the connection log, by app and destination, each with when it was written ([`LOGGED_AGAIN`]).
+    logged: Vec<((Option<u32>, SocketAddr), Duration)>,
 }
 
 impl State {
@@ -194,14 +270,29 @@ impl State {
         self.setting.apps.binary_search_by(|a| a.uid.cmp(&app)).ok()
     }
 
-    fn cut(&self, uid: Option<u32>, clock: &dyn Clock) -> bool {
-        let setting = &self.setting;
+    fn verdict(&self, at: usize, now: Duration) -> Verdict {
+        let used = self.tries[at].used.until;
+        self.setting.verdict(&self.setting.apps[at], used, now)
+    }
+
+    /// Whether the app `uid` is refused at `now`; what has no name is, while any app is.
+    fn cut(&self, uid: Option<u32>, now: Duration) -> bool {
         match uid {
             Some(uid) => self
                 .place(uid)
-                .is_some_and(|at| setting.refuses(&setting.apps[at], clock)),
-            None => setting.unnamed && setting.apps.iter().any(|app| setting.refuses(app, clock)),
+                .is_some_and(|at| self.verdict(at, now) != Verdict::Goes),
+            None => {
+                self.setting.unnamed
+                    && (0..self.setting.apps.len()).any(|at| self.verdict(at, now) != Verdict::Goes)
+            }
         }
+    }
+
+    /// The place of the app `uid`, with the question about it at `question`.
+    fn asked(&mut self, uid: u32, question: impl FnOnce(Question) -> bool) -> Option<&mut Use> {
+        let at = self.place(uid)?;
+        let used = &mut self.tries[at].used;
+        question(used.question).then_some(used)
     }
 }
 
@@ -210,9 +301,15 @@ impl State {
 pub(super) struct Cuts {
     /// Whether any app has a choice: read before the lock.
     any: AtomicBool,
+    /// Whether Android has named a flow of this engine's.
+    named: AtomicBool,
     state: Mutex<State>,
     /// Woken when the setting or the network changed: every relayed connection waits on it, and every one being dialled.
     news: Notify,
+    /// Wakes the engine's loop when a question about an app's use is due ([`ask_in_use`]).
+    pub(super) asks: Notify,
+    /// Woken when the phone answered one, and with the news: what waits for an answer looks again.
+    said: Notify,
 }
 
 impl Shared {
@@ -246,6 +343,17 @@ impl Shared {
         self.chains.fetch_add(1, Ordering::Release);
         self.tunnels.end_cut(self);
         self.cuts.news.notify_waiters();
+        self.cuts.said.notify_waiters();
+    }
+
+    /// Whether Android is asked again whose a flow is, which it said is `uid`'s: it named nobody, nobody's flow yet, and the flow
+    /// would be refused for it.
+    pub(super) fn asks_again(&self, uid: Option<u32>) -> bool {
+        if uid.is_some() {
+            self.cuts.named.store(true, Ordering::Relaxed);
+            return false;
+        }
+        !self.cuts.named.load(Ordering::Relaxed) && self.cut(None)
     }
 
     /// The setting now, for the engine that comes next.
@@ -259,13 +367,148 @@ impl Shared {
         self.cuts.any.load(Ordering::Acquire)
     }
 
-    /// Whether the app `uid`, or what Android names no app for, is refused now (the module's comment).
+    /// Whether the app `uid`, or what Android names no app for, is refused now (the module's comment). An app that its time in
+    /// use alone lets through is, once that time is over, until the phone is asked again ([`Shared::passes`]).
     pub(super) fn cut(&self, uid: Option<u32>) -> bool {
-        self.asks_first() && lock(&self.cuts.state).cut(uid, &*self.clock)
+        self.asks_first() && lock(&self.cuts.state).cut(uid, self.clock.since_boot())
+    }
+
+    /// Whether what the app `uid` has open ends at once: it is refused by the user's word, whether in use or not. Where only the phone
+    /// can tell, its next byte asks (decision 2 (d)).
+    pub(super) fn cut_off(&self, uid: Option<u32>) -> bool {
+        if !self.asks_first() {
+            return false;
+        }
+        let now = self.clock.since_boot();
+        let state = lock(&self.cuts.state);
+        let Some(uid) = uid else {
+            return state.cut(None, now);
+        };
+        let at = state.place(uid);
+        at.is_some_and(|at| state.verdict(at, now) == Verdict::Cut)
+    }
+
+    /// What an open flow of the app `uid` may do with a byte or a packet now. `awaited`, the flow's own and 0 at first, is the number
+    /// of the question it waits for: put after it came, so that no older answer refuses it.
+    pub(super) fn stand(&self, uid: Option<u32>, awaited: &mut u32) -> Stand {
+        if !self.asks_first() {
+            return Stand::Goes;
+        }
+        let now = self.clock.since_boot();
+        let mut held = lock(&self.cuts.state);
+        let state = &mut *held;
+        let Some(at) = uid.and_then(|uid| state.place(uid)) else {
+            // Another app's; or of no name.
+            return if state.cut(uid, now) {
+                Stand::Ends
+            } else {
+                Stand::Goes
+            };
+        };
+        let verdict = state.verdict(at, now);
+        let app = state.setting.apps[at].uid;
+        let used = &mut state.tries[at].used;
+        let stand = match verdict {
+            Verdict::Cut => return Stand::Ends,
+            Verdict::Asks if *awaited != 0 && used.denied >= *awaited => return Stand::Ends,
+            Verdict::Asks => {
+                if *awaited == 0 {
+                    *awaited = used.asked + 1;
+                    if used.question == Question::Out(false) {
+                        used.question = Question::Out(true);
+                    }
+                }
+                Stand::Waits
+            }
+            Verdict::Goes => {
+                *awaited = 0;
+                // Two thirds of its time are over: it passes, and the phone is asked ahead.
+                if !(used.ahead..used.until).contains(&now) {
+                    return Stand::Goes;
+                }
+                Stand::Goes
+            }
+        };
+        if used.question == Question::None {
+            used.question = Question::Due;
+            state.due.push(app);
+            self.cuts.asks.notify_one();
+        }
+        stand
+    }
+
+    /// Whether a flow of the app `uid` may open, or a byte of an open one pass, now: at once, but where its time in use is over,
+    /// and then once the phone has said whether the app is in use.
+    pub(super) async fn passes(&self, uid: Option<u32>) -> bool {
+        if !self.asks_first() {
+            return true;
+        }
+        let mut awaited = 0;
+        loop {
+            // Before the question it follows, so that no answer is missed.
+            let said = self.cuts.said.notified();
+            match self.stand(uid, &mut awaited) {
+                Stand::Goes => return true,
+                Stand::Ends => return false,
+                Stand::Waits => said.await,
+            }
+        }
+    }
+
+    /// How long the question due about the app `uid` waits still; `None` where none is due.
+    fn due_in(&self, uid: u32) -> Option<Duration> {
+        let now = self.clock.since_boot();
+        let mut state = lock(&self.cuts.state);
+        let used = state.asked(uid, |question| question == Question::Due)?;
+        let from = if used.denied == 0 {
+            Duration::ZERO
+        } else {
+            used.denied_at.saturating_add(IN_USE_AGAIN)
+        };
+        Some(from.saturating_sub(now))
+    }
+
+    /// The number of the question about the app `uid`, put now; `None` where none is due.
+    fn put(&self, uid: u32) -> Option<u32> {
+        let mut state = lock(&self.cuts.state);
+        let used = state.asked(uid, |question| question == Question::Due)?;
+        used.asked += 1;
+        used.question = Question::Out(false);
+        Some(used.asked)
+    }
+
+    /// Takes the phone's answer to question `number` about the app `uid`: it may go on for `left`, not at all for zero. Whether
+    /// the next question is due already.
+    fn said(&self, uid: u32, number: u32, left: Duration) -> bool {
+        let now = self.clock.since_boot();
+        let due = {
+            let mut state = lock(&self.cuts.state);
+            let out = |question: Question| matches!(question, Question::Out(_));
+            let Some(used) = state.asked(uid, out).filter(|used| used.asked == number) else {
+                // Its app has left the setting meanwhile, with what stood of it here.
+                return false;
+            };
+            let more = used.question == Question::Out(true);
+            used.question = Question::None;
+            if left.is_zero() {
+                (used.until, used.ahead) = (Duration::ZERO, Duration::ZERO);
+                (used.denied, used.denied_at) = (number, now);
+                if more {
+                    used.question = Question::Due;
+                }
+            } else {
+                used.until = now.saturating_add(left);
+                used.ahead = now.saturating_add(left * 2 / 3);
+            }
+            used.question == Question::Due
+        };
+        self.cuts.said.notify_waiters();
+        due
     }
 
     /// The handle of the network that a direct socket of the app `uid` is bound to, 0 for one that is not bound: the network
-    /// beneath as the app is judged by it here, for one that is cut on another kind of network.
+    /// beneath as the app is judged by it here, for one that is cut on another kind of network, and for what has no name, which
+    /// may be that app's.
     ///
     /// # Errors
     /// "Refused" where the app is cut.
@@ -274,17 +517,18 @@ impl Shared {
             return Ok(0);
         }
         let state = lock(&self.cuts.state);
-        if state.cut(uid, &*self.clock) {
+        if state.cut(uid, self.clock.since_boot()) {
             return Err(io::ErrorKind::ConnectionRefused.into());
         }
-        let at = uid.and_then(|uid| state.place(uid));
-        Ok(at.map_or(0, |at| {
-            if state.setting.apps[at].kinds & (WIFI | MOBILE) == 0 {
-                0
-            } else {
-                state.setting.network
-            }
-        }))
+        let setting = &state.setting;
+        let by_network = |app: &CutApp| app.kinds & (WIFI | MOBILE) != 0;
+        let bound = match uid {
+            Some(uid) => state
+                .place(uid)
+                .is_some_and(|at| by_network(&setting.apps[at])),
+            None => setting.unnamed && setting.apps.iter().any(by_network),
+        };
+        Ok(if bound { setting.network } else { 0 })
     }
 
     /// Counts a try of `uid` that was refused, a `lookup` or a connection.
@@ -313,6 +557,20 @@ impl Shared {
         } else {
             Duration::ZERO
         }
+    }
+
+    /// Whether the connection log is to have the refused `flow`: not where the same app tried the same destination in the last
+    /// [`LOGGED_AGAIN`].
+    pub(super) fn cut_is_news(&self, flow: &Flow) -> bool {
+        let now = self.clock.since_boot();
+        let logged = &mut lock(&self.cuts.state).logged;
+        logged.retain(|(_, at)| now.saturating_sub(*at) < LOGGED_AGAIN);
+        let which = (flow.uid, flow.destination);
+        let news = logged.len() < LOGGED && logged.iter().all(|(known, _)| *known != which);
+        if news {
+            logged.push((which, now));
+        }
+        news
     }
 
     /// The answer a cut app's lookup gets, whatever its name: "no data", kept for no time, with the lookup counted. `None`
@@ -345,10 +603,31 @@ impl Shared {
     pub(super) async fn until_cut(&self, uid: &OnceLock<Option<u32>>) {
         loop {
             let news = self.cut_news();
-            if uid.get().is_some_and(|&uid| self.cut(uid)) {
+            if uid.get().is_some_and(|&uid| self.cut_off(uid)) {
                 return;
             }
             news.await;
+        }
+    }
+
+    /// The same for an app that is known already.
+    pub(super) async fn until_uid_cut(&self, uid: u32) {
+        self.until_cut(&OnceLock::from(Some(uid))).await;
+    }
+
+    /// The answer to the lookup `query` of the app `uid`, sought by `answer`; or the empty one at once where the app is cut
+    /// meanwhile, and nothing more is asked for it. Boxed, so that each way to an answer is not one more copy of this.
+    pub(super) async fn unless_cut(
+        &self,
+        uid: Option<u32>,
+        query: &[u8],
+        answer: Pin<Box<dyn Future<Output = Option<Vec<u8>>> + Send + '_>>,
+    ) -> Option<Vec<u8>> {
+        let whose = OnceLock::from(uid);
+        tokio::select! {
+            biased;
+            () = self.until_cut(&whose) => self.cut_answer(uid, query),
+            answer = answer => answer,
         }
     }
 
@@ -364,6 +643,18 @@ impl Shared {
             .collect()
     }
 
+    /// The phone's answer about the app `uid`, for a test with no loop: the question due is put, and answered `left`. Whether one
+    /// was due.
+    #[cfg(test)]
+    pub(super) fn answered_in_use(&self, uid: u32, left: Duration) -> bool {
+        lock(&self.cuts.state).due.clear();
+        self.put(uid)
+            .inspect(|&number| {
+                self.said(uid, number, left);
+            })
+            .is_some()
+    }
+
     /// Forgets what was counted, with the live view (ADR 0047's profile clears it); how late resets come stays.
     pub(super) fn clear_cut_tries(&self) {
         let mut state = lock(&self.cuts.state);
@@ -371,6 +662,29 @@ impl Shared {
         for tries in tries.iter_mut().chain([unnamed]) {
             (tries.lookups, tries.connections) = (0, 0);
         }
+    }
+}
+
+/// Puts the questions that are due, each from a task of its own, which waits for the answer off the engine's loop.
+pub(super) fn ask_in_use(shared: &Arc<Shared>) {
+    let due = std::mem::take(&mut lock(&shared.cuts.state).due);
+    for uid in due {
+        let shared = Arc::clone(shared);
+        super::spawn_task(async move {
+            while let Some(wait) = shared.due_in(uid) {
+                tokio::time::sleep(wait).await;
+                let Some(number) = shared.put(uid) else {
+                    return;
+                };
+                let platform = Arc::clone(&shared.platform);
+                let asked = super::on_pool(move || platform.in_use(uid));
+                let answer = tokio::time::timeout(IN_USE_BOUND, asked).await;
+                let left = answer.ok().flatten().unwrap_or_default();
+                if !shared.said(uid, number, left) {
+                    return;
+                }
+            }
+        });
     }
 }
 
@@ -385,8 +699,9 @@ mod tests {
     use super::*;
     use crate::packet::{TCP, UDP};
     use std::collections::HashSet;
-    use std::net::SocketAddr;
     use std::sync::Arc;
+    use std::sync::atomic::AtomicUsize;
+    use std::sync::mpsc;
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
     const APP: u32 = 10_101;
@@ -662,7 +977,11 @@ mod tests {
         assert_eq!(bound(MOBILE, on_mobile, Some(APP)), refused);
         assert_eq!(bound(MOBILE, on_mobile, None), refused);
         assert_eq!(bound(MOBILE, WIFI_AT_HOME, Some(OTHER)), Ok(0));
-        assert_eq!(bound(MOBILE, WIFI_AT_HOME, None), Ok(0));
+        assert_eq!(
+            bound(MOBILE, WIFI_AT_HOME, None),
+            Ok(HOME),
+            "it may be the app's"
+        );
         assert_eq!(bound(EVERYWHERE, WIFI_AT_HOME, Some(APP)), refused);
         // Neither an app kept to its use alone, here in its hour, nor any while no app has a choice.
         let mut kept = setting(IN_USE, WIFI_AT_HOME);
@@ -728,6 +1047,269 @@ mod tests {
         shared.set_cut(CutSetting::default());
         assert!(matches!(third.await, Ok(false)), "let through");
         assert!(began.elapsed() < PACE_FIRST, "at once");
+    }
+
+    /// A phone whose user the test plays: each question gets the next answer, in milliseconds, once the test gives it.
+    struct User {
+        asked: AtomicUsize,
+        answers: Mutex<mpsc::Receiver<u64>>,
+    }
+
+    impl super::super::Platform for User {
+        fn owner(&self, _: u8, _: SocketAddr, _: SocketAddr) -> Option<u32> {
+            None
+        }
+        fn protect(&self, _: std::os::fd::RawFd) -> bool {
+            true
+        }
+        fn log(&self, _: &[u8]) {}
+        fn in_use(&self, uid: u32) -> Duration {
+            assert_eq!(uid, APP);
+            self.asked.fetch_add(1, Ordering::Relaxed);
+            let answer = lock(&self.answers).recv();
+            answer.map_or(Duration::ZERO, Duration::from_millis)
+        }
+    }
+
+    /// The engine's state with [`APP`] let through only while it is in use, on that phone, and its loop's part in it.
+    fn asking() -> (Arc<Shared>, Arc<ManualClock>, Arc<User>, mpsc::Sender<u64>) {
+        let (answer, answers) = mpsc::channel();
+        let user = Arc::new(User {
+            asked: AtomicUsize::new(0),
+            answers: Mutex::new(answers),
+        });
+        let clock = ManualClock::at(1_794_873_600_000);
+        let mut shared = super::super::tests::shared_with(Arc::<User>::clone(&user));
+        shared.clock = clock.clone();
+        shared.set_cut(setting(IN_USE, WIFI_AT_HOME));
+        let shared = Arc::new(shared);
+        let asks = Arc::clone(&shared);
+        tokio::spawn(async move {
+            loop {
+                asks.cuts.asks.notified().await;
+                ask_in_use(&asks);
+            }
+        });
+        (shared, clock, user, answer)
+    }
+
+    impl User {
+        fn asked(&self) -> usize {
+            self.asked.load(Ordering::Relaxed)
+        }
+
+        /// Once `n` questions were put, within five seconds.
+        async fn asked_for(&self, n: usize) {
+            for _ in 0..500 {
+                if self.asked() >= n {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+            assert_eq!(self.asked(), n);
+        }
+    }
+
+    /// Decision 3 (a): an app in use is asked about as its first flow opens, and goes on for the time the phone gave with no other
+    /// question, but one ahead once two thirds of it are over, at which nothing waits. Its SDK Runtime is asked about as the app. What
+    /// is open of it does not end as the setting is handed again.
+    #[tokio::test]
+    async fn an_app_in_use_goes_on_for_its_time_and_is_asked_about_ahead() {
+        let (shared, clock, user, answer) = asking();
+        assert!(shared.cut(Some(APP)), "nobody said that it is in use");
+        assert!(!shared.cut_off(Some(APP)), "only the phone knows");
+        assert!(shared.passes(Some(OTHER)).await);
+        assert_eq!(user.asked(), 0, "another app is nobody's question");
+        let _ = answer.send(30_000);
+        assert!(shared.passes(Some(APP + 10_000)).await);
+        assert_eq!(user.asked(), 1);
+        clock.pass(19_999);
+        assert!(shared.passes(Some(APP)).await);
+        assert!(!shared.cut(Some(APP)));
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(user.asked(), 1, "its time is long enough");
+        clock.pass(1);
+        let mut awaited = 0;
+        for _ in 0..3 {
+            assert_eq!(shared.stand(Some(APP), &mut awaited), Stand::Goes);
+        }
+        user.asked_for(2).await;
+        let _ = answer.send(30_000);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        clock.pass(19_000);
+        assert_eq!(shared.stand(Some(APP), &mut awaited), Stand::Goes);
+        assert_eq!(user.asked(), 2, "the new time counts from its answer");
+        clock.pass(11_000);
+        assert!(shared.cut(Some(APP)), "over");
+        assert!(!shared.cut_off(Some(APP)));
+    }
+
+    /// Decision 3 (c): who comes while a question is out waits for the next, since the user may have opened the app since it was
+    /// put; that one begins without anybody else coming, a moment after the "no", and serves all who wait.
+    #[tokio::test]
+    async fn no_answer_to_an_older_question_refuses_who_came_later() {
+        let (shared, _, user, answer) = asking();
+        let comes = || {
+            let shared = Arc::clone(&shared);
+            tokio::spawn(async move { shared.passes(Some(APP)).await })
+        };
+        let first = [comes(), comes()];
+        user.asked_for(1).await;
+        let later = [comes(), comes()];
+        tokio::time::sleep(Duration::from_millis(20)).await;
+        let _ = answer.send(0);
+        let denied = std::time::Instant::now();
+        for came in first {
+            assert!(matches!(came.await, Ok(false)));
+        }
+        assert!(later.iter().all(|came| !came.is_finished()));
+        // The phone's own time does not go on here: the pause is the whole of it.
+        user.asked_for(2).await;
+        assert!(denied.elapsed() >= IN_USE_AGAIN);
+        let _ = answer.send(30_000);
+        for came in later {
+            assert!(matches!(came.await, Ok(true)));
+        }
+        assert_eq!(user.asked(), 2);
+    }
+
+    /// Where the choice changes while the phone is asked, nobody waits for it any more: let through, or refused for good. A phone that
+    /// does not answer in time says "no".
+    #[tokio::test]
+    async fn a_question_is_waited_for_no_longer_than_it_stands() {
+        let (shared, _, user, answer) = asking();
+        let comes = || {
+            let shared = Arc::clone(&shared);
+            tokio::spawn(async move { shared.passes(Some(APP)).await })
+        };
+        let waits = comes();
+        user.asked_for(1).await;
+        shared.set_cut(CutSetting::default());
+        assert!(matches!(waits.await, Ok(true)));
+        let _ = answer.send(0);
+        shared.set_cut(setting(IN_USE, WIFI_AT_HOME));
+        let waits = comes();
+        user.asked_for(2).await;
+        shared.set_cut(setting(EVERYWHERE, WIFI_AT_HOME));
+        assert!(matches!(waits.await, Ok(false)));
+        let _ = answer.send(0);
+        shared.set_cut(CutSetting::default());
+        shared.set_cut(setting(IN_USE, WIFI_AT_HOME));
+        let waits = comes();
+        user.asked_for(3).await;
+        let asked = std::time::Instant::now();
+        assert!(matches!(waits.await, Ok(false)), "no answer");
+        let took = asked.elapsed();
+        assert!(took > IN_USE_BOUND / 2 && took < IN_USE_BOUND * 2);
+        let _ = answer.send(0);
+    }
+
+    /// An open flow past its app's time: it waits while the phone is asked, goes on where the app is in use, and ends where it is
+    /// not, by an answer to a question put since it began to wait; a "no" also ends the time given before it.
+    #[test]
+    fn an_open_flow_stands_by_the_answer_it_waited_for() {
+        let (shared, clock) = cutting(setting(IN_USE, WIFI_AT_HOME));
+        let (time, no) = (Duration::from_secs(30), Duration::ZERO);
+        let (mut one, mut two) = (0, 0);
+        assert_eq!(shared.stand(Some(APP), &mut one), Stand::Waits);
+        assert_eq!(shared.stand(Some(APP), &mut one), Stand::Waits);
+        assert!(shared.answered_in_use(APP, time));
+        assert!(!shared.answered_in_use(APP, time), "one question for both");
+        assert_eq!(shared.stand(Some(APP), &mut one), Stand::Goes);
+        clock.pass(20_000);
+        assert_eq!(shared.stand(Some(APP), &mut two), Stand::Goes);
+        assert!(shared.answered_in_use(APP, no), "asked ahead");
+        assert_eq!(shared.stand(Some(APP), &mut one), Stand::Waits);
+        assert!(shared.answered_in_use(APP, no));
+        assert_eq!(shared.stand(Some(APP), &mut one), Stand::Ends);
+        assert_eq!(
+            shared.stand(Some(APP), &mut two),
+            Stand::Waits,
+            "came after"
+        );
+        assert!(shared.answered_in_use(APP, time));
+        assert_eq!(shared.stand(Some(APP), &mut two), Stand::Goes);
+        // On a network it is kept off, its use does not matter.
+        shared.set_cut(setting(IN_USE | MOBILE, (Transport::Cellular, STREET)));
+        assert!(shared.cut_off(Some(APP)));
+        assert_eq!(shared.stand(Some(APP), &mut two), Stand::Ends);
+        assert_eq!(shared.stand(None, &mut 0), Stand::Ends, "no name");
+    }
+
+    /// While the VPN starts Android names nobody's flow: the first is asked about again before it is refused for want of a name; once one
+    /// was named, or while nothing is cut, once.
+    #[tokio::test]
+    async fn the_first_flow_is_asked_about_again_until_android_names_one() {
+        /// Names a flow [`OTHER`]'s from the question `.1` on.
+        struct Starting(AtomicUsize, usize);
+        impl super::super::Platform for Starting {
+            fn owner(&self, _: u8, _: SocketAddr, _: SocketAddr) -> Option<u32> {
+                (self.0.fetch_add(1, Ordering::Relaxed) >= self.1).then_some(OTHER)
+            }
+            fn protect(&self, _: std::os::fd::RawFd) -> bool {
+                true
+            }
+            fn log(&self, _: &[u8]) {}
+        }
+        let app = SocketAddr::from(([10, 215, 173, 1], 40_000));
+        for (cut, from, named, asked) in [
+            (EVERYWHERE, 3, Some(OTHER), 4),
+            (EVERYWHERE, 99, None, 6),
+            (0, 3, None, 1),
+        ] {
+            let phone = Arc::new(Starting(AtomicUsize::new(0), from));
+            let shared = super::super::tests::shared_with(Arc::<Starting>::clone(&phone));
+            shared.set_cut(setting(cut, WIFI_AT_HOME));
+            let shared = Arc::new(shared);
+            let owner = || super::super::upstream::owner(&shared, TCP, app, server());
+            assert_eq!(owner().await, named);
+            assert_eq!(phone.0.load(Ordering::Relaxed), asked);
+            if named.is_some() {
+                assert!(!shared.asks_again(None), "one was named");
+            }
+        }
+    }
+
+    /// Decision 4, for what is open already: a mapping on the direct path is of the network its app was judged for, so that a choice made
+    /// since asks for another; what has no name is bound as the app it may be of.
+    #[test]
+    fn what_has_no_name_is_bound_as_the_app_it_may_be_of() {
+        let (shared, _) = cutting(setting(MOBILE, WIFI_AT_HOME));
+        assert_eq!(shared.cut_network(None).ok(), Some(HOME));
+        let mut let_through = setting(MOBILE, WIFI_AT_HOME);
+        let_through.unnamed = false;
+        shared.set_cut(let_through);
+        assert_eq!(shared.cut_network(None).ok(), Some(0));
+        shared.set_cut(setting(IN_USE, WIFI_AT_HOME));
+        shared.answered_in_use(APP, Duration::ZERO);
+        assert!(shared.cut_network(None).is_err(), "refused");
+    }
+
+    /// Decision 7 (b): the connection log has a refused try once in ten minutes for each app and destination, and no more than so
+    /// many at a time.
+    #[test]
+    fn a_refused_try_is_logged_once_in_ten_minutes_for_each_destination() {
+        let (shared, clock) = cutting(setting(EVERYWHERE, WIFI_AT_HOME));
+        let shared = Arc::new(shared);
+        let news = |uid, to: SocketAddr| {
+            let (_, flow) = super::super::udp::begin_udp(&shared, to, to, uid);
+            shared.cut_is_news(&flow)
+        };
+        let other = SocketAddr::from(([192, 0, 2, 8], 443));
+        assert!(news(Some(APP), server()));
+        assert!(!news(Some(APP), server()));
+        assert!(news(Some(APP), other) && news(None, server()));
+        clock.pass(600_000 - 1);
+        assert!(!news(Some(APP), server()));
+        clock.pass(1);
+        assert!(news(Some(APP), server()));
+        for port in 1..=1_100 {
+            news(Some(OTHER), SocketAddr::from(([192, 0, 2, 9], port)));
+        }
+        assert_eq!(lock(&shared.cuts.state).logged.len(), LOGGED);
+        assert!(!news(Some(APP), other), "no room");
+        clock.pass(600_000);
+        assert!(news(Some(APP), other));
     }
 
     /// What was refused is counted for each app, lookups apart from connections, and for what has no name; it goes on over a

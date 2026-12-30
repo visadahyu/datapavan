@@ -583,9 +583,9 @@ async fn carry(
     let Some(held) = held else {
         return;
     };
-    if shared.chains_any_app() || shared.tunnels.any() {
-        // A chain came on while the socket was made: what waited for it does not leave either. Its
-        // app asked before the chain, so it is not answered; its ping finds no reply.
+    if shared.chains_any_app() || shared.tunnels.any() || shared.cut(None) {
+        // A chain came on while the socket was made, or an app was cut: what waited for it does not leave either. Its
+        // app asked before that, so it is not answered; its ping finds no reply.
         Counters::add(&shared.counters.echo_refused, held.len() as u64);
         lock(&table).end(key, number);
         return;
@@ -622,7 +622,7 @@ async fn carry(
                     (queued, receive(&socket.socket, buffer, key, target))
                 });
                 // While a chain is on, nothing comes in on the direct path either.
-                if shared.chains_any_app() || shared.tunnels.any() {
+                if shared.chains_any_app() || shared.tunnels.any() || shared.cut(None) {
                     break;
                 }
                 // What the socket read as the network beneath moved, an error about the old network's

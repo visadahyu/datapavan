@@ -815,9 +815,30 @@ class NetworkVpnService : VpnService() {
         val beneath = beneathForFacts()
         val kind = beneath?.let(::transportOf) ?: 0
         internetKind = kind
-        val phone = org.visadahyu.datapavan.network.internet.InternetHandover.Phone(!owners.near, owners.losing, kind, beneath?.networkHandle ?: 0)
-        Engine.nativeInternet(org.visadahyu.datapavan.network.internet.InternetByUid.text(settings.choices(), settings.allowed(now), now, phone, ::uidOfApp, ::packagesOf))
+        // From shortly before Android 10's stop on, what has no name goes through: past it no flow has one (decision 2 (g)).
+        val near = owners.near
+        val phone = org.visadahyu.datapavan.network.internet.InternetHandover.Phone(!near, owners.losing, kind, beneath?.networkHandle ?: 0, settings.unnamedLet)
+        val choices = settings.choices()
+        // Before the engine has them, which asks by them.
+        inUseShown = org.visadahyu.datapavan.network.internet.InternetByUid.shown(choices, ::uidOfApp, ::packagesOf)
+        Engine.nativeInternet(org.visadahyu.datapavan.network.internet.InternetByUid.text(choices, settings.allowed(now), now, phone, ::uidOfApp, ::packagesOf))
+        owners.letThrough = near || settings.unnamedLet || choices.isEmpty()
     }
+
+    /** Who is in use at the moment the engine asks (ADR 0067, decision 3): one reader for the whole phone. */
+    private val inUse by lazy { org.visadahyu.datapavan.network.internet.InUse(org.visadahyu.datapavan.network.internet.InUsePhone(this)) }
+
+    /** The UIDs that may go on while they show a notification too, by the choices last handed. Written on the main thread, read by the engine's in [inUseLeft]. */
+    @Volatile
+    private var inUseShown = emptySet<Int>()
+
+    /**
+     * Called by the engine, on a thread of its own and never two at a time for one app, for the app [uid] whose choice is "Internet only while you use it" (ADR 0067,
+     * decision 3): how many milliseconds it may go on from now, 0 when it is not in use. It can wait up to three seconds for Android's record ([InUse]), and
+     * waits on no other thread but a reading's. Without usage access the answer is 0.
+     */
+    @Suppress("unused")
+    fun inUseLeft(uid: Int): Long = inUse.left(uid, uid in inUseShown)
 
     /** The kind of network the engine last judged the choices by. */
     @Volatile
@@ -1601,6 +1622,8 @@ class NetworkVpnService : VpnService() {
     private fun ownersChanged() {
         if (!active) return
         val owners = org.visadahyu.datapavan.network.owner.Owners
+        // What has no name goes through from now on, though an app's internet is cut: else no app would have any past the stop.
+        if (owners.near && !owners.letThrough) applyInternet()
         ownersTurn()
         // The start's handover did not reach the engine: again, before the questions stop.
         if (owners.near && !owners.covered) blocking.apply(full = false)
@@ -1839,13 +1862,15 @@ class NetworkVpnService : VpnService() {
      * when it last handed its routes over (an app installed since, as one installed again with a new UID): where the
      * store sends its packages, `tunnel N`, `tool` or `direct`, by the rules the routes are handed by; empty where the
      * network part cannot say, as while the state cannot be opened, and the engine then refuses the flow. The engine
-     * waits for it at most three seconds (`ASK_BOUND`), so nothing here may wait on the main thread.
+     * waits for it at most three seconds (`ASK_BOUND`), so nothing here may wait on the main thread. An app's part in Android's SDK
+     * Runtime goes the app's way.
      */
     @Suppress("unused")
     fun routeOfApp(uid: Int): String {
         // N5 (ADR 0047, decision 7): while every app is held, an app installed meanwhile is held on the chain's way too.
         if (held) return "tool"
-        val packages = packageManager.getPackagesForUid(uid)?.sorted() ?: return ""
+        val app = org.visadahyu.datapavan.network.proxy.ProxyChoice.appOf(uid)
+        val packages = packageManager.getPackagesForUid(app)?.sorted().orEmpty()
         // An app whose internet is cut, installed again since: refused, as where nothing can be said, until the choices are handed by its new UID,
         // which its install brings about (ADR 0067, decision 2 (b)).
         if (org.visadahyu.datapavan.network.internet.InternetSettings.of(this).choices().keys.any { it in packages }) return ""
@@ -1858,6 +1883,7 @@ class NetworkVpnService : VpnService() {
             return ""
         }
         val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
+        if (packages.isEmpty()) return Frozen.routeWithNoPackage(app, routed = state.routes.isNotEmpty() || chain.on)
         return Frozen.routeOf(packages, state.routes, leftOutTaken, chain.on, chain.allApps, chain.apps, chain.lastTool?.packageName)
     }
 
@@ -3573,6 +3599,14 @@ class NetworkVpnService : VpnService() {
             .forEach { (name, host) -> writer.println("blocking-allowed-entry $name $host") }
         org.visadahyu.datapavan.network.blocking.Tallies.parse(Engine.nativeBlocked())
             .forEach { writer.println("blocked ${it.uid} ${it.host} ${it.lookups} ${it.connections}") }
+        // Internet per app (ADR 0067): each choice by package, then what the engine refused by UID, -1 for what has no name.
+        val internet = org.visadahyu.datapavan.network.internet.InternetSettings.of(this)
+        internet.choices().toSortedMap().forEach { (name, choice) ->
+            writer.println("internet $name ${choice.use.word} wifi=${!choice.offWifi} mobile=${!choice.offMobile} shown=${choice.whileShown}")
+        }
+        internet.allowed(now).toSortedMap().forEach { (name, until) -> writer.println("internet-allowed $name $until") }
+        org.visadahyu.datapavan.network.internet.InternetTries.parse(Engine.nativeInternetTries()).toSortedMap()
+            .forEach { (uid, tries) -> writer.println("internet-tries $uid $tries") }
     }
 
     /**
@@ -4726,6 +4760,7 @@ class NetworkVpnService : VpnService() {
             record.proxy?.let { "proxy=${proxyWords(it)}" },
             // Version 6 (W8, part 3a): a flow tracker blocking refused, by its row's SDK, never a host.
             "blocked=${record.blockedSdk.ifEmpty { "-" }}".takeIf { record.blocked },
+            "cut".takeIf { record.cut },
         ).joinToString(" ")
         is LogRecord.Lookups ->
             "lookups ${record.uid ?: "-"} ${record.count} wire=${record.wireUp}/${record.wireDown} " +

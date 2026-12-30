@@ -434,8 +434,9 @@ internal object Engine {
      * `Network.getNetworkHandle`, 0 for none; an app cut on one kind is refused while it is not known, as where the line is not
      * there) and `cut UID KINDS LEFT` for each app: KINDS the sum of 1, cut on Wi-Fi and every other network but mobile data, 2,
      * on mobile data, and 4, let through only while the user uses it; LEFT the milliseconds left of "Allow for an hour", 0
-     * for none. What it cuts that is open ends at once, idle connections too; the same setting again does nothing. To be called
-     * before [nativeStart], and again at each change of the network, in the callback itself and before [nativeNetworkChanged].
+     * for none. What it cuts that is open ends at once, idle connections too; the same setting again does nothing (while an hour runs its LEFT is
+     * another each time, which ends nothing either). To be called before [nativeStart], and again at each change of the network, in the callback itself
+     * and before [nativeNetworkChanged].
      * Kept for the engines to come, as the chain is; stopping the tunnel forgets it.
      */
     external fun nativeInternet(setting: String)

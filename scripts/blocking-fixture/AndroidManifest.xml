@@ -11,6 +11,10 @@
     package="org.visadahyu.datapavan.blockfixture">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- KeepService, for scripts/verify-internet.sh: an app that goes on after its screen is left. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application android:label="Datapavan blocking fixture" android:hasCode="true" android:usesCleartextTraffic="true">
         <activity android:name="org.visadahyu.datapavan.blockfixture.BlockActivity" android:exported="true">
@@ -19,5 +23,8 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <service android:name="org.visadahyu.datapavan.blockfixture.KeepService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="a check of the project's own" />
+        </service>
     </application>
 </manifest>

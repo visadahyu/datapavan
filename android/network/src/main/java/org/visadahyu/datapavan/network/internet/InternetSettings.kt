@@ -19,6 +19,14 @@ class InternetSettings internal constructor(private val store: BlockingSettings.
     /** How many of the lines kept are no choice any more: the network screen says so, and never takes one for "allowed". */
     fun unread(): Int = InternetChoices.unread(store.strings(CHOICES))
 
+    /**
+     * Whether what Android names no app for goes through while an app's internet is limited (ADR 0067, decision 2 (e)): off until the user turns it
+     * on, since a limited app's could be among it.
+     */
+    var unnamedLet: Boolean
+        get() = store.boolean(UNNAMED)
+        set(value) = store.putBoolean(UNNAMED, value)
+
     /** Keeps [choice] for all of [packages], those that share a UID; an hour's allowance of theirs ends with it. */
     fun choose(packages: Collection<String>, choice: InternetChoice) {
         val those = packages.filterTo(sortedSetOf()) { it.isNotEmpty() && it != self }
@@ -58,6 +66,7 @@ class InternetSettings internal constructor(private val store: BlockingSettings.
     companion object {
         private const val CHOICES = "internet"
         private const val ALLOWED = "internet_allowed"
+        private const val UNNAMED = "internet_unnamed"
 
         /** The choices: after a wipe while the tunnel runs, as they were until it stops, as blocking's. */
         fun of(context: Context) = InternetSettings(

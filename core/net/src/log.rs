@@ -32,7 +32,8 @@
 //! sent through the network's own proxy; the record's shape is version 7's, so that a reader takes route 3 from
 //! version 8 on only. Version 9 (BH6, ADR 0061) says of each tracker kept of a proxied flow whether the app itself gave what it was
 //! matched on, in the highest bit of its id ([`crate::engine::SURE`]), in version 7's shape: a record of a version before has no
-//! such bit and never said, so that its trackers mean what they meant, matched on some name of the flow.
+//! such bit and never said, so that its trackers mean what they meant, matched on some name of the flow. Version 10 (Guard, ADR
+//! 0067) added the outcome 5, a flow refused since the user cut its app's internet, in version 9's shape.
 
 use std::net::{IpAddr, SocketAddr};
 
@@ -41,8 +42,8 @@ use crate::owners::NetworkKind;
 use crate::proxies::{Asked, Kind};
 use crate::states::Placed;
 
-/// The version of the record format: 9 since BH6, the kept trackers that the app itself named.
-pub const VERSION: u8 = 9;
+/// The version of the record format: 10 since Guard, a flow refused by the cut of its app's internet.
+pub const VERSION: u8 = 10;
 
 /// One record of the log.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -110,6 +111,7 @@ impl Record {
                     Outcome::Unreachable => 2,
                     Outcome::Failed => 3,
                     Outcome::Blocked => 4,
+                    Outcome::Cut => 5,
                 });
                 out.push(named_by_code(flow.named_by));
                 out.push(ech_code(flow.ech));
@@ -442,6 +444,12 @@ mod tests {
         assert!(bytes.ends_with(b"\x00\x26com.google.firebase:firebase-analytics"));
         let not = segment(flow()).encode();
         assert_eq!((not[outcome], not.last().copied()), (0, Some(0)));
+        // Version 10's: a flow of an app whose internet is cut.
+        let cut = Flow {
+            outcome: Outcome::Cut,
+            ..flow()
+        };
+        assert_eq!(segment(cut).encode()[outcome], 5);
     }
 
     /// Version 4's addition: a segment's route after its state, each kind, with its tunnel's number.

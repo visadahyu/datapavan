@@ -482,6 +482,13 @@ pub trait Platform: Send + Sync + 'static {
     fn local_allowed(&self, _uid: u32) -> Option<bool> {
         None
     }
+
+    /// How long the app `uid`, whose internet the user allowed only while they use it (ADR 0067, decision 3), may go on from
+    /// now: the rest of the 30 seconds since it was last in use, zero when it may not. Called off the event loop, one question at
+    /// a time for an app, while what the app sends waits; it may take some three seconds, since Android's record can come late.
+    fn in_use(&self, _uid: u32) -> Duration {
+        Duration::ZERO
+    }
 }
 
 /// What Android's resolver said of a host name ([`Platform::resolve`]).
@@ -507,6 +514,8 @@ pub enum Outcome {
     /// Tracker blocking refused it (W8, part 3a; ADR 0053): the app got a reset, or for QUIC an ICMP "port
     /// unreachable", and no byte of its payload went upstream.
     Blocked,
+    /// Its app's internet is cut (ADR 0067): the app got a reset, or for UDP "port unreachable", and nothing went upstream.
+    Cut,
 }
 
 /// Where a flow's name came from. W3's order, written here and only here ([`NamedBy::yields_to`]): the
@@ -1391,8 +1400,8 @@ impl Shared {
 
     fn keep(&self, flow: Flow) {
         let counter = match flow.outcome {
-            // A flow blocking refused is counted where it is refused (`Shared::count_block`).
-            Outcome::Opened | Outcome::Blocked => None,
+            // A flow blocking refused, or its app's cut, is counted where it is refused (`Shared::count_block`, `cut_tried`).
+            Outcome::Opened | Outcome::Blocked | Outcome::Cut => None,
             Outcome::Refused => Some(&self.counters.refused),
             Outcome::Unreachable => Some(&self.counters.unreachable),
             Outcome::Failed => Some(&self.counters.failed),
@@ -2177,6 +2186,7 @@ async fn run(
             },
             () = state.shared.tunnels.changed.notified() => state.tunnels_changed(),
             () = state.shared.resolver.ask_wanted.notified() => resolver::ask_while_out(&state.shared),
+            () = state.shared.cuts.asks.notified() => cut::ask_in_use(&state.shared),
             read = state.tun.recv(&mut buffer) => {
                 let Ok(n) = read else { break };
                 if n == 0 {

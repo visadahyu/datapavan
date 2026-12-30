@@ -34,7 +34,7 @@ class LogJsonTest {
         tunnel = 3, proxy = proxy, blockedSdk = "com.example:sdk",
     )
 
-    /** A segment with every field set: every property by its Kotlin name, in the format's order, then `blocked`. */
+    /** A segment with every field set: every property by its Kotlin name, in the format's order, then `blocked` and `cut`. */
     @Test
     fun aSegmentIsOneObjectOfEveryProperty() {
         val control = "\\" + "u0001"
@@ -44,7 +44,7 @@ class LogJsonTest {
             """"dnsName":"d","state":1,"via":2,"tunnel":3,"proxy":{"kind":1,"setting":true,"password":true,""" +
             """"outsideMaker":true,"asked":"example.org","askedPort":443,"proxyName":"proxy.example","organisation":"Org",""" +
             """"cover":"cover.example","leftOut":true,"trackers":[5,7],"local":true,"unsure":true,"sureTrackers":[7],"declared":true,""" +
-            """"kept":false},"blockedSdk":"com.example:sdk","blocked":true}"""
+            """"kept":false},"blockedSdk":"com.example:sdk","blocked":true,"cut":false}"""
         assertEquals(expected, LogJson.line(segment))
     }
 

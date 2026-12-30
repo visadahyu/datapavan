@@ -65,6 +65,7 @@ class InternetChoicesTest {
         assertEquals("unnamed 0\npaced 0\nnetwork 0 0", InternetHandover.text(emptyMap(), emptyMap(), Phone()))
         assertEquals("unnamed 0\npaced 0\nnetwork 0 0", InternetHandover.text(mapOf(10_100 to InternetChoice.ALLOWED), emptyMap(), Phone()))
         assertEquals("unnamed 0\npaced 0\nnetwork 1 5\ncut 10100 3 0", InternetHandover.text(mapOf(10_100 to InternetChoice.NONE), emptyMap(), Phone(named = false, kind = 1, handle = 5)))
+        assertEquals("let through by the user", "unnamed 0\npaced 0\nnetwork 0 0\ncut 10100 3 0", InternetHandover.text(mapOf(10_100 to InternetChoice.NONE), emptyMap(), Phone(unnamedLet = true)))
     }
 
     @Test
@@ -84,6 +85,18 @@ class InternetChoicesTest {
         val choices = mapOf("a" to InternetChoice.NONE, "a2" to InternetChoice.NONE)
         val text = InternetByUid.text(choices, mapOf("a" to 9_000), now = 1_000, Phone(), { 10_100 }) { listOf("a", "a2") }
         assertEquals("cut 10100 3 0", text.lines().last())
+    }
+
+    @Test
+    fun a_notification_counts_as_use_for_the_uids_whose_choices_say_so() {
+        val choices = mapOf(
+            "music" to InternetChoice(Use.IN_USE, whileShown = true), "mail" to onlyInUse, "none" to InternetChoice(Use.NEVER, whileShown = true),
+            "one" to InternetChoice(Use.IN_USE, whileShown = true), "other" to onlyInUse, "gone" to InternetChoice(Use.IN_USE, whileShown = true),
+        )
+        val uids = mapOf("music" to 10_100, "mail" to 10_200, "none" to 10_300, "one" to 10_400, "other" to 10_400)
+        val packages = { uid: Int -> uids.filterValues { it == uid }.keys.toList() }
+        assertEquals(setOf(10_100), InternetByUid.shown(choices, uids::get, packages))
+        assertEquals("a UID whose packages Android does not tell", setOf(10_100), InternetByUid.shown(choices, uids::get) { emptyList() })
     }
 
     @Test

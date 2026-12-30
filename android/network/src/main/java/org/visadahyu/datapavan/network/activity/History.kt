@@ -51,6 +51,8 @@ object History {
          */
         val blocked: Boolean = false,
         val blockedSdk: String = "",
+        /** Whether it was refused since the user cut its app's internet ([LogRecord.Segment.cut]). */
+        val cut: Boolean = false,
     )
 
     /**
@@ -115,6 +117,7 @@ object History {
         ip = segment.address,
         blocked = segment.blocked,
         blockedSdk = segment.blockedSdk,
+        cut = segment.cut,
     )
 
     /** The days the log keeps, today first: as many as [retentionDays], none for retention "none". */

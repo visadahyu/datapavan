@@ -78,4 +78,12 @@ class InternetSettingsTest {
         assertEquals(1, settings.unread())
         assertEquals(setOf("org.example.b"), settings.choices().keys)
     }
+
+    @Test
+    fun what_has_no_name_is_let_through_only_once_the_user_says_so() {
+        assertEquals(false, settings.unnamedLet)
+        settings.unnamedLet = true
+        settings.choose(listOf("org.example.a"), InternetChoice.NONE)
+        assertEquals(true, settings.unnamedLet)
+    }
 }

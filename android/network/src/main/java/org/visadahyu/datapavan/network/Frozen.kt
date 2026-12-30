@@ -202,6 +202,17 @@ internal object Frozen {
         return if (chained) "tool" else "direct"
     }
 
+    /**
+     * Where a flow goes of a UID that no package has: of a part of Android itself, as its time or its location service, directly while no app is
+     * [routed], since the engine asks then only because an app's internet is cut, which this one's is not (ADR 0067); where one is routed, nothing
+     * can be said of it, and it is refused (the maintainer, 2026-11-20), as that of an app since removed always is.
+     */
+    fun routeWithNoPackage(uid: Int, routed: Boolean): String =
+        if (!routed && uid % org.visadahyu.datapavan.network.proxy.ProxyChoice.PER_USER_RANGE < FIRST_APPLICATION_UID) "direct" else ""
+
+    /** `android.os.Process.FIRST_APPLICATION_UID`. */
+    private const val FIRST_APPLICATION_UID = 10_000
+
     /** The tunnel stopped: the stores speak again. */
     fun thaw() {
         chain = null

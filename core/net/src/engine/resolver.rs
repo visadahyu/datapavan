@@ -2776,20 +2776,22 @@ async fn serve_connection(
         }
         let (TcpLookups::Encrypted(uid) | TcpLookups::Tool(_, uid) | TcpLookups::Unnamed(_, uid)) =
             &route;
+        let cut = !shared.passes(*uid).await;
         let answer = match &route {
             // Before every way and every cache (ADR 0067, decision 2 (c)).
-            _ if shared.cut(*uid) => shared.cut_answer(*uid, &query),
+            _ if cut => shared.cut_answer(*uid, &query),
             TcpLookups::Encrypted(uid) => {
                 // Option B's prototype answers them under its `forced-all` alone (engine/standins_b.rs, step 8), as
                 // `udp::answer_resolved` does over UDP.
                 #[cfg(feature = "standins-b")]
-                let answer = super::standins_b::answer_own(&shared, &query, true, *uid).await;
+                let answer = super::standins_b::answer_own(&shared, &query, true, *uid);
                 #[cfg(not(feature = "standins-b"))]
-                let answer = answer(&shared, &query, true, *uid).await;
-                answer
+                let answer = answer(&shared, &query, true, *uid);
+                shared.unless_cut(*uid, &query, Box::pin(answer)).await
             }
             TcpLookups::Tool(chain, uid) => {
-                super::lookups::answer(&shared, chain, &query, *uid).await
+                let answer = Box::pin(super::lookups::answer(&shared, chain, &query, *uid));
+                shared.unless_cut(*uid, &query, answer).await
             }
             TcpLookups::Unnamed(at, uid) => {
                 match shared.lookups_route(*uid, crate::packet::TCP, *at) {

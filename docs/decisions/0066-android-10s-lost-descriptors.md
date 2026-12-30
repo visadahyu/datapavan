@@ -5,6 +5,8 @@
 - Amended: 2026-12-23. A second reading of Android's code that day found the repair in fewer releases than this record said:
   the Context is corrected, and with it the order and the words of decision 7, which the maintainer accepted the same day
   («بله، خوب است», "yes, it is good")
+- Amended by [ADR 0067](0067-internet-per-app.md), once that is accepted: an app whose internet the user limited is one more rule that needs a
+  flow's app (decision 3), and past the stop it does not hold (decision 4)
 - Date: 2026-12-22
 - Decided by: the maintainer, on the options and measurements of 2026-12-22. This record was drafted with AI help.
 - Builds on: ADRs [0003](0003-minimum-android-10.md), [0035](0035-wireguard-upstream.md) (question 7),
@@ -51,14 +53,17 @@ as many questions about the tool's port where the tool answers but refuses UDP (
    - To 16,000 questions every flow is asked about, but for a lookup to Datapavan's own DNS address while no app is sent
      through a tool or a WireGuard configuration: it is taken for Android's resolver's, which on Android 10 sends every
      app's (ADR 0058).
-   - From 16,000 only while a rule needs a flow's app: a tool, a configuration or tracker blocking. Without one, new flows
+   - From 16,000 only while a rule needs a flow's app: a tool, a configuration, tracker blocking, or an app whose internet
+     is limited (ADR 0067), with which a lookup to Datapavan's own DNS address is asked about too. Without one, new flows
      go on as before and have no name.
    - From 24,000 nothing is asked, but the tool's port and a search for the tool (5), and that to 30,000 at most.
    What comes with the stop is made ready from 23,000 on, and the questions go on past 24,000 until the engine was told of it,
    so that no flow meets a rule the engine does not have yet.
 4. **After the stop no rule is loosened silently.** Flows without a name are blocked as one covered app where tracker
    blocking is on, as at every stage since 2026-12-23 (ADR 0053, 5 (b)), and "Now" shows what was blocked in them. Where apps are sent through a WireGuard configuration, they go
-   through the default one, as ADR 0035's question 7 has it.
+   through the default one, as ADR 0035's question 7 has it. An app whose internet the user limited cannot be told from the others any more:
+   its limit does not hold until the phone is restarted, and the screen says so (ADR 0067, 2 (g)); refusing what has no name, as before the
+   stop, would take every app's internet.
 5. **After the stop, with a tool, they go through the tool** (the maintainer, 2026-12-22), as a chained app's do: held or
    refused while it does not answer or carries no UDP, never directly, their lookups with them.
    - The tool's own app is left out of the tunnel from 23,000 on, by one set-up of it, so that its connections do not come

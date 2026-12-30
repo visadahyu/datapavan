@@ -92,6 +92,10 @@ pub trait Core: Send {
     fn session_age(&self) -> Option<Duration>;
     /// Whether the configuration asks for keepalives, which keep the timers running while idle.
     fn keeps_alive(&self) -> bool;
+    /// How many packets wait for the handshake.
+    fn waiting(&self) -> usize {
+        0
+    }
 }
 
 /// Mullvad's `GotaTun` 0.10.3 (ADR 0035), with `aws-lc-rs`.
@@ -264,6 +268,10 @@ impl Core for GotaTun {
 
     fn keeps_alive(&self) -> bool {
         self.tunn.persistent_keepalive().is_some()
+    }
+
+    fn waiting(&self) -> usize {
+        self.queued
     }
 }
 

@@ -77,6 +77,8 @@ internal class InternetActions(
     val onChoose: (List<String>, InternetChoice) -> Unit = { _, _ -> },
     val onAllow: (List<String>) -> Unit = {},
     val onAgain: (List<String>) -> Unit = {},
+    /** Whether what Android names no app for goes through. */
+    val onUnnamed: (Boolean) -> Unit = {},
 )
 
 /** What the choice is called on an app's row and in the list of the apps with one. */
@@ -106,6 +108,42 @@ internal fun InternetRow(context: Context, internet: AppInternet, packages: List
         Text(pluralStringResource(R.plurals.internet_tries, n, n), style = MaterialTheme.typography.bodyMedium)
     }
     InternetHour(context, internet, packages, actions)
+}
+
+/**
+ * Under the apps of "Now" (ADR 0067, decision 5 (b)): the limited apps that have no row there, since nothing of theirs passed, but that tried, each with its choice, its
+ * undo and its page; and what Android named no app for, which was refused beside them.
+ */
+@Composable
+internal fun InternetQuiet(context: Context, internet: InternetView, rows: Set<Int?>, only: String?, actions: InternetActions, onApp: (Int?) -> Unit) {
+    val quiet = internet.quiet(rows, only)
+    // Of no app, so not where the user sees one alone.
+    val unnamed = only == null && internet.choices.isNotEmpty() && (internet.unnamedTries > 0 || internet.unnamedLet)
+    if (quiet.isEmpty() && !unnamed) return
+    Column(Modifier.testTag("internet-quiet"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.internet_quiet_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+        for (app in quiet) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = { onApp(app.uid) }) { Text(label(app, app.uid)) }
+                InternetRow(context, internet.of(app.uid, app.packages), app.packages, actions)
+            }
+        }
+        if (unnamed) {
+            Text(stringResource(R.string.now_app_unnamed), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+            if (internet.unnamedTries > 0) {
+                val n = internet.unnamedTries.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+                Text(pluralStringResource(R.plurals.internet_unnamed_tries, n, n), style = MaterialTheme.typography.bodyMedium)
+            }
+            InternetUnnamed(internet.unnamedLet, actions.onUnnamed)
+        }
+    }
+}
+
+/** What becomes of what Android names no app for while an app is limited, and the switch that lets it through. */
+@Composable
+internal fun InternetUnnamed(let: Boolean, onChange: (Boolean) -> Unit) {
+    Text(stringResource(R.string.internet_unnamed_means), style = MaterialTheme.typography.bodySmall)
+    Under(R.string.internet_unnamed_let, let, "internet-unnamed", start = 0, onChange)
 }
 
 /** "Allow for an hour", or until when it is allowed and the tap that ends it. */
@@ -191,7 +229,7 @@ internal fun InternetSection(context: Context, internet: AppInternet, packages: 
 
 /** The network screen's list of the apps with a choice, so that one forgotten for months is found (ADR 0067, decision 5 (b)): each with what was chosen, and its page. */
 @Composable
-internal fun InternetListSection(internet: InternetView, names: Map<String, String>, onApp: (String) -> Unit) {
+internal fun InternetListSection(internet: InternetView, names: Map<String, String>, onApp: (String) -> Unit, onUnnamed: (Boolean) -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.internet_list_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
@@ -207,6 +245,7 @@ internal fun InternetListSection(internet: InternetView, names: Map<String, Stri
             return@Column
         }
         Text(pluralStringResource(R.plurals.internet_list_count, internet.choices.size, internet.choices.size), style = MaterialTheme.typography.bodyMedium)
+        InternetUnnamed(internet.unnamedLet, onUnnamed)
         if (!open) {
             OutlinedButton(onClick = { open = true }, modifier = Modifier.testTag("internet-list")) { Text(stringResource(R.string.internet_list_open)) }
             return@Column
@@ -235,9 +274,9 @@ private fun Choice(words: Int, selected: Boolean, tag: String, enabled: Boolean 
 }
 
 @Composable
-private fun Under(words: Int, on: Boolean, tag: String, onChange: (Boolean) -> Unit) {
+private fun Under(words: Int, on: Boolean, tag: String, start: Int = 36, onChange: (Boolean) -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().toggleable(value = on, role = Role.Switch, onValueChange = onChange).padding(start = 36.dp, top = 4.dp, bottom = 4.dp).testTag(tag),
+        modifier = Modifier.fillMaxWidth().toggleable(value = on, role = Role.Switch, onValueChange = onChange).padding(start = start.dp, top = 4.dp, bottom = 4.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(words), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))

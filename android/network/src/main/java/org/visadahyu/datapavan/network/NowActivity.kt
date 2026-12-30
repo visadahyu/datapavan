@@ -210,6 +210,7 @@ class NowActivity : ComponentActivity() {
             onChoose = { packages, choice -> changeInternet { it.choose(packages, choice) } },
             onAllow = { packages -> changeInternet { it.allow(packages, System.currentTimeMillis()) } },
             onAgain = { packages -> changeInternet { it.again(packages) } },
+            onUnnamed = { let -> changeInternet { it.unnamedLet = let } },
         ),
     )
 
@@ -361,6 +362,7 @@ class NowActivity : ComponentActivity() {
                     // A row the switch "Log where apps connect ..." leaves out opens the network screen at it, above
                     // this one.
                     onLogSwitch = { startActivity(MainActivity.logSwitchIntent(this)) },
+                    onNetwork = { startActivity(Intent(this, MainActivity::class.java)) },
                     blockingActions = blockingActions,
                     proxyActions = proxyActions,
                     toolActions = toolActions,
@@ -910,6 +912,24 @@ class NowActivity : ComponentActivity() {
         return chained || tunnelled
     }
 
+    /** The way the user sends the app of [packages], a configuration before the tool, as the engine decides it (W7). */
+    private fun wayOf(packages: List<String>): org.visadahyu.datapavan.network.ui.AppWay {
+        val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
+        val store = org.visadahyu.datapavan.network.tunnel.TunnelStore.of(this)
+        val slot = try {
+            store.state().routes.entries.firstOrNull { it.key in packages }?.value
+        } catch (e: java.io.IOException) {
+            return org.visadahyu.datapavan.network.ui.AppWay.Tunnel(null)
+        } catch (e: java.security.GeneralSecurityException) {
+            return org.visadahyu.datapavan.network.ui.AppWay.Tunnel(null)
+        }
+        return when {
+            slot != null -> org.visadahyu.datapavan.network.ui.AppWay.Tunnel((store.name(slot) as? org.visadahyu.datapavan.network.tunnel.TunnelStore.Name.Known)?.name?.let { org.visadahyu.datapavan.ui.isolate(it) })
+            chain.on && chain.lastTool?.packageName !in packages && (chain.allApps || packages.any { it in chain.apps }) -> org.visadahyu.datapavan.network.ui.AppWay.Tool
+            else -> org.visadahyu.datapavan.network.ui.AppWay.Direct
+        }
+    }
+
     private class Fetched(
         val snapshot: Snapshot?,
         val named: Map<Int?, AppNames.Named>,
@@ -993,6 +1013,8 @@ class NowActivity : ComponentActivity() {
                         ),
                         proxiesSeen = seen,
                         leftOut = LeftOut.holds(this@NowActivity, uid, named.packages),
+                        way = wayOf(named.packages),
+                        namesHeld = org.visadahyu.datapavan.network.dns.DnsSettings.of(this@NowActivity).let { it.strict || it.onlyOdoh || it.only },
                         past = if (Split.hasStates(uid)) pastReader.before() else null,
                     ),
                     readBlocking(),

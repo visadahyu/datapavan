@@ -41,6 +41,7 @@ object LogJson {
             "proxy" to record.proxy?.let(::proxy),
             "blockedSdk" to record.blockedSdk,
             "blocked" to record.blocked,
+            "cut" to record.cut,
         )
         is LogRecord.Lookups -> json(
             "kind" to "lookups",
