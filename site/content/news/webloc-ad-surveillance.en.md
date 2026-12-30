@@ -3,6 +3,7 @@ title: "Citizen Lab details Webloc, a tool that tracks phones through app and ad
 date: 2026-04-09
 categories: ["spyware", "data"]
 params:
+  head: "Webloc: a tool that tracks phones through app and ad data"
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/analysis-of-penlinks-ad-based-geolocation-surveillance-tech/"
   source2: "The Hacker News"

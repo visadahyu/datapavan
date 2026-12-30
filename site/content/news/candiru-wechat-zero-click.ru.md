@@ -3,6 +3,7 @@ title: "Citizen Lab нашла эксплойт без нажатий для WeC
 date: 2026-12-17
 categories: ["spyware", "flaws"]
 params:
+  head: "WeChat на Android: эксплойт без нажатий, закрыт в 8.0.80"
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/candirus-zero-click-exploit-against-android-wechat-users/"
   source2: "The Hacker News"

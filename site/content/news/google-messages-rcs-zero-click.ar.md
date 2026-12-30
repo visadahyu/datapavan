@@ -3,6 +3,7 @@ title: "Google Messages كان يمكن أن يشغّل شيفرة مهاجم ع
 date: 2026-12-21
 categories: ["flaws"]
 params:
+  head: "Google Messages: ثغرة RCS كانت تتيح تشغيل شيفرة بلا نقرة"
   source: "Tower of Hanoi"
   link: "https://towerofhanoi.it/writeups/google-messages-rcs-rce/"
   source2: "The Hacker News"

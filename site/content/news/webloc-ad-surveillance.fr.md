@@ -3,6 +3,7 @@ title: "Citizen Lab détaille Webloc, un outil qui suit des téléphones grâce 
 date: 2026-04-09
 categories: ["spyware", "data"]
 params:
+  head: "Webloc suit les téléphones grâce aux applis et à la pub"
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/analysis-of-penlinks-ad-based-geolocation-surveillance-tech/"
   source2: "The Hacker News"

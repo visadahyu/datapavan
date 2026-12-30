@@ -3,6 +3,7 @@ title: "Datapavans Labor: Pars VPN betrieb auf dem Telefon einen offenen Proxy o
 date: 2026-12-19
 categories: ["own-findings", "vpns", "flaws"]
 params:
+  head: "Pars VPN öffnete einen Proxy ohne Passwort auf dem Telefon"
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/pars-vpn-open-proxy.md"
   source2: "Google Play"

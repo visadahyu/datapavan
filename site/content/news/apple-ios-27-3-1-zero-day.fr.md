@@ -3,6 +3,7 @@ title: "iOS 27.3.1 corrige une faille de la sauvegarde peut-être utilisée dans
 date: 2026-12-21
 categories: ["flaws"]
 params:
+  head: "iOS 27.3.1 corrige une faille iPhone peut-être exploitée"
   source: "Apple"
   link: "https://support.apple.com/en-us/150281"
   source2: "The Hacker News"

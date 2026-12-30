@@ -3,6 +3,7 @@ title: "تطبيقات v2rayNG وNekoBox وFlClash وClash Mi مضبوطة اف�
 date: 2026-12-19
 categories: ["own-findings", "vpns", "data"]
 params:
+  head: "v2rayNG وNekoBox وFlClash وClash Mi: Alibaba ضمن خوادم DNS"
   source: "داتاباوان"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/vpn-clients-default-dns.md"
   source2: "مستودع v2rayNG على GitHub"

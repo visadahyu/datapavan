@@ -3,6 +3,7 @@ title: "نمونه رایگان یک دلال داده ۳٫۶ میلیارد ن�
 date: 2024-07-16
 categories: ["data"]
 params:
+  head: "نمونه رایگان دلال داده: ۳٫۶ میلیارد مکان گوشی در آلمان"
   source: "netzpolitik.org"
   link: "https://netzpolitik.org/2024/data-broker-files-how-data-brokers-sell-our-location-data-and-jeopardise-national-security/"
   source2: "The Record"

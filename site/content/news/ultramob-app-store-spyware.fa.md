@@ -3,6 +3,7 @@ title: "UltraMob، جاسوس‌افزاری در پوشش پشتیبانی تل
 date: 2026-11-30
 categories: ["spyware", "malware"]
 params:
+  head: "UltraMob: جاسوس‌افزاری که شش ماه در اپ استور بود"
   source: "Osservatorio Nessuno"
   link: "https://osservatorionessuno.org/blog/2026/11/ultramob-android-and-ios-spyware-framework/"
   source2: "The Hacker News"

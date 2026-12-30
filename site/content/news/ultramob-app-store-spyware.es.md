@@ -3,6 +3,7 @@ title: "UltraMob, software espía que se hacía pasar por soporte telefónico, e
 date: 2026-11-30
 categories: ["spyware", "malware"]
 params:
+  head: "UltraMob: software espía durante seis meses en la App Store"
   source: "Osservatorio Nessuno"
   link: "https://osservatorionessuno.org/blog/2026/11/ultramob-android-and-ios-spyware-framework/"
   source2: "The Hacker News"

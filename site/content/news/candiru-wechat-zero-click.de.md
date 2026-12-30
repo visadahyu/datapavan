@@ -3,6 +3,7 @@ title: "Citizen Lab findet einen Zero-Click-Exploit für WeChat unter Android, d
 date: 2026-12-17
 categories: ["spyware", "flaws"]
 params:
+  head: "WeChat für Android: Zero-Click-Exploit, behoben in 8.0.80"
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/candirus-zero-click-exploit-against-android-wechat-users/"
   source2: "The Hacker News"

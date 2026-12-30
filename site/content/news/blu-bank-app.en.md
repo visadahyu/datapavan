@@ -3,6 +3,7 @@ title: "Datapavan's lab: the Blu bank app read the clipboard when opened and con
 date: 2026-12-19
 categories: ["own-findings", "data"]
 params:
+  head: "Blu bank app read the clipboard when opened"
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md"
   source2: "Cafe Bazaar"

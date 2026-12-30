@@ -3,6 +3,7 @@ title: "مختبر داتاباوان: Pars VPN شغّل على الهاتف خ�
 date: 2026-12-19
 categories: ["own-findings", "vpns", "flaws"]
 params:
+  head: "Pars VPN شغّل على الهاتف خادمًا وكيلًا بلا كلمة مرور"
   source: "داتاباوان"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/pars-vpn-open-proxy.md"
   source2: "Google Play"

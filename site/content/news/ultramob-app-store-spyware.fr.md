@@ -3,6 +3,7 @@ title: "UltraMob, logiciel espion déguisé en assistance téléphonique, est re
 date: 2026-11-30
 categories: ["spyware", "malware"]
 params:
+  head: "UltraMob : un logiciel espion resté six mois sur l’App Store"
   source: "Osservatorio Nessuno"
   link: "https://osservatorionessuno.org/blog/2026/11/ultramob-android-and-ios-spyware-framework/"
   source2: "The Hacker News"

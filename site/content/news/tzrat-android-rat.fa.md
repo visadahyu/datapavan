@@ -3,6 +3,7 @@ title: "ESET بدافزار اندرویدی TZRat را پیدا کرد که خ�
 date: 2026-12-01
 categories: ["malware"]
 params:
+  head: "TZRat: بدافزار اندرویدی که خود را کروم جا می‌زند"
   source: "ESET"
   link: "https://www.eset.com/blog/en/research/silent-takeover-new-android-malware-secretly-streams-screens/"
   source2: "The Hacker News"

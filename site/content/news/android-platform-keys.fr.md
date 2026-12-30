@@ -3,6 +3,7 @@ title: "On a trouvé des logiciels malveillants Android signés avec des clés d
 date: 2022-12-01
 categories: ["malware", "flaws"]
 params:
+  head: "Malwares Android signés avec des clés de fabricants"
   source: "BleepingComputer (on Google's Android partner report)"
   link: "https://www.bleepingcomputer.com/news/security/samsung-lg-mediatek-certificates-compromised-to-sign-android-malware/"
   source2: "The Register"

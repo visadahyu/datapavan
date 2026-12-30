@@ -3,6 +3,7 @@ title: "Laboratoire de Datapavan : l’appli bancaire Blu a lu le presse-papier
 date: 2026-12-19
 categories: ["own-findings", "data"]
 params:
+  head: "L’appli bancaire Blu a lu le presse-papiers à l’ouverture"
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md"
   source2: "Cafe Bazaar"

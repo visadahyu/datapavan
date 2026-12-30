@@ -3,6 +3,7 @@ title: "La BSI de Alemania avisa a los dueños de dispositivos Android infectado
 date: 2026-12-16
 categories: ["malware"]
 params:
+  head: "Keenadu: Alemania avisa a dueños de Android infectados"
   source: "BSI"
   link: "https://www.bsi.bund.de/DE/Service-Navi/Presse/Pressemitteilungen/Presse2026/260316_BSI_informiert_Betroffene_Keenadu.html"
   source2: "BfDI"

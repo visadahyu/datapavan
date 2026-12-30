@@ -3,6 +3,7 @@ title: "Google Play had 215 malicious apps with about 10 million installs, Zscal
 date: 2026-12-17
 categories: ["malware"]
 params:
+  head: "Google Play had 215 malicious apps, Zscaler reports"
   source: "Zscaler ThreatLabz"
   link: "https://www.zscaler.com/blogs/security-research/threatlabz-2026-mobile-report-how-ai-reshaping-android-malware"
   source2: "Help Net Security"

@@ -3,6 +3,7 @@ title: "یافته موزیلا: برچسب‌های ایمنی بیشتر بر�
 date: 2023-02-23
 categories: ["data"]
 params:
+  head: "موزیلا: برچسب‌های ایمنی نادرست یا گمراه‌کننده در گوگل پلی"
   source: "Mozilla Foundation"
   link: "https://www.mozillafoundation.org/en/blog/mozilla-study-data-privacy-labels-for-most-top-apps-in-google-play-store-are-false-or-misleading/"
   source2: "Security Boulevard"

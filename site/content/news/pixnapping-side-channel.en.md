@@ -3,6 +3,7 @@ title: "Pixnapping: an Android app with no permissions could read other apps' sc
 date: 2025-10-13
 categories: ["flaws"]
 params:
+  head: "Pixnapping: an app with no permissions could read screens"
   source: "Pixnapping researchers"
   link: "https://www.pixnapping.com/"
   source2: "BleepingComputer"

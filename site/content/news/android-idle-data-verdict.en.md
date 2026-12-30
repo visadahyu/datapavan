@@ -3,6 +3,7 @@ title: "Jury orders Google to pay $314.6 million over data Android phones sent w
 date: 2025-07-01
 categories: ["law", "data"]
 params:
+  head: "Android idle data: jury orders Google to pay $314.6 million"
   source: "Reuters, via The Star"
   link: "https://www.thestar.com.my/tech/tech-news/2025/07/02/google-hit-with-314-million-us-verdict-in-cellular-data-class-action"
   source2: "Bloomberg Law"

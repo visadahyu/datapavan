@@ -3,6 +3,7 @@ title: "Google 修复一个已被用于攻击的 Chrome 漏洞，修复版本为
 date: 2026-11-09
 categories: ["flaws"]
 params:
+  head: "Chrome 157.0.8103.50 修复已被用于攻击的漏洞"
   source: "Google Chrome Releases"
   link: "https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_018223192.html"
   source2: "SOCRadar"

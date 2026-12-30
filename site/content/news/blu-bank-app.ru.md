@@ -3,6 +3,7 @@ title: "Лаборатория Datapavan: банковское приложен�
 date: 2026-12-19
 categories: ["own-findings", "data"]
 params:
+  head: "Банковское приложение Blu читало буфер обмена при открытии"
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md"
   source2: "Cafe Bazaar"

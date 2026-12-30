@@ -3,6 +3,7 @@ title: "Google Messages 曾可通过 RCS 被用来运行攻击者的代码，无
 date: 2026-12-21
 categories: ["flaws"]
 params:
+  head: "Google Messages 的 RCS 漏洞：无需点按即可运行代码"
   source: "Tower of Hanoi"
   link: "https://towerofhanoi.it/writeups/google-messages-rcs-rce/"
   source2: "The Hacker News"

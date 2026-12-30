@@ -3,6 +3,7 @@ title: "Pixnapping: یک برنامه اندرویدی بدون هیچ مجوز�
 date: 2025-10-13
 categories: ["flaws"]
 params:
+  head: "Pixnapping: برنامه بی‌مجوز می‌توانست صفحه برنامه‌ها را بخواند"
   source: "Pixnapping researchers"
   link: "https://www.pixnapping.com/"
   source2: "BleepingComputer"

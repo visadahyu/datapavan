@@ -3,6 +3,7 @@ title: "iPhone : une faille AirDrop pouvait ouvrir des fichiers sans un geste"
 date: 2026-12-24
 categories: ["flaws"]
 params:
+  head: "Une faille AirDrop pouvait ouvrir des fichiers sans un geste"
   source: "Calif"
   link: "https://calif.io/research/airdrop"
   source2: "Apple"

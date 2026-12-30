@@ -3,6 +3,7 @@ title: "ThreatFabric details Bazuka, Android malware that hides behind a picture
 date: 2026-11-18
 categories: ["malware"]
 params:
+  head: "Bazuka: Android malware behind a picture of the home screen"
   source: "ThreatFabric"
   link: "https://www.threatfabric.com/blogs/bazuka-the-fraud-framework-that-can-do-it-all"
   source2: "The Hacker News"

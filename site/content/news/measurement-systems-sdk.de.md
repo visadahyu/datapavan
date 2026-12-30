@@ -3,6 +3,7 @@ title: "Google entfernt Apps mit einem datensammelnden SDK, das auf geschätzt 6
 date: 2022-04-06
 categories: ["data"]
 params:
+  head: "Measurement Systems: Google entfernt Apps mit diesem SDK"
   source: "SiliconANGLE (on the AppCensus findings)"
   link: "https://siliconangle.com/2022/04/06/google-removes-android-apps-spyware-linked-us-security-agencies/"
   source2: "Bitdefender"

@@ -3,6 +3,7 @@ title: "GreedyRat يحوّل أجهزة Android TV الرخيصة إلى خوا�
 date: 2026-11-30
 categories: ["malware"]
 params:
+  head: "GreedyRat يحوّل أجهزة Android TV الرخيصة إلى خوادم وكيلة"
   source: "XLab, Qianxin"
   link: "https://blog.xlab.qianxin.com/greedyrat-turns-android-tv-boxes-into-a-money-printing-cloud-phone-farm-proxyjacking-empire/"
   source2: "Security Affairs"

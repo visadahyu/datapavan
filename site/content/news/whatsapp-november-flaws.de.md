@@ -3,6 +3,7 @@ title: "WhatsApp behebt drei Schwachstellen; eine in der Android-App wurde womö
 date: 2026-11-20
 categories: ["flaws"]
 params:
+  head: "WhatsApp behebt drei Lücken, eine womöglich ausgenutzt"
   source: "WhatsApp"
   link: "https://www.whatsapp.com/security/advisories/2026"
   source2: "The Hacker News"

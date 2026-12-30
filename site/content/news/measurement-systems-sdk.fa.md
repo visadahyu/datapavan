@@ -3,6 +3,7 @@ title: "گوگل برنامه‌های دارای یک کیت نرم‌افزا�
 date: 2022-04-06
 categories: ["data"]
 params:
+  head: "Measurement Systems: گوگل برنامه‌های دارای این کیت را حذف کرد"
   source: "SiliconANGLE (on the AppCensus findings)"
   link: "https://siliconangle.com/2022/04/06/google-removes-android-apps-spyware-linked-us-security-agencies/"
   source2: "Bitdefender"

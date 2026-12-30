@@ -3,6 +3,7 @@ title: "El código de v2rayNG sigue permitiendo que cualquier app del teléfono 
 date: 2026-12-19
 categories: ["own-findings", "vpns", "flaws"]
 params:
+  head: "El código de v2rayNG deja que cualquier app detenga su VPN"
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/v2rayng-tasker-receiver.md"
   source2: "v2rayNG en GitHub"

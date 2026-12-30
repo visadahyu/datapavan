@@ -3,6 +3,7 @@ title: "WhatsApp исправил три уязвимости; одну, в пр
 date: 2026-11-20
 categories: ["flaws"]
 params:
+  head: "WhatsApp закрыл 3 уязвимости; одну могли применять мошенники"
   source: "WhatsApp"
   link: "https://www.whatsapp.com/security/advisories/2026"
   source2: "The Hacker News"

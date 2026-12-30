@@ -3,6 +3,7 @@ title: "Laboratoire de Datapavan : Pars VPN faisait tourner sur le téléphone u
 date: 2026-12-19
 categories: ["own-findings", "vpns", "flaws"]
 params:
+  head: "Pars VPN ouvrait sur le téléphone un proxy sans mot de passe"
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/pars-vpn-open-proxy.md"
   source2: "Google Play"

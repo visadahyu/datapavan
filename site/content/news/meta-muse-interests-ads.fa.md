@@ -3,6 +3,7 @@ title: "Meta Muse علاقه‌های شما را برای تبلیغات به �
 date: 2026-12-18
 categories: ["data"]
 params:
+  head: "Meta Muse علاقه‌های شما را برای تبلیغ به فیس‌بوک می‌دهد"
   source: "Meta (Muse blog)"
   link: "https://muse.ai/blog/muse-interests-connector"
   source2: "Meta Help Center"

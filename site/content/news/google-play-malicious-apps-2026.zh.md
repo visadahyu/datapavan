@@ -3,6 +3,7 @@ title: "Zscaler 报告：Google Play 上曾有 215 款恶意应用，安装量�
 date: 2026-12-17
 categories: ["malware"]
 params:
+  head: "Zscaler：Google Play 上曾有 215 款恶意应用"
   source: "Zscaler ThreatLabz"
   link: "https://www.zscaler.com/blogs/security-research/threatlabz-2026-mobile-report-how-ai-reshaping-android-malware"
   source2: "Help Net Security"

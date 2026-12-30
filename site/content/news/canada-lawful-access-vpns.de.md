@@ -3,6 +3,7 @@ title: "Windscribe verlässt Kanada: Ein Gesetz könnte Onlinedienste zwingen, M
 date: 2026-12-16
 categories: ["law", "vpns"]
 params:
+  head: "Windscribe verlässt Kanada wegen möglicher Speicherpflicht"
   source: "Parliament of Canada"
   link: "https://www.parl.ca/DocumentViewer/en/45-1/bill/C-22/royal-assent"
   source2: "Windscribe"

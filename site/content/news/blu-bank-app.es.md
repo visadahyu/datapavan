@@ -3,6 +3,7 @@ title: "Laboratorio de Datapavan: la app bancaria Blu leyó el portapapeles al a
 date: 2026-12-19
 categories: ["own-findings", "data"]
 params:
+  head: "La app bancaria Blu leyó el portapapeles al abrirse"
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md"
   source2: "Cafe Bazaar"

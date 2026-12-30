@@ -3,6 +3,7 @@ title: "ThreatFabric décrit Bazuka, un logiciel malveillant Android qui se cach
 date: 2026-11-18
 categories: ["malware"]
 params:
+  head: "Bazuka : un malware Android derrière un faux écran d’accueil"
   source: "ThreatFabric"
   link: "https://www.threatfabric.com/blogs/bazuka-the-fraud-framework-that-can-do-it-all"
   source2: "The Hacker News"

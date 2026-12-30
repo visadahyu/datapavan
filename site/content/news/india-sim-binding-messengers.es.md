@@ -3,6 +3,7 @@ title: "Vinculación a la SIM: India dice que las apps de mensajería deben comp
 date: 2026-12-12
 categories: ["law"]
 params:
+  head: "India vincula la mensajería a la SIM desde enero de 2027"
   source: "Press Information Bureau, Government of India"
   link: "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2348812"
   source2: "Internet Freedom Foundation"

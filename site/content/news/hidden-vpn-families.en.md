@@ -3,6 +3,7 @@ title: "Study links VPN apps with over 700 million downloads into three families
 date: 2025-08-14
 categories: ["vpns", "flaws"]
 params:
+  head: "Study links VPN apps with 700M+ downloads into 3 families"
   source: "Mixon-Baca, Knockel and Crandall (FOCI 2025)"
   link: "https://petsymposium.org/foci/2025/foci-2025-0008.php"
   source2: "Help Net Security"

@@ -3,6 +3,7 @@ title: "Gravy Analytics 遭黑客入侵，显示了应用中的位置数据如�
 date: 2025-01-07
 categories: ["data"]
 params:
+  head: "Gravy Analytics 被黑：应用位置数据如何流向经纪商"
   source: "404 Media"
   link: "https://www.404media.co/hackers-claim-massive-breach-of-location-data-giant-threaten-to-leak-data/"
   source2: "The Register"

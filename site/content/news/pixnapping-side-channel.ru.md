@@ -3,6 +3,7 @@ title: "Pixnapping: приложение для Android без разрешен�
 date: 2025-10-13
 categories: ["flaws"]
 params:
+  head: "Pixnapping: приложение без разрешений могло читать экран"
   source: "Pixnapping researchers"
   link: "https://www.pixnapping.com/"
   source2: "BleepingComputer"

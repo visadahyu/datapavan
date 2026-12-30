@@ -3,6 +3,7 @@ title: "iOS 27.3.1 يصلح ثغرة في النسخ الاحتياطي ربما
 date: 2026-12-21
 categories: ["flaws"]
 params:
+  head: "iOS 27.3.1 يصلح ثغرة في iPhone ربما استُغلت في هجمات"
   source: "Apple"
   link: "https://support.apple.com/en-us/150281"
   source2: "The Hacker News"

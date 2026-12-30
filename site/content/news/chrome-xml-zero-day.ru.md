@@ -3,6 +3,7 @@ title: "Google исправила уже используемую в атака�
 date: 2026-11-09
 categories: ["flaws"]
 params:
+  head: "Chrome 157.0.8103.50 закрывает уже используемую уязвимость"
   source: "Google Chrome Releases"
   link: "https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_018223192.html"
   source2: "SOCRadar"
