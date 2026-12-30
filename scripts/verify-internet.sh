@@ -29,6 +29,8 @@ A=$FIXTURE.a
 B=$FIXTURE.b
 HOST=10.0.2.2
 PLAIN=plain.blocklab.home.arpa
+# One that nobody on the phone asked for before: Android keeps an answer for all apps together, and gives it to a cut one too.
+FRESH=fresh.blocklab.home.arpa
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
 # shellcheck source=scripts/emulator-networks.sh
@@ -92,14 +94,14 @@ run_fixture() {
     done
     printf '%s\n' "${line#"$2 "}"
 }
-lookup() { run_fixture "$1" lookup --es name "$PLAIN"; }
+lookup() { run_fixture "$1" lookup --es name "${2:-$PLAIN}"; }
 hello() { run_fixture "$1" hello --es name "$PLAIN" --es host "$HOST" --es port "$TCP_PORT"; }
 quic() { run_fixture "$1" quic --es host "$HOST" --es port "$UDP_PORT" --es first "$QUIC_FIRST" --es second "$QUIC_SECOND"; }
 # How many lines of the lab's events match the pattern $1.
 events() { grep -cE "$1" "$WORK/events.log" || true; }
 # What the fixtures alone can have brought about: the lab's own name, and any connection or datagram. Another app's lookup, for a name of its own, can fall to
 # the lab too, which stands for the network's resolver.
-OURS="^(dns ${PLAIN//./\\.} |tcp-|udp )"
+OURS="^(dns (plain|fresh)\\.blocklab\\.home\\.arpa |tcp-|udp )"
 
 # The page of the app $1, by a tap on its row in "Now", which its traffic put there.
 page_of() {
@@ -172,7 +174,7 @@ if sdk_below 30; then
     [ "$(lookup "$A")" = "ok $HOST" ] || fail "Android 10: A's lookup, its resolver's, was not answered as one of no app"
     before=$(events "$OURS")
 else
-    [ "$(lookup "$A")" = none ] || fail "A's lookup got an address"
+    [ "$(lookup "$A" "$FRESH")" = none ] || fail "A's lookup got an address"
 fi
 [ "$(hello "$A")" = refused ] || fail "A's connection was not refused"
 [ "$(quic "$A")" = unreachable ] || fail "A's datagram did not get \"port unreachable\""
@@ -182,7 +184,7 @@ after=$(events "$OURS")
 tries=$(dump | sed -n "s/^ *internet-tries $A_UID //p")
 [ "${tries:-0}" -ge 2 ] || fail "the network part counted '$tries' tries of A"
 ok "A has no internet: no address, a refusal, \"port unreachable\", and the lab heard nothing, no handshake either ($tries tries counted)"
-[ "$(lookup "$B")" = "ok $HOST" ] && [[ $(hello "$B") == ok\ * ]] && [[ $(quic "$B") == ok\ * ]] || fail "B lost something of its internet beside A's"
+[ "$(lookup "$B" "$FRESH")" = "ok $HOST" ] && [[ $(hello "$B") == ok\ * ]] && [[ $(quic "$B") == ok\ * ]] || fail "B lost something of its internet beside A's"
 ok "B, beside it, has all of its own"
 page_of "$A"
 scroll_to "Refused: you limited this app" || fail "A's history does not say that its connection was refused by the user's choice"

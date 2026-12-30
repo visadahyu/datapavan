@@ -5,9 +5,9 @@ emulator's fixture reaches a tracker's names, on this computer's loopback alone,
 10.0.2.2. It is the witness of what left the phone through the network part:
 
 - a DNS server, which the network part's debug builds ask as the network's resolver (`dns-network-resolver`), and which
-  knows three names under home.arpa: tracker.blocklab.home.arpa (the debug builds' blocked row),
-  cloaked.blocklab.home.arpa (a CNAME to it, as CNAME cloaking does) and plain.blocklab.home.arpa (a control no row
-  names), each A 10.0.2.2; AAAA and other types have no data, other names do not exist;
+  knows four names under home.arpa: tracker.blocklab.home.arpa (the debug builds' blocked row),
+  cloaked.blocklab.home.arpa (a CNAME to it, as CNAME cloaking does), and plain.blocklab.home.arpa and
+  fresh.blocklab.home.arpa (controls no row names, the second for a first lookup), each A 10.0.2.2; AAAA and other types have no data, other names do not exist;
 - a TCP echo server and a UDP echo server.
 
 Every question, connection accepted, byte received and datagram is written to the event log, one line each:
@@ -27,6 +27,7 @@ NAMES = {
     "tracker.blocklab.home.arpa": None,
     "cloaked.blocklab.home.arpa": "tracker.blocklab.home.arpa",
     "plain.blocklab.home.arpa": None,
+    "fresh.blocklab.home.arpa": None,
 }
 ADDRESS = bytes([10, 0, 2, 2])
 LOCK = threading.Lock()

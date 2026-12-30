@@ -127,4 +127,4 @@ on an idle connection included; an app that tries in a loop, on Android 10 up to
 ## Consequences
 
 - The user can cut one app off with no root and no accessibility service, by its use as well as by the network, and undo it in one tap.
-- **Accepted:** what has no name is refused while any app is cut, unless the user lets it through; a cut app's battery use can rise if it keeps trying; Android 10 past its budget does not hold a cut; and the limits of decision 6.
+- **Accepted:** what has no name is refused while any app is cut, unless the user lets it through; a cut app's battery use can rise if it keeps trying; Android 10 past its budget does not hold a cut; a name that any app looked up shortly before is still answered to a cut one, by Android's own store of names and with nothing leaving the phone (seen on Android 12 and 15, 2026-12-30), and the connection to it is refused as every other; and the limits of decision 6.
