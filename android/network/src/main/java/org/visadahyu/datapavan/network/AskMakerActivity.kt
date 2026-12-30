@@ -23,15 +23,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
-import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.visadahyu.datapavan.datapack.DataPackStore
 import org.visadahyu.datapavan.network.activity.AppNames
 import org.visadahyu.datapavan.network.activity.History
 import org.visadahyu.datapavan.network.activity.Snapshot
-import org.visadahyu.datapavan.network.activity.TrackerMarks
 import org.visadahyu.datapavan.network.ask.MakerLetter
 import org.visadahyu.datapavan.network.lock.Guarded
 import org.visadahyu.datapavan.network.lock.LockGate
@@ -58,7 +59,22 @@ class AskMakerActivity : ComponentActivity() {
         var app by mutableStateOf<AskedApp?>(null)
         var letter by mutableStateOf<MakerLetter.Letter?>(null)
         var said by mutableStateOf<Int?>(null)
-        var begun = false
+
+        /** The look through the days ended with nothing to show: the app is gone, or the tables did not load. */
+        var failed by mutableStateOf(false)
+        private var begun = false
+
+        /** Looks through the days, once, and in this holder's own scope: a turn of the phone does not end it, and leaving the screen does. */
+        fun begin(context: Context, uid: Int) {
+            if (begun) return
+            begun = true
+            viewModelScope.launch {
+                val read = withContext(Dispatchers.IO) { read(context, uid) }
+                app = read?.first
+                letter = read?.second
+                failed = read == null
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,9 +101,10 @@ class AskMakerActivity : ComponentActivity() {
                                 val back = { if (draft.page == AskMakerPage.BEFORE) finish() else draft.page = AskMakerPage.BEFORE }
                                 BackHandler(enabled = draft.page != AskMakerPage.BEFORE) { back() }
                                 AskMakerScreen(
-                                    draft.page, draft.app, draft.letter, draft.said,
+                                    draft.page, draft.app, draft.failed, draft.letter, draft.said,
                                     onBack = back,
                                     onPage = { draft.page = it },
+                                    onSubject = { draft.letter = draft.letter?.copy(subject = it.replace('\n', ' ')) },
                                     onBody = { draft.letter = draft.letter?.copy(body = it) },
                                     onMail = { draft.said = draft.letter?.let(::mail) },
                                     onCopy = {
@@ -101,14 +118,7 @@ class AskMakerActivity : ComponentActivity() {
                     }
                 }
             }
-            if (!draft.begun) {
-                draft.begun = true
-                lifecycleScope.launch {
-                    val (app, letter) = withContext(Dispatchers.IO) { read(applicationContext, uid) }
-                    draft.app = app
-                    draft.letter = letter
-                }
-            }
+            draft.begin(applicationContext, uid)
         }
     }
 
@@ -120,8 +130,9 @@ class AskMakerActivity : ComponentActivity() {
     /** The app's page in the store it came from, or in any. */
     private fun store(packageName: String): Int? = open(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")), R.string.ask_no_store)
 
+    /** In a task of its own: in this one, the mail app's page would show in Datapavan's picture among the recent apps, and behind its icon before the lock. */
     private fun open(intent: Intent, otherwise: Int): Int? = try {
-        startActivity(intent)
+        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         null
     } catch (e: ActivityNotFoundException) {
         otherwise
@@ -134,44 +145,40 @@ class AskMakerActivity : ComponentActivity() {
         internal fun intent(context: Context, uid: Int): Intent = Intent(context, AskMakerActivity::class.java).putExtra(EXTRA_UID, uid)
 
         /**
-         * The app of [uid], what it was seen to contact in the days that the log keeps and in what the engine has in memory, and the letter that names it. Off the main
-         * thread: the log opens day by day, and is not opened where the phone is locked.
+         * The app of [uid], what it was seen to contact in the days that the log keeps and in what the engine has in memory, and the letter that names it; null where
+         * the app is gone or the tables did not load, which is not the same as nothing found. Off the main thread: the log opens day by day, this app's records
+         * alone, and is not opened where the phone is locked.
          */
-        private fun read(context: Context, uid: Int): Pair<AskedApp?, MakerLetter.Letter?> {
+        private suspend fun read(context: Context, uid: Int): Pair<AskedApp, MakerLetter.Letter?>? {
             val named = AppNames.of(context.packageManager, context.packageName).of(uid)
-            val packageName = named.packages.firstOrNull() ?: return null to null
+            // Several packages can share a UID, all of one maker: one of them, by its own name.
+            val packageName = named.packages.firstOrNull() ?: return null
+            val label = AppNames.label(context.packageManager, packageName) ?: packageName
             NowActivity.loadTables(context)
+            val list = NowActivity.trackerList() ?: return null
             val log = ConnectionLog.of(context)
             val days = History.days(log.today(), log.retentionDays)
-            // One list of hosts for each destination, so that a name and its address are marked as one; day by day, so that no more than one is in memory.
-            val places = mutableSetOf<Set<String>>()
-            val kept = mutableSetOf<Int>()
-            var read = 0
-            for (day in days) {
-                val entries = log.read(day)?.let { History.day(day, it, uid, named.installedAt).entries } ?: continue
-                if (entries.isNotEmpty()) read++
-                for (entry in entries) {
-                    MakerLetter.hosts(listOf(entry)).takeIf { it.isNotEmpty() }?.let(places::add)
-                    if (!entry.blocked && !entry.cut) kept += entry.proxy?.trackers.orEmpty()
-                }
+            var closed = 0
+            val entries = days.flatMap { day ->
+                currentCoroutineContext().ensureActive()
+                val records = log.readOf(day, uid)
+                if (records == null) closed++
+                History.day(day, records.orEmpty(), uid, named.installedAt).entries
             }
-            if (NetworkVpnService.running.value) {
-                Snapshot.parse(Engine.nativeActivity())?.apps?.find { it.uid == uid }?.destinations.orEmpty()
-                    .filter { place -> place.bytes.any { it > 0 } }.mapTo(places) { NowActivity.hostsOf(it).toSet() }
-            }
-            val matches = places.flatten().distinct().chunked(NowActivity.TRACKERS_KEPT).fold(emptyMap<String, List<TrackerMarks.Match>>()) { all, part ->
-                all + NowActivity.matchTrackers(part)
-            }
+            val memory = NetworkVpnService.running.value
+            val now = if (memory) Snapshot.parse(Engine.nativeActivity())?.apps?.find { it.uid == uid }?.destinations.orEmpty() else emptyList()
+            val seen = MakerLetter.contacted(entries, now)
+            val matches = list.matching(seen.places.flatten().distinct())
             val group = NowActivity.groupOf(context.packageManager, named.packages)
-            val marks = places.map { marksOf(it.toList(), group, matches, NowActivity.companies) } + listOf(marksOf(emptyList(), group, matches, NowActivity.companies, kept.toList()))
+            val marks = seen.places.map { marksOf(it, group, matches, NowActivity.companies) } + listOf(marksOf(emptyList(), group, matches, NowActivity.companies, seen.kept.toList()))
             val services = MakerLetter.services(marks)
             val text = try {
                 DataPackStore.read(context, NetworkPacks).text(MakerLetter.PATH)
             } catch (e: RuntimeException) {
                 null
             }
-            val app = AskedApp(named.label ?: packageName, packageName, services, days = if (read > 0) days.size else 0)
-            return app to MakerLetter.of(text, app.label, packageName, services)
+            val app = AskedApp(label, services, MakerLetter.Looked(days.size, closed, memory, seen.untold), packageName)
+            return app to MakerLetter.of(text, label, packageName, services)
         }
     }
 }

@@ -1,11 +1,14 @@
 package org.visadahyu.datapavan.network.ask
 
 import org.visadahyu.datapavan.network.activity.History
+import org.visadahyu.datapavan.network.activity.Snapshot
+import org.visadahyu.datapavan.network.activity.Split
 import org.visadahyu.datapavan.network.activity.TrackerMarks.Mark
+import org.visadahyu.datapavan.network.proxy.ProxyChoice
 
 /**
- * The letter to an app's maker (ADR 0068), as pure functions the JVM tests hold: which destinations count as contacted, by which names the letter
- * calls them, and the text filled in. It takes no time, no server's name and nothing of another app, so that none can get into it.
+ * The letter to an app's maker (ADR 0068), as pure functions the JVM tests hold: whose maker can be asked, which destinations count as
+ * contacted, by which names the letter calls them, and the text filled in. It takes no time, no server's name and nothing of another app, so that none can get into it.
  */
 internal object MakerLetter {
     /** The text in the data pack, whose first line is the subject. */
@@ -15,20 +18,40 @@ internal object MakerLetter {
     data class Letter(val subject: String, val body: String)
 
     /**
-     * Whether the maker of the app of [uid] can be asked: an app somebody installed or the phone came with, by a package of its own; not Android's own parts, nor
-     * Datapavan ([self]); and nothing of it is there under ADR 0047's [profile].
+     * Whether the maker of the app of [uid] can be asked: an app somebody installed or the phone came with, by a package of its own; not Android's own parts, its SDK
+     * Runtime among them, nor Datapavan ([self]). Not a browser nor a circumvention tool ([carrier]): what they reach is what the user's websites and other apps
+     * asked for, which their makers do not choose. And nothing of it is there under ADR 0047's [profile].
      */
-    fun offered(uid: Int?, packages: List<String>, self: String, profile: Boolean): Boolean =
-        !profile && uid != null && uid % USER >= FIRST_APP && packages.isNotEmpty() && self !in packages
+    fun offered(uid: Int?, packages: List<String>, self: String, carrier: Boolean, profile: Boolean): Boolean =
+        !profile && !carrier && uid != null && ProxyChoice.application(uid) && packages.isNotEmpty() && self !in packages
 
     /**
-     * The hosts (`host<TAB>port`, as the engine's library matches them) that the app of these [entries] reached: not what tracker blocking or the
-     * user's own limit refused, which the app did not reach, and not what the log keeps no destination of.
+     * Whom an app was seen to contact: the hosts of each destination (`host<TAB>port`, as the engine's library matches them), the trackers that the engine matched
+     * before a proxy's destinations were left out, by their ids, and whether anything went where Datapavan does not know, or was not to keep.
      */
-    fun hosts(entries: List<History.Entry>): Set<String> = entries.asSequence()
-        .filter { !it.blocked && !it.cut && !it.unlogged && it.proxy?.leftOut != true }
-        .flatMap { entry -> sequenceOf(entry.name, entry.dnsName, entry.address).filter(String::isNotEmpty).map { "$it\t${entry.port}" } }
-        .toSet()
+    data class Contacted(val places: Set<List<String>>, val kept: Set<Int>, val untold: Boolean)
+
+    /**
+     * What [entries] of the log and the destinations [now] in memory say of it. Only what answered counts: not what tracker blocking or the user's own limit
+     * refused, nor what the network did not let through. And only by what the app itself gave ([Split.went]): a DNS answer's name for an address can be from
+     * another app's lookup, and a letter is no place for a guess.
+     */
+    fun contacted(entries: List<History.Entry>, now: List<Snapshot.Destination>): Contacted {
+        val kept = entries.filter { !it.blocked && !it.cut && it.received > 0 }.map { Split.went(it, tool = false) }
+        // Up and down, by window.
+        val went = kept + now.filter { place -> place.bytes.chunked(2).any { (it.getOrNull(1) ?: 0) > 0 } }.map { Split.went(it) }
+        return Contacted(
+            places = went.filterIsInstance<Split.Went.To>().map { it.asked.sure }.filter { it.isNotEmpty() }.toSet(),
+            kept = went.filterIsInstance<Split.Went.Proxied>().flatMap { it.trackers }.toSet(),
+            untold = went.any { it !is Split.Went.To },
+        )
+    }
+
+    /**
+     * Where Datapavan looked: in a log that keeps [logDays] days, 0 for none, of which [closed] could not be opened now, and in its [memory], where its VPN is on;
+     * and whether some of what the app reached is [untold].
+     */
+    data class Looked(val logDays: Int, val closed: Int, val memory: Boolean, val untold: Boolean)
 
     /**
      * The names of the services that [marks] stand for, one mark's list for each destination: a tracker's as the public list has it, or its company's where one
@@ -59,10 +82,6 @@ internal object MakerLetter {
 
     /** An app gives itself its name: no line break and nothing that turns the text around it gets into the letter. */
     private fun oneLine(name: String): String = name.filterNot { it.isISOControl() && !it.isWhitespace() || it in TURNS }.replace(Regex("\\s+"), " ").trim()
-
-    /** Android's own parts have the UIDs below this one (`Process.FIRST_APPLICATION_UID`), in each user's hundred thousand. */
-    private const val FIRST_APP = 10_000
-    private const val USER = 100_000
 
     private const val APP = "{app}"
     private const val PACKAGE = "{package}"

@@ -282,6 +282,12 @@ class ConnectionLog internal constructor(
      */
     fun read(day: Long): List<LogRecord>? = onWorker(null, 30) { readNow(day, Kind.FLOWS, LogRecord::parse) }
 
+    /**
+     * The engine's records of [day] of the app [uid] alone, or null as [read]: its rows are found by its token, and no other app's is opened, so
+     * that a look through every day the log keeps holds its thread, on which the engine's records are written, for a moment each time.
+     */
+    internal fun readOf(day: Long, uid: Int): List<LogRecord>? = onWorker(null, 30) { ofAppNow(day, uid) }
+
     /** The sensor log's records of [day], as [read] gives the engine's. */
     internal fun sensors(day: Long): List<SensorRecord>? = onWorker(null, 30) { readNow(day, Kind.SENSORS, SensorRecord::parse) }
 
@@ -588,6 +594,36 @@ class ConnectionLog internal constructor(
         SensorRecord.isOne(record) -> Kind.SENSORS
         DayRecord.isOne(record) -> Kind.DAYS
         else -> Kind.FLOWS
+    }
+
+    private fun ofAppNow(day: Long, uid: Int): List<LogRecord>? {
+        tidyOrCount()
+        if (retentionDays == 0 || day < firstKept()) return emptyList()
+        val db = existing()?.readableDatabase ?: return emptyList()
+        // A key with no records is what a batch that failed left: it closes nothing.
+        val keysOfDay = db.rawQuery(
+            "SELECT id, wrapped FROM day_keys k WHERE day = $day AND EXISTS (SELECT 1 FROM records r WHERE r.day = $day AND r.key = k.id) ORDER BY id", null,
+        ).use {
+            buildList { while (it.moveToNext()) add(it.getLong(0) to it.getBlob(1)) }
+        }
+        val records = mutableListOf<LogRecord>()
+        for ((id, wrapped) in keysOfDay) {
+            val sealer = sealers[day]?.takeIf { keys[day]?.first == id } ?: wrap.unwrap(wrapped)?.let { key -> Sealer(key, day, id).also { key.fill(0) } } ?: return null
+            val token = sealer.token(uid)
+            db.rawQuery("SELECT sealed FROM records WHERE day = $day AND app = x'${token.joinToString("") { "%02x".format(it) }}' AND key = $id ORDER BY id", null).use {
+                while (it.moveToNext()) {
+                    val opened = sealer.open(it.getBlob(0), token)
+                    if (opened != null && kindOf(opened) != Kind.FLOWS) continue
+                    val record = opened?.let(LogRecord::parse)
+                    when {
+                        opened == null -> failure("A record did not open")
+                        record == null -> skipped.incrementAndGet()
+                        else -> records += record
+                    }
+                }
+            }
+        }
+        return records
     }
 
     /** The records of [day] of one [kind], by [parse]; the others' are passed over. */

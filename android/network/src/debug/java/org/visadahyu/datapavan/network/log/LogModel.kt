@@ -757,8 +757,19 @@ private class Run(private val context: Context, private val seed: Long, private 
     private fun readDay(day: Long) {
         val read = log.read(day)
         check(day, read)
+        checkApps(day, read)
         checkSensors(day, log.sensors(day))
         checkSums(day, read)
+    }
+
+    /** One app's records of [day] read by themselves ([ConnectionLog.readOf]) are those of the day's [read] that are its own, and close where they do. */
+    private fun checkApps(day: Long, read: List<LogRecord>?) {
+        for (uid in APPS.filterNotNull() + 10_104) {
+            val got = log.readOf(day, uid)
+            if (got != read?.filter { it.uid == uid }) {
+                throw Violation("day $day of the app $uid gave ${got?.size} records by itself, and ${read?.count { it.uid == uid }} with the others")
+            }
+        }
     }
 
     private fun advance(): Boolean {

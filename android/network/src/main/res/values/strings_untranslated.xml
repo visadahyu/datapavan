@@ -114,35 +114,46 @@
     <!-- "Ask the maker what was sent" (ADR 0068): a button on an app's page, and the page it opens. "The maker" is whoever makes the app. -->
     <string name="ask_title">Ask the maker what was sent</string>
     <string name="ask_what">You can ask the people who make this app which data about you it sent, to whom and why. Datapavan writes a letter, and you send it. Datapavan sends nothing and keeps nothing of it.</string>
-    <string name="ask_reading">Looking through the days that you keep.</string>
+    <string name="ask_reading">Looking at what Datapavan saw.</string>
+    <string name="ask_failed">Datapavan could not look now. Go back and open this page again.</string>
     <!-- %1$s: the app's name. The list under it is of trackers, by the names of a public list. -->
     <string name="ask_seen">Datapavan saw %1$s contact these trackers</string>
-    <plurals name="ask_from_log">
-        <item quantity="one">In the %1$d day of your connection log. Blocked connections are not counted.</item>
-        <item quantity="other">In the %1$d days of your connection log. Blocked connections are not counted.</item>
-    </plurals>
-    <string name="ask_from_memory">In what Datapavan still has in memory. If you keep a connection log, it looks through all of its days.</string>
     <string name="ask_none">Datapavan has not seen %1$s contact a tracker that it knows. So there is nothing to ask about by name.</string>
-    <string name="ask_none_log">It looked through your connection log. A tracker under another name, or through the app\'s own servers, does not show there.</string>
-    <string name="ask_none_memory">It looked only at what it still has in memory. If you keep a connection log, it looks through all of its days.</string>
+    <!-- Where Datapavan looked: only the sentences that are so are shown, one under the other. -->
+    <plurals name="ask_looked_log">
+        <item quantity="one">Datapavan looked in your connection log, which keeps %1$d day.</item>
+        <item quantity="other">Datapavan looked in your connection log, which keeps up to %1$d days.</item>
+    </plurals>
+    <string name="ask_looked_closed">Some days of the log could not be opened now, so they are missing here.</string>
+    <string name="ask_looked_memory">It looked at what it has in memory now.</string>
+    <string name="ask_looked_no_log">You keep no connection log. With one, Datapavan can look at earlier days too.</string>
+    <string name="ask_looked_nowhere">Datapavan\'s VPN is off, so it had nothing to look at.</string>
+    <!-- "Where": the destinations of connections sent through a circumvention tool, WireGuard or a proxy, which the log leaves out unless the user turns that on. -->
+    <string name="ask_looked_untold">For some of this app\'s connections, Datapavan does not know where they went, or did not keep it.</string>
+    <!-- Under the list of trackers. -->
+    <string name="ask_counted">Only connections that got an answer count, and only names that the app itself gave. The app\'s history can show more.</string>
+    <!-- Where no tracker was found. -->
+    <string name="ask_none_limits">Only connections that got an answer count, and only names that the app itself gave. A tracker under another name, or through the app\'s own servers, does not show.</string>
     <string name="ask_no_text">Datapavan could not write the letter now. Its data on this phone has no text for it.</string>
 
     <!-- Read before the letter: what it costs. The reader may be watched by someone close to them. -->
     <string name="ask_before">Read this first</string>
-    <string name="ask_before_mailbox">The letter stays in your mail app, and the answer comes to the same mailbox. It can show where you were and what you did. If somebody else may read that mailbox or this phone, do not send the letter from there.</string>
+    <string name="ask_before_mailbox">The letter stays in your mail app, and the answer comes to the same mailbox. It can show where you were and what you did. If several people use this phone, it can be about them too. If somebody else may read that mailbox or this phone, do not write the letter there. Your mail app can keep it as a draft, even if you never send it.</string>
     <string name="ask_before_known">The maker learns that whoever has this mail address uses the app.</string>
     <string name="ask_before_law">The letter rests on a law of the European Union, the GDPR. The law also holds in Iceland, Liechtenstein and Norway. It helps you if you are there, or if the maker is. Elsewhere there may be no answer.</string>
-    <string name="ask_before_unknown">Nobody knows how often makers answer such a letter.</string>
+    <!-- The study: J. L. Kröger, J. Lindemann, D. Herrmann, ARES 2020: 225 apps, 2015 to 2019, 19 to 26 % silent or not to be reached, 15 to 53 % fulfilled. -->
+    <string name="ask_before_answers">Many makers do not answer, or not in full. In a study of 225 apps, about one in five makers never answered or could not be reached.</string>
     <string name="ask_show">Show the letter</string>
 
     <string name="ask_letter_title">The letter</string>
-    <string name="ask_letter_means">It is in English, so that makers in many countries can read it. It asks for a copy of what they have about you, and what went to each of these trackers and why. It asks who else got data about you, and how long it is kept. You can change every word.</string>
+    <string name="ask_letter_means">It is in English, so that makers in many countries can read it. It asks for a copy of what they have about you, and what went to each of these trackers and why. It asks who else got data about you, and how long it is kept. You can change every word. The subject does not name the app, since others can see a subject on your screen.</string>
     <string name="ask_letter_name">If the maker knows you by a name or an account, write it under the letter. Your mail app adds your mail address, and perhaps your name, by itself.</string>
-    <!-- The label of the field with the letter. -->
+    <!-- The labels of the two fields of the letter. -->
+    <string name="ask_letter_subject">Subject</string>
     <string name="ask_letter_field">Text of the letter</string>
     <string name="ask_mail">Open your mail app</string>
     <string name="ask_copy">Copy the letter</string>
-    <string name="ask_copied">Copied. You can paste it where you write your mail.</string>
+    <string name="ask_copied">Copied. You can paste it where you write your mail. It can stay in the clipboard until you copy something else.</string>
     <string name="ask_no_mail">No mail app opened. Copy the letter and paste it where you write your mail.</string>
     <string name="ask_where">Where to send it</string>
     <string name="ask_where_body">The maker\'s mail address is on the app\'s page in the store or in its privacy policy. Datapavan does not look it up for you.</string>
@@ -154,7 +165,7 @@
     <string name="ask_answers_keeps">Datapavan does not know whether you wrote to anybody. Note the day yourself.</string>
     <string name="ask_answer_none">No answer after a month</string>
     <!-- %1$s: an address on the web. -->
-    <string name="ask_answer_none_body">The maker has one month. They can take two more if they tell you so in the first. Write once more, and name the day of your letter. After that you can complain to the authority for data protection where you live. This page lists them: %1$s.</string>
+    <string name="ask_answer_none_body">The maker has one month. They can take two more if they tell you so in the first. You can write once more and name the day of your letter. You can also complain to an authority for data protection, with or without a second letter. It can be the one where you live or the one where the maker is. This page lists them: %1$s.</string>
     <string name="ask_answer_cannot">They cannot find you</string>
     <string name="ask_answer_cannot_body">Ask what they need to find you, and where it is on your phone. Think before you send it: from then on it stands beside your mail address.</string>
     <string name="ask_answer_card">They want an identity card</string>

@@ -76,7 +76,7 @@ internal class BlockingFacts(
             val packageManager = context.packageManager
             val installed = installed(packageManager)
             val uids = installed.associate { it.packageName to it.uid }
-            val browsers = Coverage.browsers(browserAnswers(packageManager))
+            val browsers = browsers(packageManager)
             // The tool apps were last sent through, and those known by their signing key, as the engine has them (R10).
             val tools = Tools.read(context).carriers.keys + setOfNotNull(ChainSettings.of(context).lastTool?.packageName?.let(uids::get))
             val covered = Coverage.covered(
@@ -167,6 +167,9 @@ internal class BlockingFacts(
                 Installed(app.uid, info.packageName, system, info.lastUpdateTime)
             }
         }
+
+        /** The browsers on this phone, by package ([Coverage.browsers]). */
+        internal fun browsers(packageManager: PackageManager): Set<String> = Coverage.browsers(browserAnswers(packageManager))
 
         /**
          * The apps that open [Coverage.BROWSER_PROBE], a host no app claims, each with how many hosts its filter names

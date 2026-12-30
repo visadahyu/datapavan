@@ -1017,7 +1017,9 @@ class NowActivity : ComponentActivity() {
                         way = wayOf(named.packages),
                         namesHeld = org.visadahyu.datapavan.network.dns.DnsSettings.of(this@NowActivity).let { it.strict || it.onlyOdoh || it.only },
                         past = if (Split.hasStates(uid)) pastReader.before() else null,
-                        asks = org.visadahyu.datapavan.network.ask.MakerLetter.offered(uid, named.packages, packageName, Profile.on(this@NowActivity)),
+                        asks = org.visadahyu.datapavan.network.ask.MakerLetter.offered(
+                            uid, named.packages, packageName, carrier = tool || chosen.isTool(uid) || browses(named.packages), profile = Profile.on(this@NowActivity),
+                        ),
                     ),
                     readBlocking(),
                     chosen,
@@ -1034,6 +1036,9 @@ class NowActivity : ComponentActivity() {
             if (shown.days.isNotEmpty()) showDay(index.coerceIn(0, shown.days.size - 1)) else readPast(uid, null, tool)
         }
     }
+
+    /** Whether one of [packages] is a browser, by the same question as tracker blocking asks (off the main thread). */
+    private fun browses(packages: List<String>): Boolean = org.visadahyu.datapavan.network.blocking.BlockingFacts.browsers(packageManager).any { it in packages }
 
     /** Reads the day at [index] of the history shown, off the main thread: the log opens only when it can. */
     private fun showDay(index: Int) {

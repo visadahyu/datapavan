@@ -2,7 +2,8 @@
 
 - Status: Accepted (by the maintainer on 2026-12-30, «بله، بساز», "yes, build it"). The first record of the milestone "Report" (DESIGN §5, v0.4), for a release after 0.3.0.
 - Date: 2026-12-30
-- Decided by: the maintainer, on a draft audited once by another reader (3 critical, 10 major and 6 minor findings, all taken in). This record was drafted with AI help.
+- Decided by: the maintainer, on a draft audited once by another reader (3 critical, 10 major and 6 minor findings, all taken in). The build was reviewed once by a reader who had not built it (11 major and 10 minor findings); what that changed here stands
+  under "After the review". This record was drafted with AI help.
 - Builds on: ADRs [0016](0016-no-user-data.md) (nothing goes out unless the user sends it), [0020](0020-same-company-trackers.md), [0037](0037-connection-log-storage.md) (the log),
   [0046](0046-live-activity.md) (how a destination is told to be a tracker's), [0047](0047-profile-for-phones-that-may-be-searched.md), [0015](0015-dataset-licences.md) and [0030](0030-more-languages-reviewed-by-independent-models.md).
 
@@ -26,7 +27,11 @@ had built in another's button (C-40/17). To carry that over to an app is this pr
 **The names** are those of the public list of trackers (εxodus), as "Now" and the history show them, and the company's where our own table of owners has it. *The draft had the owners' table alone; it knows the company of 17 of the list's 432 trackers, and a letter by it would have been empty for nearly every app.* The letter says whose list it is. What tracker blocking or the user's own
 limit refused is not among them, nor a server of the maker's own group: the app did not reach the first, and the second is no recipient.
 
-**From where:** the days that the connection log keeps, and what "Now" has in memory. The page says which. Where nothing is found, it says so and offers no letter.
+**Only what is sure:** a connection counts where an answer came back, and by the name that the app itself gave. A DNS answer's name for an address can be from another app's lookup; the history shows it to the user beside the app's own, and a letter would claim it to a maker. So the letter can name fewer trackers than the history, and the page says so.
+
+**For which apps:** not for a browser nor for a circumvention tool. What they contact is what the user's websites and other apps asked for, and their makers do not choose it.
+
+**From where:** the days that the connection log keeps, and what "Now" has in memory. The page says which, which days could not be opened, and that some connections went where Datapavan does not know. Where nothing is found, it says so and offers no letter; where it could not look, it says that instead.
 
 ### 2. No letter to a tracking company, and no advertising ID
 
@@ -34,18 +39,20 @@ Not in this version, not behind a switch, and Datapavan does not read the ID. Th
 
 ### 3. What it costs is said before the letter shows
 
-That the letter stays in the mail app and the answer comes to the same mailbox, and whether somebody else reads it; that the maker learns that this mail address uses the app; that the law is that of the EU and the EEA; and that nobody knows how often makers answer. The letter shows only after a tap on that page.
+That the letter stays in the mail app, as a draft even where it is never sent, and the answer comes to the same mailbox, and whether somebody else reads it; that the maker learns that this mail address uses the app; that the law is that of the EU and the EEA; and that many makers do not answer, or not in full
+([Kröger, Lindemann and Herrmann, 2020](https://fis.uni-bamberg.de/handle/uniba/48691): 225 apps in three rounds from 2015 to 2019, 19 to 26 % silent or not to be reached, 15 to 53 % of the requests fulfilled). The letter shows only after a tap on that page.
 
 ### 4. The letter
 
-A complete request under Article 15, short and friendly, since a maker can be one person. "Contacted", never "this company has". It asks what identifier is needed and how to find it, and not to be asked for an identity card. It never holds a time, a server's name, the log, another app, an identifier, a claim for money, a threat or the name Datapavan. It stands
-whole on the screen, and every word can be changed.
+A complete request under Article 15, short and friendly, since a maker can be one person: whether data is processed at all, a copy, and all that the article's first two paragraphs list. "Contacted", never "this company has". It asks what identifier is needed and how to find it, what else than an identity card would do,
+and not to have places put into an e-mail. The subject does not name the app, since a subject shows in lists and notifications. The letter never holds a time, a server's name, the log, another app, an identifier, a claim for money, a threat or the name Datapavan. It stands
+whole on the screen, and every word can be changed, the subject's too.
 
 It is in English. A letter in another language is added where somebody who knows the law's words in it has read it. The text is in the data pack (`data/letters`), dated, since the law is being changed (the Commission's Digital Omnibus of 19 November 2025), and so that a word can be mended without a release.
 
 ### 5. Datapavan sends nothing and looks nothing up
 
-"Open your mail app", with no address in it, or "Copy the letter". The user finds the address on the app's page in the store, which one button opens, or in its privacy policy.
+"Open your mail app", with no address in it, or "Copy the letter". The user finds the address on the app's page in the store, which one button opens, or in its privacy policy. Both open in a task of their own: in Datapavan's, the letter would show in its picture among the recent apps, and behind its icon before its lock.
 
 ### 6. "What came back?"
 
@@ -55,11 +62,16 @@ A page that is always there and knows nothing of any letter: no answer after a m
 
 No copy of the letter, no list of whom the user wrote to, no date: what is typed is gone with the screen. That is so of Datapavan alone, and the page says that the mail app keeps its own. Under "Keep nothing on this phone" the button is not there.
 
+## After the review
+
+The first build named trackers by any name that the history shows, counted connections that failed, offered the letter for browsers, and said that nobody knows how often makers answer. The review of 2026-12-30 found each of these untrue or harmful in a case that can be shown; the decisions above are as mended.
+
 ## Before it goes out
 
 - The articles and both judgments read at their official sources, word by word, and the studies on how makers answer read again.
 - A lawyer for data protection reads the letter; somebody who supports people watched at home reads the page before it and "What came back?".
-- Five people try it: whether it is understood. Whether it works is not known, and the page says so.
+- Five people try it: whether it is understood. How makers answer this letter is not known.
+- Tried on a phone with several mail apps: whether each takes the subject and the text, and what it keeps as a draft.
 
 ## Consequences
 

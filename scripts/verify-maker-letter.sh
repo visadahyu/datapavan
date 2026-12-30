@@ -124,7 +124,7 @@ ok "with no tracker seen, the page says so and offers no letter"
 hello "$SERVICE_NAME" || fail "the fixture's connection by the tracker's name did not go through"
 ask
 within 20 scroll_to "$SERVICE" || fail "the page does not name $SERVICE"
-for words in "The letter stays in your mail app" "The maker learns" "The letter rests on a law" "Nobody knows how often"; do
+for words in "The letter stays in your mail app" "The maker learns" "The letter rests on a law" "Many makers do not answer"; do
     scroll_to "$words" || fail "the page before the letter does not say \"$words\""
 done
 tap_text "Show the letter" || fail "no way to the letter"

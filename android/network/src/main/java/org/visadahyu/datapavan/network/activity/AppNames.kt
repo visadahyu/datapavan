@@ -100,17 +100,18 @@ internal class AppNames(
         /** Names read from Android's package manager, for Datapavan's own package [ownPackage]. */
         fun of(packageManager: PackageManager, ownPackage: String): AppNames = AppNames(
             packagesFor = { uid -> packageManager.getPackagesForUid(uid)?.toList().orEmpty() },
-            labelOf = { name ->
-                try {
-                    packageManager.getApplicationLabel(packageManager.getApplicationInfo(name, 0)).toString()
-                } catch (e: PackageManager.NameNotFoundException) {
-                    null
-                }
-            },
+            labelOf = { name -> label(packageManager, name) },
             installedAt = { name -> packageManager.info(name)?.firstInstallTime },
             updatedAt = { name -> packageManager.info(name)?.lastUpdateTime },
             newReader = { InstallReader(packageManager, ownPackage, Build.MANUFACTURER.orEmpty())::came },
         )
+
+        /** The name that the app of the package [name] gives itself, null where it is not there. */
+        internal fun label(packageManager: PackageManager, name: String): String? = try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(name, 0)).toString()
+        } catch (e: PackageManager.NameNotFoundException) {
+            null
+        }
 
         private fun PackageManager.info(name: String): PackageInfo? = try {
             getPackageInfo(name, 0)
