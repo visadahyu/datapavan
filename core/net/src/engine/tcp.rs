@@ -24,6 +24,7 @@ use std::collections::HashMap;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::os::fd::AsFd;
+use std::pin::Pin;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
@@ -589,6 +590,9 @@ async fn open(mut held: Held, _waiting: Waiting, parts: Parts) {
     } = parts;
     let (app, destination) = (held.parsed.source, held.parsed.destination);
     // Its app is cut while its server is asked (ADR 0067, decision 2 (d)): nothing more is sent for it, no SYN again either.
+    // Boxed, so that the wait beside it moves a pointer and not all that the way holds.
+    let asked: Pin<Box<dyn Future<Output = Result<Upstreamed, Unopened>> + Send + '_>> =
+        Box::pin(upstream(&shared, &held, &nat));
     let upstreamed = tokio::select! {
         biased;
         () = shared.until_cut(&held.let_go) => {
@@ -596,7 +600,7 @@ async fn open(mut held: Held, _waiting: Waiting, parts: Parts) {
             shared.cut_tried(uid, false);
             Ok(refusal_of(uid, None))
         }
-        upstreamed = upstream(&shared, &held, &nat) => upstreamed,
+        upstreamed = asked => upstreamed,
     };
     let (uid, upstream, _share, via, tunnel, proxied) = match upstreamed {
         Ok(upstreamed) => upstreamed,
@@ -882,6 +886,12 @@ async fn upstream(
             return Err(Unopened::Replaced);
         }
         let share = shared.tcp_shares.take(uid).map_err(|_| Unopened::Share)?;
+        // An app that its time in use alone lets through is asked about here, before its way is chosen (ADR 0067, decision 3), and
+        // within its share: its connections that wait for the phone's answer take no place of another app's.
+        shared.passes(uid).await;
+        if replaced() {
+            return Err(Unopened::Replaced);
+        }
         // Before every other rule (ADR 0067, decision 2 (a)): a cut app's lookups over TCP are answered empty by the engine
         // itself, each decided again as it comes, and anything else is reset.
         if shared.cut(uid) {

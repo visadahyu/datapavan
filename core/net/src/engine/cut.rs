@@ -54,16 +54,16 @@ const MOBILE: u8 = 2;
 const IN_USE: u8 = 4;
 
 /// How long the reset of an app refused again and again waits the second time ([`Tries::pace`]), and at most.
-const PACE_FIRST: Duration = Duration::from_millis(250);
-const PACE_LONGEST: Duration = Duration::from_secs(30);
+const PACE_FIRST: u64 = 250;
+const PACE_LONGEST: u64 = 30_000;
 /// How long after the last reset the next one goes at once again.
-const PACE_QUIET: Duration = Duration::from_mins(1);
+const PACE_QUIET: u64 = 60_000;
 
 /// How long the phone may take to say whether an app is in use: Android's record can come late, and the network part waits for
 /// it up to three seconds (ADR 0067, decision 3 (b)). No answer by then is "no".
 const IN_USE_BOUND: Duration = Duration::from_secs(4);
 /// The next question about an app begins at the earliest so long after it was said not to be in use.
-const IN_USE_AGAIN: Duration = Duration::from_millis(100);
+const IN_USE_AGAIN: u64 = 100;
 
 /// Until Android has named one flow of this engine's, a flow it names no app for is asked about so many times more, so long
 /// apart, before the cut refuses it: Android names none until the VPN is connected, some moments after its first packets.
@@ -72,7 +72,7 @@ pub(super) const FIRST_NAME_PAUSE: Duration = Duration::from_millis(100);
 
 /// The connection log has a refused try of an app to one destination once in so long (ADR 0067, decision 7 (b)), and keeps in mind
 /// at most so many of them; past that nothing more is written, the counts go on.
-const LOGGED_AGAIN: Duration = Duration::from_mins(10);
+const LOGGED_AGAIN: u64 = 600_000;
 const LOGGED: usize = 1_024;
 
 /// One app the user cut, on some networks or on all.
@@ -83,8 +83,8 @@ pub struct CutApp {
     /// The sum of 1, cut on Wi-Fi and every other network but mobile data; 2, cut on mobile data; and 4, let through only
     /// while the user uses it.
     pub kinds: u8,
-    /// Until when "Allow for an hour" lets it through, in time since the phone started; zero for not at all.
-    pub until: Duration,
+    /// Until when "Allow for an hour" lets it through, in milliseconds since the phone started; 0 for not at all.
+    pub until: u64,
 }
 
 /// The apps whose internet the user cut, as the network part's Kotlin side sets them, whole each time (ADR 0067), and keeps
@@ -135,15 +135,18 @@ impl CutSetting {
                     };
                     let kinds = word().number().unwrap_or(WIFI | MOBILE);
                     let left = word().number().unwrap_or(0);
-                    setting.apps.push(CutApp {
+                    let app = CutApp {
                         uid,
                         kinds,
                         until: if left == 0 {
-                            Duration::ZERO
+                            0
                         } else {
-                            boot.saturating_add(Duration::from_millis(left))
+                            millis(boot).saturating_add(left)
                         },
-                    });
+                    };
+                    let after = |other: &CutApp| other.uid <= uid;
+                    let at = setting.apps.partition_point(after);
+                    setting.apps.insert(at, app);
                 }
                 _ => {}
             }
@@ -162,8 +165,8 @@ impl CutSetting {
     }
 
     /// What the choice says of `app` at `now`, where the phone last said that it may go on until `used`.
-    fn verdict(&self, app: &CutApp, used: Duration, now: Duration) -> Verdict {
-        if !app.until.is_zero() && now < app.until {
+    fn verdict(&self, app: &CutApp, used: u64, now: u64) -> Verdict {
+        if now < app.until {
             Verdict::Goes
         } else if app.kinds & self.here() != 0 {
             Verdict::Cut
@@ -199,12 +202,14 @@ pub(super) enum Stand {
 #[derive(Clone, Copy, Debug, Default)]
 struct Use {
     /// Until when it may go on, in time since the phone started; and from when on a byte that passes asks ahead.
-    until: Duration,
-    ahead: Duration,
+    until: u64,
+    ahead: u64,
     /// The number of the last question about it ([`State::questions`]); of the last one answered "not in use", and when.
     asked: u32,
+    /// The last one answered with a time.
+    granted: u32,
     denied: u32,
-    denied_at: Duration,
+    denied_at: u64,
     question: Question,
 }
 
@@ -226,9 +231,9 @@ struct Tries {
     lookups: u64,
     connections: u64,
     /// How long the next reset waits.
-    wait: Duration,
+    wait: u64,
     /// When the last one went, in time since the phone started.
-    last: Duration,
+    last: u64,
     /// Whether it is in use.
     used: Use,
 }
@@ -237,9 +242,9 @@ impl Tries {
     /// How long the reset of a connection refused `now` waits, on a phone where each try costs one of the questions Android
     /// answers in a boot (ADR 0067, decision 2 (g)): not at all at first, then twice as long each time, to
     /// [`PACE_LONGEST`], until the app was quiet for [`PACE_QUIET`]. The held SYN takes its repeats meanwhile, which ask nothing.
-    fn pace(&mut self, now: Duration) -> Duration {
+    fn pace(&mut self, now: u64) -> u64 {
         if now.saturating_sub(self.last) >= PACE_QUIET {
-            self.wait = Duration::ZERO;
+            self.wait = 0;
         }
         let wait = self.wait;
         self.wait = (wait * 2).clamp(PACE_FIRST, PACE_LONGEST);
@@ -263,7 +268,13 @@ struct State {
     /// the setting and came back meanwhile is not taken for the new question's.
     questions: u32,
     /// The refused tries in the connection log, by app and destination, each with when it was written ([`LOGGED_AGAIN`]).
-    logged: Vec<((Option<u32>, SocketAddr), Duration)>,
+    logged: Vec<((Option<u32>, SocketAddr), u64)>,
+}
+
+/// A time in milliseconds, as everything here is reckoned: whole numbers take less of the library than [`Duration`]'s two parts.
+fn millis(time: Duration) -> u64 {
+    let millis = time.as_secs().saturating_mul(1_000);
+    millis.saturating_add(time.subsec_millis().into())
 }
 
 impl State {
@@ -273,13 +284,13 @@ impl State {
         self.setting.apps.binary_search_by(|a| a.uid.cmp(&app)).ok()
     }
 
-    fn verdict(&self, at: usize, now: Duration) -> Verdict {
+    fn verdict(&self, at: usize, now: u64) -> Verdict {
         let used = self.tries[at].used.until;
         self.setting.verdict(&self.setting.apps[at], used, now)
     }
 
     /// Whether the app `uid` is refused at `now`; what has no name is, while any app is.
-    fn cut(&self, uid: Option<u32>, now: Duration) -> bool {
+    fn cut(&self, uid: Option<u32>, now: u64) -> bool {
         match uid {
             Some(uid) => self
                 .place(uid)
@@ -319,14 +330,26 @@ impl Shared {
     /// Sets the apps whose internet is cut, with the network beneath, as the network part last said. What is open and cut
     /// by it ends (the module's comment). A setting that says nothing new does nothing, and one with no app in it, after
     /// another such, touches no flow.
-    pub(super) fn set_cut(&self, mut setting: CutSetting) {
-        crate::sort_by(&mut setting.apps, |a, b| a.uid.cmp(&b.uid));
+    pub(super) fn set_cut(&self, setting: CutSetting) {
+        debug_assert!(setting.apps.is_sorted_by_key(|app| app.uid));
+        // Who is cut by it and was not before: what they sent may wait in a tunnel with no flow left to tell it by.
+        let mut newly = Vec::new();
         {
             let mut state = lock(&self.cuts.state);
             if state.setting == setting {
                 return;
             }
             let none = state.setting.apps.is_empty() && setting.apps.is_empty();
+            let now = self.cut_now();
+            for app in &setting.apps {
+                let before = state.place(app.uid).map(|at| state.verdict(at, now));
+                if setting.verdict(app, 0, now) == Verdict::Cut && before != Some(Verdict::Cut) {
+                    newly.push(Some(app.uid));
+                }
+            }
+            if setting.unnamed && !newly.is_empty() {
+                newly.push(None);
+            }
             // What was counted goes on while its app stays in the setting.
             let tries = |app: &CutApp| state.place(app.uid).map(|at| state.tries[at]);
             state.tries = setting
@@ -344,7 +367,7 @@ impl Shared {
         }
         // After the setting itself, as after a chain: what reads the new count reads the new setting too.
         self.chains.fetch_add(1, Ordering::Release);
-        self.tunnels.end_cut(self);
+        self.tunnels.end_cut(self, &newly);
         self.cuts.news.notify_waiters();
         self.cuts.said.notify_waiters();
     }
@@ -357,6 +380,11 @@ impl Shared {
             return false;
         }
         !self.cuts.named.load(Ordering::Relaxed) && self.cut(None)
+    }
+
+    /// How long since the phone started, in milliseconds.
+    fn cut_now(&self) -> u64 {
+        millis(self.clock.since_boot())
     }
 
     /// The setting now, for the engine that comes next.
@@ -373,7 +401,7 @@ impl Shared {
     /// Whether the app `uid`, or what Android names no app for, is refused now (the module's comment). An app that its time in
     /// use alone lets through is, once that time is over, until the phone is asked again ([`Shared::passes`]).
     pub(super) fn cut(&self, uid: Option<u32>) -> bool {
-        self.asks_first() && lock(&self.cuts.state).cut(uid, self.clock.since_boot())
+        self.asks_first() && lock(&self.cuts.state).cut(uid, self.cut_now())
     }
 
     /// Whether what the app `uid` has open ends at once: it is refused by the user's word, whether in use or not. Where only the phone
@@ -382,7 +410,7 @@ impl Shared {
         if !self.asks_first() {
             return false;
         }
-        let now = self.clock.since_boot();
+        let now = self.cut_now();
         let state = lock(&self.cuts.state);
         let Some(uid) = uid else {
             return state.cut(None, now);
@@ -397,7 +425,7 @@ impl Shared {
         if !self.asks_first() {
             return Stand::Goes;
         }
-        let now = self.clock.since_boot();
+        let now = self.cut_now();
         let mut held = lock(&self.cuts.state);
         let state = &mut *held;
         let Some(at) = uid.and_then(|uid| state.place(uid)) else {
@@ -411,6 +439,10 @@ impl Shared {
         let verdict = state.verdict(at, now);
         let app = state.setting.apps[at].uid;
         let used = &mut state.tries[at].used;
+        // What it waited for was answered with a time, which is over: it waits anew, and no later "no" about another flow is its own.
+        if used.granted >= *awaited {
+            *awaited = 0;
+        }
         let stand = match verdict {
             Verdict::Cut => return Stand::Ends,
             Verdict::Asks if *awaited != 0 && used.denied >= *awaited => return Stand::Ends,
@@ -459,12 +491,12 @@ impl Shared {
     }
 
     /// How long the question due about the app `uid` waits still; `None` where none is due.
-    fn due_in(&self, uid: u32) -> Option<Duration> {
-        let now = self.clock.since_boot();
+    fn due_in(&self, uid: u32) -> Option<u64> {
+        let now = self.cut_now();
         let mut state = lock(&self.cuts.state);
         let used = state.asked(uid, |question| question == Question::Due)?;
         let from = if used.denied == 0 {
-            Duration::ZERO
+            0
         } else {
             used.denied_at.saturating_add(IN_USE_AGAIN)
         };
@@ -485,7 +517,8 @@ impl Shared {
     /// Takes the phone's answer to question `number` about the app `uid`: it may go on for `left`, not at all for zero. Whether
     /// the next question is due already.
     fn said(&self, uid: u32, number: u32, left: Duration) -> bool {
-        let now = self.clock.since_boot();
+        let left = millis(left);
+        let now = self.cut_now();
         let due = {
             let mut state = lock(&self.cuts.state);
             let out = |question: Question| matches!(question, Question::Out(_));
@@ -495,15 +528,16 @@ impl Shared {
             };
             let more = used.question == Question::Out(true);
             used.question = Question::None;
-            if left.is_zero() {
-                (used.until, used.ahead) = (Duration::ZERO, Duration::ZERO);
+            if left == 0 {
+                (used.until, used.ahead) = (0, 0);
                 (used.denied, used.denied_at) = (number, now);
                 if more {
                     used.question = Question::Due;
                 }
             } else {
+                used.granted = number;
                 used.until = now.saturating_add(left);
-                used.ahead = now.saturating_add(left * 2 / 3);
+                used.ahead = now.saturating_add(left - left / 3);
             }
             used.question == Question::Due
         };
@@ -522,7 +556,7 @@ impl Shared {
             return Ok(0);
         }
         let state = lock(&self.cuts.state);
-        if state.cut(uid, self.clock.since_boot()) {
+        if state.cut(uid, self.cut_now()) {
             return Err(io::ErrorKind::ConnectionRefused.into());
         }
         let setting = &state.setting;
@@ -543,31 +577,27 @@ impl Shared {
 
     /// [`Shared::cut_tried`], and for a connection whose reset may be `held` how long it waits: not at all but for an app's, on
     /// a phone where questions are few ([`Tries::pace`]).
-    fn tried(&self, uid: Option<u32>, lookup: bool, held: bool) -> Duration {
-        let now = self.clock.since_boot();
+    fn tried(&self, uid: Option<u32>, lookup: bool, held: bool) -> u64 {
+        let now = self.cut_now();
         let mut state = lock(&self.cuts.state);
         let paced = held && state.setting.paced && uid.is_some();
         let tries = match uid.map(|uid| state.place(uid)) {
             None => &mut state.unnamed,
             Some(Some(at)) => &mut state.tries[at],
-            Some(None) => return Duration::ZERO,
+            Some(None) => return 0,
         };
         if lookup {
             tries.lookups += 1;
         } else {
             tries.connections += 1;
         }
-        if paced {
-            tries.pace(now)
-        } else {
-            Duration::ZERO
-        }
+        if paced { tries.pace(now) } else { 0 }
     }
 
     /// Whether the connection log is to have the refused `flow`: not where the same app tried the same destination in the last
     /// [`LOGGED_AGAIN`].
     pub(super) fn cut_is_news(&self, flow: &Flow) -> bool {
-        let now = self.clock.since_boot();
+        let now = self.cut_now();
         let logged = &mut lock(&self.cuts.state).logged;
         logged.retain(|(_, at)| now.saturating_sub(*at) < LOGGED_AGAIN);
         let which = (flow.uid, flow.destination);
@@ -592,10 +622,10 @@ impl Shared {
     pub(super) async fn cut_refuses(&self, uid: Option<u32>) -> bool {
         let news = self.cut_news();
         let wait = self.tried(uid, false, true);
-        if wait.is_zero() {
+        if wait == 0 {
             return true;
         }
-        let _ = tokio::time::timeout(wait, news).await;
+        let _ = tokio::time::timeout(Duration::from_millis(wait), news).await;
         self.cut(uid)
     }
 
@@ -677,7 +707,7 @@ pub(super) fn ask_in_use(shared: &Arc<Shared>) {
         let shared = Arc::clone(shared);
         super::spawn_task(async move {
             while let Some(wait) = shared.due_in(uid) {
-                tokio::time::sleep(wait).await;
+                tokio::time::sleep(Duration::from_millis(wait)).await;
                 let Some(number) = shared.put(uid) else {
                     return;
                 };
@@ -727,7 +757,7 @@ mod tests {
             apps: vec![CutApp {
                 uid: APP,
                 kinds,
-                until: Duration::ZERO,
+                until: 0,
             }],
             unnamed: true,
             paced: false,
@@ -766,10 +796,7 @@ mod tests {
                 "unnamed 0\npaced 1\nnetwork 3 432902426637\ncut 10101 3 0\ncut 10102 6 90000\nlater 1 2 3"
             ),
             CutSetting {
-                apps: vec![
-                    app(APP, 3, Duration::ZERO),
-                    app(OTHER, 6, Duration::from_secs(190))
-                ],
+                apps: vec![app(APP, 3, 0), app(OTHER, 6, 190_000)],
                 unnamed: false,
                 paced: true,
                 transport: Transport::Cellular,
@@ -779,10 +806,7 @@ mod tests {
         let closed = read("network one two\ncut ten 3 0\ncut 10101 all soon\ncut 10102");
         assert_eq!(
             closed.apps,
-            [
-                app(APP, EVERYWHERE, Duration::ZERO),
-                app(OTHER, EVERYWHERE, Duration::ZERO)
-            ]
+            [app(APP, EVERYWHERE, 0), app(OTHER, EVERYWHERE, 0)]
         );
         assert!(closed.unnamed, "no line of it");
         assert_eq!((closed.transport, closed.network), (Transport::Unknown, 0));
@@ -826,7 +850,7 @@ mod tests {
     #[test]
     fn an_hours_allowance_ends_on_the_phones_own_time() {
         let mut allowed = setting(EVERYWHERE, WIFI_AT_HOME);
-        allowed.apps[0].until = Duration::from_hours(2);
+        allowed.apps[0].until = 2 * 3_600_000;
         let (shared, clock) = cutting(allowed);
         assert!(!shared.cut(Some(APP)));
         assert!(!shared.cut(None), "and nothing is cut for what has no name");
@@ -990,7 +1014,7 @@ mod tests {
         assert_eq!(bound(EVERYWHERE, WIFI_AT_HOME, Some(APP)), refused);
         // Neither an app kept to its use alone, here in its hour, nor any while no app has a choice.
         let mut kept = setting(IN_USE, WIFI_AT_HOME);
-        kept.apps[0].until = Duration::MAX;
+        kept.apps[0].until = u64::MAX;
         for setting in [kept, CutSetting::default()] {
             let (shared, _) = cutting(setting);
             assert_eq!(shared.cut_network(Some(APP)).ok(), Some(0));
@@ -1005,13 +1029,12 @@ mod tests {
         let mut paced = setting(EVERYWHERE, WIFI_AT_HOME);
         paced.paced = true;
         let (shared, clock) = cutting(paced);
-        let ms = |wait: Duration| u64::try_from(wait.as_millis()).unwrap_or(u64::MAX);
         let mut waits = Vec::new();
         for _ in 0..11 {
             // Neither a datagram refused nor a lookup makes the next reset later.
             shared.cut_tried(Some(APP), false);
             shared.cut_tried(Some(APP), true);
-            let wait = ms(shared.tried(Some(APP), false, true));
+            let wait = shared.tried(Some(APP), false, true);
             waits.push(wait);
             clock.pass(wait);
         }
@@ -1022,15 +1045,15 @@ mod tests {
             ]
         );
         clock.pass(59_999);
-        assert_eq!(ms(shared.tried(Some(APP), false, true)), 30_000);
+        assert_eq!(shared.tried(Some(APP), false, true), 30_000);
         clock.pass(30_000 + 60_000);
-        assert_eq!(ms(shared.tried(Some(APP), false, true)), 0);
+        assert_eq!(shared.tried(Some(APP), false, true), 0);
         for _ in 0..3 {
-            assert_eq!(ms(shared.tried(None, false, true)), 0, "no app's");
+            assert_eq!(shared.tried(None, false, true), 0, "no app's");
         }
         let (shared, _) = cutting(setting(EVERYWHERE, WIFI_AT_HOME));
         for _ in 0..3 {
-            assert_eq!(ms(shared.tried(Some(APP), false, true)), 0, "another phone");
+            assert_eq!(shared.tried(Some(APP), false, true), 0, "another phone");
         }
     }
 
@@ -1044,14 +1067,14 @@ mod tests {
         assert!(shared.cut_refuses(Some(APP)).await, "the first at once");
         let began = tokio::time::Instant::now();
         assert!(shared.cut_refuses(Some(APP)).await);
-        assert!(began.elapsed() >= PACE_FIRST);
+        assert!(millis(began.elapsed()) >= PACE_FIRST);
         let waiting = Arc::clone(&shared);
         let third = tokio::spawn(async move { waiting.cut_refuses(Some(APP)).await });
         tokio::task::yield_now().await;
         let began = tokio::time::Instant::now();
         shared.set_cut(CutSetting::default());
         assert!(matches!(third.await, Ok(false)), "let through");
-        assert!(began.elapsed() < PACE_FIRST, "at once");
+        assert!(millis(began.elapsed()) < PACE_FIRST, "at once");
     }
 
     /// A phone whose user the test plays: each question gets the next answer, in milliseconds, once the test gives it.
@@ -1170,7 +1193,7 @@ mod tests {
         assert!(later.iter().all(|came| !came.is_finished()));
         // The phone's own time does not go on here: the pause is the whole of it.
         user.asked_for(2).await;
-        assert!(denied.elapsed() >= IN_USE_AGAIN);
+        assert!(millis(denied.elapsed()) >= IN_USE_AGAIN);
         let _ = answer.send(30_000);
         for came in later {
             assert!(matches!(came.await, Ok(true)));
@@ -1207,6 +1230,23 @@ mod tests {
         let took = asked.elapsed();
         assert!(took > IN_USE_BOUND / 2 && took < IN_USE_BOUND * 2);
         let _ = answer.send(0);
+    }
+
+    /// A flow that waited once and then said nothing is not ended by a later "no", which another flow of its app got: it asks for itself.
+    #[test]
+    fn a_later_no_does_not_end_a_flow_that_was_let_through_and_stayed_quiet() {
+        let (shared, clock) = cutting(setting(IN_USE, WIFI_AT_HOME));
+        let (mut quiet, mut other) = (0, 0);
+        assert_eq!(shared.stand(Some(APP), &mut quiet), Stand::Waits);
+        assert!(shared.answered_in_use(APP, Duration::from_secs(30)));
+        clock.pass(60_000);
+        assert_eq!(shared.stand(Some(APP), &mut other), Stand::Waits);
+        assert!(shared.answered_in_use(APP, Duration::ZERO));
+        assert_eq!(shared.stand(Some(APP), &mut other), Stand::Ends);
+        clock.pass(3_600_000);
+        assert_eq!(shared.stand(Some(APP), &mut quiet), Stand::Waits);
+        assert!(shared.answered_in_use(APP, Duration::ZERO));
+        assert_eq!(shared.stand(Some(APP), &mut quiet), Stand::Ends);
     }
 
     /// An answer about an app that left the setting and came back meanwhile is not the new question's; and a flow that waited since
@@ -1351,10 +1391,11 @@ mod tests {
         assert_eq!(shared.cut_tries(), [(APP, 1, 2), (u32::MAX, 0, 1)]);
         // Handed again with an app before it, on another network.
         let mut both = setting(EVERYWHERE, (Transport::Cellular, STREET));
-        both.apps.push(CutApp {
+        let before = CutApp {
             uid: APP - 1,
             ..both.apps[0]
-        });
+        };
+        both.apps.insert(0, before);
         shared.set_cut(both);
         shared.cut_tried(Some(APP - 1), true);
         assert_eq!(

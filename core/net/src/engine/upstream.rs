@@ -93,10 +93,6 @@ pub(super) async fn owner(
     {
         where_to(shared, uid).await;
     }
-    // An app that its time in use alone lets through is asked about here, before its way is chosen (ADR 0067, decision 3).
-    if uid.is_some() && shared.asks_first() {
-        shared.passes(uid).await;
-    }
     uid
 }
 
@@ -126,22 +122,13 @@ async fn where_to(shared: &Arc<Shared>, uid: u32) {
 /// timeout around it) and drops its socket must not leave a bare number that the kernel could hand to
 /// another socket before Kotlin protects it. Protecting the duplicate protects the socket itself.
 pub(super) async fn protect(shared: &Arc<Shared>, fd: BorrowedFd<'_>) -> io::Result<()> {
-    let platform = Arc::clone(&shared.platform);
-    let owned = fd.try_clone_to_owned()?;
-    if super::on_pool(move || platform.protect(owned.as_raw_fd()))
-        .await
-        .unwrap_or(false)
-    {
-        Ok(())
-    } else {
-        Err(io::Error::other("protect() refused"))
-    }
+    protect_on(shared, fd, 0).await
 }
 
-/// Protects a socket to the network beneath's own proxy and binds it to that network, whose handle is `network`
-/// (the proxy record's unit S2; [`super::Platform::protect_on`]): refused once the network beneath is another, so that
-/// nothing reaches whatever holds the old proxy's address there. Through a duplicate, as [`protect`]; a function of its
-/// own, so that `protect`'s callers keep their code.
+/// Protects a socket, as [`protect`], and binds it to the network beneath whose handle is `network`
+/// ([`super::Platform::protect_on`]), to no network for 0: a socket to that network's own proxy (the proxy record's unit
+/// S2), or of an app that is judged by that network ([`protect_app`]). Refused once the network beneath is another, so
+/// that nothing reaches whatever holds the old proxy's address there.
 pub(super) async fn protect_on(
     shared: &Arc<Shared>,
     fd: BorrowedFd<'_>,
@@ -149,13 +136,14 @@ pub(super) async fn protect_on(
 ) -> io::Result<()> {
     let platform = Arc::clone(&shared.platform);
     let owned = fd.try_clone_to_owned()?;
-    if super::on_pool(move || platform.protect_on(owned.as_raw_fd(), network))
-        .await
-        .unwrap_or(false)
-    {
+    let protected = super::on_pool(move || match network {
+        0 => platform.protect(owned.as_raw_fd()),
+        network => platform.protect_on(owned.as_raw_fd(), network),
+    });
+    if protected.await.unwrap_or(false) {
         Ok(())
     } else {
-        Err(io::Error::other("protect_on() refused"))
+        Err(io::Error::other("protect() refused"))
     }
 }
 
@@ -169,10 +157,7 @@ pub(super) async fn protect_app(
     uid: Option<u32>,
 ) -> io::Result<i64> {
     let network = shared.cut_network(uid)?;
-    match network {
-        0 => protect(shared, fd).await?,
-        network => protect_on(shared, fd, network).await?,
-    }
+    protect_on(shared, fd, network).await?;
     Ok(network)
 }
 

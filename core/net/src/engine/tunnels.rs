@@ -918,15 +918,21 @@ impl Tunnels {
     }
 
     /// Ends the flows in the tunnels whose app's internet is cut now (ADR 0067, decision 2 (d)), idle ones too: the app's next
-    /// packet is decided again, what their servers still send goes nowhere, and what waits in their tunnels does not leave.
-    pub(super) fn end_cut(&self, shared: &Shared) {
-        let mut theirs = Vec::new();
+    /// packet is decided again, what their servers still send goes nowhere, and what waits in their tunnels does not leave: nor in
+    /// those of the apps that are cut only `newly`, of which a ping or a packet may wait that has no flow.
+    pub(super) fn end_cut(&self, shared: &Shared, newly: &[Option<u32>]) {
+        // Each tunnel once: there are few.
+        let mut theirs: Vec<u32> = Vec::new();
+        for &uid in newly {
+            theirs.extend(self.route_of(uid));
+        }
         {
             let mut table = lock(&self.table);
-            let cut = table.flows.values().filter(|flow| shared.cut_off(flow.uid));
-            theirs.extend(cut.map(|flow| flow.tunnel));
-            theirs.sort_unstable();
-            theirs.dedup();
+            for flow in table.flows.values() {
+                if !theirs.contains(&flow.tunnel) && shared.cut_off(flow.uid) {
+                    theirs.push(flow.tunnel);
+                }
+            }
             for t in &theirs {
                 if let Some(tunnel) = table.tunnels.get_mut(t) {
                     tunnel.forget_waiting(&shared.counters);
@@ -5672,7 +5678,7 @@ pub(super) mod tests {
             assert!(shared.tunnels.open(key, flow, Instant::now()).is_ok());
             key
         };
-        let cut = |until: Duration| {
+        let cut = |until: u64| {
             shared.set_cut(CutSetting {
                 apps: vec![CutApp {
                     uid: 10_300,
@@ -5686,14 +5692,14 @@ pub(super) mod tests {
         let held = |key: &FlowKey| lock(&shared.tunnels.table).flows.contains_key(key);
         let (one, two) = (open(5_001, 10_300, UDP), open(5_002, 10_300, TCP));
         let beside = open(5_003, 10_301, UDP);
-        cut(Duration::ZERO);
+        cut(0);
         assert!(!held(&one) && !held(&two) && held(&beside));
         let mut ids = ended();
         ids.sort_unstable();
         assert_eq!(ids, [5_001, 5_002]);
 
         let hour = shared.clock.since_boot() + Duration::from_hours(1);
-        cut(hour);
+        cut(u64::try_from(hour.as_millis()).unwrap_or_default());
         let (up, down) = (open(5_004, 10_300, UDP), open(5_005, 10_300, UDP));
         let sends = |key: FlowKey| {
             let mut packet = packet::udp(key.1, key.2, b"up").unwrap_or_default();
@@ -5730,13 +5736,17 @@ pub(super) mod tests {
         let tunnels = vec![
             configured(1, "0.0.0.0/0", false),
             configured(2, "0.0.0.0/0", false),
+            configured(3, "0.0.0.0/0", false),
         ];
-        shared
-            .tunnels
-            .set(&setting(tunnels, &[(10_300, 1), (10_301, 2)], false));
+        let routes = [(10_300, 1), (10_301, 2), (10_302, 3)];
+        shared.tunnels.set(&setting(tunnels, &routes, false));
         let at = shared.addresses;
         let server = SocketAddr::from(([192, 0, 2, 7], 443));
-        for (t, uid, port) in [(1, 10_300, 5_001_u16), (2, 10_301, 5_002)] {
+        for (t, uid, port) in [
+            (1, 10_300, 5_001_u16),
+            (2, 10_301, 5_002),
+            (3, 10_302, 5_003),
+        ] {
             let key = (UDP, SocketAddr::from((at.tun4, port)), server);
             let ends = (SocketAddr::from(([10, 77, 0, 2], port)), server);
             let flow = Tflow::new((t, Some(uid)), (u64::from(port), None), ends, false, 0);
@@ -5764,14 +5774,20 @@ pub(super) mod tests {
             table.tunnels.get(&t).map(|t| t.pending[0].clone())
         };
         let before = first(1);
+        // The third's flow has gone, and what it sent waits still.
+        lock(&shared.tunnels.table)
+            .flows
+            .retain(|_, flow| flow.uid != Some(10_302));
+        let cut = |uid| CutApp {
+            uid,
+            kinds: 3,
+            until: 0,
+        };
         shared.set_cut(CutSetting {
-            apps: vec![CutApp {
-                uid: 10_300,
-                kinds: 3,
-                until: Duration::ZERO,
-            }],
+            apps: vec![cut(10_300), cut(10_302)],
             ..CutSetting::default()
         });
+        assert_eq!(waits(3), Some((0, vec![1], true)), "with no flow left");
         assert_eq!(waits(1), Some((0, vec![1], true)), "a handshake alone");
         assert_ne!(first(1), before, "of the new core's");
         assert_eq!(waits(2), Some((3, vec![1], true)), "another tunnel's");
@@ -5799,7 +5815,7 @@ pub(super) mod tests {
             apps: vec![CutApp {
                 uid: 10_300,
                 kinds: 4,
-                until: Duration::ZERO,
+                until: 0,
             }],
             ..CutSetting::default()
         });
@@ -5848,7 +5864,7 @@ pub(super) mod tests {
             clock.pass(30_000);
         }
         // Handed again with an app beside it: what the phone alone can tell ends nothing.
-        shared.tunnels.end_cut(&shared);
+        shared.tunnels.end_cut(&shared, &[]);
         assert_eq!(sends(), Some(("fell", vec![])));
         assert_eq!(hears(), (false, vec![]));
         used(0);

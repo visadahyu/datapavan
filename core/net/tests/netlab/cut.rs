@@ -97,7 +97,7 @@ fn cut(apps: &[u32], kinds: u8) -> CutSetting {
             .map(|&uid| CutApp {
                 uid,
                 kinds,
-                until: Duration::ZERO,
+                until: 0,
             })
             .collect(),
         unnamed: true,
@@ -562,8 +562,8 @@ fn a_change_to_mobile_data_ends_what_is_cut_there() -> Outcome {
 #[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
 fn what_is_open_ends_at_its_next_byte_once_the_hour_is_over() -> Outcome {
     let mut allowed = cut(&[APP], WIFI | MOBILE);
-    allowed.apps[0].until = SystemClock.since_boot() + Duration::from_secs(4);
-    let over = allowed.apps[0].until;
+    let over = SystemClock.since_boot() + Duration::from_secs(4);
+    allowed.apps[0].until = u64::try_from(over.as_millis())?;
     phone(
         "cut::what_is_open_ends_at_its_next_byte_once_the_hour_is_over",
         allowed,
@@ -800,7 +800,7 @@ fn a_mapping_older_than_the_choice_does_not_go_on_unbound() -> Outcome {
             assert_ne!(heard_by(&heard)[1].0, mapped);
             // Handed again: the mapping that is bound goes on.
             let mut hour = cut(&[APP], MOBILE);
-            hour.apps[0].until = Duration::from_secs(1);
+            hour.apps[0].until = 1_000;
             engine.cut(hour);
             assert!(says(b"on").await?);
             assert_eq!(bound(), [HOME]);
@@ -1006,6 +1006,64 @@ fn an_app_in_a_loop_asks_less_and_less_where_questions_are_few() -> Outcome {
             assert!(waiting.await??, "let through");
             assert!(turn.elapsed() < AT_ONCE, "{:?}", turn.elapsed());
             assert_eq!(ASKED.load(Ordering::Relaxed), 6);
+            Ok(())
+        },
+    )
+}
+
+/// Decision 3 (a) over UDP: an app that is kept to its use and goes on sending from one socket, as a call does, whose user left it
+/// and came back, is heard at once. Android is not asked anew whose such a socket is, so that the phone must be asked of its use
+/// where the way is chosen: the review of 30 December measured 26 seconds without.
+#[test]
+#[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+fn a_stream_over_udp_goes_on_as_soon_as_its_user_comes_back() -> Outcome {
+    phone(
+        "cut::a_stream_over_udp_goes_on_as_soon_as_its_user_comes_back",
+        cut(&[APP], IN_USE),
+        |engine| async move {
+            let _ = &engine;
+            let (echo, _socket, heard) = datagrams((SERVER, 0)).await?;
+            let app = app_socket().await?;
+            for _ in 0..12 {
+                app.send_to(b"away", echo).await?;
+                tokio::time::sleep(Duration::from_millis(250)).await;
+            }
+            assert_eq!(heard_by(&heard).len(), 0);
+            LEFT.store(30_000, Ordering::Relaxed);
+            let back = Instant::now();
+            while heard_by(&heard).is_empty() {
+                assert!(back.elapsed() < AT_ONCE * 2, "{:?}", back.elapsed());
+                app.send_to(b"back", echo).await?;
+                tokio::time::sleep(Duration::from_millis(250)).await;
+            }
+            Ok(())
+        },
+    )
+}
+
+/// While the phone takes its time over an app that is kept to its use and opens many connections at once, they take the places of
+/// its own share alone: another app connects at once.
+#[test]
+#[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+fn connections_that_wait_for_the_phones_answer_take_no_others_place() -> Outcome {
+    phone(
+        "cut::connections_that_wait_for_the_phones_answer_take_no_others_place",
+        cut(&[APP], IN_USE),
+        |engine| async move {
+            let _ = &engine;
+            let (server, _seen) = witness((SERVER, 0), Arc::default()).await?;
+            TAKES.store(3_000, Ordering::Relaxed);
+            let waiting: Vec<_> = (0..200)
+                .map(|_| tokio::spawn(async move { app_connect(server).await.is_ok() }))
+                .collect();
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            let began = Instant::now();
+            let other = second_app_connect(server, SECOND_PORTS.start);
+            timeout(Duration::from_secs(10), other).await??;
+            assert!(began.elapsed() < AT_ONCE, "{:?}", began.elapsed());
+            for one in waiting {
+                one.abort();
+            }
             Ok(())
         },
     )

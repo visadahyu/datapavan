@@ -5,6 +5,7 @@
 //! arguments, calls the engine and converts the result; all logic is in the engine, which holds no
 //! unsafe code (ADR 0006).
 
+use std::fmt::Write as _;
 use std::fs::File;
 use std::io;
 use std::net::{IpAddr, SocketAddr};
@@ -1951,12 +1952,13 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeInterne
     _class: JClass<'caller>,
 ) -> JString<'caller> {
     entry(unowned_env, &mut |env| -> Result<_, Error> {
-        let tries = engine().as_ref().map_or_else(Vec::new, Engine::cut_tries);
-        let lines: Vec<String> = tries
-            .iter()
-            .map(|(uid, lookups, connections)| format!("{uid}\t{lookups}\t{connections}"))
-            .collect();
-        JString::from_str(env, lines.join("\n"))
+        let mut lines = String::new();
+        for (uid, lookups, connections) in
+            engine().as_ref().map_or_else(Vec::new, Engine::cut_tries)
+        {
+            let _ = writeln!(lines, "{uid}\t{lookups}\t{connections}");
+        }
+        JString::from_str(env, lines)
     })
 }
 

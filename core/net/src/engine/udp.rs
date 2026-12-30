@@ -3888,6 +3888,9 @@ async fn open_mapped(key: (SocketAddr, SocketAddr), uid: Option<u32>, context: C
         return b_refused(key, uid, &refused, (tun, shared, flows)).await;
     }
     loop {
+        // Asked of the phone here, and not where Android names the app: an app that goes on sending from one socket is not named again (ADR
+        // 0067, decision 3), and would else be refused for as long after its user came back to it.
+        shared.passes(uid).await;
         // Read before the route, so that a chain set meanwhile makes the mapping ask again.
         let chains = shared.chains.load(Ordering::Acquire);
         // Android's DNS over HTTPS on QUIC is decided before the rule for apps the network part did not name, and goes
@@ -4259,12 +4262,18 @@ async fn not_opened(
     if let Exit::Direct = wanted.exit {
         shared.tie_relay(&mut flow, false);
     }
-    flow.outcome = if is_unreachable(error) {
-        Outcome::Unreachable
+    if shared.cut(wanted.uid) {
+        // Its app was cut since its way was chosen (ADR 0067): told so, and nothing is kept of the way, which did not fail.
+        shared.cut_tried(wanted.uid, false);
+        flow.outcome = Outcome::Cut;
     } else {
-        Outcome::Failed
-    };
-    lock(flows).failed(app, wanted, flow.outcome);
+        flow.outcome = if is_unreachable(error) {
+            Outcome::Unreachable
+        } else {
+            Outcome::Failed
+        };
+        lock(flows).failed(app, wanted, flow.outcome);
+    }
     udp_failed(key, flow, tun, shared, flows).await;
 }
 
@@ -5463,6 +5472,8 @@ async fn open_lookups(
     let (app, destination) = key;
     // Whose lookups reach the network part's DNS address, for the screen's line (ADR 0058, decision 8).
     shared.lookup_asked(uid);
+    // As in [`open_mapped`]: a socket that goes on asking is not named again.
+    shared.passes(uid).await;
     // Read before the route, so that a chain set meanwhile is seen below.
     let chains = shared.chains.load(Ordering::Acquire);
     // Android's resolver's own lookups by ADR 0058's rule, before the rule for apps the network part did not name;

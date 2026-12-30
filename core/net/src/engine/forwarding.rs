@@ -535,7 +535,7 @@ mod tests {
             apps: vec![CutApp {
                 uid: UID,
                 kinds,
-                until: std::time::Duration::ZERO,
+                until: 0,
             }],
             ..CutSetting::default()
         };
