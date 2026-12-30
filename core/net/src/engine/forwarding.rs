@@ -322,7 +322,8 @@ async fn other_way(
                 .connect_timeout
                 .saturating_sub(rescue.began.elapsed());
             if let Ok(Ok(server)) =
-                tokio::time::timeout(left, connect_tcp(shared, rescue.target)).await
+                tokio::time::timeout(left, connect_tcp(shared, Some(rescue.uid), rescue.target))
+                    .await
             {
                 if let Some(id) = id {
                     shared.settle_relayed(id, None, Some(Via::Direct));

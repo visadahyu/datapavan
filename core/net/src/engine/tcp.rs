@@ -25,7 +25,7 @@ use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::os::fd::AsFd;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt, Interest};
 use tokio::net::tcp::ReadHalf;
@@ -425,6 +425,9 @@ struct Held {
     ticket: Ticket,
     /// Its flow's number in the log, for what is begun for it before it has one.
     flow: FlowNumber,
+    /// Whose it is, once it was let go: from then on its way ends as soon as that app's internet is cut
+    /// ([`Shared::until_cut`]).
+    let_go: OnceLock<Option<u32>>,
 }
 
 /// A flow's number in the log once it has one, 0 until then: shared with what is begun for the flow before, as the
@@ -438,6 +441,7 @@ impl Held {
             parsed,
             ticket,
             flow: FlowNumber::default(),
+            let_go: OnceLock::new(),
         }
     }
 }
@@ -468,7 +472,7 @@ pub(super) fn way_now(shared: &Shared, uid: Option<u32>, destination: SocketAddr
         Route::Direct => Way::Direct,
         Route::Tool(_) => Way::Tool,
         Route::Tunnel(t) => Way::Tunnel(t),
-        Route::Refused => Way::Nowhere,
+        Route::Refused | Route::Cut => Way::Nowhere,
     }
 }
 
@@ -584,7 +588,17 @@ async fn open(mut held: Held, _waiting: Waiting, parts: Parts) {
         pending,
     } = parts;
     let (app, destination) = (held.parsed.source, held.parsed.destination);
-    let (uid, upstream, _share, via, tunnel, proxied) = match upstream(&shared, &held, &nat).await {
+    // Its app is cut while its server is asked (ADR 0067, decision 2 (d)): nothing more is sent for it, no SYN again either.
+    let upstreamed = tokio::select! {
+        biased;
+        () = shared.until_cut(&held.let_go) => {
+            let uid = held.let_go.get().copied().flatten();
+            shared.cut_tried(uid, false);
+            Ok(refusal_of(uid, None))
+        }
+        upstreamed = upstream(&shared, &held, &nat) => upstreamed,
+    };
+    let (uid, upstream, _share, via, tunnel, proxied) = match upstreamed {
         Ok(upstreamed) => upstreamed,
         Err(Unopened::Share) => return refused(&held, &shared, &nat),
         Err(Unopened::Replaced) => return,
@@ -836,8 +850,8 @@ async fn upstream(
         }
         match shared.target(destination) {
             Some(target) => match shared.beneath_for(destination) {
-                None => Tried::Done(connect_tcp(shared, target).await),
-                Some(held) => beneath::first(shared, held, target).await,
+                None => Tried::Done(connect_tcp(shared, uid, target).await),
+                Some(held) => beneath::first(shared, uid, held, target).await,
             },
             None => Tried::Done(Err(io::ErrorKind::NetworkUnreachable.into())),
         }
@@ -857,15 +871,33 @@ async fn upstream(
         || crowded
         || blocking
         || local
+        || shared.asks_first()
     {
         // The route waits for the app's name: a chained or tunnelled app's connection must not start
         // directly, nor one its app's share may refuse, nor one of an app the network part did not name, which may be
-        // a routed app installed again, nor one tracker blocking may refuse.
+        // a routed app installed again, nor one tracker blocking may refuse, nor one of an app whose internet is cut.
         let uid = owner(shared, TCP, app, destination).await;
         if replaced() {
             return Err(Unopened::Replaced);
         }
         let share = shared.tcp_shares.take(uid).map_err(|_| Unopened::Share)?;
+        // Before every other rule (ADR 0067, decision 2 (a)): a cut app's lookups over TCP are answered empty by the engine
+        // itself, each decided again as it comes, and anything else is reset.
+        if shared.cut(uid) {
+            if shared.is_tunnel_dns(destination.ip()) && destination.port() == 53 {
+                shared.lookup_asked(uid);
+                let lookups = TcpLookups::Unnamed(destination, uid);
+                let answered = connect_lookups(shared, lookups).await;
+                return Ok((uid, answered, Some(share), None, None, false));
+            }
+            if shared.cut_refuses(uid).await {
+                return Ok(refusal_of(uid, Some(share)));
+            }
+            if replaced() {
+                return Err(Unopened::Replaced);
+            }
+        }
+        let _ = held.let_go.set(uid);
         // Option B's prototype counts a stand-in the map does not hold, and refuses every one for a while to an app that
         // tries the range for them (engine/standins_b.rs), before blocking could tell a name held from one that is not.
         #[cfg(feature = "standins-b")]
@@ -901,7 +933,7 @@ async fn upstream(
                 LookupRoute::Route(Route::Tunnel(t)) => {
                     (Err(io::ErrorKind::Other.into()), Some(t), false)
                 }
-                LookupRoute::Route(Route::Refused | Route::Tool(_)) => {
+                LookupRoute::Route(Route::Refused | Route::Cut | Route::Tool(_)) => {
                     (Err(io::ErrorKind::ConnectionRefused.into()), None, false)
                 }
                 // The engine answers them, through the default tunnel or by the encrypted way, local names by the
@@ -993,7 +1025,9 @@ async fn upstream(
                     false,
                 ));
             }
-            Route::Refused => (Err(io::ErrorKind::ConnectionRefused.into()), None, false),
+            Route::Refused | Route::Cut => {
+                (Err(io::ErrorKind::ConnectionRefused.into()), None, false)
+            }
         };
         return Ok((uid, upstream, Some(share), via, None, proxied));
     }
@@ -1007,6 +1041,15 @@ async fn upstream(
         biased;
         upstream = &mut direct => Ok(upstream),
         uid = &mut asked => Err(uid),
+    };
+    // Its app was cut since the server was asked beside Android, by the first cut there is: the try is given up, and counted.
+    let given_up = |uid| {
+        let _ = held.let_go.set(uid);
+        let cut = shared.cut(uid);
+        if cut {
+            shared.cut_tried(uid, false);
+        }
+        cut
     };
     let (uid, tried, share) = match first {
         // A flow the network's proxy is still to carry waits for its server on: it takes its app's place too.
@@ -1022,11 +1065,23 @@ async fn upstream(
         Ok(tried) => (asked.await, tried, None),
         Err(uid) => {
             let share = shared.tcp_shares.force(uid);
+            if given_up(uid) {
+                return Ok(refusal_of(uid, Some(share)));
+            }
             (uid, direct.await, Some(share))
         }
     };
+    if given_up(uid) {
+        return Ok(refusal_of(uid, share));
+    }
     let (upstream, proxied) = beneath::finish(shared, tried, uid, (&held.flow, destination)).await;
     Ok((uid, upstream, share, None, None, proxied))
+}
+
+/// What a held SYN of the app `uid`, which holds `share`, gets where it is refused: a reset.
+fn refusal_of(uid: Option<u32>, share: Option<Place>) -> Upstreamed {
+    let refused = io::ErrorKind::ConnectionRefused;
+    (uid, Err(refused.into()), share, None, None, false)
 }
 
 /// Why [`upstream`] opened nothing, and nothing left the phone.
@@ -1341,6 +1396,8 @@ enum End {
     Failed,
     /// Tracker blocking refused it, by the row given (ADR 0053): both sides get a reset.
     Blocked(usize),
+    /// Its app's internet is cut (ADR 0067): the same.
+    Cut,
 }
 
 /// Relays one connection both ways, counting the bytes as they pass, until both directions end; the
@@ -1366,6 +1423,12 @@ enum End {
 /// has its SYN answered by the engine's socket, whose kernel its own resets: the relay watches for that reset, and ends,
 /// so that the app's next SYN begins a connection of its own.
 ///
+/// A connection whose app's internet is cut ends with a reset on both sides, as a blocked one: at once where the user cut the
+/// app or the network changed to one it is cut on, idle or not, and at its next byte either way where the app's time ran
+/// out (ADR 0067, decision 2 (d)). The wake-up costs each relay one waiter of one `Notify` they all share, 64 bytes
+/// beside its two buffers of 16 KiB, and nothing allocated. A connection to the engine's own listener of lookups lives on: each
+/// query on it is decided there.
+///
 /// `over` is told as soon as no byte is relayed any more, before a reset waits for what a side was already given, and whether
 /// the connection broke off rather than ended.
 #[allow(clippy::too_many_lines)]
@@ -1379,10 +1442,13 @@ async fn relay(
     let _ = upstream.stream.set_nodelay(true);
     // The row that names the flow, once its first bytes named it: the server's side is decided by it again too.
     let named = std::sync::atomic::AtomicUsize::new(usize::MAX);
-    let (failed, blocked) = {
+    let opened = upstream.opened;
+    let served =
+        shared.is_tunnel_dns(opened.destination.ip()) && shared.resolver.serves(&upstream.stream);
+    let cut = || !served && shared.cut(opened.uid);
+    let ended = {
         let (app_read, app_write) = app.split();
         let (mut up_read, mut up_write) = upstream.stream.split();
-        let opened = upstream.opened;
         let bytes = upstream.bytes.as_ref();
         // A declared proxy's request waits here for the server's reply, which confirms it or not (ADR 0052).
         let handshake = std::sync::Mutex::new(Handshake::default());
@@ -1401,6 +1467,9 @@ async fn relay(
                         }
                         None => Ok(app_read.read(&mut buffer).await),
                     };
+                    if cut() {
+                        return End::Cut;
+                    }
                     let n = match read {
                         // The hold ran out: what it held goes on unread (`blocks::HOLD`).
                         Err(_) => {
@@ -1481,6 +1550,9 @@ async fn relay(
                     Ok(n) => n,
                     Err(_) => return End::Failed,
                 };
+                if cut() {
+                    return End::Cut;
+                }
                 #[cfg(feature = "lab-trace")]
                 let read = super::labtrace::stamp(&*shared.clock);
                 if replying {
@@ -1516,7 +1588,12 @@ async fn relay(
         tokio::pin!(up, down);
         let (mut up_end, mut down_end) = (None, None);
         let mut closed: Option<ReadHalf<'_>> = None;
+        let mut news = std::pin::pin!(shared.cut_news());
         'ends: loop {
+            // At its start too: it was cut since its server accepted. The next news are waited for before it is asked.
+            if cut() {
+                break End::Cut;
+            }
             tokio::select! {
                 (end, half) = &mut up, if up_end.is_none() => {
                     up_end = Some(end);
@@ -1524,32 +1601,40 @@ async fn relay(
                 }
                 end = &mut down, if down_end.is_none() => down_end = Some(end),
                 () = gone(closed.as_ref()), if closed.is_some() => up_end = Some(End::Failed),
+                () = &mut news => {
+                    news.set(shared.cut_news());
+                    continue;
+                }
             }
             // Whichever side closes first, what it sent just before is the connection's end, no sign that it is kept.
             if let Some(bytes) = bytes {
                 bytes.closes(shared);
             }
             for end in [up_end, down_end] {
-                if let Some(End::Blocked(entry)) = end {
-                    break 'ends (true, Some(entry));
+                if let Some(refused @ (End::Blocked(_) | End::Cut)) = end {
+                    break 'ends refused;
                 }
             }
             if up_end == Some(End::Failed) || down_end == Some(End::Failed) {
-                break (true, None);
+                break End::Failed;
             }
             if up_end.is_some() && down_end.is_some() {
-                break (false, None);
+                break End::Clean;
             }
         }
     };
-    over(failed || blocked.is_some());
-    if blocked.is_some() {
-        // Nothing to drain: what the app sent of a blocked flow never went upstream.
+    over(ended != End::Clean);
+    if let End::Blocked(_) | End::Cut = ended {
+        // Nothing to drain: what the app sent of a blocked flow never went upstream, and nothing more of a cut one leaves.
         let _ = app.set_zero_linger();
         let _ = upstream.stream.set_zero_linger();
-        return blocked;
+        return if let End::Blocked(entry) = ended {
+            Some(entry)
+        } else {
+            None
+        };
     }
-    if failed {
+    if ended == End::Failed {
         Counters::add(&shared.counters.resets, 1);
         // On a real network the bytes a side was already given reach it before the reset that follows
         // them; here they may still wait in the socket toward it, which a reset would discard (CI,
@@ -2214,7 +2299,7 @@ mod tests {
             ..super::super::BlockSetting::default()
         });
         let destination = SocketAddr::from(([198, 51, 100, 7], 443));
-        let tried = beneath::first(&shared, held(&shared), destination).await;
+        let tried = beneath::first(&shared, None, held(&shared), destination).await;
         let (stream, through) = beneath::finish(
             &shared,
             tried,

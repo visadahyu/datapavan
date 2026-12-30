@@ -45,8 +45,9 @@ pub mod wireguard;
 pub use engine::resolver::{Carry, Choice, DnsConfig, Exchange, Exchanges, Pause, Reply, Through};
 pub use engine::{
     ASK_BOUND, Addresses, AppRoute, Beneath, BeneathState, BlockSetting, BlockedBy, Chain,
-    ChainSetting, Config, DnsUse, Ech, Engine, Flow, Handover, Limits, NamedBy, Network, Outcome,
-    Platform, Proxied, ProxySetting, Resolution, Tally, TunnelSetting, TunnelState, Via,
+    ChainSetting, Config, CutApp, CutSetting, DnsUse, Ech, Engine, Flow, Handover, Limits, NamedBy,
+    Network, Outcome, Platform, Proxied, ProxySetting, Resolution, Tally, TunnelSetting,
+    TunnelState, Via,
 };
 pub use owners::NetworkKind;
 

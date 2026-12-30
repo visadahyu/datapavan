@@ -25,9 +25,9 @@ use datapavan_net::socks5::Credentials;
 use datapavan_net::trackers::NetworkSignatures;
 use datapavan_net::wireguard::Config as WgConfig;
 use datapavan_net::{
-    Addresses, AppRoute, BlockSetting, Chain, ChainSetting, Config, DnsConfig, DnsUse, Ech, Engine,
-    Exchange, Exchanges, Flow, Handover, Limits, NamedBy, NetworkKind, Outcome, Pause, Platform,
-    ProxySetting, Reply, TunnelSetting,
+    Addresses, AppRoute, BlockSetting, Chain, ChainSetting, Config, CutSetting, DnsConfig, DnsUse,
+    Ech, Engine, Exchange, Exchanges, Flow, Handover, Limits, NamedBy, NetworkKind, Outcome, Pause,
+    Platform, ProxySetting, Reply, TunnelSetting,
 };
 use jni::errors::{Error, ThrowRuntimeExAndDefault};
 use jni::objects::{JByteArray, JClass, JIntArray, JLongArray, JObject, JString};
@@ -142,6 +142,7 @@ fn kept(set: &mut Option<ChainSetting>) -> &mut ChainSetting {
         proxies: ProxySetting::default(),
         blocking: BlockSetting::default(),
         beneath: None,
+        cut: CutSetting::default(),
     })
 }
 
@@ -166,6 +167,7 @@ fn set_chain(chain: Option<Chain>) -> bool {
     let proxies = set.as_ref().map(|s| s.proxies.clone()).unwrap_or_default();
     let blocking = set.as_ref().map(|s| s.blocking.clone()).unwrap_or_default();
     let beneath = set.as_ref().and_then(|s| s.beneath.clone());
+    let cut = set.as_ref().map(|s| s.cut.clone()).unwrap_or_default();
     *set = Some(ChainSetting {
         chain: chain.clone(),
         uncached_answers: on,
@@ -174,6 +176,7 @@ fn set_chain(chain: Option<Chain>) -> bool {
         proxies,
         blocking,
         beneath,
+        cut,
     });
     match engine().as_ref() {
         Some(running) => {
@@ -223,6 +226,17 @@ fn set_blocking(blocking: BlockSetting) {
     kept.blocking = blocking;
     if let Some(running) = engine().as_ref() {
         running.blocking(kept.blocking.clone());
+    }
+}
+
+/// Keeps the apps whose internet is cut (ADR 0067) for the engines to come, beside the chain, and sets them on the one
+/// that runs.
+fn set_cut(cut: CutSetting) {
+    let mut set = setting();
+    let kept = kept(&mut set);
+    kept.cut = cut;
+    if let Some(running) = engine().as_ref() {
+        running.cut(kept.cut.clone());
     }
 }
 
@@ -1884,6 +1898,43 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeBlocked
     })
 }
 
+/// `Engine.nativeInternet(setting)`: the apps whose internet the user cut, with the network beneath, whole, as
+/// [`CutSetting::read`] reads `setting` (ADR 0067), kept for the engines to come. The time left of an allowance is turned
+/// into a deadline on the time since the phone started, here, as `nativeBlocking`'s.
+// SAFETY: exported under the JNI name of the Kotlin method `external fun nativeInternet(setting: String)`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeInternet<'caller>(
+    unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    setting: JString<'caller>,
+) {
+    entry(unowned_env, &mut |env| -> Result<_, Error> {
+        let text = setting.try_to_string(env)?;
+        let boot = datapavan_net::engine::Clock::since_boot(&datapavan_net::engine::SystemClock);
+        set_cut(CutSetting::read(&text, boot));
+        Ok(())
+    });
+}
+
+/// `Engine.nativeInternetTries()`: what the engine that runs refused of each app whose internet is cut, one line per app,
+/// `uid<TAB>lookups<TAB>connections`, the UID 4294967295 for what Android names no app for; empty when no engine runs. For
+/// "Now", as `nativeBlocked`'s.
+// SAFETY: exported under the JNI name of the Kotlin method `external fun nativeInternetTries(): String`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeInternetTries<'caller>(
+    unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+) -> JString<'caller> {
+    entry(unowned_env, &mut |env| -> Result<_, Error> {
+        let tries = engine().as_ref().map_or_else(Vec::new, Engine::cut_tries);
+        let lines: Vec<String> = tries
+            .iter()
+            .map(|(uid, lookups, connections)| format!("{uid}\t{lookups}\t{connections}"))
+            .collect();
+        JString::from_str(env, lines.join("\n"))
+    })
+}
+
 /// `Engine.nativeTrackersOf(hosts)`: for each line `host\tport` (a name, or an address as text), each
 /// alternative of a network signature that matches it, as `id␟name␟website␟alternative` (the fields
 /// separated by U+001F), separated by tabs, one line each, empty for none or before any table was handed
@@ -2580,10 +2631,18 @@ mod tests {
     /// notes in `seen`.
     fn started(
         seen: &mut Vec<Option<ChainSetting>>,
+        given: (Option<Handover>, Option<ChainSetting>),
+    ) -> io::Result<Engine> {
+        started_on(UnixDatagram::pair()?.0, seen, given)
+    }
+
+    /// The same on `end`, for a test that holds the other one.
+    fn started_on(
+        end: UnixDatagram,
+        seen: &mut Vec<Option<ChainSetting>>,
         (handover, setting): (Option<Handover>, Option<ChainSetting>),
     ) -> io::Result<Engine> {
         seen.push(setting.clone());
-        let (end, _) = UnixDatagram::pair()?;
         end.set_nonblocking(true)?;
         let config = Config {
             limits: Limits::default(),
@@ -2812,6 +2871,46 @@ mod tests {
         assert!(held().is_none());
         assert_eq!(engine().as_ref().and_then(Engine::beneath_state), None);
         stop_running();
+    }
+
+    /// ADR 0067, decision 2 (f): the apps whose internet is cut, handed before the tunnel is set up, are the next engine's, kept
+    /// beside a chain set after them; a setting handed since reaches the engine that runs; stopping the tunnel forgets it.
+    #[test]
+    fn a_cut_set_while_no_engine_runs_is_the_next_engines() -> io::Result<()> {
+        let _process = process();
+        stop_running();
+        let read = |text: &str| CutSetting::read(text, std::time::Duration::ZERO);
+        let first = read("unnamed 1\nnetwork 1 7\ncut 10300 2 0");
+        set_cut(first.clone());
+        assert!(!set_chain(Some(a_chain(10_808))), "no engine runs");
+        let mut seen = Vec::new();
+        let (end, app) = UnixDatagram::pair()?;
+        assert!(start_next(None, |given| started_on(end, &mut seen, given)));
+        let given = seen.last().and_then(Option::as_ref).map(|s| s.cut.clone());
+        assert_eq!(given, Some(first));
+        // Nobody's datagram, on mobile data, where the app of the setting handed now is cut.
+        set_cut(read("unnamed 1\nnetwork 3 8\ncut 10300 2 0"));
+        let from = SocketAddr::from((Addresses::COMMON.tun4, 40_000));
+        let to = SocketAddr::from(([127, 0, 0, 1], 9));
+        let datagram = datapavan_net::packet::udp(from, to, b"whose").unwrap_or_default();
+        app.send(&datagram)?;
+        app.set_read_timeout(Some(Duration::from_secs(10)))?;
+        let refused = app.recv(&mut [0u8; 256])?;
+        assert!(refused > 0);
+        let tries = engine().as_ref().map(Engine::cut_tries);
+        assert_eq!(tries, Some(vec![(u32::MAX, 0, 1)]));
+        let next = read("unnamed 0\nnetwork 3 8\ncut 10301 2 0");
+        set_cut(next.clone());
+        let ran = engine().take().map(Engine::hand_over);
+        assert!(start_next(ran, |(handover, _)| started(
+            &mut seen,
+            (handover, None)
+        )));
+        let kept = setting().as_ref().map(|set| set.cut.clone());
+        assert_eq!(kept, Some(next));
+        stop_running();
+        assert!(setting().is_none());
+        Ok(())
     }
 
     /// W7: tunnels set while no engine runs are the next engine's from its first packet, kept beside a chain set

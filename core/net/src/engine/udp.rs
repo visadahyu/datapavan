@@ -17,7 +17,7 @@ use super::logbook::FlowBytes;
 use super::lookups;
 use super::naming::Begun;
 use super::unnamed::LookupRoute;
-use super::upstream::{connect_udp, local_refused, owner, protect};
+use super::upstream::{connect_udp, local_refused, owner, protect, protect_app};
 use super::whose::{Named, Record, Settled, Step, Verdict, Waiter};
 use super::{
     BATCH, Counters, Ech, Flow, Loop, NamedBy, Opened, Outcome, Shared, errors, hops,
@@ -152,8 +152,12 @@ impl UdpFlow {
     /// Whether the chain, set again or not, still sends the flow's app to `destination` the flow's way:
     /// a lookup an app sends once the chain takes it never reaches the network's resolver directly, and
     /// one sent once the chain lets it go is not answered through the tool. A lookup Android names no app for is
-    /// decided by its own rule (ADR 0058, decision 1), which the tunnels' setting moves as well as the chain's.
+    /// decided by its own rule (ADR 0058, decision 1), which the tunnels' setting moves as well as the chain's. None goes on
+    /// while its app's internet is cut (ADR 0067), whose time may run out with nothing set anew.
     fn keeps_its_way(&mut self, shared: &Shared, destination: SocketAddr) -> bool {
+        if shared.cut(self.uid) {
+            return false;
+        }
         let chains = shared.chains.load(Ordering::Acquire);
         if chains != self.chains {
             if !self
@@ -279,7 +283,7 @@ impl Exit {
             Route::Direct => Some(Self::Direct),
             Route::Tool(chain) if chain.udp => Some(Self::Tool(chain)),
             // A tunnelled app's UDP leaves by its tunnel, never by a mapping (`into_tunnel`).
-            Route::Tool(_) | Route::Tunnel(_) | Route::Refused => None,
+            Route::Tool(_) | Route::Tunnel(_) | Route::Refused | Route::Cut => None,
         }
     }
 
@@ -1497,8 +1501,12 @@ impl Mapping {
 
     /// Whether the mapping may still carry its app's datagrams: once the chain was set again, whether
     /// the app's datagrams still leave its way. A mapping that may not ends (ADR 0044, decision 1: when
-    /// the chain changes), so that the app's next datagram opens one on the new route.
+    /// the chain changes), so that the app's next datagram opens one on the new route; so does one whose app's internet is
+    /// cut, by a setting, the network or the time (ADR 0067, decision 2 (d)).
     fn keeps_its_way(&mut self, shared: &Shared) -> bool {
+        if shared.cut(self.uid) {
+            return false;
+        }
         let chains = shared.chains.load(Ordering::Acquire);
         if chains == self.chains {
             return true;
@@ -3898,11 +3906,18 @@ async fn open_mapped(key: (SocketAddr, SocketAddr), uid: Option<u32>, context: C
         } else {
             route
         };
+        let cut = matches!(route, Route::Cut);
         let Some(exit) = Exit::of(route) else {
             // A flow whose app Android cannot name while a chain is on, a stand-in outside the chain,
-            // or a chained app's UDP through a tool without UDP (VPN.md).
+            // or a chained app's UDP through a tool without UDP (VPN.md). And one of an app whose internet is cut (ADR 0067),
+            // which is told "port unreachable" rather than that its server cannot be reached.
             let (_, mut flow) = begin_udp(shared, app, destination, uid);
-            flow.outcome = Outcome::Unreachable;
+            flow.outcome = if cut {
+                shared.cut_tried(uid, false);
+                Outcome::Refused
+            } else {
+                Outcome::Unreachable
+            };
             udp_failed(key, flow, tun, shared, flows).await;
             return;
         };
@@ -4752,7 +4767,7 @@ async fn mapping_for(
         Turn::Open(told, place) => (told, place),
     };
     let made = match &wanted.exit {
-        Exit::Direct => mapped_socket(shared, destination)
+        Exit::Direct => mapped_socket(shared, wanted.uid, destination)
             .await
             .map(|socket| (socket, None)),
         Exit::Tool(chain) => associate(shared, chain)
@@ -4877,12 +4892,16 @@ enum Mapped {
     Refused,
 }
 
-/// A mapping's socket on the direct path: protected, on the unspecified address of the destination's
+/// A mapping's socket on the direct path, for the app `uid`: protected, on the unspecified address of the destination's
 /// IP version and a port the kernel picks, not connected, with the ICMP errors that answer its
 /// datagrams queued, and the hop limit of each datagram it reads given.
-async fn mapped_socket(shared: &Arc<Shared>, destination: SocketAddr) -> io::Result<UdpSocket> {
+async fn mapped_socket(
+    shared: &Arc<Shared>,
+    uid: Option<u32>,
+    destination: SocketAddr,
+) -> io::Result<UdpSocket> {
     let socket = UdpSocket::bind(packet::unspecified_like(&destination)).await?;
-    protect(shared, socket.as_fd()).await?;
+    protect_app(shared, socket.as_fd(), uid).await?;
     // Without the queue, the errors are lost, as most userspace NATs lose them; the mapping still works.
     let _ = errors::keep(&socket, destination.is_ipv4());
     // Without it, the answers reach the app with the engine's own hop limit, as before unit 11b.
@@ -5416,6 +5435,10 @@ async fn open_lookups(
     // Android's resolver's own lookups by ADR 0058's rule, before the rule for apps the network part did not name;
     // every other app's by its route.
     let route = shared.lookups_route(uid, UDP, destination);
+    if let LookupRoute::Route(Route::Cut) = route {
+        cut_lookups(key, uid, (tun, shared, flows)).await;
+        return Made::Done;
+    }
     // A tunnelled app's lookups go to its configuration's DNS server through its tunnel (W7), and Android's resolver's
     // through the default tunnel (ADR 0058, decision 3).
     if let LookupRoute::Route(Route::Tunnel(t)) = route {
@@ -5439,7 +5462,7 @@ async fn open_lookups(
     };
     let (opened, mut flow) = begin_udp(shared, app, destination, uid);
     let id = opened.id;
-    let way = match way_for(shared, route, destination).await {
+    let way = match way_for(shared, uid, route, destination).await {
         Ok(way) => way,
         Err(error) => {
             flow.outcome = if is_unreachable(&error) {
@@ -5539,6 +5562,45 @@ async fn open_lookups(
     Made::Done
 }
 
+/// What the rule says the app `uid`, whose internet is cut, sent to the network part's own DNS address (ADR 0067, decision 2
+/// (c)): each lookup gets the empty answer, whatever its name, and anything else there "port unreachable". No way is opened
+/// for it, with no socket and no cache behind it, so that nothing of it can leave, and the app's next lookup is decided anew.
+async fn cut_lookups(
+    key: (SocketAddr, SocketAddr),
+    uid: Option<u32>,
+    (tun, shared, flows): (&Arc<Tun>, &Arc<Shared>, &UdpFlows),
+) {
+    let (app, destination) = key;
+    let sent = {
+        let mut table = lock(flows);
+        let settled = table.settle(key, uid, shared.limits.udp_reask);
+        table.forget(app);
+        count_drops(shared, settled.drops());
+        settled.leave
+    };
+    for Waiter { item: packet, .. } in sent {
+        let Ok(parsed) = packet::parse(&packet) else {
+            continue;
+        };
+        let answer = packet::udp_payload(&packet, &parsed)
+            .filter(|_| destination.port() == 53)
+            .and_then(|payload| shared.cut_answer(uid, payload))
+            .and_then(|answer| packet::udp(destination, app, &answer));
+        // Counted before its answer can be.
+        shared.lookup(uid, packet.len());
+        let told = if let Some(answer) = answer {
+            shared.lookup_answered(uid, answer.len());
+            Some(answer)
+        } else {
+            shared.cut_tried(uid, false);
+            packet::unreachable(&packet, &parsed, Unreachable::Port)
+        };
+        if let Some(told) = told {
+            send_to_app(tun, shared, &told).await;
+        }
+    }
+}
+
 /// Starts answering a new flow of lookups: the network part answers a chained app's itself, each in a task of its
 /// own; the network's resolver answers the others, which a task hands the app. The flow ends when none
 /// of its lookups waits any more.
@@ -5632,6 +5694,7 @@ fn cached_answer(shared: &Shared, destination: SocketAddr, query: &[u8]) -> Opti
 /// by ADR 0058's encrypted way. A flow whose app Android cannot name while a chain is on goes nowhere.
 async fn way_for(
     shared: &Arc<Shared>,
+    uid: Option<u32>,
     route: LookupRoute,
     destination: SocketAddr,
 ) -> io::Result<UdpWay> {
@@ -5653,13 +5716,15 @@ async fn way_for(
             }
         }
         Route::Direct => match shared.target(destination) {
-            Some(target) => connect_udp(shared, target)
+            Some(target) => connect_udp(shared, uid, target)
                 .await
                 .map(|socket| UdpWay::Direct(Arc::new(socket))),
             None => Err(io::ErrorKind::NetworkUnreachable.into()),
         },
         Route::Tool(chain) => Ok(UdpWay::Lookups(chain)),
-        Route::Tunnel(_) | Route::Refused => Err(io::ErrorKind::HostUnreachable.into()),
+        Route::Tunnel(_) | Route::Refused | Route::Cut => {
+            Err(io::ErrorKind::HostUnreachable.into())
+        }
     }
 }
 
@@ -5796,7 +5861,7 @@ pub(super) fn begin_udp(
 }
 
 /// A UDP flow whose way could not be opened: it is recorded, its waiting datagrams are dropped, and an
-/// unreachable destination gets the app one ICMP error, quoting its first datagram.
+/// unreachable destination gets the app one ICMP error, quoting its first datagram, as does a refused one, another.
 async fn udp_failed(
     key: (SocketAddr, SocketAddr),
     flow: Flow,
@@ -5804,7 +5869,11 @@ async fn udp_failed(
     shared: &Shared,
     flows: &UdpFlows,
 ) {
-    let unreachable = flow.outcome == Outcome::Unreachable;
+    let told = match flow.outcome {
+        Outcome::Unreachable => Some(Unreachable::Host),
+        Outcome::Refused => Some(Unreachable::Port),
+        _ => None,
+    };
     let uid = flow.uid;
     // A relay's flow tied to its app's own proxy ends as it is recorded: its first hop keeps its window in "Now" (R2).
     let tied = super::proxied::own_first_hop(&flow).then(|| flow.clone());
@@ -5821,15 +5890,14 @@ async fn udp_failed(
         count_drops(shared, settled.drops());
         settled.leave
     };
-    let error =
-        waiting
-            .first()
-            .filter(|_| unreachable)
-            .and_then(|Waiter { item: first, .. }| {
-                packet::parse(first)
-                    .ok()
-                    .and_then(|parsed| packet::unreachable(first, &parsed, Unreachable::Host))
-            });
+    let error = waiting
+        .first()
+        .zip(told)
+        .and_then(|(Waiter { item: first, .. }, told)| {
+            packet::parse(first)
+                .ok()
+                .and_then(|parsed| packet::unreachable(first, &parsed, told))
+        });
     if let Some(error) = error {
         send_to_app(tun, shared, &error).await;
     }
@@ -7142,6 +7210,7 @@ mod tests {
         };
         let way = way_for(
             &Arc::new(super::super::tests::shared()),
+            None,
             LookupRoute::Encrypted(Some(chained)),
             dns(),
         )

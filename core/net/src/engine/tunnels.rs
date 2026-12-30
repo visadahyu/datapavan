@@ -889,7 +889,17 @@ impl Tunnels {
     /// TCP, so that their next packet is decided again: "Only Oblivious `DoH`" was turned on. They are in no other table, and no
     /// count of the chain's settings reaches them. An app's own go on through its tunnel.
     pub(super) fn end_lookups_of_no_app(&self) {
-        let ended = lock(&self.table).end_where(|(_, flow, _)| flow.lookups_of_no_app());
+        self.end_flows(&Tflow::lookups_of_no_app);
+    }
+
+    /// Ends the flows in the tunnels whose app's internet is cut now (ADR 0067, decision 2 (d)), idle ones too: the app's next
+    /// packet is decided again, and what their servers still send goes nowhere.
+    pub(super) fn end_cut(&self, shared: &Shared) {
+        self.end_flows(&|flow| shared.cut(flow.uid));
+    }
+
+    fn end_flows(&self, ends: &dyn Fn(&Tflow) -> bool) {
+        let ended = lock(&self.table).end_where(|(_, flow, _)| ends(flow));
         // Ended in the log by the engine's thread, as [`Tunnels::set`]'s.
         lock(&self.table).ended.extend(ended);
         self.update_carrying();
@@ -1418,6 +1428,12 @@ impl Table {
         Some(flow)
     }
 
+    /// Ends the flow `key`: its number in the log, if it has one.
+    fn over(&mut self, key: FlowKey) -> Vec<u64> {
+        let id = self.take(key).map(|flow| flow.id).filter(|&id| id != 0);
+        id.into_iter().collect()
+    }
+
     /// Puts out a question to Android about `app`'s socket, which has a flow to `remote`, asked `now`.
     fn ask(&mut self, (app, remote): (SocketAddr, SocketAddr), now: Instant) -> Option<Question> {
         self.questions += 1;
@@ -1521,7 +1537,7 @@ impl Table {
             .collect();
         let mut ids = Vec::new();
         for key in gone {
-            ids.extend(self.take(key).map(|flow| flow.id).filter(|&id| id != 0));
+            ids.append(&mut self.over(key));
         }
         let tunnels = &self.tunnels;
         self.echoes
@@ -1745,9 +1761,8 @@ fn forward(
         if flags & SYN != 0 && flags & ACK == 0 {
             let other = packet::tcp_sequence(packet, parsed) != flow.first;
             if flow.closed.is_some() || (other && !flow.answered) {
-                let ended = table.take(key).map(|flow| flow.id).filter(|&id| id != 0);
                 let later = Later {
-                    ended: ended.into_iter().collect(),
+                    ended: table.over(key),
                     ..Later::default()
                 };
                 return Some((Forwarded::Anew, later));
@@ -1843,6 +1858,12 @@ fn carry_up(
     // packet is decided again as one of no flow here.
     if flow.lookups_of_no_app() && shared.resolver.only_odoh() {
         return None;
+    }
+    // Its app's internet is cut: its time ran out, or it was cut as the flow opened (ADR 0067). The flow ends, and the packet
+    // is decided again likewise.
+    if shared.cut(flow.uid) {
+        later.ended = table.over(key);
+        return Some((Forwarded::Anew, later));
     }
     let t = flow.tunnel;
     flow.last = Instant::now();
@@ -2032,6 +2053,12 @@ fn back(
             let Some(flow) = table.flows.get_mut(&key) else {
                 return (None, later);
             };
+            // Its app's time ran out (ADR 0067, decision 2 (d)): the flow ends, and nothing more of it comes in.
+            if shared.cut(flow.uid) {
+                Counters::add(&counters.tunnel_unmatched, 1);
+                later.ended = table.over(key);
+                return (None, later);
+            }
             flow.last = now;
             let (app, shown, lookups, uid, bytes) =
                 (key.1, key.2, flow.lookups, flow.uid, flow.bytes.clone());
@@ -5568,6 +5595,79 @@ pub(super) mod tests {
         assert!(!asks(late), "decided a moment before");
         only(false);
         assert!(asks(late));
+    }
+
+    /// ADR 0067, decision 2 (d): the flows of an app whose internet is cut end in its tunnel at once, idle ones too, and end in
+    /// the log; another app's go on. Where the app's time ran out nothing ends by itself, and the next packet either way does
+    /// not pass: the flow ends, and the app's packet is decided anew.
+    #[test]
+    fn a_cut_apps_flows_in_the_tunnels_end() {
+        use super::super::clock::ManualClock;
+        use super::super::{CutApp, CutSetting};
+        let clock = ManualClock::at(1_794_873_600_000);
+        let mut shared = shared();
+        shared.clock = clock.clone();
+        let shared = Arc::new(shared);
+        let tunnel = vec![configured(1, "0.0.0.0/0", false)];
+        shared
+            .tunnels
+            .set(&setting(tunnel, &[(10_300, 1), (10_301, 1)], false));
+        let at = shared.addresses;
+        let server = SocketAddr::from(([192, 0, 2, 7], 443));
+        let open = |port: u16, uid: u32, protocol: u8| {
+            let key = (protocol, SocketAddr::from((at.tun4, port)), server);
+            let ends = (SocketAddr::from(([10, 77, 0, 2], port)), server);
+            let flow = Tflow::new((1, Some(uid)), (u64::from(port), None), ends, false, 0);
+            assert!(shared.tunnels.open(key, flow, Instant::now()).is_ok());
+            key
+        };
+        let cut = |until: Duration| {
+            shared.set_cut(CutSetting {
+                apps: vec![CutApp {
+                    uid: 10_300,
+                    kinds: 3,
+                    until,
+                }],
+                ..CutSetting::default()
+            });
+        };
+        let ended = || std::mem::take(&mut lock(&shared.tunnels.table).ended);
+        let held = |key: &FlowKey| lock(&shared.tunnels.table).flows.contains_key(key);
+        let (one, two) = (open(5_001, 10_300, UDP), open(5_002, 10_300, TCP));
+        let beside = open(5_003, 10_301, UDP);
+        cut(Duration::ZERO);
+        assert!(!held(&one) && !held(&two) && held(&beside));
+        let mut ids = ended();
+        ids.sort_unstable();
+        assert_eq!(ids, [5_001, 5_002]);
+
+        let hour = shared.clock.since_boot() + Duration::from_hours(1);
+        cut(hour);
+        let (up, down) = (open(5_004, 10_300, UDP), open(5_005, 10_300, UDP));
+        let sends = |key: FlowKey| {
+            let mut packet = packet::udp(key.1, key.2, b"up").unwrap_or_default();
+            let Ok(parsed) = packet::parse(&packet) else {
+                unreachable!("a datagram")
+            };
+            let mut table = lock(&shared.tunnels.table);
+            let sent = carry_up(&mut table, &shared, key, (&mut packet, &parsed), false);
+            sent.map(|(forwarded, later)| (matches!(forwarded, Forwarded::Anew), later.ended))
+        };
+        let hears = |key: FlowKey| {
+            let to = SocketAddr::from(([10, 77, 0, 2], key.1.port()));
+            let packet = packet::udp(key.2, to, b"down").unwrap_or_default();
+            let (heard, later) = back(&mut lock(&shared.tunnels.table), &shared, 1, packet);
+            (heard.is_some(), later.ended)
+        };
+        assert_eq!(sends(up), Some((false, vec![])));
+        assert_eq!(hears(down), (true, vec![]));
+        clock.pass(3_600_000);
+        assert!(held(&up) && held(&down), "nothing ends by itself");
+        assert_eq!(sends(up), Some((true, vec![5_004])));
+        assert_eq!(hears(down), (false, vec![5_005]));
+        assert!(!held(&up) && !held(&down));
+        assert_eq!(hears(beside), (true, vec![]));
+        assert_eq!(sends(beside), Some((false, vec![])));
     }
 
     #[test]

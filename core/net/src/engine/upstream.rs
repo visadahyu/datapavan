@@ -147,13 +147,33 @@ pub(super) async fn protect_on(
     }
 }
 
-pub(super) async fn connect_tcp(shared: &Arc<Shared>, target: SocketAddr) -> io::Result<TcpStream> {
+/// Protects a direct socket of the app `uid`, off the event loop, as [`protect`]; and binds it to the network the app is
+/// judged for here, where the user cut the app on another kind of network ([`Shared::cut_network`]): refused once the
+/// network beneath is another, as [`protect_on`] is, so that Android's change to it in between does not carry the flow over.
+pub(super) async fn protect_app(
+    shared: &Arc<Shared>,
+    fd: BorrowedFd<'_>,
+    uid: Option<u32>,
+) -> io::Result<()> {
+    match shared.cut_network(uid)? {
+        0 => protect(shared, fd).await,
+        network => protect_on(shared, fd, network).await,
+    }
+}
+
+/// A direct connection of the app `uid` to `target`; `None` too while Android is still asked whose it is, which no
+/// connection is dialled beside while any app is cut ([`Shared::asks_first`]).
+pub(super) async fn connect_tcp(
+    shared: &Arc<Shared>,
+    uid: Option<u32>,
+    target: SocketAddr,
+) -> io::Result<TcpStream> {
     let socket = if target.is_ipv4() {
         TcpSocket::new_v4()?
     } else {
         TcpSocket::new_v6()?
     };
-    protect(shared, socket.as_fd()).await?;
+    protect_app(shared, socket.as_fd(), uid).await?;
     // Android's stack answers the app's own keepalives inside the phone, so through the network part an app cannot
     // tell that the server is gone: the kernel's keepalive on the upstream socket does (after about two
     // hours and eleven minutes by Linux's defaults, beyond RFC 5382's two hours and four), and the relay
@@ -165,9 +185,13 @@ pub(super) async fn connect_tcp(shared: &Arc<Shared>, target: SocketAddr) -> io:
     }
 }
 
-pub(super) async fn connect_udp(shared: &Arc<Shared>, target: SocketAddr) -> io::Result<UdpSocket> {
+pub(super) async fn connect_udp(
+    shared: &Arc<Shared>,
+    uid: Option<u32>,
+    target: SocketAddr,
+) -> io::Result<UdpSocket> {
     let socket = UdpSocket::bind(packet::unspecified_like(&target)).await?;
-    protect(shared, socket.as_fd()).await?;
+    protect_app(shared, socket.as_fd(), uid).await?;
     socket.connect(target).await?;
     Ok(socket)
 }

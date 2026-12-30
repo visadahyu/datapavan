@@ -812,7 +812,7 @@ fn still_goes(shared: &Shared, uid: Option<u32>, tunnel: Option<u32>) -> bool {
     let same = match shared.app_route(uid) {
         Route::Tunnel(now) => tunnel == Some(now),
         Route::Direct => tunnel.is_none(),
-        Route::Tool(_) | Route::Refused => false,
+        Route::Tool(_) | Route::Refused | Route::Cut => false,
     };
     same && !shared.tunnels.holds_every_app()
 }
@@ -946,8 +946,8 @@ async fn dial_address(
         return Err(Missed::Refused(Blocked::error(entry)));
     }
     let tried = match shared.beneath_for(target) {
-        None => Tried::Done(connect_tcp(shared, target).await),
-        Some(held) => beneath::first(shared, held, target).await,
+        None => Tried::Done(connect_tcp(shared, uid, target).await),
+        Some(held) => beneath::first(shared, uid, held, target).await,
     };
     match beneath::finish(shared, tried, uid, (flow, target)).await {
         (Ok(stream), proxied) => Ok((stream, proxied)),
@@ -965,7 +965,7 @@ pub(super) fn tunnel_of(shared: &Shared, uid: Option<u32>, destination: SocketAd
     }
     match shared.app_route(uid) {
         Route::Tunnel(t) => Some(t),
-        Route::Direct | Route::Tool(_) | Route::Refused => None,
+        Route::Direct | Route::Tool(_) | Route::Refused | Route::Cut => None,
     }
 }
 
@@ -1192,7 +1192,7 @@ pub(super) async fn udp_way(
     let tunnel = match shared.app_route(uid) {
         Route::Tunnel(t) => Some(t),
         Route::Direct => None,
-        Route::Tool(_) | Route::Refused => return None,
+        Route::Tool(_) | Route::Refused | Route::Cut => return None,
     };
     let b = &shared.standins_b;
     let refused = || io::Error::from(io::ErrorKind::ConnectionRefused);

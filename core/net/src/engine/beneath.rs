@@ -600,6 +600,7 @@ fn direct_end<T>(result: Option<io::Result<T>>) -> Result<io::Result<T>, (io::Er
 #[inline(never)]
 pub(super) fn first(
     shared: &Arc<Shared>,
+    uid: Option<u32>,
     beneath: Arc<Beneath>,
     target: SocketAddr,
 ) -> Pin<Box<dyn Future<Output = Tried> + Send + '_>> {
@@ -619,8 +620,11 @@ pub(super) fn first(
             Start::Probe => Some(Probe(Arc::clone(&beneath))),
             Start::Direct => None,
         };
-        let tried =
-            tokio::time::timeout(shared.limits.beneath_direct, connect_tcp(shared, target)).await;
+        let tried = tokio::time::timeout(
+            shared.limits.beneath_direct,
+            connect_tcp(shared, uid, target),
+        )
+        .await;
         let direct = match direct_end(tried.ok()) {
             Ok(Ok(stream)) => {
                 lock(&beneath.order).direct_opened();
@@ -743,7 +747,7 @@ fn onward_steps<'a>(
         } else {
             left
         };
-        let result = match tokio::time::timeout(wait, connect_tcp(shared, target)).await {
+        let result = match tokio::time::timeout(wait, connect_tcp(shared, uid, target)).await {
             Ok(result) => result,
             Err(_) if answered => Err(failure.error()),
             Err(_) => Err(io::ErrorKind::TimedOut.into()),
@@ -767,7 +771,7 @@ async fn held(
     (flow, destination): (&super::tcp::FlowNumber, SocketAddr),
 ) -> (io::Result<TcpStream>, bool) {
     if shared.is_tool(uid) || matches!(shared.app_route(uid), Route::Tool(_) | Route::Tunnel(_)) {
-        return (connect_tcp(shared, target).await, false);
+        return (connect_tcp(shared, uid, target).await, false);
     }
     Counters::add(&shared.counters.beneath.held, 1);
     let until = hold
@@ -776,9 +780,9 @@ async fn held(
         .unwrap_or(hold.since);
     loop {
         match shared.beneath_for(destination) {
-            None => return (connect_tcp(shared, target).await, false),
+            None => return (connect_tcp(shared, uid, target).await, false),
             Some(next) if !next.holds() => {
-                let tried = first(shared, next, target).await;
+                let tried = first(shared, uid, next, target).await;
                 return finish(shared, tried, uid, (flow, destination)).await;
             }
             Some(_) => {}
@@ -1340,7 +1344,7 @@ pub(super) mod tests {
         destination: SocketAddr,
         target: SocketAddr,
     ) -> (io::Result<TcpStream>, bool) {
-        let tried = first(shared, held(shared), target).await;
+        let tried = first(shared, None, held(shared), target).await;
         finish(
             shared,
             tried,
@@ -1949,7 +1953,7 @@ pub(super) mod tests {
             );
             named(&shared, "site.example");
             given(&shared);
-            let tried = first(&shared, held(&shared), destination).await;
+            let tried = first(&shared, None, held(&shared), destination).await;
             let (stream, through) = finish(
                 &shared,
                 tried,
@@ -2072,6 +2076,7 @@ pub(super) mod tests {
                     proxies: ProxySetting::default(),
                     blocking: BlockSetting::default(),
                     beneath: setting(),
+                    cut: super::super::CutSetting::default(),
                 }),
             ),
         )?;
@@ -2390,7 +2395,7 @@ pub(super) mod tests {
         let destination = at("198.51.100.7:443");
         let dropped = tokio::time::timeout(
             Duration::from_millis(50),
-            first(&shared, Arc::clone(&beneath), destination),
+            first(&shared, None, Arc::clone(&beneath), destination),
         )
         .await;
         assert!(dropped.is_err(), "still trying directly");
@@ -2412,7 +2417,7 @@ pub(super) mod tests {
             old.at,
         );
         let destination = at("198.51.100.7:443");
-        let tried = first(&shared, held(&shared), destination).await;
+        let tried = first(&shared, None, held(&shared), destination).await;
         set(&shared, new.at, "");
         let (stream, through) = finish(
             &shared,

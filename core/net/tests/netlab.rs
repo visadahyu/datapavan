@@ -8,6 +8,8 @@
 #![cfg(target_os = "linux")]
 
 mod common;
+#[path = "netlab/cut.rs"]
+mod cut;
 #[path = "netlab/gap.rs"]
 mod gap;
 #[path = "netlab/standstill.rs"]

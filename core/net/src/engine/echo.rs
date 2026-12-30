@@ -449,7 +449,13 @@ impl Loop {
         // multicast or broadcast address is refused without an answer, which no error may give.
         // Android 17's local network (W9, the threat model's fixes, M1): an echo's app cannot be named, so while the
         // rule holds none to the local network leaves through the engine's own ping socket, under Advanced's grant.
-        if self.shared.chains_any_app()
+        // And while any app's internet is cut, one could be that app's (ADR 0067, decision 2 (e)).
+        let cut = self.shared.cut(None);
+        if cut {
+            self.shared.cut_tried(None, false);
+        }
+        if cut
+            || self.shared.chains_any_app()
             || is_stand_in(request.destination)
             || self
                 .shared

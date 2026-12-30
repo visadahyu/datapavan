@@ -647,7 +647,8 @@ impl Shared {
             super::chain::Route::Tool(chain) => Some(chain),
             super::chain::Route::Direct
             | super::chain::Route::Tunnel(_)
-            | super::chain::Route::Refused => None,
+            | super::chain::Route::Refused
+            | super::chain::Route::Cut => None,
         };
         self.record_via(flow, via.as_deref())
     }

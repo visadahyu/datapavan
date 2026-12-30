@@ -69,6 +69,7 @@ mod budget;
 mod chain;
 mod clock;
 mod counted;
+mod cut;
 mod echo;
 mod errors;
 mod forwarding;
@@ -110,6 +111,7 @@ pub use chain::Chain;
 pub use clock::{Clock, SystemClock};
 use counted::Counted;
 pub use counted::CountedNow;
+pub use cut::{CutApp, CutSetting};
 use echo::Echoes;
 use logbook::{Live, Lookups, Segments, logger};
 #[cfg(test)]
@@ -1070,6 +1072,8 @@ pub struct ChainSetting {
     /// The network beneath's own proxy (the proxy record's unit S2), as set last ([`Engine::beneath`]), with what the
     /// engines learned of it.
     pub beneath: Option<Arc<Beneath>>,
+    /// The apps whose internet is cut (ADR 0067), as set last ([`Engine::cut`]).
+    pub cut: CutSetting,
 }
 
 /// What an engine hands the next when the tunnel is set up again (ADR 0044, the proposal for decision 5): what
@@ -1105,6 +1109,8 @@ pub struct Handover {
     blocking: BlockSetting,
     /// The network beneath's own proxy (S2), with what was learned of it.
     beneath: Option<Arc<Beneath>>,
+    /// The apps whose internet is cut (ADR 0067); what it counted stays behind.
+    cut: CutSetting,
     /// Option B's switch, in the lab's build alone (`standins_b`).
     #[cfg(feature = "standins-b")]
     standins_b: standins_b::Setting,
@@ -1255,6 +1261,8 @@ struct Shared {
     /// Tracker blocking (W8, part 3a; ADR 0053): its setting, what it counted for "Now", and the addresses tied to
     /// blocked names.
     blocks: Mutex<blocks::Blocks>,
+    /// The apps whose internet is cut (ADR 0067), which every path asks before anything else.
+    cuts: cut::Cuts,
     /// How many times blocking was set: a relayed flow decides its row again when this changed.
     blocking_set: AtomicU64,
     /// The network beneath's own proxy (the proxy record's unit S2): a leaf lock, taken only to clone the `Arc`, once
@@ -1349,6 +1357,7 @@ impl Shared {
         }
         self.counted.clear();
         self.clear_blocked();
+        self.clear_cut_tries();
         self.counters.forget_kinds();
         self.forget_names();
     }
@@ -1488,6 +1497,7 @@ impl Engine {
             direct,
             mut blocking,
             mut beneath,
+            mut cut,
             #[cfg(feature = "standins-b")]
             standins_b,
             counted,
@@ -1509,6 +1519,7 @@ impl Engine {
             direct: Vec::new(),
             blocking: BlockSetting::default(),
             beneath: None,
+            cut: CutSetting::default(),
             #[cfg(feature = "standins-b")]
             standins_b: standins_b::Setting::default(),
             counted: Arc::default(),
@@ -1524,6 +1535,7 @@ impl Engine {
             proxies = setting.proxies;
             blocking = setting.blocking;
             beneath = setting.beneath;
+            cut = setting.cut;
         }
         let clock = platform.clock();
         // Option B's floor reads the boot clock (crate::standins::FLOOR).
@@ -1593,6 +1605,7 @@ impl Engine {
             kept_apps: Mutex::default(),
             held_back: Mutex::new(proxied::HeldBack::carrying(taken_back)),
             blocks: Mutex::default(),
+            cuts: cut::Cuts::default(),
             blocking_set: AtomicU64::new(0),
             beneath: Mutex::new(beneath),
             #[cfg(feature = "standins-b")]
@@ -1607,6 +1620,8 @@ impl Engine {
         // substitution goes on from the engine before.
         let _ = shared.swap_proxies(proxies);
         lock(&shared.proxies).carry_direct(direct);
+        // In place before the thread reads its first packet: nothing of a cut app's leaves (ADR 0067, decision 2 (f)).
+        shared.set_cut(cut);
         // In place before the thread reads its first packet: no blocked name gets an answer from the new engine.
         shared.set_blocking(blocking);
         // In place before the thread reads its first packet: a tunnelled app's first SYN never goes directly.
@@ -1749,6 +1764,7 @@ impl Engine {
             direct,
             blocking: shared.blocking(),
             beneath: lock(&shared.beneath).clone(),
+            cut: shared.cut_setting(),
             #[cfg(feature = "standins-b")]
             standins_b: shared.standins_b.setting(),
             counted: Arc::clone(&shared.counted),
@@ -1917,6 +1933,21 @@ impl Engine {
     /// on, and a relayed flow whose row it blocks now is reset at its next byte.
     pub fn blocking(&self, setting: BlockSetting) {
         self.shared.set_blocking(setting);
+    }
+
+    /// Sets the apps whose internet is cut, with the network beneath (ADR 0067), whole: nothing of theirs leaves from now on,
+    /// and what they have open ends, idle connections too. The network part calls it again at each change of the network,
+    /// before anything else it tells the engine of it, so that an app cut on one kind of network is never judged by the
+    /// network before.
+    pub fn cut(&self, setting: CutSetting) {
+        self.shared.set_cut(setting);
+    }
+
+    /// What was refused of each app since its internet was cut, or since the live view was cleared: its UID, `u32::MAX`
+    /// for what Android names no app for, the lookups answered empty and the connections refused. In memory only.
+    #[must_use]
+    pub fn cut_tries(&self) -> Vec<(u32, u64, u64)> {
+        self.shared.cut_tries()
     }
 
     /// Sets the network beneath's own proxy (the proxy record's unit S2), or none: each new direct TCP connection
@@ -2270,7 +2301,8 @@ impl Loop {
             }
             Ok(parsed) => self.udp(&packet[..parsed.length], &parsed).await,
             Err(Skip::Other(packet::ICMP | packet::ICMPV6)) => match packet::echo_request(packet) {
-                Ok(request) if self.shared.tunnels.any() => {
+                // One refused for want of a name is refused there before any tunnel (ADR 0067, decision 2 (e)).
+                Ok(request) if self.shared.tunnels.any() && !self.shared.cut(None) => {
                     self.tunnel_echo(&mut packet[..request.length], &request, reassembled)
                         .await;
                 }
@@ -2595,6 +2627,7 @@ mod tests {
             kept_apps: Mutex::default(),
             held_back: Mutex::default(),
             blocks: Mutex::default(),
+            cuts: cut::Cuts::default(),
             blocking_set: AtomicU64::new(0),
             beneath: Mutex::default(),
             #[cfg(feature = "standins-b")]

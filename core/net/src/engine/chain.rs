@@ -163,6 +163,9 @@ pub(super) enum Route {
     Tunnel(u32),
     /// Nowhere: the app gets a reset or an ICMP error.
     Refused,
+    /// Nowhere, by the user's word: its internet is cut ([`Shared::cut`], ADR 0067). It gets a reset, "port unreachable", or
+    /// an empty answer to a lookup.
+    Cut,
 }
 
 impl Shared {
@@ -207,11 +210,20 @@ impl Shared {
             .is_some_and(|chain| chain.apps.as_ref().is_none_or(|apps| !apps.is_empty()))
     }
 
-    /// Where the flows of the app `uid` go, to any address but a stand-in. An app sent through a tunnel
+    /// Where the flows of the app `uid` go, to any address but a stand-in: nowhere while its internet is cut, whatever its
+    /// way (ADR 0067, decision 2 (a)).
+    pub(super) fn app_route(&self, uid: Option<u32>) -> Route {
+        if self.cut(uid) {
+            return Route::Cut;
+        }
+        self.app_way(uid)
+    }
+
+    /// The way of the app `uid`, cut or not. An app sent through a tunnel
     /// goes there, whatever the chain says (each app has one route, W7); and while any app goes through a
     /// tunnel, a flow whose app Android cannot name goes through the default one, never directly (ADR 0035,
     /// question 7 as settled).
-    pub(super) fn app_route(&self, uid: Option<u32>) -> Route {
+    fn app_way(&self, uid: Option<u32>) -> Route {
         // An app the network part did not name when it last handed its routes over, one installed since (with a new UID
         // when installed again), goes where the network part answered, asked at its first flow, and nowhere until then,
         // never on a default way: directly it could be an app the user sends through a tunnel or the tool (the
@@ -266,7 +278,7 @@ impl Shared {
     /// chained app's flow, unless the user asked for chained destinations. The flow is still counted, with its app
     /// and bytes. The tool's own flows are not hidden: "Now" shows them for their window, and the log keeps them
     /// stripped unless the switch or the tool's own choice says otherwise (R10, the proxy record's unit D,
-    /// `proxied::strip_for_log`).
+    /// `proxied::strip_for_log`). A cut app's refused try is hidden as its way says, cut or not.
     pub(super) fn hides(&self, uid: Option<u32>, destination: SocketAddr) -> bool {
         match self.route(uid, destination) {
             Route::Tool(chain) => !chain.log_destinations,
@@ -275,17 +287,17 @@ impl Shared {
             // A flow that went directly is hidden as its app is: a tunnelled app's local network, which
             // "Local network directly" sends past its tunnel, as the live view hides that app's places
             // (W7's fix round, the engine reviewer's nit 13).
-            Route::Direct | Route::Refused => self.hides_app(uid),
+            Route::Direct | Route::Refused | Route::Cut => self.hides_app(uid),
         }
     }
 
     /// Whether the app `uid` goes through the tool, or a tunnel, with its destinations left out: what the live view
     /// keeps of it is its bytes, with no destination (ADR 0046, decision 6, item 5).
     pub(super) fn hides_app(&self, uid: Option<u32>) -> bool {
-        match self.app_route(uid) {
+        match self.app_way(uid) {
             Route::Tool(chain) => !chain.log_destinations,
             Route::Tunnel(_) => !self.tunnels.logs_destinations(),
-            Route::Direct | Route::Refused => false,
+            Route::Direct | Route::Refused | Route::Cut => false,
         }
     }
 

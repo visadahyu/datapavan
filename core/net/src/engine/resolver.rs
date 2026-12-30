@@ -458,7 +458,8 @@ pub(super) enum TcpLookups {
     Tool(Arc<Chain>, Option<u32>),
     /// Android's resolver's own, to this address of the network part's (ADR 0058, decision 1), or with "Only Oblivious `DoH`" one
     /// of no owner, with the UID Android named, if any: each query decided again by the rule as it stands then, since a
-    /// connection may stay open between queries.
+    /// connection may stay open between queries. And one of an app whose internet is cut, answered empty while it is (ADR
+    /// 0067).
     Unnamed(SocketAddr, Option<u32>),
 }
 
@@ -2681,6 +2682,14 @@ pub(super) async fn endpoint(shared: &Arc<Shared>, name: &str) -> Option<(IpAddr
     fallback
 }
 
+impl Resolver {
+    /// Whether `stream` goes to the engine's own listener of DNS over TCP ([`connect_lookups`]).
+    pub(super) fn serves(&self, stream: &tokio::net::TcpStream) -> bool {
+        let at = self.tcp.get();
+        at.is_some_and(|at| stream.peer_addr().is_ok_and(|to| to == *at))
+    }
+}
+
 /// How long a connection of DNS over TCP to the network part's address may stay idle before the network part closes it
 /// (RFC 7766, 6.2.3: the client opens another when it needs one).
 pub const TCP_IDLE: Duration = Duration::from_secs(10);
@@ -2765,7 +2774,11 @@ async fn serve_connection(
         {
             break;
         }
+        let (TcpLookups::Encrypted(uid) | TcpLookups::Tool(_, uid) | TcpLookups::Unnamed(_, uid)) =
+            &route;
         let answer = match &route {
+            // Before every way and every cache (ADR 0067, decision 2 (c)).
+            _ if shared.cut(*uid) => shared.cut_answer(*uid, &query),
             TcpLookups::Encrypted(uid) => {
                 // Option B's prototype answers them under its `forced-all` alone (engine/standins_b.rs, step 8), as
                 // `udp::answer_resolved` does over UDP.
@@ -7069,7 +7082,7 @@ mod tests {
             LookupRoute::Route(Route::Tool(chain)) => {
                 super::super::lookups::answer(shared, &chain, query, uid).await
             }
-            LookupRoute::Route(Route::Tunnel(_) | Route::Refused) => return None,
+            LookupRoute::Route(Route::Tunnel(_) | Route::Refused | Route::Cut) => return None,
         };
         Some(read(answer))
     }

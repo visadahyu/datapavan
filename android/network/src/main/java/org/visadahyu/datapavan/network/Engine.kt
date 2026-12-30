@@ -424,6 +424,29 @@ internal object Engine {
      * when no engine runs; [nativeClearActivity] clears it. Never written anywhere (ADR 0047): "Now" alone reads it.
      */
     external fun nativeBlocked(): String
+
+    /**
+     * Sets the apps whose internet the user cut (ADR 0067), whole each time ([org.visadahyu.datapavan.network.internet.InternetHandover]),
+     * one `key value...` a line: `unnamed 0|1` (whether what Android names no app for is refused while any app is cut; 0 too once
+     * Android is no longer asked whose a flow is), `paced 0|1` (Android 10, where each question costs a descriptor: an app
+     * refused again and again gets its resets later and later, 0 where the line is not there), `network KIND HANDLE` (the network
+     * beneath: KIND as [nativeProxies]' transport, 0 none known, 1 Wi-Fi, 2 Ethernet, 3 mobile data, 4 other, and its
+     * `Network.getNetworkHandle`, 0 for none; an app cut on one kind is refused while it is not known, as where the line is not
+     * there) and `cut UID KINDS LEFT` for each app: KINDS the sum of 1, cut on Wi-Fi and every other network but mobile data, 2,
+     * on mobile data, and 4, let through only while the user uses it; LEFT the milliseconds left of "Allow for an hour", 0
+     * for none. What it cuts that is open ends at once, idle connections too; the same setting again does nothing. To be called
+     * before [nativeStart], and again at each change of the network, in the callback itself and before [nativeNetworkChanged].
+     * Kept for the engines to come, as the chain is; stopping the tunnel forgets it.
+     */
+    external fun nativeInternet(setting: String)
+
+    /**
+     * What the running engine refused of each app whose internet is cut, since it was cut or since [nativeClearActivity], one line
+     * per app, `uid<TAB>lookups<TAB>connections` ([org.visadahyu.datapavan.network.internet.InternetTries]), the UID unsigned,
+     * 4294967295 for what Android names no app for: lookups answered with no address apart from connections, datagrams and
+     * pings refused. Empty when no engine runs. Never written anywhere (ADR 0047): "Now" alone reads it.
+     */
+    external fun nativeInternetTries(): String
 }
 
 /** The network part's Rust reader of data packs (core/engine's `datapack`, through the network part's own library). */
