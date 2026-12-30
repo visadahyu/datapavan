@@ -17,7 +17,9 @@
 # WALK_ONLY=setup walks only W9 part 2's screens: Advanced's onboarding, opened as Settings' "Set up again", with the answers
 # of a user who answers "No", its setup checklist, and the two Quick Settings tiles in SystemUI's panel, whose state and
 # subtitle TalkBack says (W9 part 2's S-tier verdict). WALK_ONLY=new walks only the pages since 0.2.2 (walk_new), and
-# WALK_ONLY=network the network screen alone; WALK_PAGES="number settings:privacy" walks those of the audit's pages. Without it every screen is walked, the first two last.
+# WALK_ONLY=network the network screen alone, WALK_ONLY=rest the code, "Keep nothing on this phone", the panic app, the apps chosen one by one,
+# the import of a WireGuard configuration and the questions in windows of their own (walk_rest, which wants the project's own panic app on the emulator:
+# scripts/panic-fixture/build.sh, the fixture named a); WALK_PAGES="number settings:privacy" walks those of the audit's pages. Without it every screen is walked, the first two last.
 #
 # Needs ANDROID_SERIAL set to an emulator with TalkBack, Advanced's debug APK and build/speech-log/speech-log.apk
 # (scripts/speech-log/build.sh). Every setting it changes is put back at the end.
@@ -29,6 +31,10 @@ PKG=org.visadahyu.datapavan.advanced
 NETWORK=org.visadahyu.datapavan.network.MainActivity
 SETUP=org.visadahyu.datapavan.network.setup.SetupActivity
 GUIDE=org.visadahyu.datapavan.network.GuideActivity
+PROFILE=org.visadahyu.datapavan.network.ProfileActivity
+CHOSEN=org.visadahyu.datapavan.network.ChosenActivity
+# The project's own panic app, which walk_rest connects.
+PANIC=org.visadahyu.datapavan.panicfixture
 SERVICE=org.visadahyu.datapavan.network.NetworkVpnService
 # Advanced holds Basic's classes, so its audit's activity is named in full.
 AUDIT=org.visadahyu.datapavan.MainActivity
@@ -61,6 +67,7 @@ restore() {
     put_back accessibility_enabled "$old_enabled"
     put_back tts_default_synth "$old_tts"
     adb shell cmd locale set-app-locales "$PKG" --locales en >/dev/null 2>&1 || true
+    adb shell rm -f /sdcard/Download/walk-import.conf >/dev/null 2>&1 || true
 }
 trap restore EXIT
 
@@ -115,6 +122,26 @@ click() {
     [ "$answer" = "gesture click $1 done" ] || fail "no element $1 to click in $locale"
     sleep 2
 }
+
+# One gesture of the service's by test tag or by words, waited for: $1 is what it does, $2 what it names, the rest its extras.
+told() {
+    local what=$1 name=$2 answer="" _
+    shift 2
+    clear_log
+    tell "$what" "$@"
+    for _ in $(seq 1 20); do
+        answer=$(adb logcat -d -s DatapavanSpeech:I | grep -o "gesture $what $name \(done\|missing\)" | tail -1 || true)
+        [ -z "$answer" ] || break
+        sleep 1
+    done
+    [ "$answer" = "gesture $what $name done" ] || fail "could not $what $name in $locale"
+    sleep 1
+}
+# Puts $2 into the field with the test tag $1, as TalkBack's own keyboard does.
+type_in() { told type "$1" --es id "$1" --es text "$2"; }
+# Clicks the element of exactly these words, in a screen that is not Datapavan's.
+click_words() { told click "$1" --es text "$1"; }
+back() { tell back; sleep 3; }
 
 # The screen on display: what TalkBack said on arriving (since the record began), the tree, then a swipe to the next
 # item at a time, until TalkBack comes round to items it said before, two swipes bring nothing new within 9 s each,
@@ -224,7 +251,7 @@ walk_new() {
     within 30 vpn_is_up "$PKG" || fail "the tunnel did not come up in $locale: $VPN_READ"
     # Kept over a new install, so made once: in the first language, or in a walk before.
     if ! adb shell dumpsys activity service "$PKG/$SERVICE" tunnel-store </dev/null | grep_whole -qE '^ *tunnel-slot 1 '; then
-        printf '[Interface]\nPrivateKey = %s\nAddress = 10.66.0.2/32\n[Peer]\nPublicKey = %s\nEndpoint = 192.0.2.10:51820\nAllowedIPs = 0.0.0.0/0\n' "$(random_key)" "$(random_key)" |
+        walk_config |
             adb shell run-as "$PKG" sh -c "'mkdir -p files && cat > files/walk.conf'"
         adb shell dumpsys activity service "$PKG/$SERVICE" tunnel-store-add walk.conf - - </dev/null | grep_whole -q 'tunnel-store-added 1' ||
             fail "the walk's WireGuard configuration was not kept"
@@ -245,6 +272,114 @@ walk_new() {
         grep_whole -q 'log-test-day [0-9]* written' || fail "no day was written into the log"
     kept_day=yes
     start_activity "$NETWORK" --activity-clear-top --ez stop true
+}
+
+# A WireGuard configuration made for the walk: random keys, and a server at a documentation address (RFC 5737).
+walk_config() { printf '[Interface]\nPrivateKey = %s\nAddress = 10.66.0.2/32\nDNS = 10.66.0.1\n[Peer]\nPublicKey = %s\nEndpoint = 192.0.2.10:51820\nAllowedIPs = 0.0.0.0/0\n' "$(random_key)" "$(random_key)"; }
+# The network part's own file of ADR 0047's switch, while no process of the app runs.
+switch_file() { adb shell run-as "$PKG" sh -c "'mkdir -p /data/data/$PKG/no_backup && printf $1 > /data/data/$PKG/no_backup/profile'" </dev/null; }
+# The app with no data, its language and the leave to notify given again, which the clear takes, and the switch off as walk_* want it.
+begin_anew() {
+    clear_data "$PKG" || fail "the app's data was not cleared"
+    adb shell pm grant "$PKG" android.permission.POST_NOTIFICATIONS </dev/null 2>/dev/null || true
+    adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK </dev/null 2>/dev/null || true
+    adb shell cmd locale set-app-locales "$PKG" --locales "$locale"
+    profile_off "$PKG"
+}
+
+# What the walks before left out (ADR 0039, gate 9: every screen): the page of "Keep nothing on this phone" with the code and the panic app, the code's own
+# screens, the lock, the apps chosen one by one, the import of a WireGuard configuration, and the questions in windows of their own.
+# Each question is left with Back, so that nothing it asks about happens. The app begins with no data, and is left so.
+# WALK_REST names the parts to walk, all by default: each sets up what it needs by itself.
+WALK_CODE=482913
+set_code() {
+    start_activity "$PROFILE" --activity-clear-top; sleep 4
+    click lock-set
+    type_in lock-set-code "$WALK_CODE"
+    type_in lock-set-again "$WALK_CODE"
+    click lock-set-save; sleep 2
+}
+open_lock() { type_in lock-code "$WALK_CODE"; begin; click lock-open; sleep 4; }
+# No code yet, the switch off, one panic app on the phone.
+walk_code() {
+    begin; start_activity "$PROFILE"; sleep 4; walk profile-off
+    begin; click "panic-connect-$PANIC.a"; walk panic-connect
+    back
+    start_activity "$PROFILE" --activity-clear-top; sleep 4
+    begin; click lock-set; walk lock-set
+    type_in lock-set-code 12
+    type_in lock-set-again 12
+    begin; click lock-set-save; walk lock-set-short
+    type_in lock-set-code "$WALK_CODE"
+    type_in lock-set-again "$WALK_CODE"
+    begin; click lock-set-save; sleep 3; walk profile-code
+    start_activity "$PROFILE" --activity-clear-top; sleep 4
+    begin; click profile-switch; walk profile-question
+    back
+}
+# The panic app's own request, which asks for the code first, since the panic app was in front and the lock had closed; then the lock with a wrong
+# code, the page with the app connected, and the question before it goes.
+walk_panic() {
+    set_code
+    begin; adb shell am start -n "$PANIC.a/$PANIC.Send" --es action connect --es target "$PKG" --es how result --es relay "$PANIC.b" >/dev/null
+    sleep 5; walk lock
+    open_lock; walk panic-asked
+    click panic-connect-yes
+    adb shell am force-stop "$PKG"
+    start_activity "$PROFILE"; sleep 4
+    type_in lock-code 000000
+    begin; click lock-open; sleep 3; walk lock-wrong
+    begin; click lock-forgot; walk lock-forgot
+    back
+    open_lock; walk profile-panic
+    begin; click panic-disconnect; walk panic-disconnect
+    back
+}
+# With the switch on: the lock offers the wipe, and the page says what the switch sets.
+walk_on() {
+    set_code
+    adb shell am force-stop "$PKG"
+    switch_file on
+    start_activity "$PROFILE"; sleep 4
+    begin; click wipe-now; walk wipe-question
+    back
+    open_lock; walk profile-on
+}
+# The import of a WireGuard configuration from Android's own picker, and the question before one goes.
+walk_import() {
+    local dir
+    dir=$(mktemp -d)
+    walk_config >"$dir/walk-import.conf"
+    adb push "$dir/walk-import.conf" /sdcard/Download/walk-import.conf >/dev/null
+    rm -r "$dir"
+    adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/walk-import.conf >/dev/null
+    start_activity "$NETWORK" --activity-clear-top; sleep 4
+    click tunnel-add-file; sleep 5
+    begin; click_words walk-import.conf; sleep 5; walk import-confirm
+    click tunnel-save; sleep 4
+    begin; click tunnel-remove-1; walk tunnel-remove
+    back
+}
+# The apps chosen one by one: none, then one.
+walk_chosen() {
+    begin; start_activity "$CHOSEN"; sleep 4; walk chosen-none
+    allow_vpn "$PKG" || fail "Android's VPN consent could not be given"
+    adb shell am force-stop "$PKG"
+    start_activity "$NETWORK" --ez start true
+    within 30 vpn_is_up "$PKG" || fail "the tunnel did not come up in $locale: $VPN_READ"
+    adb shell dumpsys activity service "$PKG/$SERVICE" profile-seed "$PANIC.a" </dev/null | grep_whole -q "profile-seeded $PANIC.a" || fail "the lab's seed was refused"
+    begin; start_activity "$CHOSEN"; sleep 4; walk chosen
+    start_activity "$NETWORK" --activity-clear-top --ez stop true
+    sleep 3
+}
+walk_rest() {
+    local part
+    adb shell pm path "$PANIC.a" | grep_whole -q . || fail "the project's panic app ($PANIC.a) is not on the emulator"
+    for part in ${WALK_REST:-code panic on import chosen}; do
+        begin_anew
+        "walk_$part"
+    done
+    begin_anew
 }
 
 # A day in the log for walk_setup's question: walk_new writes it; WALK_KEPT_DAY=yes says that one is there from a walk before.
@@ -276,6 +411,9 @@ for locale in ${WALK_LOCALES:-en fa ar}; do
         adb shell am force-stop "$PKG"
         walk_network
         continue
+    elif [ "${WALK_ONLY:-}" = rest ]; then
+        walk_rest
+        continue
     elif [ -n "${WALK_PAGES:-}" ]; then
         for page in $WALK_PAGES; do walk_page "$page"; done
         continue
@@ -303,6 +441,7 @@ for locale in ${WALK_LOCALES:-en fa ar}; do
     begin; click now-pause; walk now-paused
     walk_new
     walk_setup
+    walk_rest
 done
 
 # What a reader of the record looks for first.

@@ -18,6 +18,7 @@ What fails:
   action hints, which Android takes as plain text;
 - a screen with no heading;
 - a screen reached by a click whose name was not said on arriving: its pane's name, or the tab that was selected;
+- a refusal that shows and is not said by itself (a code too short, a wrong one);
 - the same sentence said twice with no gesture between (a live region that chatters).
 """
 import functools
@@ -34,9 +35,11 @@ CODES = {"fa": ("fa", "fas"), "ar": ("ar", "ara")}
 # Screens opened by a click, where TalkBack should say something on arriving.
 # Not "now-paused": its confirmation is a line shown only while the VPN runs, and the walk runs with the VPN off.
 # Advanced's onboarding and checklist (W9, part 2) open as windows of their own, named by their window's title.
-CLICKED = re.compile(r"^(apps|phone|network|settings.*|review|app|check|setup-what|microphone|cameras|history)$")
+CLICKED = re.compile(r"^(apps|phone|network|settings.*|review|app|check|setup-what|microphone|cameras|history|lock-set|import-confirm|panic-asked|profile-panic|profile-on)$")
 # A question in a window of its own: a few lines, whose title TalkBack says as it opens ("Dialog", then the title), so there is no heading to go by.
-DIALOGS = {"log-shorter"}
+DIALOGS = {"log-shorter", "panic-connect", "profile-question", "lock-forgot", "panic-disconnect", "wipe-question", "tunnel-remove"}
+# Reached by a tap that Datapavan refuses: what it says of it is a live region, which TalkBack must say with no swipe.
+REFUSED = {"lock-set-short", "lock-wrong"}
 # SystemUI's Quick Settings panel, walked for the tiles' words (W9, part 2): its headings are SystemUI's, not the app's;
 # what must hold there is that each tile is said with its state and subtitle.
 SYSTEM_PANELS = {"qs-tiles"}
@@ -145,13 +148,17 @@ def check(path):
                 bare = re.sub(r"[\u2066-\u2068][^\u2069]*\u2069", "", text)
                 if SCRIPT.search(bare) and not any(l.split("-")[0] in own for l in ",".join(locales).split(",") if l):
                     problems.append(f"text without its language: {text[:50]!r}")
+    arrival = []
+    for s in speech:
+        if s.startswith("gesture next"):
+            break
+        if "\t" in s:
+            arrival.append(s)
+    if screen in REFUSED:
+        live = [re.sub(r"\s*\{[^}]*\}", "", n[4]) for n in nodes if n[10] and n[4]]
+        if not live or not all(any(text in s for s in arrival) for text in live):
+            problems.append(f"its refusal was not said by itself: {' / '.join(live)[:80]!r}")
     if CLICKED.match(screen):
-        arrival = []
-        for s in speech:
-            if s.startswith("gesture next"):
-                break
-            if "\t" in s:
-                arrival.append(s)
         # The screen's name: its pane's, its window's title (a screen that is an activity of its own, as onboarding is),
         # or the words of the tab that is now selected (its own or its children's).
         names = {n[7] for n in nodes if n[7]} | {t.split(" ", 1)[1] for t in tree if t.startswith("window ")}
@@ -162,6 +169,12 @@ def check(path):
             for m in [n] + [m for m in nodes[i + 1:i + 6] if int(m[0]) > depth]:
                 if m[4]:
                     names.add(re.sub(r"\s*\{[^}]*\}", "", m[4]))
+        # A page whose first heading TalkBack says at once has said its name, whatever its window is called: among its first three words of it, not
+        # after items of the page before (the code's page, 2026-12-30: two of them came first).
+        for n in [h for h in nodes if h[3] == "heading" and h[4]][:1]:
+            heading = re.sub(r"\s*\{[^}]*\}", "", n[4])
+            if any(heading in a.split("\t", 1)[1] for a in arrival[:3]):
+                names.add(heading)
         if not any(name and any(name in a.split("\t", 1)[1] for a in arrival) for name in names):
             problems.append(f"its name was not said on arriving (said: {' / '.join(a.split(chr(9), 1)[1] for a in arrival)[:80]!r})")
     # After the first swipe (arriving, TalkBack may say a window's name and then focus it), within one step.

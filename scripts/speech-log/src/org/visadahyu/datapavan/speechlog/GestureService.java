@@ -23,11 +23,14 @@ import android.view.accessibility.AccessibilityWindowInfo;
  *
  *   adb shell am broadcast -a org.visadahyu.datapavan.speechlog.GESTURE --es do next|previous|activate|back|tree
  *   adb shell am broadcast -a org.visadahyu.datapavan.speechlog.GESTURE --es do click --es id TEST_TAG
+ *   adb shell am broadcast -a org.visadahyu.datapavan.speechlog.GESTURE --es do click --es text WORDS
+ *   adb shell am broadcast -a org.visadahyu.datapavan.speechlog.GESTURE --es do type --es id TEST_TAG --es text WORDS
  *
  * "next" is a swipe right, "previous" a swipe left, "activate" a double tap, each across the middle of the screen.
  * "click" clicks the element whose resource id is the test tag (Compose's testTagsAsResourceId), or its nearest
- * clickable ancestor, while the screen reader stays on, so that what it says on arriving at a screen is heard. "back"
- * is Android's Back. "tree" writes the active window's title and every node of its tree to logcat under the tag
+ * clickable ancestor, while the screen reader stays on, so that what it says on arriving at a screen is heard; with a text
+ * and no id, the element of exactly that text, as a file in Android's own picker. "type" puts the text into the field with
+ * the test tag, as a screen reader's own keyboard does. "back" is Android's Back. "tree" writes the active window's title and every node of its tree to logcat under the tag
  * DatapavanTree: its depth, class, role, whether it is a heading, its text with the locales of its LocaleSpans, its
  * content description, state, pane title, checked and selected, live region, clickable and id.
  * Each result goes to logcat under the tag DatapavanSpeech as "gesture DO done", "... cancelled" or "... missing".
@@ -41,7 +44,7 @@ public class GestureService extends AccessibilityService {
         receiver = new BroadcastReceiver() {
             @Override
             public void onReceive(Context context, Intent intent) {
-                perform(String.valueOf(intent.getStringExtra("do")), intent.getStringExtra("id"));
+                perform(String.valueOf(intent.getStringExtra("do")), intent.getStringExtra("id"), intent.getStringExtra("text"));
             }
         };
         registerReceiver(receiver, new IntentFilter(ACTION), Context.RECEIVER_EXPORTED);
@@ -55,15 +58,15 @@ public class GestureService extends AccessibilityService {
     }
 
     private void perform(final String what) {
-        perform(what, null);
+        perform(what, null, null);
     }
 
-    private void perform(final String what, String id) {
+    private void perform(final String what, String id, String text) {
         switch (what) {
             case "click": {
                 // An element of a lazy list exists only once it is scrolled to: scroll forward until it does, at most 15
                 // times, and if it is not below, backward, at most 30 times.
-                AccessibilityNodeInfo node = find(fresh(), id);
+                AccessibilityNodeInfo node = find(fresh(), id, text);
                 for (int action : new int[] {AccessibilityNodeInfo.ACTION_SCROLL_FORWARD, AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD}) {
                     int tries = action == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD ? 15 : 30;
                     // A page that still moves refuses the next scroll, so one refusal is not its end: three in a row are (Android 17,
@@ -77,12 +80,20 @@ public class GestureService extends AccessibilityService {
                         } catch (InterruptedException e) {
                             break;
                         }
-                        node = find(fresh(), id);
+                        node = find(fresh(), id, text);
                     }
                 }
                 while (node != null && !node.isClickable()) node = node.getParent();
                 boolean done = node != null && node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
-                Log.i(SpeechLogService.TAG, "gesture click " + id + (done ? " done" : " missing"));
+                Log.i(SpeechLogService.TAG, "gesture click " + (id != null ? id : text) + (done ? " done" : " missing"));
+                return;
+            }
+            case "type": {
+                AccessibilityNodeInfo field = find(fresh(), id, null);
+                Bundle words = new Bundle();
+                words.putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text);
+                boolean done = field != null && field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, words);
+                Log.i(SpeechLogService.TAG, "gesture type " + id + (done ? " done" : " missing"));
                 return;
             }
             case "end":
@@ -144,12 +155,14 @@ public class GestureService extends AccessibilityService {
 
     static final String TREE = "DatapavanTree";
 
-    private static AccessibilityNodeInfo find(AccessibilityNodeInfo node, String id) {
-        if (node == null || id == null) return null;
+    /** The first node with the test tag [id], or, where that is null, with exactly the words [text]. */
+    private static AccessibilityNodeInfo find(AccessibilityNodeInfo node, String id, String text) {
+        if (node == null || (id == null && text == null)) return null;
         String name = node.getViewIdResourceName();
-        if (name != null && (name.equals(id) || name.endsWith(":id/" + id))) return node;
+        if (id != null && name != null && (name.equals(id) || name.endsWith(":id/" + id))) return node;
+        if (id == null && node.getText() != null && text.contentEquals(node.getText())) return node;
         for (int i = 0; i < node.getChildCount(); i++) {
-            AccessibilityNodeInfo found = find(node.getChild(i), id);
+            AccessibilityNodeInfo found = find(node.getChild(i), id, text);
             if (found != null) return found;
         }
         return null;
