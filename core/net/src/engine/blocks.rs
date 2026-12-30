@@ -249,10 +249,11 @@ impl Shared {
         blocks.setting.on && blocks.setting.table.is_some()
     }
 
-    /// Whom blocking decides a flow of `uid` for: its app; for one Android named none for, all such flows as one where
-    /// the network part covers them ([`UNNAMED`]), else nobody.
+    /// Whom blocking decides a flow of `uid` for: its app, for the app's part in Android's SDK Runtime too, where advertising
+    /// libraries run; for one Android named none for, all such flows as one where the network part covers them
+    /// ([`UNNAMED`]), else nobody.
     pub(super) fn blocked_as(&self, uid: Option<u32>) -> Option<u32> {
-        uid.or_else(|| {
+        uid.map(super::proxied::app_of).or_else(|| {
             lock(&self.blocks)
                 .covered
                 .contains(&UNNAMED)
@@ -1162,6 +1163,33 @@ mod tests {
             (tallies[0].0, tallies[0].2.lookups, tallies[0].2.connections),
             (APP, 6, 0)
         );
+    }
+
+    /// What an app's part in Android's SDK Runtime asks for is blocked and counted as the app's: a lookup and a connection; and
+    /// that of an app blocking does not cover is not.
+    #[test]
+    fn the_sdk_runtime_of_an_app_is_blocked_as_the_app() {
+        let (shared, _) = blocking(ROWS);
+        let runtime = |uid: u32| Some(uid + 10_000);
+        let name = "app-measurement.com";
+        assert!(
+            shared
+                .lookup_blocked(runtime(APP), &query(name, 1))
+                .is_some()
+        );
+        assert!(
+            shared
+                .verdict(runtime(APP), name, Path::Connection)
+                .is_some()
+        );
+        assert!(
+            shared
+                .verdict(runtime(BROWSER), name, Path::Connection)
+                .is_none()
+        );
+        let tallies = shared.blocked_tallies();
+        let of: Vec<u32> = tallies.iter().map(|(uid, ..)| *uid).collect();
+        assert_eq!(of, [APP]);
     }
 
     /// The tallies come by app, then by the row's host, whatever order they were counted in (the cold paths' third

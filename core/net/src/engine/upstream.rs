@@ -91,8 +91,10 @@ pub(super) async fn owner(
 /// Asks the network part where the app `uid` goes, when the network part did not name it at its last hand-over and has
 /// not answered yet (the maintainer, 2026-11-20): on a thread of its own, never the event loop's, while the flow that
 /// asked waits, at most [`ASK_BOUND`]; past it the flow is refused ([`Shared::app_route`]), and an answer that comes
-/// later serves the app's next flows. The answer is kept by UID until the network part's next hand-over names the app.
+/// later serves the app's next flows. The answer is kept by UID until the network part's next hand-over names the app. For an
+/// app's part in Android's SDK Runtime it asks of the app, as [`Shared::app_route`] decides.
 async fn where_to(shared: &Arc<Shared>, uid: u32) {
+    let uid = super::proxied::app_of(uid);
     if !shared.tunnels.must_ask(uid, Instant::now()) {
         return;
     }
