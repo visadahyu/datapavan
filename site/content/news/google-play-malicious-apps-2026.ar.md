@@ -3,6 +3,7 @@ title: "تطبيقات ضارة على Google Play: ٢١٥ تطبيقًا بنح
 date: 2026-12-17
 categories: ["malware"]
 params:
+  head: "Google Play: ٢١٥ تطبيقًا ضارًا بحسب Zscaler"
   source: "Zscaler ThreatLabz"
   link: "https://www.zscaler.com/blogs/security-research/threatlabz-2026-mobile-report-how-ai-reshaping-android-malware"
   source2: "Help Net Security"

@@ -3,6 +3,7 @@ title: "WhatsApp warns about 90 people of Paragon spyware; traces found on Andro
 date: 2025-01-31
 categories: ["spyware"]
 params:
+  head: "WhatsApp warns some 90 people of Paragon spyware"
   source: "Citizen Lab"
   link: "https://citizenlab.ca/2025/03/a-first-look-at-paragons-proliferating-spyware-operations/"
   source2: "The Hacker News"

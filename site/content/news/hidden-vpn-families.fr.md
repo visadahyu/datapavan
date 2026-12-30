@@ -3,6 +3,7 @@ title: "Une étude regroupe en trois familles des applis VPN totalisant plus de 
 date: 2025-08-14
 categories: ["vpns", "flaws"]
 params:
+  head: "VPN à plus de 700 M de téléchargements : trois familles"
   source: "Mixon-Baca, Knockel and Crandall (FOCI 2025)"
   link: "https://petsymposium.org/foci/2025/foci-2025-0008.php"
   source2: "Help Net Security"

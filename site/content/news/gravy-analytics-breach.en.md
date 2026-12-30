@@ -3,6 +3,7 @@ title: "Hack of Gravy Analytics shows how location data from apps reaches broker
 date: 2025-01-07
 categories: ["data"]
 params:
+  head: "Gravy Analytics hack: how app location data reaches brokers"
   source: "404 Media"
   link: "https://www.404media.co/hackers-claim-massive-breach-of-location-data-giant-threaten-to-leak-data/"
   source2: "The Register"

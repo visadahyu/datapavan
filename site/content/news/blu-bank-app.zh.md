@@ -3,6 +3,7 @@ title: "Datapavan 实验室：Blu 银行应用在打开时读取剪贴板，并�
 date: 2026-12-19
 categories: ["own-findings", "data"]
 params:
+  head: "Blu 银行应用在打开时读取剪贴板"
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md"
   source2: "Cafe Bazaar"

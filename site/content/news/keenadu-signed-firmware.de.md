@@ -3,6 +3,7 @@ title: "Keenadu-Hintertür in gültig signierter Firmware von Android-Tablets ge
 date: 2026-02-17
 categories: ["malware"]
 params:
+  head: "Keenadu: Hintertür in signierter Android-Tablet-Firmware"
   source: "Kaspersky Securelist"
   link: "https://securelist.com/keenadu-android-backdoor/118913/"
   source2: "BleepingComputer"

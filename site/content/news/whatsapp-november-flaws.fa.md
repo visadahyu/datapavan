@@ -3,6 +3,7 @@ title: "واتس‌اپ سه نقص را رفع کرد؛ شاید از یکی ا
 date: 2026-11-20
 categories: ["flaws"]
 params:
+  head: "رفع سه نقص واتس‌اپ؛ شاید یکی در کلاهبرداری به کار رفته باشد"
   source: "WhatsApp"
   link: "https://www.whatsapp.com/security/advisories/2026"
   source2: "The Hacker News"

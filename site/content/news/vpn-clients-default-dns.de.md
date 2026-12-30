@@ -3,6 +3,7 @@ title: "v2rayNG, NekoBox, FlClash und Clash Mi sind standardmäßig so eingestel
 date: 2026-12-19
 categories: ["own-findings", "vpns", "data"]
 params:
+  head: "v2rayNG, NekoBox, FlClash, Clash Mi: Alibaba im Standard-DNS"
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/vpn-clients-default-dns.md"
   source2: "v2rayNG auf GitHub"

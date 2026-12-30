@@ -3,6 +3,7 @@ title: "چهار برنامه v2rayNG، NekoBox، FlClash و Clash Mi به‌ط�
 date: 2026-12-19
 categories: ["own-findings", "vpns", "data"]
 params:
+  head: "v2rayNG، NekoBox، FlClash، Clash Mi: علی‌بابا در DNS پیش‌فرض"
   source: "داتاپاوان"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/vpn-clients-default-dns.md"
   source2: "مخزن v2rayNG در GitHub"

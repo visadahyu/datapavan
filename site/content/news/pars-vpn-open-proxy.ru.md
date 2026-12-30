@@ -3,6 +3,7 @@ title: "Лаборатория Datapavan: Pars VPN во время подклю�
 date: 2026-12-19
 categories: ["own-findings", "vpns", "flaws"]
 params:
+  head: "Pars VPN держал на телефоне открытый прокси без пароля"
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/pars-vpn-open-proxy.md"
   source2: "Google Play"

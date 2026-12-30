@@ -3,6 +3,7 @@ title: "Google perturbe IPIDEA, un réseau de proxy bâti sur des applis ordinai
 date: 2026-01-29
 categories: ["malware", "data"]
 params:
+  head: "IPIDEA : Google perturbe un réseau de proxys dans des applis"
   source: "Google Threat Intelligence Group"
   link: "https://cloud.google.com/blog/topics/threat-intelligence/disrupting-largest-residential-proxy-network"
   source2: "iTnews"

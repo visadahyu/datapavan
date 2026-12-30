@@ -3,6 +3,7 @@ title: "Liaison à la SIM : selon l’Inde, les messageries doivent vérifier l
 date: 2026-12-12
 categories: ["law"]
 params:
+  head: "Inde : messageries liées à la SIM dès le 1er janvier 2027"
   source: "Press Information Bureau, Government of India"
   link: "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2348812"
   source2: "Internet Freedom Foundation"

@@ -3,6 +3,7 @@ title: "Google нарушила работу IPIDEA, прокси-сети на 
 date: 2026-01-29
 categories: ["malware", "data"]
 params:
+  head: "IPIDEA: Google нарушила работу прокси-сети в приложениях"
   source: "Google Threat Intelligence Group"
   link: "https://cloud.google.com/blog/topics/threat-intelligence/disrupting-largest-residential-proxy-network"
   source2: "iTnews"

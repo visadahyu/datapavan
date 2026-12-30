@@ -3,6 +3,7 @@ title: "Se descubrió que claves de firma de plataforma de fabricantes de teléf
 date: 2022-12-01
 categories: ["malware", "flaws"]
 params:
+  head: "Malware para Android firmado con claves de los fabricantes"
   source: "BleepingComputer (on Google's Android partner report)"
   link: "https://www.bleepingcomputer.com/news/security/samsung-lg-mediatek-certificates-compromised-to-sign-android-malware/"
   source2: "The Register"

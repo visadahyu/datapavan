@@ -3,6 +3,7 @@ title: "Google Messages konnte über RCS ohne ein Tippen fremden Code ausführen
 date: 2026-12-21
 categories: ["flaws"]
 params:
+  head: "Google Messages: RCS-Lücke ließ Code ohne Tippen laufen"
   source: "Tower of Hanoi"
   link: "https://towerofhanoi.it/writeups/google-messages-rcs-rce/"
   source2: "The Hacker News"

@@ -3,6 +3,7 @@ title: "لا يزال رمز v2rayNG يتيح لأي تطبيق على الها�
 date: 2026-12-19
 categories: ["own-findings", "vpns", "flaws"]
 params:
+  head: "رمز v2rayNG يتيح لأي تطبيق إيقاف VPN الخاص به"
   source: "داتاباوان"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/v2rayng-tasker-receiver.md"
   source2: "مستودع v2rayNG على GitHub"

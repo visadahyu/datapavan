@@ -3,6 +3,7 @@ title: "Telegram 在一个其首席执行官否认存在的漏洞被报告之后
 date: 2026-11-12
 categories: ["flaws"]
 params:
+  head: "Telegram 在漏洞报告后隔离机器人小组件"
   source: "GitHub: Telegram-Android"
   link: "https://github.com/TelegramMessenger/Telegram-Android/commit/21f7d109da6ab3506c9e9577f98c6a38771ab335"
   source2: "The Hacker News"

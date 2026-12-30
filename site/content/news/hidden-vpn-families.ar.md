@@ -3,6 +3,7 @@ title: "دراسة تربط تطبيقات VPN تتجاوز تنزيلاتها �
 date: 2025-08-14
 categories: ["vpns", "flaws"]
 params:
+  head: "تطبيقات VPN بأكثر من ٧٠٠ مليون تنزيل: ثلاث عائلات"
   source: "Mixon-Baca, Knockel and Crandall (FOCI 2025)"
   link: "https://petsymposium.org/foci/2025/foci-2025-0008.php"
   source2: "Help Net Security"

@@ -3,6 +3,7 @@ title: "پیوند حساب با سیم‌کارت: هند می‌گوید پی�
 date: 2026-12-12
 categories: ["law"]
 params:
+  head: "هند: پیوند پیام‌رسان‌ها با سیم‌کارت از ۱ ژانویه ۲۰۲۷"
   source: "Press Information Bureau, Government of India"
   link: "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2348812"
   source2: "Internet Freedom Foundation"

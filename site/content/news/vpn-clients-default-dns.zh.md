@@ -3,6 +3,7 @@ title: "v2rayNG、NekoBox、FlClash 和 Clash Mi 默认设置为将部分 DNS �
 date: 2026-12-19
 categories: ["own-findings", "vpns", "data"]
 params:
+  head: "v2rayNG、NekoBox、FlClash、Clash Mi：部分 DNS 默认用阿里巴巴"
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/vpn-clients-default-dns.md"
   source2: "GitHub 上的 v2rayNG"

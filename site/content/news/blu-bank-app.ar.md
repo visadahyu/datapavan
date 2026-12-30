@@ -3,6 +3,7 @@ title: "مختبر داتاباوان: تطبيق Blu المصرفي قرأ ال
 date: 2026-12-19
 categories: ["own-findings", "data"]
 params:
+  head: "تطبيق Blu المصرفي قرأ الحافظة عند فتحه"
   source: "داتاباوان"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md"
   source2: "Cafe Bazaar"

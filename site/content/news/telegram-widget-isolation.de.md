@@ -3,6 +3,7 @@ title: "Telegram isoliert die Nachrichten-Widgets von Bots unter Android nach ei
 date: 2026-11-12
 categories: ["flaws"]
 params:
+  head: "Telegram isoliert Bot-Widgets nach gemeldeter Lücke"
   source: "GitHub: Telegram-Android"
   link: "https://github.com/TelegramMessenger/Telegram-Android/commit/21f7d109da6ab3506c9e9577f98c6a38771ab335"
   source2: "The Hacker News"

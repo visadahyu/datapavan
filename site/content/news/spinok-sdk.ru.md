@@ -3,6 +3,7 @@ title: "SDK SpinOk со шпионскими функциями найден в 
 date: 2023-05-29
 categories: ["data", "malware"]
 params:
+  head: "SDK SpinOk со шпионскими функциями: 421 млн скачиваний"
   source: "Doctor Web"
   link: "https://news.drweb.com/show/?i=14705"
   source2: "Security Affairs"

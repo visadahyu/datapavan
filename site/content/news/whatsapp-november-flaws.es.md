@@ -3,6 +3,7 @@ title: "WhatsApp corrige tres fallos; uno de la app para Android pudo usarse con
 date: 2026-11-20
 categories: ["flaws"]
 params:
+  head: "WhatsApp corrige tres fallos; uno quizá usado en estafas"
   source: "WhatsApp"
   link: "https://www.whatsapp.com/security/advisories/2026"
   source2: "The Hacker News"

@@ -3,6 +3,7 @@ title: "Google Messages could run an attacker's code through RCS, with no tap; G
 date: 2026-12-21
 categories: ["flaws"]
 params:
+  head: "Google Messages RCS flaw: code could run with no tap"
   source: "Tower of Hanoi"
   link: "https://towerofhanoi.it/writeups/google-messages-rcs-rce/"
   source2: "The Hacker News"

@@ -3,6 +3,7 @@ title: "Des imposteurs ont pris le nom d’utilisateur Signal de The Intercept"
 date: 2026-12-21
 categories: ["spyware"]
 params:
+  head: "Des imposteurs ont pris le nom Signal de The Intercept"
   source: "The Intercept"
   link: "https://theintercept.com/2026/12/21/an-update-on-the-intercepts-secure-tipline/"
   source2: "Freedom of the Press Foundation"

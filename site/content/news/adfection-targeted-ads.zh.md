@@ -3,6 +3,7 @@ title: "欧洲议会在公民实验室发布 AdFection 报告之后，就经由�
 date: 2026-12-17
 categories: ["spyware", "data"]
 params:
+  head: "经定向广告投放的间谍软件：欧洲议会展开辩论"
   source: "European Parliament"
   link: "https://www.europarl.europa.eu/news/en/press-room/20261210IPR49324/ep-today"
   source2: "Citizen Lab"

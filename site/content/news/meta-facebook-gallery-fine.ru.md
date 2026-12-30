@@ -3,6 +3,7 @@ title: "Италия оштрафовала Meta на 805 млн евро за �
 date: 2026-11-14
 categories: ["law", "data"]
 params:
+  head: "Италия: штраф Meta 805 млн евро за доступ к фотографиям"
   source: "Garante Privacy"
   link: "https://garanteprivacy.it/home/docweb/-/docweb-display/docweb/10321080"
   source2: "Security Affairs"

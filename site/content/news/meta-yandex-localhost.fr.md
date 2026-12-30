@@ -3,6 +3,7 @@ title: "Les applis Facebook, Instagram et Yandex ont relié la navigation web au
 date: 2025-06-03
 categories: ["data"]
 params:
+  head: "Meta et Yandex : navigation web reliée aux utilisateurs"
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"
   source2: "Privacy International"

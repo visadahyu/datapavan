@@ -3,6 +3,7 @@ title: "تطبيق التجسس والملاحقة Catwatchful يكشف بيان
 date: 2025-07-02
 categories: ["spyware", "flaws"]
 params:
+  head: "تطبيق الملاحقة Catwatchful يكشف بيانات ٢٦٬٠٠٠ ضحية"
   source: "TechCrunch"
   link: "https://techcrunch.com/2025/07/02/data-breach-reveals-catwatchful-stalkerware-spying-on-thousands-android-phones/"
   source2: "Eric Daigle (the researcher)"

@@ -3,6 +3,7 @@ title: "کیت نرم‌افزاری SpinOk با قابلیت‌های جاسو�
 date: 2023-05-29
 categories: ["data", "malware"]
 params:
+  head: "کیت SpinOk با قابلیت جاسوسی: برنامه‌هایی با ۴۲۱ میلیون دانلود"
   source: "Doctor Web"
   link: "https://news.drweb.com/show/?i=14705"
   source2: "Security Affairs"

@@ -3,6 +3,7 @@ title: "UltraMob, als Handy-Support getarnte Spyware, war sechs Monate lang im A
 date: 2026-11-30
 categories: ["spyware", "malware"]
 params:
+  head: "UltraMob: Spyware war sechs Monate im App Store"
   source: "Osservatorio Nessuno"
   link: "https://osservatorionessuno.org/blog/2026/11/ultramob-android-and-ios-spyware-framework/"
   source2: "The Hacker News"

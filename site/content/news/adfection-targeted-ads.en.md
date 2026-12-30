@@ -3,6 +3,7 @@ title: "European Parliament debates spyware delivered through targeted ads, afte
 date: 2026-12-17
 categories: ["spyware", "data"]
 params:
+  head: "Spyware through targeted ads: European Parliament debate"
   source: "European Parliament"
   link: "https://www.europarl.europa.eu/news/en/press-room/20261210IPR49324/ep-today"
   source2: "Citizen Lab"

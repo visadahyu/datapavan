@@ -3,6 +3,7 @@ title: "iOS 27.3.1 fixes a backup flaw that may have been used in targeted attac
 date: 2026-12-21
 categories: ["flaws"]
 params:
+  head: "iOS 27.3.1 fixes an iPhone flaw that may have been exploited"
   source: "Apple"
   link: "https://support.apple.com/en-us/150281"
   source2: "The Hacker News"

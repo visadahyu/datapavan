@@ -3,6 +3,7 @@ title: "Facebook, Instagram and Yandex apps tied web browsing to users via a loc
 date: 2025-06-03
 categories: ["data"]
 params:
+  head: "Meta and Yandex apps tied web browsing to Android users"
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"
   source2: "Privacy International"

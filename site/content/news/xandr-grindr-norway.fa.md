@@ -3,6 +3,7 @@ title: "جریمه بی‌سابقه نروژ برای Xandr، شرکت مایک
 date: 2026-10-12
 categories: ["law", "data"]
 params:
+  head: "جریمه بی‌سابقه نروژ: Xandr و داده کاربران گریندر"
   source: "Datatilsynet (Norwegian Data Protection Authority)"
   link: "https://datatilsynet.no/en/news/news-2026/microsoft-company-fined-nok-92-million-for-unlawfully-sharing-personal-data"
   source2: "Malwarebytes"

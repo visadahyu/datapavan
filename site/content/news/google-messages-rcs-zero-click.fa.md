@@ -3,6 +3,7 @@ title: "Google Messages ممکن بود کد مهاجم را از راه RCS و 
 date: 2026-12-21
 categories: ["flaws"]
 params:
+  head: "Google Messages: نقص RCS اجرای کد را بدون لمس ممکن می‌کرد"
   source: "Tower of Hanoi"
   link: "https://towerofhanoi.it/writeups/google-messages-rcs-rce/"
   source2: "The Hacker News"

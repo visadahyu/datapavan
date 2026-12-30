@@ -3,6 +3,7 @@ title: "El Parlamento Europeo debate sobre software espía distribuido mediante 
 date: 2026-12-17
 categories: ["spyware", "data"]
 params:
+  head: "Software espía en anuncios: debate en el Parlamento Europeo"
   source: "European Parliament"
   link: "https://www.europarl.europa.eu/news/en/press-room/20261210IPR49324/ep-today"
   source2: "Citizen Lab"

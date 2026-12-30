@@ -3,6 +3,7 @@ title: "هيئة محلفين تأمر Google بدفع ٣١٤٫٦ مليون د�
 date: 2025-07-01
 categories: ["law", "data"]
 params:
+  head: "هواتف Android الخاملة: على Google دفع ٣١٤٫٦ مليون دولار"
   source: "Reuters, via The Star"
   link: "https://www.thestar.com.my/tech/tech-news/2025/07/02/google-hit-with-314-million-us-verdict-in-cellular-data-class-action"
   source2: "Bloomberg Law"

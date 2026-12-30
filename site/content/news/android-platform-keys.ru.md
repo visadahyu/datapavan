@@ -3,6 +3,7 @@ title: "Найдены вредоносные программы для Android,
 date: 2022-12-01
 categories: ["malware", "flaws"]
 params:
+  head: "Android-вредоносы, подписанные ключами производителей"
   source: "BleepingComputer (on Google's Android partner report)"
   link: "https://www.bleepingcomputer.com/news/security/samsung-lg-mediatek-certificates-compromised-to-sign-android-malware/"
   source2: "The Register"

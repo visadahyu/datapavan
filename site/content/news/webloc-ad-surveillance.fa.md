@@ -3,6 +3,7 @@ title: "سیتیزن لب جزئیات Webloc را منتشر کرد، ابزا�
 date: 2026-04-09
 categories: ["spyware", "data"]
 params:
+  head: "Webloc: ابزار ردیابی گوشی با داده برنامه‌ها و تبلیغات"
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/analysis-of-penlinks-ad-based-geolocation-surveillance-tech/"
   source2: "The Hacker News"

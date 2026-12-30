@@ -3,6 +3,7 @@ title: "Поддельные приложения Meta Muse и Ads Manager на 
 date: 2026-12-17
 categories: ["malware", "data"]
 params:
+  head: "Поддельные Meta Muse и Ads Manager в App Store"
   source: "Hussein Saleh"
   link: "https://husseinsaleh.com/2026/12/17/fake-meta-muse-ai-apps-steal-facebook-accounts/"
   source2: "Fox News"

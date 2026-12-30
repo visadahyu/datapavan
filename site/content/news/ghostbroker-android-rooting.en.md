@@ -3,6 +3,7 @@ title: "GhostBroker, Android malware from a fake investment site, can root the p
 date: 2026-12-17
 categories: ["malware", "flaws"]
 params:
+  head: "GhostBroker: Android malware that can root the phone"
   source: "ESET"
   link: "https://www.eset.com/blog/en/research/trading-trouble-ghostbroker-roots-android-devices-darkswordbroker-targets-ios/"
   source2: "The Hacker News"

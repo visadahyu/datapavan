@@ -3,6 +3,7 @@ title: "ESET finds TZRat, Android malware posing as Chrome that streams the scre
 date: 2026-12-01
 categories: ["malware"]
 params:
+  head: "TZRat: Android malware posing as Chrome streams the screen"
   source: "ESET"
   link: "https://www.eset.com/blog/en/research/silent-takeover-new-android-malware-secretly-streams-screens/"
   source2: "The Hacker News"

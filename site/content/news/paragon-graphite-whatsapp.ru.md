@@ -3,6 +3,7 @@ title: "WhatsApp предупредил около 90 человек о шпио
 date: 2025-01-31
 categories: ["spyware"]
 params:
+  head: "WhatsApp предупредил около 90 человек о шпионском ПО Paragon"
   source: "Citizen Lab"
   link: "https://citizenlab.ca/2025/03/a-first-look-at-paragons-proliferating-spyware-operations/"
   source2: "The Hacker News"

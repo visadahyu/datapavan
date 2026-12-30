@@ -3,6 +3,7 @@ title: "Привязка к SIM-карте: Индия заявляет, что 
 date: 2026-12-12
 categories: ["law"]
 params:
+  head: "Индия: привязка мессенджеров к SIM-карте с 1 января 2027"
   source: "Press Information Bureau, Government of India"
   link: "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2348812"
   source2: "Internet Freedom Foundation"

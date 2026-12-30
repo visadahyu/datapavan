@@ -3,6 +3,7 @@ title: "По данным Mozilla, метки безопасности боль�
 date: 2023-02-23
 categories: ["data"]
 params:
+  head: "Mozilla: неверные метки безопасности в Google Play"
   source: "Mozilla Foundation"
   link: "https://www.mozillafoundation.org/en/blog/mozilla-study-data-privacy-labels-for-most-top-apps-in-google-play-store-are-false-or-misleading/"
   source2: "Security Boulevard"

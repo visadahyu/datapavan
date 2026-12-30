@@ -3,6 +3,7 @@ title: "UltraMob، برنامج تجسس تنكّر في هيئة دعم هات�
 date: 2026-11-30
 categories: ["spyware", "malware"]
 params:
+  head: "UltraMob: برنامج تجسس بقي ستة أشهر على App Store"
   source: "Osservatorio Nessuno"
   link: "https://osservatorionessuno.org/blog/2026/11/ultramob-android-and-ios-spyware-framework/"
   source2: "The Hacker News"

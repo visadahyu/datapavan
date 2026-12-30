@@ -3,6 +3,7 @@ title: "Google interrumpe la actividad de IPIDEA, una red de proxies basada en a
 date: 2026-01-29
 categories: ["malware", "data"]
 params:
+  head: "IPIDEA: Google frena una red de proxies en apps comunes"
   source: "Google Threat Intelligence Group"
   link: "https://cloud.google.com/blog/topics/threat-intelligence/disrupting-largest-residential-proxy-network"
   source2: "iTnews"
