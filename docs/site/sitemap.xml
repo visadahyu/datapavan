@@ -821,7 +821,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/accessibility/</loc>
-<lastmod>2026-12-24</lastmod>
+<lastmod>2026-12-30</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/accessibility/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/accessibility/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/accessibility/"/>
@@ -835,34 +835,66 @@
 <url>
 <loc>https://datapavan.org/guides/amnezia-vpn/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/amnezia-vpn/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/amnezia-vpn/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/amnezia-vpn/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/amnezia-vpn/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/amneziawg/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/amneziawg/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/amneziawg/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/amneziawg/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/amneziawg/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/byebyedpi/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/byebyedpi/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/byebyedpi/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/byebyedpi/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/byebyedpi/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/clash-meta/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/clash-meta/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/clash-meta/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/clash-meta/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/clash-meta/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/dnstt-xyz/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/dnstt-xyz/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/dnstt-xyz/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/dnstt-xyz/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/dnstt-xyz/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/exclave/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/exclave/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/exclave/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/exclave/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/exclave/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/flclash/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/flclash/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/flclash/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/flclash/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/flclash/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/geph/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/geph/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/geph/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/geph/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/geph/"/>
 </url>
 <url>
 <loc>https://datapavan.org/learn/</loc>
@@ -880,10 +912,18 @@
 <url>
 <loc>https://datapavan.org/guides/hiddify/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/hiddify/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/hiddify/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/hiddify/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/hiddify/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/husi/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/husi/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/husi/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/husi/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/husi/"/>
 </url>
 <url>
 <loc>https://datapavan.org/phone-search/</loc>
@@ -901,6 +941,10 @@
 <url>
 <loc>https://datapavan.org/guides/invizible/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/invizible/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/invizible/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/invizible/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/invizible/"/>
 </url>
 <url>
 <loc>https://datapavan.org/genuine-vpn/</loc>
@@ -918,46 +962,90 @@
 <url>
 <loc>https://datapavan.org/guides/lantern/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/lantern/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/lantern/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/lantern/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/lantern/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/masterdnsvpn/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/masterdnsvpn/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/masterdnsvpn/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/masterdnsvpn/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/masterdnsvpn/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/masterdnsvpn-android/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/masterdnsvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/masterdnsvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/masterdnsvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/masterdnsvpn-android/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/masterdnsvpn-gg/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/masterdnsvpn-gg/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/masterdnsvpn-gg/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/masterdnsvpn-gg/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/masterdnsvpn-gg/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/mdv-hn/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/mdv-hn/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/mdv-hn/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/mdv-hn/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/mdv-hn/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/mullvad/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/mullvad/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/mullvad/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/mullvad/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/mullvad/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/nekobox/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/nekobox/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/nekobox/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/nekobox/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/nekobox/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/oblivion/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/oblivion/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/oblivion/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/oblivion/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/oblivion/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/openvpn-android/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/openvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/openvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/openvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/openvpn-android/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/orbot/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/orbot/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/orbot/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/orbot/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/orbot/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/outline/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/outline/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/outline/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/outline/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/outline/"/>
 </url>
 <url>
 <loc>https://datapavan.org/privacy/</loc>
@@ -975,22 +1063,42 @@
 <url>
 <loc>https://datapavan.org/guides/proton-vpn/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/proton-vpn/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/proton-vpn/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/proton-vpn/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/proton-vpn/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/psiphon/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/psiphon/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/psiphon/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/psiphon/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/psiphon/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/sagernet/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/sagernet/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/sagernet/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/sagernet/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/sagernet/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/shadowsocks/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/shadowsocks/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/shadowsocks/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/shadowsocks/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/shadowsocks/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/sing-box/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/sing-box/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/sing-box/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/sing-box/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/sing-box/"/>
 </url>
 <url>
 <loc>https://datapavan.org/map/</loc>
@@ -1008,18 +1116,34 @@
 <url>
 <loc>https://datapavan.org/guides/slipnet/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/slipnet/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/slipnet/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/slipnet/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/slipnet/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/tor-vpn/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/tor-vpn/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/tor-vpn/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/tor-vpn/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/tor-vpn/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/v2rayng/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/v2rayng/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/v2rayng/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/v2rayng/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/v2rayng/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/wg-tunnel/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/wg-tunnel/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/wg-tunnel/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/wg-tunnel/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/wg-tunnel/"/>
 </url>
 <url>
 <loc>https://datapavan.org/bots/</loc>
@@ -1063,14 +1187,26 @@
 <url>
 <loc>https://datapavan.org/guides/whitedns/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/whitedns/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/whitedns/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/whitedns/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/whitedns/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/windscribe/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/windscribe/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/windscribe/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/windscribe/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/windscribe/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/wireguard/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/wireguard/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/wireguard/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/wireguard/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/wireguard/"/>
 </url>
 <url>
 <loc>https://datapavan.org/your-number/</loc>
@@ -1088,10 +1224,18 @@
 <url>
 <loc>https://datapavan.org/guides/</loc>
 <lastmod>2026-11-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/zedsecure/</loc>
 <lastmod>2026-11-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/zedsecure/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/zedsecure/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/zedsecure/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/zedsecure/"/>
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/category/spyware/</loc>
@@ -4760,6 +4904,294 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/measurement-systems-sdk/"/>
 </url>
 <url>
+<loc>https://datapavan.org/ru/guides/amnezia-vpn/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/amnezia-vpn/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/amnezia-vpn/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/amnezia-vpn/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/amnezia-vpn/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/amneziawg/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/amneziawg/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/amneziawg/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/amneziawg/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/amneziawg/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/byebyedpi/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/byebyedpi/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/byebyedpi/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/byebyedpi/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/byebyedpi/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/clash-meta/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/clash-meta/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/clash-meta/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/clash-meta/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/clash-meta/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/dnstt-xyz/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/dnstt-xyz/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/dnstt-xyz/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/dnstt-xyz/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/dnstt-xyz/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/exclave/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/exclave/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/exclave/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/exclave/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/exclave/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/flclash/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/flclash/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/flclash/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/flclash/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/flclash/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/geph/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/geph/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/geph/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/geph/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/geph/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/hiddify/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/hiddify/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/hiddify/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/hiddify/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/hiddify/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/husi/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/husi/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/husi/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/husi/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/husi/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/invizible/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/invizible/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/invizible/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/invizible/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/invizible/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/lantern/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/lantern/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/lantern/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/lantern/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/lantern/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/masterdnsvpn-android/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/masterdnsvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/masterdnsvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/masterdnsvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/masterdnsvpn-android/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/masterdnsvpn/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/masterdnsvpn/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/masterdnsvpn/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/masterdnsvpn/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/masterdnsvpn/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/masterdnsvpn-gg/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/masterdnsvpn-gg/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/masterdnsvpn-gg/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/masterdnsvpn-gg/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/masterdnsvpn-gg/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/mdv-hn/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/mdv-hn/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/mdv-hn/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/mdv-hn/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/mdv-hn/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/mullvad/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/mullvad/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/mullvad/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/mullvad/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/mullvad/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/nekobox/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/nekobox/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/nekobox/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/nekobox/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/nekobox/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/oblivion/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/oblivion/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/oblivion/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/oblivion/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/oblivion/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/openvpn-android/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/openvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/openvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/openvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/openvpn-android/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/orbot/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/orbot/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/orbot/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/orbot/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/orbot/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/outline/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/outline/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/outline/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/outline/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/outline/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/proton-vpn/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/proton-vpn/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/proton-vpn/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/proton-vpn/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/proton-vpn/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/psiphon/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/psiphon/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/psiphon/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/psiphon/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/psiphon/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/sagernet/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/sagernet/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/sagernet/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/sagernet/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/sagernet/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/shadowsocks/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/shadowsocks/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/shadowsocks/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/shadowsocks/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/shadowsocks/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/sing-box/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/sing-box/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/sing-box/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/sing-box/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/sing-box/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/slipnet/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/slipnet/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/slipnet/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/slipnet/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/slipnet/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/tor-vpn/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/tor-vpn/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/tor-vpn/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/tor-vpn/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/tor-vpn/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/v2rayng/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/v2rayng/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/v2rayng/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/v2rayng/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/v2rayng/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/wg-tunnel/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/wg-tunnel/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/wg-tunnel/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/wg-tunnel/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/wg-tunnel/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/whitedns/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/whitedns/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/whitedns/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/whitedns/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/whitedns/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/windscribe/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/windscribe/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/windscribe/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/windscribe/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/windscribe/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/wireguard/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/wireguard/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/wireguard/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/wireguard/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/wireguard/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/zedsecure/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/zedsecure/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/zedsecure/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/zedsecure/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/zedsecure/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/guides/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/"/>
+</url>
+<url>
 <loc>https://datapavan.org/ru/your-number/</loc>
 <lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/your-number/"/>
@@ -4839,7 +5271,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/learn/</loc>
-<lastmod>2026-12-28</lastmod>
+<lastmod>2026-12-30</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/learn/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/learn/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/learn/"/>
@@ -7673,7 +8105,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/learn/</loc>
-<lastmod>2026-12-28</lastmod>
+<lastmod>2026-12-30</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/learn/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/learn/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/learn/"/>
@@ -7709,6 +8141,294 @@
 <xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/your-number/"/>
 <xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/your-number/"/>
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/your-number/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/amnezia-vpn/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/amnezia-vpn/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/amnezia-vpn/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/amnezia-vpn/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/amnezia-vpn/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/amneziawg/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/amneziawg/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/amneziawg/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/amneziawg/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/amneziawg/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/byebyedpi/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/byebyedpi/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/byebyedpi/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/byebyedpi/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/byebyedpi/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/clash-meta/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/clash-meta/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/clash-meta/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/clash-meta/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/clash-meta/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/dnstt-xyz/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/dnstt-xyz/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/dnstt-xyz/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/dnstt-xyz/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/dnstt-xyz/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/exclave/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/exclave/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/exclave/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/exclave/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/exclave/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/flclash/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/flclash/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/flclash/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/flclash/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/flclash/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/geph/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/geph/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/geph/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/geph/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/geph/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/hiddify/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/hiddify/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/hiddify/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/hiddify/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/hiddify/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/husi/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/husi/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/husi/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/husi/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/husi/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/invizible/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/invizible/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/invizible/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/invizible/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/invizible/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/lantern/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/lantern/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/lantern/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/lantern/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/lantern/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/masterdnsvpn-android/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/masterdnsvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/masterdnsvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/masterdnsvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/masterdnsvpn-android/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/masterdnsvpn/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/masterdnsvpn/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/masterdnsvpn/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/masterdnsvpn/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/masterdnsvpn/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/masterdnsvpn-gg/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/masterdnsvpn-gg/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/masterdnsvpn-gg/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/masterdnsvpn-gg/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/masterdnsvpn-gg/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/mdv-hn/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/mdv-hn/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/mdv-hn/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/mdv-hn/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/mdv-hn/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/mullvad/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/mullvad/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/mullvad/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/mullvad/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/mullvad/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/nekobox/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/nekobox/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/nekobox/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/nekobox/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/nekobox/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/oblivion/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/oblivion/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/oblivion/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/oblivion/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/oblivion/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/openvpn-android/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/openvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/openvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/openvpn-android/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/openvpn-android/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/orbot/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/orbot/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/orbot/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/orbot/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/orbot/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/outline/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/outline/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/outline/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/outline/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/outline/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/proton-vpn/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/proton-vpn/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/proton-vpn/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/proton-vpn/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/proton-vpn/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/psiphon/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/psiphon/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/psiphon/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/psiphon/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/psiphon/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/sagernet/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/sagernet/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/sagernet/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/sagernet/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/sagernet/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/shadowsocks/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/shadowsocks/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/shadowsocks/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/shadowsocks/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/shadowsocks/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/sing-box/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/sing-box/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/sing-box/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/sing-box/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/sing-box/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/slipnet/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/slipnet/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/slipnet/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/slipnet/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/slipnet/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/tor-vpn/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/tor-vpn/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/tor-vpn/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/tor-vpn/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/tor-vpn/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/v2rayng/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/v2rayng/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/v2rayng/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/v2rayng/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/v2rayng/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/wg-tunnel/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/wg-tunnel/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/wg-tunnel/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/wg-tunnel/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/wg-tunnel/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/whitedns/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/whitedns/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/whitedns/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/whitedns/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/whitedns/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/windscribe/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/windscribe/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/windscribe/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/windscribe/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/windscribe/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/wireguard/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/wireguard/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/wireguard/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/wireguard/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/wireguard/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/zedsecure/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/zedsecure/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/zedsecure/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/zedsecure/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/zedsecure/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/guides/</loc>
+<lastmod>2026-12-30</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/guides/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/guides/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/guides/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/guides/"/>
 </url>
 <url>
 <loc>https://datapavan.org/fa/compare/</loc>
