@@ -332,24 +332,15 @@ impl Shared {
     /// another such, touches no flow.
     pub(super) fn set_cut(&self, setting: CutSetting) {
         debug_assert!(setting.apps.is_sorted_by_key(|app| app.uid));
-        // Who is cut by it and was not before: what they sent may wait in a tunnel with no flow left to tell it by.
-        let mut newly = Vec::new();
+        let anew;
         {
             let mut state = lock(&self.cuts.state);
             if state.setting == setting {
                 return;
             }
             let none = state.setting.apps.is_empty() && setting.apps.is_empty();
-            let now = self.cut_now();
-            for app in &setting.apps {
-                let before = state.place(app.uid).map(|at| state.verdict(at, now));
-                if setting.verdict(app, 0, now) == Verdict::Cut && before != Some(Verdict::Cut) {
-                    newly.push(Some(app.uid));
-                }
-            }
-            if setting.unnamed && !newly.is_empty() {
-                newly.push(None);
-            }
+            // Whether an app may be cut that was not before, and not where the network alone is another of the same kind.
+            anew = state.setting.apps != setting.apps || state.setting.here() != setting.here();
             // What was counted goes on while its app stays in the setting.
             let tries = |app: &CutApp| state.place(app.uid).map(|at| state.tries[at]);
             state.tries = setting
@@ -367,7 +358,7 @@ impl Shared {
         }
         // After the setting itself, as after a chain: what reads the new count reads the new setting too.
         self.chains.fetch_add(1, Ordering::Release);
-        self.tunnels.end_cut(self, &newly);
+        self.tunnels.end_cut(self, anew);
         self.cuts.news.notify_waiters();
         self.cuts.said.notify_waiters();
     }

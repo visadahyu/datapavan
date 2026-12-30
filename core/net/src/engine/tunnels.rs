@@ -918,16 +918,24 @@ impl Tunnels {
     }
 
     /// Ends the flows in the tunnels whose app's internet is cut now (ADR 0067, decision 2 (d)), idle ones too: the app's next
-    /// packet is decided again, what their servers still send goes nowhere, and what waits in their tunnels does not leave: nor in
-    /// those of the apps that are cut only `newly`, of which a ping or a packet may wait that has no flow.
-    pub(super) fn end_cut(&self, shared: &Shared, newly: &[Option<u32>]) {
+    /// packet is decided again, what their servers still send goes nowhere, and what waits in their tunnels does not leave. With
+    /// `anew`, where an app may be cut that was not before, also in the tunnels they are sent through: a ping, or a packet whose
+    /// flow has gone, waits there with none. What other apps have waiting there goes with it, so not at each change.
+    pub(super) fn end_cut(&self, shared: &Shared, anew: bool) {
         // Each tunnel once: there are few.
         let mut theirs: Vec<u32> = Vec::new();
-        for &uid in newly {
-            theirs.extend(self.route_of(uid));
-        }
         {
             let mut table = lock(&self.table);
+            if anew {
+                for (&uid, &t) in &table.routes {
+                    if !theirs.contains(&t) && shared.cut_off(Some(uid)) {
+                        theirs.push(t);
+                    }
+                }
+                if shared.cut_off(None) {
+                    theirs.extend(table.default_route());
+                }
+            }
             for flow in table.flows.values() {
                 if !theirs.contains(&flow.tunnel) && shared.cut_off(flow.uid) {
                     theirs.push(flow.tunnel);
@@ -5864,7 +5872,7 @@ pub(super) mod tests {
             clock.pass(30_000);
         }
         // Handed again with an app beside it: what the phone alone can tell ends nothing.
-        shared.tunnels.end_cut(&shared, &[]);
+        shared.tunnels.end_cut(&shared, false);
         assert_eq!(sends(), Some(("fell", vec![])));
         assert_eq!(hears(), (false, vec![]));
         used(0);
