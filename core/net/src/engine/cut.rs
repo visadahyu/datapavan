@@ -201,7 +201,7 @@ struct Use {
     /// Until when it may go on, in time since the phone started; and from when on a byte that passes asks ahead.
     until: Duration,
     ahead: Duration,
-    /// How many questions about it were put; the last one answered "not in use", and when.
+    /// The number of the last question about it ([`State::questions`]); of the last one answered "not in use", and when.
     asked: u32,
     denied: u32,
     denied_at: Duration,
@@ -259,6 +259,9 @@ struct State {
     unnamed: Tries,
     /// The apps whose question is due, to be put by the engine's loop ([`ask_in_use`]).
     due: Vec<u32>,
+    /// How many questions were put, about all apps: a question's number is never given again, so that an answer about an app that left
+    /// the setting and came back meanwhile is not taken for the new question's.
+    questions: u32,
     /// The refused tries in the connection log, by app and destination, each with when it was written ([`LOGGED_AGAIN`]).
     logged: Vec<((Option<u32>, SocketAddr), Duration)>,
 }
@@ -413,7 +416,7 @@ impl Shared {
             Verdict::Asks if *awaited != 0 && used.denied >= *awaited => return Stand::Ends,
             Verdict::Asks => {
                 if *awaited == 0 {
-                    *awaited = used.asked + 1;
+                    *awaited = state.questions + 1;
                     if used.question == Question::Out(false) {
                         used.question = Question::Out(true);
                     }
@@ -471,10 +474,12 @@ impl Shared {
     /// The number of the question about the app `uid`, put now; `None` where none is due.
     fn put(&self, uid: u32) -> Option<u32> {
         let mut state = lock(&self.cuts.state);
+        let number = state.questions + 1;
         let used = state.asked(uid, |question| question == Question::Due)?;
-        used.asked += 1;
+        used.asked = number;
         used.question = Question::Out(false);
-        Some(used.asked)
+        state.questions = number;
+        Some(number)
     }
 
     /// Takes the phone's answer to question `number` about the app `uid`: it may go on for `left`, not at all for zero. Whether
@@ -1202,6 +1207,26 @@ mod tests {
         let took = asked.elapsed();
         assert!(took > IN_USE_BOUND / 2 && took < IN_USE_BOUND * 2);
         let _ = answer.send(0);
+    }
+
+    /// An answer about an app that left the setting and came back meanwhile is not the new question's; and a flow that waited since
+    /// before goes by the new one's.
+    #[test]
+    fn an_answer_from_before_the_app_came_back_is_not_taken() {
+        let (shared, _) = cutting(setting(IN_USE, WIFI_AT_HOME));
+        let (mut before, mut after) = (0, 0);
+        assert_eq!(shared.stand(Some(APP), &mut before), Stand::Waits);
+        let old = shared.put(APP);
+        shared.set_cut(CutSetting::default());
+        shared.set_cut(setting(IN_USE, WIFI_AT_HOME));
+        assert_eq!(shared.stand(Some(APP), &mut after), Stand::Waits);
+        let new = shared.put(APP);
+        assert!(old.is_some() && new.is_some() && old != new);
+        shared.said(APP, old.unwrap_or_default(), Duration::from_secs(30));
+        assert_eq!(shared.stand(Some(APP), &mut after), Stand::Waits);
+        shared.said(APP, new.unwrap_or_default(), Duration::ZERO);
+        assert_eq!(shared.stand(Some(APP), &mut before), Stand::Ends);
+        assert_eq!(shared.stand(Some(APP), &mut after), Stand::Ends);
     }
 
     /// An open flow past its app's time: it waits while the phone is asked, goes on where the app is in use, and ends where it is
