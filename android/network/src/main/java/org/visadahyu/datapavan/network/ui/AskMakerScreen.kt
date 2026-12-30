@@ -9,6 +9,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -75,12 +76,15 @@ internal fun AskMakerScreen(
     onMail: () -> Unit,
     onCopy: () -> Unit,
     onStore: () -> Unit,
-) = HoldingPage {
-    TextButton(onClick = onBack, modifier = Modifier.testTag("ask-back")) { Text(stringResource(R.string.history_back)) }
-    when (page) {
-        AskMakerPage.BEFORE -> Before(app, failed, letter != null, onPage)
-        AskMakerPage.LETTER -> if (letter != null) TheLetter(letter, said, onSubject, onBody, onMail, onCopy, onStore, onPage)
-        AskMakerPage.ANSWER -> Answers()
+) = key(page) {
+    // Each page begins at its top: the way to the next one stands at the foot of the one before.
+    HoldingPage {
+        TextButton(onClick = onBack, modifier = Modifier.testTag("ask-back")) { Text(stringResource(R.string.history_back)) }
+        when (page) {
+            AskMakerPage.BEFORE -> Before(app, failed, letter != null, onPage)
+            AskMakerPage.LETTER -> if (letter != null) TheLetter(letter, said, onSubject, onBody, onMail, onCopy, onStore, onPage)
+            AskMakerPage.ANSWER -> Answers()
+        }
     }
 }
 

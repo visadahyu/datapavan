@@ -12,6 +12,7 @@ import org.visadahyu.datapavan.network.activity.History
 import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.activity.TrackerMarks.Mark
+import org.visadahyu.datapavan.network.activity.TrackerMarks.Match
 import org.visadahyu.datapavan.network.log.LogRecord
 
 /** The letter to an app's maker (ADR 0068): whom it names, and what never gets into it. */
@@ -63,6 +64,25 @@ class MakerLetterTest {
         assertEquals(MakerLetter.Contacted(emptySet(), setOf(4), untold = true), seen)
         assertEquals(MakerLetter.Contacted(emptySet(), emptySet(), untold = true), MakerLetter.contacted(listOf(unkept), emptyList()))
         assertEquals("a refused one says nothing", MakerLetter.Contacted(emptySet(), emptySet(), untold = false), MakerLetter.contacted(listOf(proxied.copy(blocked = true)), emptyList()))
+    }
+
+    /**
+     * Signing in with Google, a map or Microsoft's sign-in is no advertising: the list's signatures for these match far more than the product they name. Asked of the
+     * list itself, so that a new one with another such signature, or without these, is looked at.
+     */
+    @Test
+    fun aSignatureThatIsTooBroadNamesNothing() {
+        val rows = File("../../data/exodus/trackers.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }.filter { it.size >= 6 && it[5].isNotEmpty() }
+        fun matches(host: String) = rows.flatMap { row -> row[5].split('|').filter { '/' !in it && Regex(it).containsMatchIn(host) }.map { Match(row[0].toInt(), row[1], row[3], it) } }
+        val everyday = listOf(
+            "accounts.google.com", "maps.google.com", "www.google.com", "www.googleapis.com", "fcm.googleapis.com", "maps.googleapis.com", "www.gstatic.com", "www.youtube.com",
+            "login.microsoftonline.com", "s3.amazonaws.com", "www.amazon.com", "api.twitter.com", "yandex.ru", "api.vk.com", "api.line.me", "kakao.com", "naver.com", "baidu.com", "qq.com", "api.stripe.com", "www.paypal.com",
+        )
+        for (host in everyday) assertEquals(host, emptyList<Match>(), MakerLetter.certain(matches(host)))
+        for ((signature, id) in MakerLetter.TOO_BROAD) assertTrue(signature, rows.any { it[0].toInt() == id && signature in it[5].split('|') })
+        assertEquals("one with a signature of its own stays", listOf("AppsFlyer"), MakerLetter.certain(matches("t.appsflyer.com")).map { it.name })
+        assertTrue("Google's advertising, by its own addresses", MakerLetter.certain(matches("googleads.g.doubleclick.net")).isNotEmpty())
+        assertEquals(setOf(12), MakerLetter.certain(setOf(12, 63, 71)))
     }
 
     /** Each service once, in the alphabet's order, and none of the app's own company. */

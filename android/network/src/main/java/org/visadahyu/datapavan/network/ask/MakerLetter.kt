@@ -4,6 +4,7 @@ import org.visadahyu.datapavan.network.activity.History
 import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.activity.Split
 import org.visadahyu.datapavan.network.activity.TrackerMarks.Mark
+import org.visadahyu.datapavan.network.activity.TrackerMarks.Match
 import org.visadahyu.datapavan.network.proxy.ProxyChoice
 
 /**
@@ -52,6 +53,18 @@ internal object MakerLetter {
      * and whether some of what the app reached is [untold].
      */
     data class Looked(val logDays: Int, val closed: Int, val memory: Boolean, val untold: Boolean)
+
+    /**
+     * Signatures of the list that name one product and match much more than it, each with its tracker's id: every host under google.com is "Google Ads" by the first,
+     * signing in and maps among them, and Microsoft's sign-in is "Mobile Engagement" by the second. "Now" shows the list as it is; a letter to a maker does not say it.
+     */
+    val TOO_BROAD: Map<String, Int> = mapOf("\\.google\\.com" to 71, "login\\.microsoftonline\\.com" to 63)
+
+    /** Of what the list said of one host, what names a service for certain. */
+    fun certain(matches: List<Match>): List<Match> = matches.filter { it.alternative !in TOO_BROAD }
+
+    /** The same of the trackers known by their ids alone, where it is not known which signature matched. */
+    fun certain(ids: Set<Int>): Set<Int> = ids - TOO_BROAD.values.toSet()
 
     /**
      * The names of the services that [marks] stand for, one mark's list for each destination: a tracker's as the public list has it, or its company's where one

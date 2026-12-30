@@ -42,6 +42,10 @@ class AskMakerScreenTest {
         assertFalse("lifecycleScope" in activity)
     }
 
+    /** A page opened from the foot of another begins at its top (seen on the emulator, 2026-12-30: "What came back?" opened at its end). */
+    @Test
+    fun eachPageBeginsAtItsTop() = assertTrue(") = key(page) {\n" in screen && screen.indexOf("key(page)") < screen.indexOf("HoldingPage {"))
+
     /** Whatever opens another app opens it in a task of its own, not in Datapavan's, whose picture and icon would show the letter. */
     @Test
     fun otherAppsOpenInTheirOwnTask() {

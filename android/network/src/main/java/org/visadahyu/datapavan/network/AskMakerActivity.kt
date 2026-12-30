@@ -168,9 +168,9 @@ class AskMakerActivity : ComponentActivity() {
             val memory = NetworkVpnService.running.value
             val now = if (memory) Snapshot.parse(Engine.nativeActivity())?.apps?.find { it.uid == uid }?.destinations.orEmpty() else emptyList()
             val seen = MakerLetter.contacted(entries, now)
-            val matches = list.matching(seen.places.flatten().distinct())
+            val matches = list.matching(seen.places.flatten().distinct()).mapValues { MakerLetter.certain(it.value) }
             val group = NowActivity.groupOf(context.packageManager, named.packages)
-            val marks = seen.places.map { marksOf(it, group, matches, NowActivity.companies) } + listOf(marksOf(emptyList(), group, matches, NowActivity.companies, seen.kept.toList()))
+            val marks = seen.places.map { marksOf(it, group, matches, NowActivity.companies) } + listOf(marksOf(emptyList(), group, matches, NowActivity.companies, MakerLetter.certain(seen.kept).toList()))
             val services = MakerLetter.services(marks)
             val text = try {
                 DataPackStore.read(context, NetworkPacks).text(MakerLetter.PATH)
