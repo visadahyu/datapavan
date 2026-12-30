@@ -43,9 +43,15 @@ FRESH=fresh.blocklab.home.arpa
 is_emulator || { echo "verify-internet.sh runs on an emulator only" >&2; exit 2; }
 WORK="$(mktemp -d)"
 LAB=""
+DATA_ALWAYS_ON=""
 
 cleanup() {
     local status=$?
+    case $DATA_ALWAYS_ON in
+        "") ;;
+        null) adb shell settings delete global mobile_data_always_on >/dev/null 2>&1 || true ;;
+        *) adb shell settings put global mobile_data_always_on "$DATA_ALWAYS_ON" >/dev/null 2>&1 || true ;;
+    esac
     adb shell svc wifi enable >/dev/null 2>&1 || true
     adb shell appops set "$PKG" GET_USAGE_STATS default >/dev/null 2>&1 || true
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
@@ -177,6 +183,9 @@ allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 adb shell appops set "$PKG" GET_USAGE_STATS allow
 profile_off "$PKG"
 sdk_below 37 || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
+# Mobile data stays up beside Wi-Fi, as on most phones, for the choice by the kind of network (5): Android 15's emulator lets it go else.
+DATA_ALWAYS_ON=$(adb shell settings get global mobile_data_always_on | tr -d '\r')
+adb shell settings put global mobile_data_always_on 1
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
@@ -267,7 +276,13 @@ kept_is ok || fail "B shows its notification and lost its internet: '$(kept)'"
 ok "with the switch, B goes on in the background while it shows its notification"
 
 # 5. Wi-Fi and mobile data.
-wait_settled 60 || true
+if ! wait_up 30 wifi; then
+    echo "  no mobile data beside Wi-Fi ($(networks)): turning it off and on"
+    adb shell svc data disable
+    sleep 2
+    adb shell svc data enable
+    wait_up 60 wifi || true
+fi
 if up MOBILE && up WIFI; then
     page_of "$B"
     tap_text "Internet allowed" || fail "B's page has no \"Internet allowed\""
