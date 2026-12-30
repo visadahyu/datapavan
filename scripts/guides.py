@@ -3,9 +3,9 @@
 
 Checks data/tools/guides.tsv, guide-steps.tsv and guide-labels.tsv against tools.tsv, sources.tsv and the network part's
 English strings, and writes the website's pages from the same data and words, so that the site says what the network
-part says. The pages are in English, Russian and Persian (SITE_LANGS): each in the network part's own strings of that
+part says. The pages are in the site's eight languages (SITE_LANGS): each in the network part's own strings of that
 language, translated and reviewed with the app (ADR 0030), with the tools' labels in the tool's own words of that
-language (guide-labels.tsv, and guide-labels-site.tsv, which scripts/guide-labels.py reads from the tools' sources).
+language (guide-labels.tsv, and site/guide-labels.tsv, which scripts/guide-labels.py reads from the tools' sources).
 
   scripts/guides.py                 the data check (scripts/check.sh data runs it)
   scripts/guides.py --site DIR      the check, then the pages into DIR (scripts/build-site.sh: site/content/guides)
@@ -25,7 +25,7 @@ What it holds the data to:
   need none; no source is a release, a store listing or a file to install;
 - a guide tried on a phone was read at the version tried;
 - every string of the guides has its translation in each of the site's languages, with the same places; every row of
-  guide-labels-site.tsv is a label that a step uses, in one of them, from the tool's own translation at the guide's commit;
+  site/guide-labels.tsv is a label that a step uses, in one of them, from the tool's own translation at the guide's commit;
 - after the first six (the tool usage matrix's order), the tools with a proxy mode follow tools.tsv's order.
 """
 import html
@@ -44,7 +44,12 @@ PAGES = {"proxy", "wireguard", "vpn", "waiting"}
 PARTS = ["on", "password", "asks", "back", "note"]
 LANGS = {"en", "fa", "ar", "ru", "zh", "fr", "de", "es"}
 # The languages of the website's guides, English first.
-SITE_LANGS = ("en", "ru", "fa")
+SITE_LANGS = ("en", "fr", "de", "es", "ru", "zh", "ar", "fa")
+# The network part's folder of a language, where it is not the language's own name.
+FOLDERS = {"zh": "zh-rCN"}
+# Read from right to left: there a name such as "1.1.1.1 + WARP", or a version such as "0.8.1-rc03", would show its parts in
+# the opposite order.
+RTL = {"ar", "fa"}
 # The order of the tool usage matrix among the tools with a proxy mode (BRIEF-part-3b, read 2026-11-21); the rest follow
 # tools.tsv. No figure of the matrix is public.
 MATRIX_FIRST = 6
@@ -74,7 +79,7 @@ def strings(path=STRINGS):
 
 def translations():
     """The network part's strings in each of the site's other languages."""
-    return {lang: strings(STRINGS.parent.parent / f"values-{lang}/strings.xml") for lang in SITE_LANGS[1:]}
+    return {lang: strings(STRINGS.parent.parent / f"values-{FOLDERS.get(lang, lang)}/strings.xml") for lang in SITE_LANGS[1:]}
 
 
 def places(text):
@@ -100,7 +105,7 @@ class Data:
     def load(directory=DATA, strings_path=STRINGS):
         return Data(table(directory / "guides.tsv"), table(directory / "guide-steps.tsv"), table(directory / "guide-labels.tsv"),
                     table(directory / "tools.tsv"), table(directory / "sources.tsv"), strings(strings_path),
-                    table(directory / "guide-labels-site.tsv"), translations())
+                    table(ROOT / "site/guide-labels.tsv"), translations())
 
     def guide(self, name):
         return next(g for g in self.guides if g["guide"] == name)
@@ -128,7 +133,7 @@ def check(data):
     """Every problem with the data, as lines; none when it holds."""
     bad = []
     for kind, widths, want in (("guides.tsv", data.width["guides"], 12), ("guide-steps.tsv", data.width["steps"], 5),
-                               ("guide-labels.tsv", data.width["labels"], 6), ("guide-labels-site.tsv", data.width["site"], 5)):
+                               ("guide-labels.tsv", data.width["labels"], 6), ("site/guide-labels.tsv", data.width["site"], 5)):
         for n, width in enumerate(widths):
             if width != want:
                 bad.append(f"{kind}: row {n + 1} has {width} columns, not {want}")
@@ -312,7 +317,7 @@ def check_labels(data):
 
 
 def check_translations(data):
-    """The pages in the site's other languages: their words, and the tools' labels in guide-labels-site.tsv."""
+    """The pages in the site's other languages: their words, and the tools' labels in site/guide-labels.tsv."""
     bad = []
     for lang, words in data.translated.items():
         for name, text in data.words.items():
@@ -321,7 +326,7 @@ def check_translations(data):
     pages = {g["guide"]: g for g in data.guides}
     seen = set()
     for x in data.site_labels:
-        where = f"guide-labels-site.tsv: {x['guide']} {x['key']} {x['lang']}"
+        where = f"site/guide-labels.tsv: {x['guide']} {x['key']} {x['lang']}"
         english = data.label(x["guide"], x["key"])
         if x["guide"] not in pages or english is None:
             bad.append(f"{where}: guide-labels.tsv has no such label")
@@ -456,6 +461,22 @@ def markdown_escape(text):
     return re.sub(r"([\\`*_\[\]<>#|])", r"\\\1", text)
 
 
+def turns(text, lang):
+    """Whether a line from right to left would turn [text] around: it begins with a digit before its letters, or ends in a sign."""
+    return lang in RTL and bool(re.match(r"\d.*[A-Za-z]", text) or re.search(r"[A-Za-z].*\W$", text))
+
+
+def name_markdown(text, lang):
+    """A tool's name or its version as Markdown, held from left to right where the page would turn it around
+    (site/layouts/_shortcodes/ltr.html)."""
+    return "{{< ltr " + quote_yaml(text) + " >}}" if turns(text, lang) else markdown_escape(text)
+
+
+def name_plain(text, lang):
+    """The same for a title, which is plain text: between Unicode's isolates."""
+    return f"\u2066{text}\u2069" if turns(text, lang) else text
+
+
 def quoted_label(data, g, key, lang):
     """A label as Markdown. On a page in another language, one that the tool has in English only is marked as English,
     left to right (WCAG 3.1.2; site/layouts/_shortcodes/en.html)."""
@@ -470,9 +491,9 @@ def fill(data, g, string, arguments, link, lang):
     values = []
     for arg in arguments:
         if arg[0] == "tool":
-            values.append(markdown_escape(tool_name(data, g)))
+            values.append(name_markdown(tool_name(data, g), lang))
         elif arg[0] == "version":
-            values.append(f"[{markdown_escape(g['version'])}]({g['source']})" if link else g["version"])
+            values.append(f"[{name_markdown(g['version'], lang)}]({g['source']})" if link else g["version"])
         elif arg[0] == "value":
             values.append(markdown_escape(arg[1]))
         else:
@@ -483,7 +504,7 @@ def fill(data, g, string, arguments, link, lang):
 
 
 def page_markdown(data, g, lang="en"):
-    title = data.say("guide_title_proxy" if g["page"] == "proxy" else "guide_title_other", lang).replace("%1$s", tool_name(data, g))
+    title = data.say("guide_title_proxy" if g["page"] == "proxy" else "guide_title_other", lang).replace("%1$s", name_plain(tool_name(data, g), lang))
     out = ["---", f"title: {quote_yaml(title)}"]
     # A page whose steps wait has nothing yet that a search could answer: it stays on the guides' index for readers,
     # and the site keeps it out of the indexes (noindex, follow), the sitemap and llms.txt (the site for search
@@ -511,7 +532,8 @@ def page_markdown(data, g, lang="en"):
                 n = 0
             out += [fill(data, g, string, arguments, link=string == "guide_read", lang=lang), ""]
     if quoted:
-        out += [markdown_escape(data.say("guide_labels_where", lang).replace("%1$s", tool_name(data, g))), ""]
+        where = markdown_escape(data.say("guide_labels_where", lang).replace("%1$s", "\0"))
+        out += [where.replace("\0", name_markdown(tool_name(data, g), lang)), ""]
         out += [f"- [{quoted_label(data, g, key, lang)}]({source})" for key, source in quoted.items()]
     return re.sub(r"\n{3,}", "\n\n", "\n".join(line.rstrip() for line in out)).rstrip() + "\n"
 
@@ -529,7 +551,7 @@ def index_markdown(data, lang="en"):
     for page, heading in (("proxy", "guide_index_proxy"), ("wireguard", "guide_index_wireguard"), ("vpn", "guide_index_vpn"),
                           ("waiting", "guide_index_waiting")):
         out += [f"## {markdown_escape(w[heading])}", ""]
-        out += [f"- [{markdown_escape(tool_name(data, g))}]({g['guide']}/)" for g in data.guides if g["page"] == page]
+        out += [f"- [{name_markdown(tool_name(data, g), lang)}]({g['guide']}/)" for g in data.guides if g["page"] == page]
         out.append("")
     return "\n".join(out).rstrip() + "\n"
 
@@ -577,7 +599,7 @@ def self_test():
         ("translation", lambda d: d.translated["ru"].pop("guide_step_tap"), "ru: guide_step_tap is not translated"),
         ("translated places", lambda d: d.translated["fa"].update(guide_step_choose="%1$s"), "fa: guide_step_choose"),
         ("site label", lambda d: d.site_labels[0].update(key="nothing"), "has no such label"),
-        ("site language", lambda d: d.site_labels[0].update(lang="de"), "language de"),
+        ("site language", lambda d: d.site_labels[0].update(lang="it"), "language it"),
         ("site commit", lambda d: d.site_labels[0].update(source=re.sub("[0-9a-f]{40}", "0" * 40, d.site_labels[0]["source"])),
          "not at the guide's commit"),
         ("site twice", lambda d: d.site_labels.append(dict(d.site_labels[0])), "twice"),
@@ -604,6 +626,11 @@ def self_test():
     assert "выберите «Прокси»" in page and "/values-ru/strings.xml#L" in page, page
     page = page_markdown(good, good.guide("slipnet"), "fa")
     assert '{{< en "Proxy Settings" >}}' in page, page
+    # A name or a version that a page from right to left would turn around is held; every other stays plain text.
+    page = page_markdown(good, good.guide("warp"), "ar")
+    assert '{{< ltr "1.1.1.1 + WARP" >}}' in page and "\u20661.1.1.1 + WARP\u2069" in page.split("---")[1], page
+    assert '[{{< ltr "0.8.1-rc03" >}}](' in page_markdown(good, good.guide("sagernet"), "fa")
+    assert "ltr" not in page_markdown(good, good.guide("v2rayng"), "fa") + page_markdown(good, good.guide("warp"), "de")
     print(f"guides.py self-test: {len(cases)} broken copies caught")
     return 0
 
@@ -619,7 +646,7 @@ def main(argv):
         return 1
     proxy = sum(g["page"] == "proxy" for g in data.guides)
     print(f"guides: {len(data.guides)} pages ({proxy} with steps), {len(data.steps)} steps, {len(data.labels)} labels, "
-          f"{len(data.site_labels)} more in {' and '.join(SITE_LANGS[1:])}: the data holds")
+          f"{len(data.site_labels)} more in {len(SITE_LANGS) - 1} other languages: the data holds")
     if len(argv) == 3 and argv[1] == "--site":
         write_site(data, argv[2])
     elif len(argv) == 3 and argv[1] == "--against":

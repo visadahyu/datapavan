@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""The tools' own words in the languages of the website's translated guides (ADR 0041, "Limits": a translated page quotes
+"""The tools' own words in the seven languages of the website's translated guides (ADR 0041, "Limits": a translated page quotes
 each tool's labels in its language from the tool's own files).
 
-  scripts/guide-labels.py           reads them and writes data/tools/guide-labels-site.tsv (network: GitHub, through gh)
+  scripts/guide-labels.py           reads them and writes site/guide-labels.tsv (network: GitHub, through gh)
   scripts/guide-labels.py --check   the same, and compares with the file instead of writing it
 
 Run by hand when a guide is read again at a new version: CI has no need of it, and scripts/guides.py checks the file. A
@@ -20,14 +20,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data/tools"
-OUT = DATA / "guide-labels-site.tsv"
-# The languages of the translated guides, with the letters that tell such a text from the default one.
-LANGS = {"ru": re.compile("[\u0400-\u04ff]"), "fa": re.compile("[\u0600-\u06ff]")}
+# Beside the website and not in data/tools: every file there goes into both editions and into the data pack.
+OUT = ROOT / "site/guide-labels.tsv"
+# The languages of the translated guides, each with the folders of an Android app's translation into it, the first that has a
+# word winning, and the letters its words must have where they are not Latin.
+LANGS = {
+    "fr": ("fr|fr-rFR|b\\+fr", None),
+    "de": ("de|de-rDE", None),
+    "es": ("es|es-rES", None),
+    "ru": ("ru|ru-rRU", re.compile("[\u0400-\u04ff]")),
+    "zh": ("zh-rCN|b\\+zh\\+Hans|b\\+zh\\+Hans\\+CN|zh", re.compile("[\u4e00-\u9fff]")),
+    "ar": ("ar|ar-r[A-Z]{2}", re.compile("[\u0600-\u06ff]")),
+    "fa": ("fa|fa-rIR", re.compile("[\u0600-\u06ff]")),
+}
 SOURCE = re.compile(r"^https://github\.com/([^/]+/[^/]+)/blob/([0-9a-f]{40})/(.+)/values(-en)?/([^/]+\.xml)#L\d+")
 HEAD = """# SPDX-License-Identifier: CC0-1.0
 # The labels of guide-labels.tsv in the languages of the website's translated guides, as each tool's own translation has
 # them at guides.tsv's commit: written by scripts/guide-labels.py, never by hand and never translated by the project. The app
-# does not carry this file: it reads a label from the installed tool. No row: the tool has no such word in that language, and
+# does not carry this file: it reads a label from the installed tool. The words are the tools' authors', as data/tools/LICENSE
+# says of guide-labels.tsv, and the project claims no right in them. No row: the tool has no such word in that language, and
 # the page quotes the English one.
 # Columns: guide, key, lang and text as in guide-labels.tsv; source, the line that holds the text.
 """
@@ -101,11 +112,11 @@ def read():
             lambda r: gh(f"repos/{r[0]}/git/trees/{r[1]}?recursive=1", "--jq", ".tree[].path").split("\n"), repositories)))
 
     def files(w, lang):
-        """The tool's files of [lang] beside the English one: values-ru, values-ru-rRU; where English is itself a
-        translation (values-en), the default files too, if they turn out to be in that language."""
-        folder = re.escape(w[6])
-        paths = [p for p in trees[w[4], w[5]] if re.fullmatch(rf"{folder}/values-{lang}(-r[A-Z]{{2}})?/[^/]+\.xml", p)]
-        return paths + ([p for p in trees[w[4], w[5]] if re.fullmatch(rf"{folder}/values/[^/]+\.xml", p)] if w[7] else [])
+        """The tool's files of [lang] beside the English one, in LANGS' order; where English is itself a translation
+        (values-en), the default files too, if their letters can tell that they are in that language."""
+        folder, (names, letters) = re.escape(w[6]), LANGS[lang]
+        found = [p for name in names.split("|") for p in trees[w[4], w[5]] if re.fullmatch(rf"{folder}/values-{name}/[^/]+\.xml", p)]
+        return found + ([p for p in trees[w[4], w[5]] if re.fullmatch(rf"{folder}/values/[^/]+\.xml", p)] if w[7] and letters else [])
 
     needed = sorted({(w[4], w[5], p) for w in wanted for lang in LANGS for p in files(w, lang)})
     with ThreadPoolExecutor(6) as pool:
@@ -114,11 +125,11 @@ def read():
     parsed = {n: Resources(t) for n, t in texts.items() if "<resources" in t}
     rows = []
     for w in wanted:
-        for lang, letters in LANGS.items():
+        for lang, (_, letters) in LANGS.items():
             for path in files(w, lang):
                 found = parsed[w[4], w[5], path].get(w[3]) if (w[4], w[5], path) in parsed else None
                 text = unescape(found[0]) if found else ""
-                if not text or text == w[2] or not letters.search(text):
+                if not text or text == w[2] or letters and not letters.search(text):
                     continue
                 if len(text) > 80 or "\t" in text:
                     raise SystemExit(f"{w[0]} {w[1]} {lang}: '{text}' is not a label")
