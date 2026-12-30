@@ -158,6 +158,8 @@ sdk_below 37 || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWOR
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
+# With no log, as Datapavan comes, an app's page has no connections to show.
+grep -q '^ *log-retention 7 set' <<<"$(dump log-retention 7)" || fail "the log could not be set to 7 days"
 set_resolver=$(sed -n 's/^ *dns-network-resolver-set //p' <<<"$(dump dns-network-resolver "$HOST:$DNS_PORT")")
 [ "$set_resolver" = "/$HOST:$DNS_PORT" ] || fail "the network part did not take the lab as the network's resolver: '$set_resolver'"
 for app in "$A" "$B"; do
