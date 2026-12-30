@@ -234,6 +234,7 @@ internal fun NowScreen(
     onOnly: (String) -> Unit = {},
     /** From an app's history, the network screen, where its way and the names' way are set. */
     onNetwork: () -> Unit = {},
+    onAsk: (Int?) -> Unit = {},
     /** The history of an app that is marked and has no row: by its UID, at the day of the mark. */
     onMarked: (Int, Int) -> Unit = { _, _ -> },
 ) {
@@ -269,7 +270,7 @@ internal fun NowScreen(
             BackHandler(onBack = onCloseHistory)
             HistoryScreen(
                 history, view.groups[history.app.uid], view.trackers, view.companies, onDay, onCloseHistory, view.tunnelNames, onLogSwitch,
-                view.blocking, blockingActions, view.proxies, view.choices, onChoice, onToolChoice, view.sensors, onOnly, onNetwork,
+                view.blocking, blockingActions, view.proxies, view.choices, onChoice, onToolChoice, view.sensors, onOnly, onNetwork, onAsk,
             )
         } else if (view.sensors.asked != null) {
             BackHandler { view.sensors.actions.onPress(Press.BACK) }

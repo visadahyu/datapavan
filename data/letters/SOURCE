@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: CC0-1.0
+retrieved: 2026-12-30
+licence-statement: written by the project in its own words, CC0-1.0 (data/letters/LICENSE)
+letters: maker.txt, to the maker of an app, in English (ADR 0068): the first line is the subject; {app}, {package} and {services} are filled in on the phone
+law: Regulation (EU) 2016/679, Articles 12 and 15 (https://eur-lex.europa.eu/eli/reg/2016/679/oj); the judgment of the Court of Justice in
+  C-154/21 (12 January 2023) on naming the actual recipients, and in C-40/17 (29 July 2019) on who builds another's code into a page
+not-settled: the letter was read by no lawyer yet; ADR 0068 asks for one before it goes out in a release

@@ -80,6 +80,7 @@ point 5), and holds them.
 | [0065](0065-stand-ins-for-lookups-android-names-no-app-for.md) | A stand-in address for each lookup Android names no app for | Proposed |
 | [0066](0066-android-10s-lost-descriptors.md) | Android 10's lost descriptors: what is still asked of it, and until when | Accepted |
 | [0067](0067-internet-per-app.md) | Internet per app: allowed, only while you use it, or not at all, refused before a byte leaves | Proposed |
+| [0068](0068-asking-an-apps-maker-what-was-sent.md) | Asking an app's maker what was sent: one letter, which the user sends | Accepted |
 
 ## Template
 

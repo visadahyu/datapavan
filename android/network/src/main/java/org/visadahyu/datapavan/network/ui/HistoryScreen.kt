@@ -88,6 +88,8 @@ internal data class HistoryView(
     /** The way the user sends the app, and whether a name gets no answer where the user's own way for names fails (ADR 0067, decision 5 (c)). */
     val way: AppWay = AppWay.Direct,
     val namesHeld: Boolean = false,
+    /** Whether its maker can be asked what was sent ([MakerLetter.offered]; ADR 0068). */
+    val asks: Boolean = false,
 )
 
 /**
@@ -132,6 +134,7 @@ internal fun HistoryScreen(
     /** "Now" for this app alone, by its package. */
     onOnly: (String) -> Unit = {},
     onNetwork: () -> Unit = {},
+    onAsk: (Int?) -> Unit = {},
 ) {
     val context = LocalContext.current
     val names = RowNames(blocking.facts, companies, trackers)
@@ -202,6 +205,8 @@ internal fun HistoryScreen(
                         onStop = { onToolChoice(view.app.uid, Choice.STOP) },
                     )
                 }
+                // Of all the days, and so above them.
+                if (view.asks) OutlinedButton(onClick = { onAsk(view.app.uid) }, modifier = Modifier.testTag("history-ask")) { Text(stringResource(R.string.ask_title)) }
                 LockFacts(view)
                 val day = view.days.getOrNull(view.index)
                 if (day != null) {

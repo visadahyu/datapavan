@@ -363,6 +363,7 @@ class NowActivity : ComponentActivity() {
                     // this one.
                     onLogSwitch = { startActivity(MainActivity.logSwitchIntent(this)) },
                     onNetwork = { startActivity(Intent(this, MainActivity::class.java)) },
+                    onAsk = { uid -> uid?.let { startActivity(AskMakerActivity.intent(this, it)) } },
                     blockingActions = blockingActions,
                     proxyActions = proxyActions,
                     toolActions = toolActions,
@@ -1016,6 +1017,7 @@ class NowActivity : ComponentActivity() {
                         way = wayOf(named.packages),
                         namesHeld = org.visadahyu.datapavan.network.dns.DnsSettings.of(this@NowActivity).let { it.strict || it.onlyOdoh || it.only },
                         past = if (Split.hasStates(uid)) pastReader.before() else null,
+                        asks = org.visadahyu.datapavan.network.ask.MakerLetter.offered(uid, named.packages, packageName, Profile.on(this@NowActivity)),
                     ),
                     readBlocking(),
                     chosen,
@@ -1130,7 +1132,7 @@ class NowActivity : ComponentActivity() {
         private val WINDOWS = listOf(Snapshot.TEN_MINUTES, Snapshot.HOUR, Snapshot.SINCE_SCREEN_ON)
 
         /** At most this many hosts' trackers are kept for the view; past it they are looked up anew. */
-        private const val TRACKERS_KEPT = 4_096
+        internal const val TRACKERS_KEPT = 4_096
 
         private const val SAVED_WINDOW = "window"
         private const val SAVED_PAUSED = "paused"

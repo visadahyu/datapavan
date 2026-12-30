@@ -126,6 +126,17 @@
             android:theme="@style/Theme.Network" />
 
         <!--
+            The letter to an app's maker (ADR 0068), in the network process, behind the lock: opened from an app's page, by an intent that
+            carries the app's UID alone. It sends nothing itself. Not exported.
+        -->
+        <activity
+            android:name=".AskMakerActivity"
+            android:exported="false"
+            android:process=":network"
+            android:theme="@style/Theme.Network"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!--
             The page "If Datapavan is wrong" (ADR 0039, gate 7), in the network process, behind the lock: opened from this part's own screens, by
             an intent that carries nothing. It starts no app. Not exported.
         -->

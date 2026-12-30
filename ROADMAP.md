@@ -314,7 +314,7 @@ The items, in order:
 ### v0.4 "Report", in Datapavan Advanced
 
 - A weekly plain-language report, exportable as PDF or JSON.
-- A GDPR Article 15 helper: for each company whose trackers were observed, a ready-to-send data-access request.
+- 🔄 A GDPR Article 15 helper: a request to an app's maker that names the trackers Datapavan saw the app contact ([ADR 0068](docs/decisions/0068-asking-an-apps-maker-what-was-sent.md), accepted on 2026-12-30), for a release after 0.3.0.
 - Declared against observed: each app's data-safety label on Google Play compared with what Datapavan saw. The labels come from the lab, cited by hand, until researcher access under DSA Article 40(12) or Google's permission allows more (ADR 0015).
 
 ### The Verifier, the check from a second phone, in Datapavan Basic

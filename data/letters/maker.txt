@@ -1,0 +1,22 @@
+Request under Article 15 of the GDPR: {app}
+
+Hello,
+
+I use your app {app} ({package}). On my phone it contacted servers of these services, by the names that the public list of Exodus Privacy gives them:
+
+{services}
+
+This is a request under Article 15 of the General Data Protection Regulation (GDPR). Please send me a copy of the personal data that you hold about me, also where you keep it under an identifier and not under my name. Please also tell me:
+
+1. For each service above: which data about me your app sent to it or let it collect, for what purpose, and whether the service uses the data for you alone or also for itself.
+2. Who else received data about me, by name.
+3. Why you process data about me, and how long you keep it.
+4. Where you have the data from, if not from me.
+
+You decide which services are built into your app. That is why I ask you.
+
+If you need something to find my data, please tell me what it is and how I can find it on my phone. Please do not ask me for an identity card. Please use the details in this message only to answer it.
+
+A plain e-mail is enough as an answer. The law gives one month for it (Article 12(3) of the GDPR).
+
+Thank you

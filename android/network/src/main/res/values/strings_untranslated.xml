@@ -110,4 +110,58 @@
         <item quantity="one">Datapavan could not read one of your choices any more. Look at your list again.</item>
         <item quantity="other">Datapavan could not read %1$d of your choices any more. Look at your list again.</item>
     </plurals>
+
+    <!-- "Ask the maker what was sent" (ADR 0068): a button on an app's page, and the page it opens. "The maker" is whoever makes the app. -->
+    <string name="ask_title">Ask the maker what was sent</string>
+    <string name="ask_what">You can ask the people who make this app which data about you it sent, to whom and why. Datapavan writes a letter, and you send it. Datapavan sends nothing and keeps nothing of it.</string>
+    <string name="ask_reading">Looking through the days that you keep.</string>
+    <!-- %1$s: the app's name. The list under it is of trackers, by the names of a public list. -->
+    <string name="ask_seen">Datapavan saw %1$s contact these trackers</string>
+    <plurals name="ask_from_log">
+        <item quantity="one">In the %1$d day of your connection log. Blocked connections are not counted.</item>
+        <item quantity="other">In the %1$d days of your connection log. Blocked connections are not counted.</item>
+    </plurals>
+    <string name="ask_from_memory">In what Datapavan still has in memory. If you keep a connection log, it looks through all of its days.</string>
+    <string name="ask_none">Datapavan has not seen %1$s contact a tracker that it knows. So there is nothing to ask about by name.</string>
+    <string name="ask_none_log">It looked through your connection log. A tracker under another name, or through the app\'s own servers, does not show there.</string>
+    <string name="ask_none_memory">It looked only at what it still has in memory. If you keep a connection log, it looks through all of its days.</string>
+    <string name="ask_no_text">Datapavan could not write the letter now. Its data on this phone has no text for it.</string>
+
+    <!-- Read before the letter: what it costs. The reader may be watched by someone close to them. -->
+    <string name="ask_before">Read this first</string>
+    <string name="ask_before_mailbox">The letter stays in your mail app, and the answer comes to the same mailbox. It can show where you were and what you did. If somebody else may read that mailbox or this phone, do not send the letter from there.</string>
+    <string name="ask_before_known">The maker learns that whoever has this mail address uses the app.</string>
+    <string name="ask_before_law">The letter rests on a law of the European Union, the GDPR. The law also holds in Iceland, Liechtenstein and Norway. It helps you if you are there, or if the maker is. Elsewhere there may be no answer.</string>
+    <string name="ask_before_unknown">Nobody knows how often makers answer such a letter.</string>
+    <string name="ask_show">Show the letter</string>
+
+    <string name="ask_letter_title">The letter</string>
+    <string name="ask_letter_means">It is in English, so that makers in many countries can read it. It asks for a copy of what they have about you, and what went to each of these trackers and why. It asks who else got data about you, and how long it is kept. You can change every word.</string>
+    <string name="ask_letter_name">If the maker knows you by a name or an account, write it under the letter. Your mail app adds your mail address, and perhaps your name, by itself.</string>
+    <!-- The label of the field with the letter. -->
+    <string name="ask_letter_field">Text of the letter</string>
+    <string name="ask_mail">Open your mail app</string>
+    <string name="ask_copy">Copy the letter</string>
+    <string name="ask_copied">Copied. You can paste it where you write your mail.</string>
+    <string name="ask_no_mail">No mail app opened. Copy the letter and paste it where you write your mail.</string>
+    <string name="ask_where">Where to send it</string>
+    <string name="ask_where_body">The maker\'s mail address is on the app\'s page in the store or in its privacy policy. Datapavan does not look it up for you.</string>
+    <string name="ask_store">Open the app\'s page in the store</string>
+    <string name="ask_no_store">No store opened for this app. Look for its maker\'s website.</string>
+
+    <!-- A page that knows nothing of any letter: what to do with an answer, or with none. -->
+    <string name="ask_answers">What came back?</string>
+    <string name="ask_answers_keeps">Datapavan does not know whether you wrote to anybody. Note the day yourself.</string>
+    <string name="ask_answer_none">No answer after a month</string>
+    <!-- %1$s: an address on the web. -->
+    <string name="ask_answer_none_body">The maker has one month. They can take two more if they tell you so in the first. Write once more, and name the day of your letter. After that you can complain to the authority for data protection where you live. This page lists them: %1$s.</string>
+    <string name="ask_answer_cannot">They cannot find you</string>
+    <string name="ask_answer_cannot_body">Ask what they need to find you, and where it is on your phone. Think before you send it: from then on it stands beside your mail address.</string>
+    <string name="ask_answer_card">They want an identity card</string>
+    <string name="ask_answer_card_body">Most of the time they do not need one. Ask what else would do, such as a message from your account in the app. If you do send a copy, cover all that they did not ask for.</string>
+    <string name="ask_answer_came">They answered</string>
+    <string name="ask_answer_came_body">Look for the names of others who got data about you, and for places and times. If something is missing, ask for it. You can also ask them to delete it, or to stop using it for advertising (Articles 17 and 21 of the GDPR).</string>
+    <string name="ask_answer_trackers">The trackers themselves</string>
+    <!-- %1$s: an address on the web. "It": the phone's advertising ID. -->
+    <string name="ask_answer_trackers_body">%1$s has letters to them. Most of them can find you only by your phone\'s advertising ID. Whoever gets it from your mail address knows from then on whose it is, so Datapavan does not offer such a letter.</string>
 </resources>
