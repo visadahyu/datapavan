@@ -111,6 +111,10 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 - Both editions: the data pack's list of the attestation keys that Google revoked is of 30 December 2026: 58 more than in 0.2.2, whose list is of
   29 October. A phone that answers with one of those keys could pass the hardware check until now. Google's page has a third root key now,
   for post-quantum keys alone; Datapavan does not trust it, since no answer it asks for can end there.
+- Both editions: **the key that signs Lantern for Android leaked** in December 2026, as [its maker says](https://github.com/getlantern/lantern/pull/9435).
+  Whoever has it can make an app that a phone takes as an update of Lantern. Datapavan no longer shows a copy signed with that key as genuine: it says that the
+  copy cannot be confirmed. It says so of genuine copies too, until Lantern's maker gives the app another key, so an update does not take the
+  warning away yet. If you use Lantern, install it from its maker's own page or from Google Play only.
 
 ## [0.2.2] - 2026-12-26
 
