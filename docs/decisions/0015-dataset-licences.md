@@ -157,5 +157,5 @@ project's own channels.
   disputes.
 - Without Disconnect, tracker domains in v0.2 rest on EasyPrivacy and the εxodus network signatures.
   The v0.2 spike checks that coverage.
-- In-app comparison of declared against observed behaviour waits for a lawful source of the labels.
+- In-app comparison of declared against observed behaviour waits for a lawful source of the labels. (2026-12-30: given up for the app, lawful source or not; it is the lab's work, [ADR 0068](0068-asking-an-apps-maker-what-was-sent.md), decision 5.)
   Until then it belongs to the lab and to the reports.

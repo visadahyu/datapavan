@@ -55,6 +55,10 @@ It is in English. A letter in another language is added where somebody who knows
 
 "Open your mail app", with no address in it, or "Copy the letter". The user finds the address on the app's page in the store, which one button opens, or in its privacy policy. Both open in a task of their own: in Datapavan's, the letter would show in its picture among the recent apps, and behind its icon before its lock.
 
+**What the maker says on Google Play** (added on 2026-12-30, «بله، چهار جمله», "yes, four sentences"). Beside that button the page tells of the part "Data safety": that it is the maker's own statement, that Google's review does not check whether it is complete, that "no data collected" is worth a question in the letter, and that "no data shared" can be right, since Google's rules
+leave out services that work for the maker alone and what the user agreed to. A page that sets the label beside what was seen was drafted and given up after its audit: Datapavan sees a contact and never what was in it, and in the study that measured both (datarequests.org, 2022) contact alone showed some 6 % of apps with an undeclared purpose where contents showed over a
+quarter. Such a page would have called most wrong labels right. Nothing of the label is fetched, and no address of its own is opened (ADR 0015).
+
 ### 6. "What came back?"
 
 A page that is always there and knows nothing of any letter: no answer after a month; they cannot find you; they want an identity card; they answered. With the list of the authorities.
@@ -71,7 +75,7 @@ The first build named trackers by any name that the history shows, counted conne
 
 - The articles and both judgments read at their official sources, word by word, and the studies on how makers answer read again.
 - A lawyer for data protection reads the letter; somebody who supports people watched at home reads the page before it and "What came back?".
-- Five people try it: whether it is understood. How makers answer this letter is not known.
+- Five people try it: whether it is understood. Among the tasks: "The store says 'no data collected', and Datapavan names two trackers. Did the maker lie?" The right answer is "I cannot know; I can ask." Unless most say so, the last two of the four sentences on Google Play go. How makers answer this letter is not known.
 - Tried on a phone with several mail apps: whether each takes the subject and the text, and what it keeps as a draft.
 
 ## Consequences

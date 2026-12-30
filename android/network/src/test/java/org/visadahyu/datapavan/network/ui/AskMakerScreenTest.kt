@@ -42,6 +42,17 @@ class AskMakerScreenTest {
         assertFalse("lifecycleScope" in activity)
     }
 
+    /** What the maker says on Google Play is told as a question to ask, on the letter's page alone, before the button that leads there; nothing of it is fetched. */
+    @Test
+    fun whatTheMakerSaysIsAQuestionAndNoVerdict() {
+        val letter = screen.substringAfter("private fun ColumnScope.TheLetter(").substringBefore("\n}\n")
+        assertTrue(letter.indexOf("R.string.ask_store_says") in 1 until letter.indexOf("R.string.ask_store)"))
+        assertEquals("on this page alone", 1, Regex("ask_store_says").findAll(screen).count())
+        val words = File("src/main/res/values/strings_untranslated.xml").readText().substringAfter("name=\"ask_store_says\">").substringBefore("</string>")
+        assertFalse(words, Regex("(?i)\\b(lie|lies|false|wrong|contradict|fits\\.)").containsMatchIn(words))
+        assertFalse("no address of the label's own (ADR 0015)", "datasafety" in screen + activity)
+    }
+
     /** A page opened from the foot of another begins at its top (seen on the emulator, 2026-12-30: "What came back?" opened at its end). */
     @Test
     fun eachPageBeginsAtItsTop() = assertTrue(") = key(page) {\n" in screen && screen.indexOf("key(page)") < screen.indexOf("HoldingPage {"))

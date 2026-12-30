@@ -158,6 +158,8 @@ private fun ColumnScope.TheLetter(
     said?.let { Text(stringResource(it), style = body, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("ask-said")) }
     Heading(R.string.ask_where)
     Text(stringResource(R.string.ask_where_body), style = body)
+    // Before the button, which leaves this page: what the maker says there is no answer to what was seen, in either direction.
+    Text(stringResource(R.string.ask_store_says), style = body)
     OutlinedButton(onClick = onStore, modifier = Modifier.testTag("ask-store")) { Text(stringResource(R.string.ask_store)) }
     OutlinedButton(onClick = { onPage(AskMakerPage.ANSWER) }, modifier = Modifier.testTag("ask-answers")) { Text(stringResource(R.string.ask_answers)) }
 }

@@ -315,7 +315,7 @@ The items, in order:
 
 - 🔄 The last seven days in plain words, a page of the app ([ADR 0069](docs/decisions/0069-the-last-seven-days.md), accepted on 2026-12-30), for a release after 0.3.0. A file of it later, HTML before JSON.
 - 🔄 A GDPR Article 15 helper: a request to an app's maker that names the trackers Datapavan saw the app contact ([ADR 0068](docs/decisions/0068-asking-an-apps-maker-what-was-sent.md), accepted on 2026-12-30), for a release after 0.3.0.
-- Declared against observed: each app's data-safety label on Google Play compared with what Datapavan saw. The labels come from the lab, cited by hand, until researcher access under DSA Article 40(12) or Google's permission allows more (ADR 0015).
+- 🔄 What the maker says on Google Play ("Data safety"), as a question for the letter and no verdict ([ADR 0068](docs/decisions/0068-asking-an-apps-maker-what-was-sent.md), decision 5; decided on 2026-12-30). A real comparison of the label with what an app sends is the measurement lab's work and not the app's: it needs the contents of the project's own test traffic, and labels read by hand (ADR 0015).
 
 ### The Verifier, the check from a second phone, in Datapavan Basic
 

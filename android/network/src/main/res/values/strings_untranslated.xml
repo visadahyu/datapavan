@@ -157,6 +157,8 @@
     <string name="ask_no_mail">No mail app opened. Copy the letter and paste it where you write your mail.</string>
     <string name="ask_where">Where to send it</string>
     <string name="ask_where_body">The maker\'s mail address is on the app\'s page in the store or in its privacy policy. Datapavan does not look it up for you.</string>
+    <!-- "Data safety": the part's name on Google Play, as Google writes it in the reader's language. -->
+    <string name="ask_store_says">On Google Play, that page has a part \"Data safety\": what the maker says the app collects and shares. Google says that its review does not check whether this is complete. If it says that no data is collected, you can ask in your letter how that fits the trackers named there. If it says only that no data is shared, that can be right: Google\'s rules leave out services that work for the maker alone, and what you agreed to.</string>
     <string name="ask_store">Open the app\'s page in the store</string>
     <string name="ask_no_store">No store opened for this app. Look for its maker\'s website.</string>
 
