@@ -148,6 +148,16 @@ object InternetByUid {
         return InternetHandover.text(cut, left, phone)
     }
 
+    /**
+     * Which of the [installed] apps' UIDs the engine is told of as known, so that it asks nobody about them: all but that of an app with a choice which the
+     * engine does not have under this UID ([handed], the UIDs of the choices it was handed). An app that is cut and was installed again since the choices were
+     * read would else be known with no cut, until its own broadcast. [installed] is to be read before this is asked: who comes after it is in no list, and asked about.
+     */
+    fun known(installed: IntArray, choices: Set<String>, handed: Set<Int>, uidOf: (String) -> Int?): IntArray {
+        val waiting = choices.mapNotNullTo(HashSet()) { uidOf(it) } - handed
+        return if (waiting.isEmpty()) installed else installed.filter { it !in waiting }.toIntArray()
+    }
+
     /** The UIDs that may go on while they show a notification too: where every package kept to its use has the switch on ([InternetChoices.together]). */
     fun shown(choices: Map<String, InternetChoice>, uidOf: (String) -> Int?, packagesOf: (Int) -> List<String>): Set<Int> =
         choices.keys.mapNotNullTo(sortedSetOf()) { uidOf(it) }.filterTo(sortedSetOf()) { uid ->

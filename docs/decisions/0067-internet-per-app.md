@@ -119,6 +119,9 @@ The arm64 library's bound is 2 MiB (2,097,152 bytes). Before the first unit it w
 Unit tests of each rule above, a mutant for each; the emulator's own shard on Android 10, 12, 14 and 15 with the project's fixture as the app, the lab's server as the witness that no packet of a cut app's reached it, a handshake and an acknowledgement
 on an idle connection included; an app that tries in a loop, on Android 10 up to its bounds; the state question on Android 17; and on the A40 what a cut costs in battery and wake-ups, and how much of an ordinary day's traffic has no name.
 
+Seen on 30 December 2026 on Android's emulators, by `scripts/verify-internet.sh`, whole on 10, 12, 14 and 15: a cut app gets no address, a refusal and "port unreachable" while the lab hears nothing of it; what an app had open ends at the choice, idle as it was; the hour and its end; "only while you use it", refused 32 or 33
+seconds after the app left the screen on 12, 14 and 15, though its foreground service ran on; the notification's switch; "Not on Wi-Fi" on Wi-Fi, on mobile data and back. On Android 10 a refusal said again and again came later and later, as 2 (g) says. Not seen yet: Android 17, a real phone, battery, and Android 10 past its budget.
+
 ## Units
 
 1. The engine's cut: "No internet", with the network's kind, open connections, what has no name, new UIDs, Android 10's budget. 2. The network part: the store, the handover with the chain, the row, the page, the list, the undo. 3. "Only while you use it".
