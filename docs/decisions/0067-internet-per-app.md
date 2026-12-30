@@ -1,12 +1,13 @@
 # 0067. Internet per app: allowed, only while you use it, or not at all, refused before a byte leaves
 
-- Status: Proposed (2026-12-30). The first record of the milestone "Guard" (DESIGN §5, v0.3), for a release after 0.3.0.
+- Status: Accepted (by the maintainer on 2026-12-30: «بله، می پذیرم», "yes, I accept", with its four consequences put to them: what has no name is refused while an app is cut, Google Play services are offered with a question,
+  the limits said on the screen, and the engine's size). The first record of the milestone "Guard" (DESIGN §5, v0.3), for a release after 0.3.0.
 - Date: 2026-12-30
-- Decided by: drafted with AI help under the maintainer's word of 2026-12-30 to go on with the roadmap's next parts, and audited once before the build (15 findings, all taken in); the maintainer accepts or changes it.
+- Decided by: drafted with AI help under the maintainer's word of 2026-12-30 to go on with the roadmap's next parts, and audited once before the build (15 findings, all taken in).
 - Builds on: ADR [0053](0053-tracker-blocking.md) (refusing a flow, the undo, the words), [0046](0046-live-activity.md) (an app's state),
   [0041](0041-visibility-and-coexistence.md) (apps left out), [0058](0058-lookups-android-names-no-app-for.md), [0066](0066-android-10s-lost-descriptors.md) (Android 10's budget of questions),
   [0047](0047-profile-for-phones-that-may-be-searched.md), [0044](0044-udp-mapping-and-budgets.md).
-- Amends, once accepted: docs/VPN.md's "Datapavan never breaks connectivity through its own policy decisions", which then holds for all but what the user set here.
+- Amends: docs/VPN.md's "Datapavan never breaks connectivity through its own policy decisions", which then holds for all but what the user set here.
 
 ## Context
 
@@ -111,7 +112,7 @@ kept as the apps left out are.
 
 ### 8. Size
 
-The arm64 library's bound is 2 MiB (2,097,152 bytes). Before the first unit it was 2,066,208 bytes, after it 2,081,960: 15,752 for the engine's cut, and 15,192 left. With all units and both reviews' mends (30 December), after a pass that took out some 5 KB, the engine's part is 26,112 bytes, 1,536 more than the 24 KiB below, and some 4,200 are left under the bound: for the maintainer to accept, or to say what gives way. (This record's first text said 55,720 left, a size recorded two days earlier, before other work of
+The arm64 library's bound is 2 MiB (2,097,152 bytes). Before the first unit it was 2,066,208 bytes, after it 2,081,960: 15,752 for the engine's cut, and 15,192 left. With all units and both reviews' mends (30 December), after a pass that took out some 5 KB, the engine's part is 26,112 bytes, 1,536 more than the 24 KiB below, and some 4,200 are left under the bound: accepted with this record. (This record's first text said 55,720 left, a size recorded two days earlier, before other work of
 0.3.0 came in.) The engine's part may take 24 KiB over all its units, measured at each; past that the maintainer decides what gives way.
 
 ## Checks

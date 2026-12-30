@@ -306,7 +306,7 @@ The items, in order:
 
 ### v0.3 "Guard", in Datapavan Advanced: blocking
 
-- 🔄 Internet per app: allowed, only while you use it, or not at all, and not on Wi-Fi or on mobile data ([ADR 0067](docs/decisions/0067-internet-per-app.md), proposed on 2026-12-30), for a release after 0.3.0. Tracker-domain blocking with per-app exceptions came with 0.2.1 (ADR 0053).
+- 🔄 Internet per app: allowed, only while you use it, or not at all, and not on Wi-Fi or on mobile data ([ADR 0067](docs/decisions/0067-internet-per-app.md), accepted on 2026-12-30), for a release after 0.3.0. Tracker-domain blocking with per-app exceptions came with 0.2.1 (ADR 0053).
 - Blocking of proxy-like behaviour flagged in v0.2.
 - "Notifications yes, hidden uploads no": per app, network access only while the app is on screen. Push notifications still arrive through the system's push service. Some messengers then fetch the message text themselves, so their notifications may arrive without text or late; the choice is per app.
 - Safe defaults, one-tap undo, and a "this app broke" path.

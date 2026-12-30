@@ -5,7 +5,7 @@
 - Amended: 2026-12-23. A second reading of Android's code that day found the repair in fewer releases than this record said:
   the Context is corrected, and with it the order and the words of decision 7, which the maintainer accepted the same day
   («بله، خوب است», "yes, it is good")
-- Amended by [ADR 0067](0067-internet-per-app.md), once that is accepted: an app whose internet the user limited is one more rule that needs a
+- Amended by [ADR 0067](0067-internet-per-app.md): an app whose internet the user limited is one more rule that needs a
   flow's app (decision 3), and past the stop it does not hold (decision 4)
 - Date: 2026-12-22
 - Decided by: the maintainer, on the options and measurements of 2026-12-22. This record was drafted with AI help.
