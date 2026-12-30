@@ -108,6 +108,9 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
   through your circumvention tool, that is data which the tool should have hidden. Now Datapavan stops handing out downloads just before, and goes
   on just after. They pause for a moment and more often survive it. When another app takes
   the VPN's place, Datapavan hears of it only afterwards, and up to some 100 kB can still go that way. Versions up to 0.2.2 have this (read in their code, not measured on them).
+- Both editions: the data pack's list of the attestation keys that Google revoked is of 30 December 2026: 58 more than in 0.2.2, whose list is of
+  29 October. A phone that answers with one of those keys could pass the hardware check until now. Google's page has a third root key now,
+  for post-quantum keys alone; Datapavan does not trust it, since no answer it asks for can end there.
 
 ## [0.2.2] - 2026-12-26
 

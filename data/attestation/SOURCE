@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: CC0-1.0
-retrieved: 2026-10-29T15:10:29Z
+retrieved: 2026-12-30T05:52:44Z
 page: https://developer.android.com/privacy-and-security/security-key-attestation?hl=en
-page-sha256: 8740861143150c3c6ad542164c714d587011bd6368e28993ab85fda48cac6e5a
+page-sha256: f0cdd9738f7c3d5850e63252116127bf15ac925d46aae11a4a5bdefd9a8e1774
 page-licence-statement: Content and code samples on this page are subject to the licenses described in the Content License
 status-list: https://android.googleapis.com/attestation/status
-status-list-sha256: e1d9d5eafeea416f5c8d9607e4b8a00317b8e03c09ecf1ef4624f2bce3269499
+status-list-sha256: fb8aa60f7cb44471efbdf163d9f5e77d58a9bdc3eb7da8dff44d0a105627d7fb
 root-keys: 2
-revoked-serials: 1769
+root-key-left-out: PQC Key Attestation CA1, ML-DSA-87
+revoked-serials: 1827

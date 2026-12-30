@@ -198,7 +198,9 @@ or more, written on paper, never typed on an online computer; no dice and no pri
    and what is built, in SECURITY.md, RESTRICTED-REGIONS.md, DATA-PACKS.md, REMEDIATION.md, CHANNELS.md,
    the datasets' LICENSE files, the roadmap's status and the website. A statement that is not true yet
    is changed or dated before signing, never left for the next release.
-4. **Data pack.** If `data/` changed, raise the sequence in `data/PACK`, set its date, and sign the
+4. **Data pack.** Before the freeze, fetch the datasets anew with their converters and read what changed
+   (`docs/DATA-PACKS.md`, "Publishing a pack"), Google's list of revoked attestation keys first: a key revoked since
+   the last fetch passes the hardware check. If `data/` changed, raise the sequence in `data/PACK`, set its date, and sign the
    pack offline ([DATA-PACKS.md](DATA-PACKS.md#publishing-a-pack)).
 5. **Signing, offline** (ADR 0049, decision 6: one tag, both editions, one notes file).
    **The tag first.** The release commit on `origin/main` is tagged `v<version>` and the tag is pushed before
