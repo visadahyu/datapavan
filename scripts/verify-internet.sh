@@ -133,7 +133,8 @@ if ! command -v python3 >/dev/null 2>&1; then
     echo "SKIPPED verify-internet.sh: the lab cannot start here (no python3); nothing of ADR 0067 was checked on the emulator"
     exit 0
 fi
-python3 -I "$ROOT/scripts/blocklab.py" "$WORK/events.log" >"$WORK/lab.out" 2>"$WORK/lab.err" &
+# B holds a connection open for minutes, on which nothing is said: the lab must not be the one that ends it.
+python3 -I "$ROOT/scripts/blocklab.py" "$WORK/events.log" 900 >"$WORK/lab.out" 2>"$WORK/lab.err" &
 LAB=$!
 for _ in $(seq 1 20); do grep -q '^BLOCKLAB ' "$WORK/lab.out" && break; sleep 0.25; done
 read -r DNS_PORT TCP_PORT UDP_PORT < <(sed -n 's/^BLOCKLAB dns=\([0-9]*\) tcp=\([0-9]*\) udp=\([0-9]*\)$/\1 \2 \3/p' "$WORK/lab.out")

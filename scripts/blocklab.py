@@ -15,7 +15,8 @@ Every question, connection accepted, byte received and datagram is written to th
 blocked flow's lookup never came, that a blocked hello's connection carried no byte, and that a blocked QUIC hello
 sent no datagram. Nothing here reaches beyond this computer.
 
-    scripts/blocklab.py EVENT_LOG     prints "BLOCKLAB dns=P tcp=P udp=P" once it listens, then serves until killed
+    scripts/blocklab.py EVENT_LOG [IDLE]     prints "BLOCKLAB dns=P tcp=P udp=P" once it listens, then serves until killed;
+                                             a connection on which nothing comes for IDLE seconds (10) is closed
 """
 
 import socketserver
@@ -31,6 +32,7 @@ NAMES = {
 }
 ADDRESS = bytes([10, 0, 2, 2])
 LOCK = threading.Lock()
+IDLE = int(sys.argv[2]) if len(sys.argv) == 3 else 10
 
 
 def log(line):
@@ -110,7 +112,7 @@ class Tcp(socketserver.BaseRequestHandler):
             Tcp.serial += 1
             ident = Tcp.serial
         log(f"tcp-open {ident}")
-        self.request.settimeout(10)
+        self.request.settimeout(IDLE)
         try:
             while True:
                 data = self.request.recv(65536)
@@ -133,7 +135,7 @@ class ThreadedTcp(socketserver.ThreadingMixIn, socketserver.TCPServer):
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         print(__doc__, file=sys.stderr)
         sys.exit(2)
     open(sys.argv[1], "w", encoding="utf-8").close()
