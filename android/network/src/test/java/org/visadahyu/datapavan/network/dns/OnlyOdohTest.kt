@@ -418,7 +418,7 @@ class OnlyOdohTest {
             "Kind.DNS_NO_ANSWER, notice == dns.OnlyOdoh.Notice.FAILING", "Kind.DNS_PAUSED, notice == dns.OnlyOdoh.Notice.PAUSED",
             "ends = Notices.Ends( left, R.string.dns_only_odoh_end,", "setAction(ACTION_END_NAMES_PAUSE)", "OnlyOdoh.lookAgainMs(status)",
         )
-        service.has("current = network beneathState.value = true", "current = null beneathState.value = false", "Engine.nativeNetworkChanged(\"\", true) told = null toldDns = null showDnsNotice()")
+        service.has("current = network applyInternet() beneathState.value = true", "current = null applyInternet() beneathState.value = false", "Engine.nativeNetworkChanged(\"\", true) told = null toldDns = null showDnsNotice()")
         service.has("ACTION_END_NAMES_PAUSE -> if (active) Engine.nativePauseOnlyOdoh(false)")
         service.has("Engine.nativeStop()", "Notices.show(this, Notices.Kind.DNS_NO_ANSWER, false)", "Notices.show(this, Notices.Kind.DNS_PAUSED, false)")
         service.has("fun handNames(context: android.content.Context): IntArray {", "DnsSettings.apply(context)", "it.active }?.recomputeResolverProxy()")

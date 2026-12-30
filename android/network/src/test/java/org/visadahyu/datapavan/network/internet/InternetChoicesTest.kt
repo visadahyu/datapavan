@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.network.internet.InternetChoice.Use
+import org.visadahyu.datapavan.network.internet.InternetHandover.Phone
 
 /** The choice of an app's internet (ADR 0067, decisions 1 and 7): kept by package, read back whole, the strictest for a UID. */
 class InternetChoicesTest {
@@ -54,16 +55,16 @@ class InternetChoicesTest {
     fun the_engine_is_handed_each_cut_uid_with_what_it_is_kept_off() {
         val text = InternetHandover.text(
             mapOf(10_200 to InternetChoice(offMobile = true), 10_100 to InternetChoice.NONE, 10_300 to onlyInUse, 10_400 to InternetChoice.ALLOWED, 10_500 to InternetChoice(Use.IN_USE, offWifi = true)),
-            left = mapOf(10_100 to 5_000L, 10_200 to 99 * InternetHandover.HOUR_MS, 10_300 to -4L), named = true,
+            left = mapOf(10_100 to 5_000L, 10_200 to 99 * InternetHandover.HOUR_MS, 10_300 to -4L), Phone(paced = true, kind = 3, handle = 77),
         )
-        assertEquals("unnamed 1\ncut 10100 3 5000\ncut 10200 2 3600000\ncut 10300 4 0\ncut 10500 5 0", text)
+        assertEquals("unnamed 1\npaced 1\nnetwork 3 77\ncut 10100 3 5000\ncut 10200 2 3600000\ncut 10300 4 0\ncut 10500 5 0", text)
     }
 
     @Test
     fun what_has_no_name_is_refused_only_while_an_app_is_cut_and_android_is_asked() {
-        assertEquals("unnamed 0", InternetHandover.text(emptyMap(), emptyMap(), named = true))
-        assertEquals("unnamed 0", InternetHandover.text(mapOf(10_100 to InternetChoice.ALLOWED), emptyMap(), named = true))
-        assertEquals("unnamed 0\ncut 10100 3 0", InternetHandover.text(mapOf(10_100 to InternetChoice.NONE), emptyMap(), named = false))
+        assertEquals("unnamed 0\npaced 0\nnetwork 0 0", InternetHandover.text(emptyMap(), emptyMap(), Phone()))
+        assertEquals("unnamed 0\npaced 0\nnetwork 0 0", InternetHandover.text(mapOf(10_100 to InternetChoice.ALLOWED), emptyMap(), Phone()))
+        assertEquals("unnamed 0\npaced 0\nnetwork 1 5\ncut 10100 3 0", InternetHandover.text(mapOf(10_100 to InternetChoice.NONE), emptyMap(), Phone(named = false, kind = 1, handle = 5)))
     }
 
     @Test
@@ -71,18 +72,18 @@ class InternetChoicesTest {
         val choices = mapOf("a" to InternetChoice.NONE, "b" to InternetChoice(offMobile = true), "gone" to InternetChoice.NONE)
         val uids = mapOf("a" to 10_100, "b" to 10_200, "b2" to 10_200)
         val packages = { uid: Int -> uids.filterValues { it == uid }.keys.toList() }
-        fun text(allowed: Map<String, Long>) = InternetByUid.text(choices, allowed, now = 1_000, named = true, uids::get, packages)
-        assertEquals("unnamed 1\ncut 10100 3 0\ncut 10200 2 0", text(emptyMap()))
-        assertEquals("unnamed 1\ncut 10100 3 0\ncut 10200 2 500", text(mapOf("b" to 1_500)))
-        assertEquals("a UID whose packages Android does not tell keeps its choice", "unnamed 1\ncut 10100 3 0\ncut 10200 2 0",
-            InternetByUid.text(choices, emptyMap(), 1_000, true, uids::get) { emptyList() })
+        fun text(allowed: Map<String, Long>) = InternetByUid.text(choices, allowed, now = 1_000, Phone(), uids::get, packages).lines().filter { it.startsWith("cut") }.joinToString("\n")
+        assertEquals("cut 10100 3 0\ncut 10200 2 0", text(emptyMap()))
+        assertEquals("cut 10100 3 0\ncut 10200 2 500", text(mapOf("b" to 1_500)))
+        assertEquals("a UID whose packages Android does not tell keeps its choice", "unnamed 1\npaced 0\nnetwork 0 0\ncut 10100 3 0\ncut 10200 2 0",
+            InternetByUid.text(choices, emptyMap(), 1_000, Phone(), uids::get) { emptyList() })
     }
 
     @Test
     fun an_hour_for_one_package_of_a_uid_does_not_free_another() {
         val choices = mapOf("a" to InternetChoice.NONE, "a2" to InternetChoice.NONE)
-        val text = InternetByUid.text(choices, mapOf("a" to 9_000), now = 1_000, named = true, { 10_100 }) { listOf("a", "a2") }
-        assertEquals("unnamed 1\ncut 10100 3 0", text)
+        val text = InternetByUid.text(choices, mapOf("a" to 9_000), now = 1_000, Phone(), { 10_100 }) { listOf("a", "a2") }
+        assertEquals("cut 10100 3 0", text.lines().last())
     }
 
     @Test

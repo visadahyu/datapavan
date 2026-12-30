@@ -321,6 +321,8 @@ class NetworkVpnService : VpnService() {
                 // binds its sockets to the new network, and what one that read the old generation opens is never kept
                 // (the DoT crash's audit, finding 1).
                 current = network
+                // First of all: an app kept off this kind of network sends nothing on it (ADR 0067, decision 4).
+                applyInternet()
                 beneathState.value = true
                 networkGeneration++
                 // The new network's proxy before the first client of its generation is built (the resolver's audit, M5).
@@ -341,6 +343,8 @@ class NetworkVpnService : VpnService() {
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
             if (network != current) return
+            // The kind was not known yet as the network came.
+            if (transportOf(network) != internetKind) applyInternet()
             // The encrypted ways' failures count on every network: Android's own check may be what a network blocks,
             // and a network can make Android say it is behind a captive portal. Behind one, a reset holds a way only as
             // long as a refusal; once Android validates the network after a portal, or first, the holds made before go
@@ -381,6 +385,7 @@ class NetworkVpnService : VpnService() {
             if (network != current) return
             // In the same order as onAvailable's.
             current = null
+            applyInternet()
             beneathState.value = false
             networkGeneration++
             // The switch's hold where the switch was on, so that no app goes directly before the next network's own
@@ -799,15 +804,24 @@ class NetworkVpnService : VpnService() {
 
     /**
      * Hands the engine the choices of internet per app, whole (ADR 0067): each by the UID Android has for the app now, the strictest of those
-     * that share it, with what is left of an hour's allowance. Before the chain and the routes at every occasion, so that no way is given to an
+     * that share it, with what is left of an hour's allowance, and the network beneath, by which "Not on mobile data" is judged: so at each
+     * change of network too, before the engine is told of it otherwise. Before the chain and the routes at every occasion, so that no way is given to an
      * app before it is cut. Reads only the sealed settings; while they cannot be opened every app is held (`settingsHeld`). Main thread only.
      */
     private fun applyInternet() {
         val settings = org.visadahyu.datapavan.network.internet.InternetSettings.of(this)
         val now = System.currentTimeMillis()
-        val named = !org.visadahyu.datapavan.network.owner.Owners.near
-        Engine.nativeInternet(org.visadahyu.datapavan.network.internet.InternetByUid.text(settings.choices(), settings.allowed(now), now, named, ::uidOfApp, ::packagesOf))
+        val owners = org.visadahyu.datapavan.network.owner.Owners
+        val beneath = beneathForFacts()
+        val kind = beneath?.let(::transportOf) ?: 0
+        internetKind = kind
+        val phone = org.visadahyu.datapavan.network.internet.InternetHandover.Phone(!owners.near, owners.losing, kind, beneath?.networkHandle ?: 0)
+        Engine.nativeInternet(org.visadahyu.datapavan.network.internet.InternetByUid.text(settings.choices(), settings.allowed(now), now, phone, ::uidOfApp, ::packagesOf))
     }
+
+    /** The kind of network the engine last judged the choices by. */
+    @Volatile
+    private var internetKind = 0
 
     /** The packages that share [uid] now. */
     private fun packagesOf(uid: Int): List<String> = packageManager.getPackagesForUid(uid)?.toList().orEmpty()
@@ -1832,6 +1846,9 @@ class NetworkVpnService : VpnService() {
         // N5 (ADR 0047, decision 7): while every app is held, an app installed meanwhile is held on the chain's way too.
         if (held) return "tool"
         val packages = packageManager.getPackagesForUid(uid)?.sorted() ?: return ""
+        // An app whose internet is cut, installed again since: refused, as where nothing can be said, until the choices are handed by its new UID,
+        // which its install brings about (ADR 0067, decision 2 (b)).
+        if (org.visadahyu.datapavan.network.internet.InternetSettings.of(this).choices().keys.any { it in packages }) return ""
         // After a wipe while the tunnel runs, the routes as they were (Frozen; W9, part 1).
         val state = if (Frozen.on) Frozen.routes ?: return "" else try {
             org.visadahyu.datapavan.network.tunnel.TunnelStore.of(this).state()

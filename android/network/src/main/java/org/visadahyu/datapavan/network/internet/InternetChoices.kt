@@ -86,7 +86,8 @@ object InternetChoices {
 
 /**
  * The text the engine is handed the choices in ([org.visadahyu.datapavan.network.Engine.nativeInternet]), whole each time: `unnamed 1` while what
- * Android names no app for is refused, then a line for each UID that is cut, `cut UID KINDS LEFT`: KINDS the sum of 1 for Wi-Fi and every other
+ * Android names no app for is refused; `paced 1` on a phone where each question to Android costs a descriptor, so that an app that is refused again and again gets its
+ * resets later and later; `network KIND HANDLE`, the network beneath; then a line for each UID that is cut, `cut UID KINDS LEFT`: KINDS the sum of 1 for Wi-Fi and every other
  * network but mobile data, 2 for mobile data, 4 for "only while you use it"; LEFT the milliseconds left of "Allow for an hour", 0 for none.
  */
 object InternetHandover {
@@ -101,10 +102,18 @@ object InternetHandover {
         }
     }
 
-    /** [choices] by UID; [left] the time left of an allowance by UID, at most [HOUR_MS]; [named] whether Android is still asked whose a connection is. */
-    fun text(choices: Map<Int, InternetChoice>, left: Map<Int, Long>, named: Boolean): String = buildList {
+    /**
+     * What the engine must know of the phone: whether Android is still asked whose a connection is ([named]), whether each question costs it a
+     * descriptor ([paced]), and the network beneath, its [kind] (0 none known, 1 Wi-Fi, 2 Ethernet, 3 mobile data, 4 other) and its [handle].
+     */
+    data class Phone(val named: Boolean = true, val paced: Boolean = false, val kind: Int = 0, val handle: Long = 0)
+
+    /** [choices] by UID; [left] the time left of an allowance by UID, at most [HOUR_MS]. */
+    fun text(choices: Map<Int, InternetChoice>, left: Map<Int, Long>, phone: Phone): String = buildList {
         val cut = choices.filterValues { it.cuts }.toSortedMap()
-        add("unnamed ${if (cut.isNotEmpty() && named) 1 else 0}")
+        add("unnamed ${if (cut.isNotEmpty() && phone.named) 1 else 0}")
+        add("paced ${if (phone.paced) 1 else 0}")
+        add("network ${phone.kind} ${phone.handle}")
         for ((uid, choice) in cut) add("cut $uid ${kinds(choice)} ${(left[uid] ?: 0).coerceIn(0, HOUR_MS)}")
     }.joinToString("\n")
 
@@ -122,7 +131,7 @@ object InternetByUid {
         choices: Map<String, InternetChoice>,
         allowed: Map<String, Long>,
         now: Long,
-        named: Boolean,
+        phone: InternetHandover.Phone,
         uidOf: (String) -> Int?,
         packagesOf: (Int) -> List<String>,
     ): String {
@@ -135,7 +144,7 @@ object InternetByUid {
             left[uid] = ends.minOrNull() ?: 0
             InternetChoices.together(those.map { choices[it] ?: InternetChoice.ALLOWED })
         }
-        return InternetHandover.text(cut, left, named)
+        return InternetHandover.text(cut, left, phone)
     }
 }
 
