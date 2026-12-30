@@ -141,10 +141,19 @@ def self_test():
     """The reader against dumps it must read, among them a row whose destination looks like a package."""
     import tempfile
 
+    # Every dump goes in one folder, and it goes away with the test: a folder for each stayed in /tmp.
+    with tempfile.TemporaryDirectory() as folder:
+        self_test_in(folder)
+
+
+def self_test_in(folder):
+    import itertools
+
+    number = itertools.count(1)
+
     def dump(texts, bounds=None):
         nodes = "".join(f'<node text="{t}" content-desc="" bounds="{(bounds or {}).get(t, "[0,0][1,1]")}"/>' for t in texts)
-        folder = tempfile.mkdtemp()
-        path = os.path.join(folder, "dump.xml")
+        path = os.path.join(folder, f"dump-{next(number)}.xml")
         with open(path, "w", encoding="utf-8") as f:
             f.write(f"<hierarchy>{nodes}</hierarchy>")
         return path
