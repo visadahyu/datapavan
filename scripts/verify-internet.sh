@@ -14,6 +14,9 @@
 #   6. no notification of Datapavan's names an app, and nothing crashed.
 # On Android 10 its resolver sends every app's lookup from its own UID (1051), so that A's lookup is answered there as one of no app
 # (ADR 0067, decision 2 (e)): the step reads it so.
+# There too an app that is refused again and again gets its resets later and later, since each try costs a question to Android (decision
+# 2 (g)): from the sixth on they come after the five seconds that B waits, which then says "silent". What tells a cut from a loss is the lab,
+# which must hear nothing.
 # Where the lab cannot start here (no python3), the check is skipped, with a line that says so; with BLOCKING_REQUIRED=1, which CI
 # sets, that fails.
 #
@@ -119,10 +122,28 @@ choose() {
 # The last thing B's service said of its connection of each second.
 kept() { fixture_log | sed -n 's/^keep [0-9]* //p' | tail -1; }
 kept_is() { [ "$(kept)" = "$1" ]; }
+# B was refused: at once, or on Android 10 with its reset held back.
+cut_off() { kept_is refused || { sdk_below 30 && kept_is silent; }; }
+# No connection reaches the lab for $1 seconds.
+lab_quiet() {
+    local before
+    before=$(events '^tcp-open ')
+    sleep "$1"
+    [ "$(events '^tcp-open ')" = "$before" ]
+}
 # B's service in the background: $1 connections, a second apart.
 keep_b() {
     clear_log
     start_fixture "$B" keep --es host "$HOST" --es port "$TCP_PORT" --es times "$1"
+}
+# B on the screen, to stay. The screen that started its service must be gone first: a start that comes while it closes is handed to it, and
+# nothing stays (30 December 2026, Android 14).
+b_on_top() { [ "$(resumed_and_focused | sed -n 1p)" = "$B/$FIXTURE.BlockActivity" ]; }
+b_gone() { fixture_log | grep_whole "^done$" >/dev/null && ! b_on_top; }
+show_b() {
+    within 15 b_gone || fail "the screen that started B's service did not close"
+    adb shell am start -n "$B/$FIXTURE.BlockActivity" --es action stay >/dev/null
+    within 10 b_on_top || fail "B did not come on the screen: $(resumed_and_focused | paste -sd ' ')"
 }
 
 if ! command -v python3 >/dev/null 2>&1; then
@@ -201,39 +222,38 @@ within 15 kept_is ok || fail "B's service did not reach the lab: '$(kept)'"
 held_open() { fixture_log | grep_whole '^held open$'; }
 within 10 held_open || fail "B's idle connection did not open"
 choose "$B" "No internet" "never .*"
-within 5 kept_is refused || fail "B's connections were not refused once it was cut: '$(kept)'"
+within 5 cut_off || fail "B's connections were not refused once it was cut: '$(kept)'"
 held_reset() { fixture_log | grep_whole '^held reset '; }
 within 5 held_reset || fail "B's idle connection was not ended by the cut: $(fixture_log | grep '^held' | paste -sd ';')"
-opened=$(events '^tcp-open ')
-sleep 5
-[ "$(events '^tcp-open ')" = "$opened" ] || fail "a connection of B reached the lab after the cut"
+lab_quiet 5 || fail "a connection of B reached the lab after the cut"
 ok "what B had open ended at the choice, idle as it was, and nothing of it reached the lab after"
 tap_text "Allow internet for an hour" || fail "B's page has no \"Allow internet for an hour\""
 within 10 kept_is ok || fail "the hour did not let B through: '$(kept)'"
 tap_text "Stop it now" || fail "B's page has no \"Stop it now\""
-within 10 kept_is refused || fail "\"Stop it now\" did not end the hour: '$(kept)'"
+within 10 cut_off || fail "\"Stop it now\" did not end the hour: '$(kept)'"
+lab_quiet 3 || fail "a connection of B reached the lab after \"Stop it now\""
 ok "\"Allow internet for an hour\" lets it through, and \"Stop it now\" ends that"
 
 # 3. "Internet only while you use it".
 tap_text "Internet only while you use it" || fail "B's page has no \"Internet only while you use it\""
 within 10 holds "$B" "in-use .*" || fail "\"Internet only while you use it\" did not reach the network part"
 keep_b 240
-adb shell am start -n "$B/$FIXTURE.BlockActivity" --es action stay >/dev/null
+show_b
 within 10 kept_is ok || fail "B, on the screen, did not get its internet: '$(kept)'"
 sleep 35
+b_on_top || fail "B did not stay on the screen: $(resumed_and_focused | paste -sd ' ')"
 kept_is ok || fail "B lost its internet while it was on the screen: '$(kept)'"
 adb shell input keyevent KEYCODE_HOME
 left=$SECONDS
 sleep 12
 kept_is ok || fail "B lost its internet $((SECONDS - left)) s after it left the screen: '$(kept)'"
-within 40 kept_is refused || fail "B still has its internet $((SECONDS - left)) s after it left the screen"
+within 40 cut_off || fail "B still has its internet $((SECONDS - left)) s after it left the screen"
 gone=$((SECONDS - left))
 [ "$gone" -ge 25 ] || fail "B lost its internet $gone s after it left the screen, before its 30 seconds were over"
-opened=$(events '^tcp-open ')
-sleep 8
-[ "$(events '^tcp-open ')" = "$opened" ] || fail "a connection of B reached the lab while it was not in use"
-adb shell am start -n "$B/$FIXTURE.BlockActivity" --es action stay >/dev/null
-within 8 kept_is ok || fail "B, on the screen again, did not get its internet back: '$(kept)'"
+lab_quiet 8 || fail "a connection of B reached the lab while it was not in use"
+show_b
+# On Android 10 the try before it may still wait for its reset.
+within "$(sdk_below 30 && echo 14 || echo 8)" kept_is ok || fail "B, on the screen again, did not get its internet back: '$(kept)'"
 ok "in use alone: B goes on on the screen, was refused $gone s after it left it, though its service ran on, and goes again on the screen"
 
 # 4. Also while it shows a notification: on Android 13 and later only where it may.
@@ -254,12 +274,14 @@ if up MOBILE && up WIFI; then
     tap_text "Not on Wi-Fi" || fail "B's page has no \"Not on Wi-Fi\""
     within 10 holds "$B" "[a-z-]* wifi=false .*" || fail "\"Not on Wi-Fi\" did not reach the network part"
     keep_b 200
-    within 10 kept_is refused || fail "B was let through on Wi-Fi: '$(kept)'"
+    within 10 cut_off || fail "B was let through on Wi-Fi: '$(kept)'"
+    lab_quiet 3 || fail "a connection of B reached the lab on Wi-Fi"
     adb shell svc wifi disable
     within 40 kept_is ok || fail "B did not get its internet on mobile data: '$(kept)' ($(networks))"
     adb shell svc wifi enable
-    wifi_back() { up WIFI && kept_is refused; }
+    wifi_back() { up WIFI && cut_off; }
     within 60 wifi_back || fail "B was let through on Wi-Fi again: '$(kept)' ($(networks))"
+    lab_quiet 3 || fail "a connection of B reached the lab on Wi-Fi again"
     ok "\"Not on Wi-Fi\": refused on it, let through on mobile data, refused on it again"
 else
     [ "${BLOCKING_REQUIRED:-}" != 1 ] || fail "the emulator has not both Wi-Fi and mobile data, with BLOCKING_REQUIRED=1 ($(networks))"
