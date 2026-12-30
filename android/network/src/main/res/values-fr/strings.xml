@@ -565,7 +565,7 @@
     <string name="guide_title_proxy">%1$s en mode proxy</string>
     <string name="guide_title_other">%1$s et Datapavan</string>
     <string name="guide_intro">Android ne fait tourner qu\'un seul VPN à la fois. En mode proxy, %1$s fonctionne sans VPN, et Datapavan peut faire passer vos applis par cet outil.</string>
-    <string name="guide_assumes">Ces étapes supposent que %1$s fonctionne déjà pour vous en tant que VPN.</string>
+    <string name="guide_assumes">Ces étapes supposent que l\'appli %1$s fonctionne déjà pour vous en tant que VPN.</string>
     <string name="guide_heading_on">Activer le mode proxy</string>
     <!-- %1$s: an address such as 127.0.0.1; %2$s: its port. -->
     <string name="guide_listener">Son proxy écoute alors sur ce téléphone à l\'adresse %1$s, port %2$s.</string>
