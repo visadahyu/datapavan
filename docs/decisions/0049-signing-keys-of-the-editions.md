@@ -229,7 +229,8 @@ Four things need deciding before that release:
   package (the review of 2026-12-02, K-2). Then:
   - **A copy whose current signer is that certificate** is no longer shown as genuine: "signed with a key its
     developer reported as leaked from <date>; this copy cannot be confirmed; update, or reinstall from a checked
-    source". An app under another package name signed with it may be a build under another name or anything
+    source". *(Since 2026-12-30, with the first such mark, on Lantern: the date is Datapavan's, "Datapavan counts it as leaked from <date>", as a developer may
+    give none; and no update is promised to end the warning, as a developer may go on signing with the key for a while.)* An app under another package name signed with it may be a build under another name or anything
     whoever holds the key made, and is told so in words of its own (the review of 2026-12-02, C-8). It is not shown
     in red as modified, since genuine earlier releases carry the same key.
   - **A copy whose current signer is unknown** is never made genuine by a compromised certificate in its history.

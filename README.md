@@ -162,7 +162,7 @@ Datapavan Advanced adds, from 0.2.0:
 - **When the microphone and the cameras were in use** (ADR 0060), from 0.3.0. While the VPN is on, "Now" says how many uses there
   were, and for how long while the screen was off, and the pages "Microphone" and "Cameras" list each use of the last 24 hours with the apps that may have done it, and why each is
   there. *Why:* Android tells other apps that a microphone is in use and never by which app, so without a record nobody can check
-  this afterwards. Datapavan names no app as the one that did, but where Android's own record, below, leaves only one.
+  this afterwards. Datapavan names no app as the one that did, but where Android's own record, above, leaves only one.
 - **What went outside the VPN** (DESIGN §13.3, BH4), from 0.3.0. Android's own count, set beside what the VPN carried: how much each app that you
   left out sent and received, and how much the others did in a time without the VPN. It needs usage access. *Why:* a view that is
   silent on what it did not see would be taken for a whole one.
