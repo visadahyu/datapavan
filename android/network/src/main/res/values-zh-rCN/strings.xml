@@ -1060,8 +1060,8 @@
     <string name="chain_port_stranger">另一个应用曾在您用来绕过网络限制的工具的端口上监听。Datapavan 没有向它发送任何内容，并重新查找了您的工具。</string>
     <string name="frozen_title">Datapavan 的 VPN</string>
     <string name="frozen_body">关闭 VPN 即可查看其设置。</string>
-    <string name="signature_compromised">此 %1$s 副本使用一个密钥签名，其开发者报告该密钥自 %2$s 起已泄露。因此无法确认此副本。请更新 %1$s，或从其官方网站或应用商店重新安装它。</string>
-    <string name="signature_compromised_other_name">此应用不是 %1$s，但它使用 %1$s 开发者的一个密钥签名，而该开发者报告这个密钥自 %2$s 起已泄露。它可能是以其他名称发布的 %1$s 版本，也可能是持有该密钥的人制作的应用，因此它的密钥无法说明它是谁制作的。</string>
+    <string name="signature_compromised">此 %1$s 副本使用一个密钥签名，其开发者报告该密钥已泄露。Datapavan 将该密钥视为自 %2$s 起已泄露。因此无法确认此副本。请只从其官方网站或官方应用商店安装 %1$s 及其更新。在开发者改用新密钥为此应用签名之前，此警告会一直保留。</string>
+    <string name="signature_compromised_other_name">此应用不是 %1$s，但它使用 %1$s 开发者的一个密钥签名，而该开发者报告这个密钥已泄露。Datapavan 将这个密钥视为自 %2$s 起已泄露。此应用可能是以其他名称发布的 %1$s 版本，也可能是持有该密钥的人制作的应用，因此它的密钥无法说明它是谁制作的。</string>
     <string name="setup_what_preview">Datapavan Advanced 是预览版。目前还没有项目以外的任何人审查过它的代码或安全性。</string>
     <string name="stopped_title">Datapavan 的 VPN 已关闭</string>
     <string name="stopped_text">它在您没有关闭它的情况下停止了。在它关闭期间，所有应用都直接访问互联网，除非 Android 屏蔽了未使用 VPN 的连接。</string>
@@ -1367,7 +1367,7 @@
     <plurals name="sensor_day_left_out">
         <item quantity="other">日志没有列出这一天对麦克风或相机的 %1$d 次短暂使用：数量太多。</item>
     </plurals>
-    <string name="sensor_day_no_record">日志没有说明这一天电话通话期间使用了什么。只有当 Datapavan 的 VPN 当天运行了六小时或更久且没有崩溃时，日志才会说明。</string>
+    <string name="sensor_day_no_record">日志没有说明这一天电话通话期间使用了什么。只有当 Datapavan 的 VPN 当天运行了六小时或更久时，日志才会说明。如果 VPN 崩溃，这些小时数会在之后从零重新累计。</string>
     <string name="sensor_day_today">今天在电话通话期间或临近通话时的使用，会在午夜之后添加，不带时间。</string>
     <string name="sensor_limits_title">此页面看不到的内容</string>
     <string name="sensor_limit_inferred">Datapavan 根据 Android 对每个应用当时在做什么的说明来推断它的列表。实际的应用可能并未列出。</string>

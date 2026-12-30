@@ -1111,8 +1111,8 @@
     <string name="chain_port_stranger">Otra app estaba escuchando en el puerto de tu herramienta para eludir bloqueos. Datapavan no le envió nada y volvió a buscar tu herramienta.</string>
     <string name="frozen_title">La VPN de Datapavan</string>
     <string name="frozen_body">Desactiva la VPN para ver sus ajustes.</string>
-    <string name="signature_compromised">Esta copia de %1$s está firmada con una clave que su desarrollador declaró filtrada desde el %2$s. Por eso, esta copia no se puede confirmar. Actualiza %1$s o vuelve a instalar la app desde su sitio web o tienda oficial.</string>
-    <string name="signature_compromised_other_name">Esta app no es %1$s, pero está firmada con una clave del desarrollador de %1$s, que el desarrollador declaró filtrada desde el %2$s. Puede ser una compilación de %1$s con otro nombre, o una app hecha por quien tenga la clave, así que su clave no dice nada de quién la hizo.</string>
+    <string name="signature_compromised">Esta copia de %1$s está firmada con una clave que su desarrollador declaró filtrada. Para Datapavan, esa clave está filtrada desde el %2$s. Por eso, esta copia no se puede confirmar. Instala %1$s y sus actualizaciones solo desde su sitio web o tienda oficial. Esta advertencia seguirá hasta que el desarrollador firme la app con una clave nueva.</string>
+    <string name="signature_compromised_other_name">Esta app no es %1$s, pero está firmada con una clave del desarrollador de %1$s, que el desarrollador declaró filtrada. Para Datapavan, esa clave está filtrada desde el %2$s. La app puede ser una compilación de %1$s con otro nombre, o una app hecha por quien tenga la clave, así que su clave no dice nada de quién la hizo.</string>
     <string name="setup_what_preview">Datapavan Advanced es una versión preliminar. Nadie ajeno al proyecto ha revisado aún su código ni su seguridad.</string>
     <string name="stopped_title">La VPN de Datapavan está desactivada</string>
     <string name="stopped_text">Se detuvo sin que tú la desactivaras. Mientras está desactivada, todas las apps van directamente a internet, salvo que Android bloquee las conexiones sin VPN.</string>
@@ -1452,7 +1452,7 @@
         <item quantity="many">El registro de conexiones no incluye %1$d usos breves del micrófono o de una cámara en este día: había demasiados.</item>
         <item quantity="other">El registro de conexiones no incluye %1$d usos breves del micrófono o de una cámara en este día: había demasiados.</item>
     </plurals>
-    <string name="sensor_day_no_record">Para este día, el registro de conexiones no indica qué estuvo en uso durante las llamadas telefónicas. Solo lo indica si la VPN de Datapavan funcionó seis horas o más ese día y no falló.</string>
+    <string name="sensor_day_no_record">Para este día, el registro de conexiones no indica qué estuvo en uso durante las llamadas telefónicas. Solo lo indica si la VPN de Datapavan funcionó seis horas o más ese día. Si la VPN falla, esas horas vuelven a contarse desde cero.</string>
     <string name="sensor_day_today">Lo que estuvo en uso hoy durante una llamada telefónica, o cerca de una, se añade después de medianoche, sin sus horas.</string>
     <string name="sensor_limits_title">Lo que esta página no puede ver</string>
     <string name="sensor_limit_inferred">Datapavan deduce sus listas de lo que Android dice que hacía cada app. La app puede ser una que no está en la lista.</string>
