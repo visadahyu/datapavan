@@ -5,7 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
-import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -21,12 +20,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.core.net.toUri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.visadahyu.datapavan.datapack.DataPackStore
@@ -124,11 +124,11 @@ class AskMakerActivity : ComponentActivity() {
 
     /** Hands the letter to the user's mail app, with no address; what to say where none took it. */
     private fun mail(letter: MakerLetter.Letter): Int? = open(
-        Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).putExtra(Intent.EXTRA_SUBJECT, letter.subject).putExtra(Intent.EXTRA_TEXT, letter.body), R.string.ask_no_mail,
+        Intent(Intent.ACTION_SENDTO, "mailto:".toUri()).putExtra(Intent.EXTRA_SUBJECT, letter.subject).putExtra(Intent.EXTRA_TEXT, letter.body), R.string.ask_no_mail,
     )
 
     /** The app's page in the store it came from, or in any. */
-    private fun store(packageName: String): Int? = open(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")), R.string.ask_no_store)
+    private fun store(packageName: String): Int? = open(Intent(Intent.ACTION_VIEW, "market://details?id=$packageName".toUri()), R.string.ask_no_store)
 
     /** In a task of its own: in this one, the mail app's page would show in Datapavan's picture among the recent apps, and behind its icon before the lock. */
     private fun open(intent: Intent, otherwise: Int): Int? = try {
