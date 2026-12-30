@@ -63,7 +63,7 @@ internal enum class InternetOffer {
 /**
  * One app's internet, for its row in "Now" and its page (ADR 0067, decision 5): the [choice] kept, until when it is allowed for an hour, what
  * was refused so far ([tries], null where nothing counts it), and whether usage access is there for "only while you use it". And what of it does not hold here: nothing
- * once Android 10 is no longer asked ([holds]); the names it looks up ([namesTogether]); what Android names no app for, where the user lets it through ([unnamedLet]).
+ * while the VPN is off ([running]), and once Android 10 is no longer asked ([holds]); the names it looks up ([namesTogether]); what Android names no app for, where the user lets it through ([unnamedLet]).
  */
 internal data class AppInternet(
     val choice: InternetChoice,
@@ -71,6 +71,7 @@ internal data class AppInternet(
     val tries: Long? = null,
     val offer: InternetOffer = InternetOffer.ALL,
     val usageAccess: Boolean = true,
+    val running: Boolean = true,
     val holds: Boolean = true,
     val namesTogether: Boolean = false,
     val unnamedLet: Boolean = false,
@@ -115,7 +116,7 @@ internal fun InternetRow(context: Context, internet: AppInternet, packages: List
     InternetHour(context, internet, packages, actions)
 }
 
-/** Where it is not as the choice says: it does not hold on this phone any more, or it waits for usage access. */
+/** Where it is not as the choice says: the VPN is off, it does not hold on this phone any more, or it waits for usage access, but not in its hour. */
 @Composable
 private fun InternetOtherwise(internet: AppInternet) {
     val words = internetOtherwise(internet) ?: return
@@ -124,7 +125,9 @@ private fun InternetOtherwise(internet: AppInternet) {
 
 internal fun internetOtherwise(internet: AppInternet): Int? = when {
     !internet.choice.cuts -> null
+    !internet.running -> R.string.internet_off
     !internet.holds -> R.string.internet_past
+    internet.allowedUntil != null -> null
     !internet.usageAccess && internet.choice.plain().use == Use.IN_USE -> R.string.internet_no_access_waits
     else -> null
 }
@@ -194,11 +197,18 @@ private fun InternetHour(context: Context, internet: AppInternet, packages: List
     }
 }
 
+/**
+ * Whether a question stands before Google Play services go from [now] to [to] (ADR 0067, decision 1 (d)): before each step that takes their internet, "only while you use it" as well, since they
+ * hardly ever have a screen, and both kinds of network taken away, which is "No internet".
+ */
+internal fun asksFirst(offer: InternetOffer, now: Use, to: Use): Boolean = offer == InternetOffer.PLAY_SERVICES && to > now
+
 /** The choice on an app's page: the three, what stands under them, the hour's undo, and what a cut does not do. */
 @Composable
 internal fun InternetSection(context: Context, internet: AppInternet, packages: List<String>, behind: Boolean, actions: InternetActions) {
     if (internet.offer == InternetOffer.NONE || packages.isEmpty()) return
-    var asking by rememberSaveable { mutableStateOf(false) }
+    // What Google Play services were about to be kept to, while the question stands.
+    var asking by rememberSaveable { mutableStateOf<Use?>(null) }
     val choice = internet.choice.plain()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("internet-section")) {
         Text(stringResource(R.string.internet_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
@@ -209,7 +219,8 @@ internal fun InternetSection(context: Context, internet: AppInternet, packages: 
         if (packages.size > 1) Text(stringResource(R.string.internet_together, packages.joinToString(", ") { isolateLtr(it) }), style = MaterialTheme.typography.bodyMedium)
         if (internet.offer == InternetOffer.LEFT_OUT) Text(stringResource(R.string.internet_left_out), style = MaterialTheme.typography.bodyMedium)
         val choose = { wanted: InternetChoice ->
-            if (wanted.use == Use.NEVER && internet.offer == InternetOffer.PLAY_SERVICES) asking = true else actions.onChoose(packages, wanted)
+            val to = wanted.plain().use
+            if (asksFirst(internet.offer, choice.use, to)) asking = to else actions.onChoose(packages, wanted)
         }
         val inUse = internet.offer != InternetOffer.KEYBOARD
         Column(Modifier.selectableGroup()) {
@@ -221,6 +232,10 @@ internal fun InternetSection(context: Context, internet: AppInternet, packages: 
             Choice(R.string.internet_never, choice.use == Use.NEVER, "internet-never") { choose(InternetChoice.NONE) }
         }
         InternetOtherwise(internet)
+        // What holds now, before what the choice means.
+        if (choice.cuts) InternetHour(context, internet, packages, actions)
+        // Before the first limit, not after it: somebody who put the app there sees it fall silent.
+        else if (internet.offer == InternetOffer.ALL) Text(stringResource(R.string.internet_noticed), style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("internet-noticed"))
         when {
             !inUse -> Text(stringResource(R.string.internet_keyboard), style = MaterialTheme.typography.bodySmall)
             !internet.usageAccess && choice.use == Use.IN_USE -> Unit
@@ -232,30 +247,30 @@ internal fun InternetSection(context: Context, internet: AppInternet, packages: 
             Under(R.string.internet_no_wifi, choice.offWifi, "internet-no-wifi") { choose(choice.copy(offWifi = it)) }
         }
         if (choice.use == Use.IN_USE) Under(R.string.internet_while_shown, choice.whileShown, "internet-while-shown") { choose(choice.copy(whileShown = it)) }
-        if (choice.cuts) {
-            InternetHour(context, internet, packages, actions)
+        // In its hour nothing of the app's is stopped, so that there is nothing to except.
+        if (choice.cuts && internet.allowedUntil == null) {
             Text(stringResource(R.string.internet_limits_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
             for (limit in internetLimits(internet, behind)) {
                 Text(stringResource(limit), style = MaterialTheme.typography.bodySmall)
             }
         }
     }
-    if (asking) {
+    asking?.let { to ->
         AlertDialog(
-            onDismissRequest = { asking = false },
+            onDismissRequest = { asking = null },
             modifier = Modifier.semantics { testTagsAsResourceId = true },
             title = { Text(stringResource(R.string.internet_play_title)) },
             text = { Text(stringResource(R.string.internet_play_body)) },
             confirmButton = {
                 TextButton(
                     onClick = {
-                        asking = false
-                        actions.onChoose(packages, InternetChoice.NONE)
+                        asking = null
+                        actions.onChoose(packages, if (to == Use.NEVER) InternetChoice.NONE else choice.copy(use = to))
                     },
                     modifier = Modifier.testTag("internet-play-confirm"),
-                ) { Text(stringResource(R.string.internet_never)) }
+                ) { Text(stringResource(if (to == Use.NEVER) R.string.internet_never else R.string.internet_in_use)) }
             },
-            dismissButton = { TextButton(onClick = { asking = false }) { Text(stringResource(org.visadahyu.datapavan.shared.R.string.profile_cancel)) } },
+            dismissButton = { TextButton(onClick = { asking = null }) { Text(stringResource(org.visadahyu.datapavan.shared.R.string.profile_cancel)) } },
         )
     }
 }

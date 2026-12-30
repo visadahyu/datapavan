@@ -5,6 +5,7 @@ import org.junit.Test
 import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.activity.AppNames.Named
 import org.visadahyu.datapavan.network.ui.InternetOffer
+import org.visadahyu.datapavan.network.ui.asksFirst
 import org.visadahyu.datapavan.network.ui.internetLimits
 import org.visadahyu.datapavan.network.ui.internetOtherwise
 
@@ -46,6 +47,20 @@ class InternetViewTest {
         assertEquals(true, blind.waits)
         val past = blind.copy(holds = false)
         assertEquals(listOf(R.string.internet_past, R.string.internet_past, null), listOf("cut", "kept", "free").map { said(past, it) })
+        val hour = blind.copy(allowed = mapOf("kept" to 9_000L))
+        assertEquals("it has internet for this hour", null, said(hour, "kept"))
+        val off = blind.copy(tries = null)
+        assertEquals("the VPN is off", listOf(R.string.internet_off, R.string.internet_off, null), listOf("cut", "kept", "free").map { said(off, it) })
+    }
+
+    /** ADR 0067, 1 (d): Google Play services lose their internet after a question alone, by whichever choice; giving it back asks nothing. */
+    @Test
+    fun a_question_stands_before_each_step_that_takes_play_services_internet() {
+        val uses = InternetChoice.Use.entries
+        val asked = uses.flatMap { now -> uses.filter { asksFirst(InternetOffer.PLAY_SERVICES, now, it) }.map { now to it } }
+        assertEquals(listOf(InternetChoice.Use.ALWAYS to InternetChoice.Use.IN_USE, InternetChoice.Use.ALWAYS to InternetChoice.Use.NEVER, InternetChoice.Use.IN_USE to InternetChoice.Use.NEVER), asked)
+        assertEquals("both kinds of network", InternetChoice.Use.NEVER, InternetChoice(offWifi = true, offMobile = true).plain().use)
+        assertEquals(false, InternetOffer.entries.filter { it != InternetOffer.PLAY_SERVICES }.any { asksFirst(it, InternetChoice.Use.ALWAYS, InternetChoice.Use.NEVER) })
     }
 
     /** What a choice does not stop is said where it is so, and only there. */

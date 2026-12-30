@@ -23,4 +23,12 @@ class NotWorkingTest {
         assertEquals(emptyList<Cause>(), causes(cut.copy(allowedUntil = 5L), limited.copy(unnamedLet = true), trackers = false, AppWay.Direct, namesHeld = false))
         assertEquals(emptyList<Cause>(), causes(free, InternetView(), trackers = false, AppWay.Direct, namesHeld = false))
     }
+
+    /** An Android 10 that is no longer asked, and the VPN off: neither the app's limit nor what has no name is refused. */
+    @Test
+    fun a_limit_that_does_not_hold_is_no_cause() {
+        for (loose in listOf(cut.copy(holds = false), cut.copy(running = false))) {
+            assertEquals(emptyList<Cause>(), causes(loose, limited, trackers = false, AppWay.Direct, namesHeld = false))
+        }
+    }
 }

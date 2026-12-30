@@ -27,7 +27,14 @@ import org.visadahyu.datapavan.ui.isolate
 import org.visadahyu.datapavan.ui.isolateLtr
 
 /** The app that is asked about: its name, the [services] it was seen to contact, where Datapavan [looked], and its package. */
-internal data class AskedApp(val label: String, val services: List<String>, val looked: MakerLetter.Looked, val packageName: String)
+internal data class AskedApp(
+    val label: String,
+    val services: List<String>,
+    val looked: MakerLetter.Looked,
+    val packageName: String,
+    /** All that Android counts as this one app: what is read here is theirs together. */
+    val together: List<String> = listOf(packageName),
+)
 
 /**
  * Where Datapavan looked: one sentence for each thing that is so, and none that is not (ADR 0068, decision 1). The first counts the days that the log keeps.
@@ -40,6 +47,9 @@ internal fun lookedLines(looked: MakerLetter.Looked): List<Int> = listOfNotNull(
     R.string.ask_looked_nowhere.takeIf { looked.logDays == 0 && !looked.memory },
     R.string.ask_looked_untold.takeIf { looked.untold },
 )
+
+/** Whether Datapavan had anything to look at: a day of the log that opened, or what it has in memory. */
+internal fun looksAnywhere(looked: MakerLetter.Looked): Boolean = looked.logDays > looked.closed || looked.memory
 
 /** The three pages: what it costs, the letter, and what to do with the answer. */
 internal enum class AskMakerPage { BEFORE, LETTER, ANSWER }
@@ -79,7 +89,7 @@ internal fun AskMakerScreen(
 ) = key(page) {
     // Each page begins at its top: the way to the next one stands at the foot of the one before.
     HoldingPage {
-        TextButton(onClick = onBack, modifier = Modifier.testTag("ask-back")) { Text(stringResource(R.string.history_back)) }
+        TextButton(onClick = onBack, modifier = Modifier.testTag("ask-back")) { Text(stringResource(org.visadahyu.datapavan.shared.R.string.say_wrong_back)) }
         when (page) {
             AskMakerPage.BEFORE -> Before(app, failed, letter != null, onPage)
             AskMakerPage.LETTER -> if (letter != null) TheLetter(letter, said, onSubject, onBody, onMail, onCopy, onStore, onPage)
@@ -105,12 +115,14 @@ private fun ColumnScope.Before(app: AskedApp?, failed: Boolean, ready: Boolean, 
     if (app == null) {
         Text(stringResource(if (failed) R.string.ask_failed else R.string.ask_reading), style = body, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
     } else if (app.services.isEmpty()) {
-        Text(stringResource(R.string.ask_none, isolate(app.label)), style = body, modifier = Modifier.testTag("ask-none"))
+        // Where there was nothing to look at, that is said in the place of what was not seen.
+        if (looksAnywhere(app.looked)) Text(stringResource(R.string.ask_none, isolate(app.label)), style = body, modifier = Modifier.testTag("ask-none"))
         Looked(app.looked)
         Text(stringResource(R.string.ask_none_limits), style = body)
     } else {
         Text(stringResource(R.string.ask_seen, isolate(app.label)), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         TextAsIs(app.services.joinToString("\n"), style = body, modifier = Modifier.testTag("ask-services"))
+        if (app.together.size > 1) Text(stringResource(R.string.now_app_together, app.together.joinToString(", ") { isolateLtr(it) }), style = body)
         Looked(app.looked)
         Text(stringResource(R.string.ask_counted), style = body)
         Heading(R.string.ask_before)

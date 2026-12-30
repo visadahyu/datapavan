@@ -36,7 +36,7 @@ directions or a call", by ADR 0046's own rule for such a notification, with the 
 (c) **It is set for all apps that share a UID,** each named, since Android tells Datapavan the UID alone, and kept by package. An app's part that Android runs under a UID beside its own (the SDK Runtime's) counts as the app.
 
 (d) **Not offered** for Datapavan itself, for UIDs under 10000 (Android's own), and for the circumvention tool while other apps go through it; an app that is cut and then chosen as the tool is asked about there. For Google Play services a question
-comes first: messages stop coming at once in most apps.
+comes first, before each choice that takes their internet, "only while you use it" too, since they hardly ever have a screen: messages stop coming at once in most apps.
 
 ### 2. Refused before a byte leaves
 
@@ -92,7 +92,9 @@ choice, so that one forgotten for months is found.
 
 (c) **"This app does not work":** its page puts the choices in the order in which they may be the cause (this one, a tracker blocked in it, traffic Android names no app for, the way it goes, the resolver), each with its own undo.
 
-(d) The Quick Settings tile "Pause blocking" does not lift a cut: it would give every cut app its internet back at once, for the sake of one.
+(d) **Said where it matters:** before the first limit, that whoever put the app on the phone may notice; and while the VPN is off, that the choice does not hold now.
+
+(e) The Quick Settings tile "Pause blocking" does not lift a cut: it would give every cut app its internet back at once, for the sake of one.
 
 ### 6. What it does not do, said on the screen beside the choice
 

@@ -40,7 +40,7 @@ Not in this version, not behind a switch, and Datapavan does not read the ID. Th
 
 ### 3. What it costs is said before the letter shows
 
-That the letter stays in the mail app, as a draft even where it is never sent, and the answer comes to the same mailbox, and whether somebody else reads it; that the maker learns that this mail address uses the app; that the law is that of the EU and the EEA; and that many makers do not answer, or not in full
+That the letter stays in the mail app, as a draft even where it is never sent, and the answer comes to the same mailbox, and whether somebody else reads it; that the maker learns that this mail address uses the app, and may tell whoever else put the app on the phone (added on 30 December, when all the words were read together); that the law is that of the EU and the EEA; and that many makers do not answer, or not in full
 ([Kröger, Lindemann and Herrmann, 2020](https://fis.uni-bamberg.de/handle/uniba/48691): 225 apps in three rounds from 2015 to 2019, 19 to 26 % silent or not to be reached, 15 to 53 % of the requests fulfilled). The letter shows only after a tap on that page.
 
 ### 4. The letter

@@ -120,7 +120,7 @@ internal class PastReader(
         }
         when (val read = keptDays { isActive }) {
             PastDays.Reading.Gone -> null
-            PastDays.Reading.Closed -> WeekView.Not(R.string.past_closed)
+            PastDays.Reading.Closed -> WeekView.Not(R.string.week_closed)
             is PastDays.Reading.Days -> {
                 val browsers = BlockingFacts.browsers(context.packageManager)
                 val known = HashMap<Int, Installed>()

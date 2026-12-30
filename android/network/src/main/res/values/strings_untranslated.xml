@@ -14,14 +14,16 @@
     <string name="internet_no_wifi">Not on Wi-Fi</string>
     <!-- A switch under "Internet only while you use it". -->
     <string name="internet_while_shown">Also while it shows a notification, such as music, directions or a call</string>
-    <string name="internet_in_use_means">You use an app while it is on your screen, and for 30 seconds after you leave it, so that something you just sent can finish.</string>
+    <string name="internet_in_use_means">An app counts as in use while it is on your screen, and for 30 seconds after you leave it. So something that you just sent can finish.</string>
+    <!-- On an app's page, under the three choices, while nothing is limited yet. For a reader whom somebody near them watches. -->
+    <string name="internet_noticed">If somebody else put this app on your phone, they may notice when you limit its internet.</string>
     <!-- %1$s: the packages that share one identity in Android. -->
     <string name="internet_together">Android treats these as one app, so your choice is for all of them: %1$s.</string>
     <string name="internet_keyboard">This is your keyboard. It is in use whenever the screen is on, so \"Internet only while you use it\" would change nothing.</string>
-    <string name="internet_needs_access">To choose \"Internet only while you use it\", first give Datapavan usage access: without it, Datapavan cannot tell which app is on your screen.</string>
-    <string name="internet_no_access_waits">Datapavan has no usage access now, so it cannot tell when you use this app. The app has no internet until you give the access again or choose something else.</string>
+    <string name="internet_needs_access">To choose \"Internet only while you use it\", first allow usage access for Datapavan. Without it, Datapavan cannot tell which app is on your screen.</string>
+    <string name="internet_no_access_waits">Datapavan has no usage access now, so it cannot tell when you use this app. The app has no internet until you allow usage access again or choose something else.</string>
     <string name="internet_tool">Other apps go through this app, so it needs its internet. Send them another way first.</string>
-    <string name="internet_left_out">You left this app out of the VPN, so Datapavan cannot stop it. If you choose something else here, Datapavan takes the app back into the VPN.</string>
+    <string name="internet_left_out">You left this app out of the VPN, so Datapavan cannot limit its internet. If you limit it here, Datapavan takes the app back into the VPN. For that it sets up the VPN again, which ends the connections that apps have open.</string>
 
     <!-- An app's row in "Now", and the list of the apps with a choice: what the user chose. -->
     <string name="internet_never_yours">No internet: your choice.</string>
@@ -32,67 +34,69 @@
     <string name="internet_no_wifi_yours">No internet on Wi-Fi: your choice.</string>
     <!-- Since the choice was made, or Datapavan's VPN last started: the line does not say since when. -->
     <plurals name="internet_tries">
-        <item quantity="one">Datapavan refused it once so far.</item>
-        <item quantity="other">Datapavan refused it %1$d times so far.</item>
+        <item quantity="one">Datapavan refused this app %1$d time so far.</item>
+        <item quantity="other">Datapavan refused this app %1$d times so far.</item>
     </plurals>
+    <!-- In the row and on the page of an app with a choice, while Datapavan's VPN is off. -->
+    <string name="internet_off">Datapavan\'s VPN is off, so your choice does not hold now.</string>
     <!-- In the row, on the page and in the list, on an Android 10 that Datapavan stopped asking (owners_stopped). -->
-    <string name="internet_past">This does not hold now: Datapavan no longer asks Android which app a connection belongs to. It holds again once you restart the phone.</string>
+    <string name="internet_past">This does not hold now, so Datapavan limits no app\'s internet. Datapavan no longer asks Android which app a connection belongs to. It holds again once you restart the phone.</string>
     <string name="internet_allow">Allow internet for an hour</string>
-    <string name="internet_again">Stop it now</string>
+    <string name="internet_again">End the hour now</string>
     <!-- %1$s: a time. -->
-    <string name="internet_allowed_until">It has internet until %1$s.</string>
+    <string name="internet_allowed_until">This app has internet until %1$s.</string>
 
     <!-- Beside a choice that is made: what it does not do. -->
     <string name="internet_limits_title">What this does not stop</string>
-    <string name="internet_limit_vpn">It works only while Datapavan\'s VPN is on. Each time the VPN is set up again, apps can reach the internet for a moment.</string>
-    <string name="internet_limit_others">What another app or Android fetches for it still arrives: downloads that Android makes, messages that come through Google, and pages that it opens in your browser. So a message may show, and its text may come only when you open the app.</string>
-    <string name="internet_limit_unnamed">Android does not say for some connections which app they belong to. Datapavan refuses those while any app has a choice like this one. That can stop something in another app, such as one that switches a lamp. You can let them through on the network screen.</string>
+    <string name="internet_limit_vpn">Your choice holds only while Datapavan\'s VPN is on. Each time the VPN is set up again, apps can reach the internet for a moment.</string>
+    <string name="internet_limit_others">Another app, or Android itself, can still fetch and send for this app. Android makes downloads, Google brings messages, and your browser opens pages for it. So a message may show, and its text may come only when you open the app.</string>
+    <string name="internet_limit_unnamed">Android does not say for some connections which app they belong to. Datapavan refuses those while you limit any app\'s internet. That can stop something in another app, such as one that switches a lamp. You can let them through on the network screen.</string>
     <!-- In its place, where the user lets them through. -->
     <string name="internet_limit_unnamed_let">Android does not say for some connections which app they belong to. You let those through, so this app can still send that way. You can change that on the network screen.</string>
     <string name="internet_limit_carried">Another app on the phone can carry its connections, as a proxy app does. And some apps that came with the phone can go around any VPN. Datapavan does not see either.</string>
     <!-- On Android 10, and while Android's Private DNS is set to a provider. -->
-    <string name="internet_limit_names">As this phone is set now, Android looks names up for all apps together and does not say for which one. So the names of the servers that this app asks for can still go out.</string>
+    <string name="internet_limit_names">Android looks up names for all apps together on this phone, and does not say for which app. So the names of the servers that this app asks for can still go out.</string>
     <!-- For an app kept off Wi-Fi or mobile data that goes through a tool or a WireGuard configuration. -->
-    <string name="internet_limit_network">This app goes through your circumvention tool or a WireGuard configuration. There, a change between Wi-Fi and mobile data shows some moments late, and what the app sends in between still leaves.</string>
+    <string name="internet_limit_network">This app goes through your circumvention tool or a WireGuard configuration. There, Datapavan learns of a change between Wi-Fi and mobile data some moments late. What the app sends in between still leaves.</string>
     <string name="internet_limit_copies">A copy of this app in a work profile or a private space is not covered.</string>
 
     <!-- In the list of apps to leave out of the VPN, under one whose internet the user limited. -->
-    <string name="internet_left_out_kept">You limited this app\'s internet. Outside the VPN, Datapavan could not. To leave it out, allow its internet first.</string>
+    <string name="internet_left_out_kept">You limited this app\'s internet. Outside the VPN, Datapavan cannot limit it. To leave this app out, first choose \"Internet allowed\" on its page.</string>
 
     <!-- Asked before Google Play services get no internet. -->
     <string name="internet_play_title">No internet for Google Play services?</string>
-    <string name="internet_play_body">Most apps get their messages through it. Without internet, messages come late or not at all in most apps, and signing in with Google stops working.</string>
+    <string name="internet_play_body">Most apps get their messages through Google Play services. Without internet there, messages come late or not at all in most apps, and signing in with Google stops working.</string>
 
     <!-- An app's history, under one connection. -->
     <string name="internet_refused">Refused: you limited this app\'s internet.</string>
-    <string name="internet_refused_unnamed">Refused: Android named no app for it, and you limit an app\'s internet.</string>
+    <string name="internet_refused_unnamed">Refused: Android named no app for it, and you had limited an app\'s internet.</string>
 
     <!-- An app's page: a button, and then the heading over what the user set that may be the cause, the likeliest first. -->
     <string name="not_working">This app does not work</string>
-    <string name="not_working_try">These settings of yours can stop an app. The likeliest comes first. Change one, then try the app again.</string>
-    <string name="not_working_nothing">Nothing that you set in Datapavan stops this app. To be sure, turn Datapavan\'s VPN off for a moment and try the app. If it still does not work, the cause is somewhere else.</string>
+    <string name="not_working_try">These settings of yours can keep an app from working. The likeliest comes first. Change one, then try the app again.</string>
+    <string name="not_working_nothing">As far as Datapavan can tell, nothing that you set in it stops this app. To be sure, turn Datapavan\'s VPN off for a moment and try the app. While it is off, none of your choices holds. If the app still does not work, the cause is probably somewhere else.</string>
     <string name="not_working_trackers">Datapavan blocks trackers in this app. Some apps stop when a tracker does not answer.</string>
-    <string name="not_working_tool">This app goes through your circumvention tool. If the tool does not answer, neither does the app. You can send it another way.</string>
+    <string name="not_working_tool">This app goes through your circumvention tool. If the tool does not answer, the app has no internet. You can send the app another way.</string>
     <!-- %1$s: the name of a WireGuard configuration. -->
-    <string name="not_working_tunnel">This app goes through the WireGuard configuration %1$s. If its server does not answer, neither does the app. You can send it another way.</string>
+    <string name="not_working_tunnel">This app goes through the WireGuard configuration %1$s. If the server of that configuration does not answer, the app has no internet. You can send the app another way.</string>
     <string name="not_working_names">You allow names to be looked up only your way. While that way does not answer, apps cannot find their servers.</string>
     <string name="not_working_network">Open the network screen</string>
 
     <!-- "Now", under the apps: the limited apps that tried and got nothing through, so that they have no row of their own. -->
-    <string name="internet_quiet_title">Limited apps that tried</string>
+    <string name="internet_quiet_title">Other apps whose internet you limited</string>
     <!-- Under the heading "Traffic Android named no app for". -->
     <plurals name="internet_unnamed_tries">
-        <item quantity="one">Refused once so far.</item>
+        <item quantity="one">Refused %1$d time so far.</item>
         <item quantity="other">Refused %1$d times so far.</item>
     </plurals>
     <!-- "Now" and the network screen, over the switch below. -->
     <string name="internet_unnamed_means">Android does not say for some connections which app they belong to. While you limit an app\'s internet, Datapavan refuses them, since they could be that app\'s. If something else stopped working, let them through: then a limited app could send that way too.</string>
     <string name="internet_unnamed_means_let">Android does not say for some connections which app they belong to. You let them through, so an app whose internet you limited can send that way too. If you turn this off, Datapavan refuses them while you limit an app\'s internet.</string>
-    <string name="internet_unnamed_let">Let through what Android names no app for</string>
+    <string name="internet_unnamed_let">Let through traffic Android names no app for</string>
 
     <!-- A notification: a choice "Internet only while you use it" waits, since usage access was taken away. It names no app and no choice. -->
     <string name="internet_access_title">Datapavan has no usage access now</string>
-    <string name="internet_access_text">Something you chose needs it and waits. Tap to see what, and give the access again or choose something else.</string>
+    <string name="internet_access_text">Something you chose needs it and waits. Tap to see what. Then allow usage access again, or choose something else.</string>
 
     <!-- On an Android 10 that loses something with each question (owners_then, owners_stopped), after the lines on trackers: what becomes of the choices. "Then", "until then": the restart. -->
     <string name="owners_then_cut">What you chose for single apps under \"Internet\" does not hold then: each of them can use the internet.</string>
@@ -101,14 +105,14 @@
     <!-- The network screen: the list of the apps with a choice. -->
     <string name="internet_list_title">Apps whose internet you limited</string>
     <string name="internet_list_none">No app. To limit one, open it in \"Now\" and choose under \"Internet\".</string>
-    <string name="internet_list_open">Show them</string>
+    <string name="internet_list_open">Show the apps</string>
     <plurals name="internet_list_count">
         <item quantity="one">%1$d app.</item>
         <item quantity="other">%1$d apps.</item>
     </plurals>
     <plurals name="internet_list_unread">
-        <item quantity="one">Datapavan could not read one of your choices any more. Look at your list again.</item>
-        <item quantity="other">Datapavan could not read %1$d of your choices any more. Look at your list again.</item>
+        <item quantity="one">Datapavan can no longer read %1$d of your choices, so that app may have internet. See which app is missing in your list, and choose for it again.</item>
+        <item quantity="other">Datapavan can no longer read %1$d of your choices, so those apps may have internet. See which apps are missing in your list, and choose for them again.</item>
     </plurals>
 
     <!-- "Ask the maker what was sent" (ADR 0068): a button on an app's page, and the page it opens. "The maker" is whoever makes the app. -->
@@ -118,35 +122,35 @@
     <string name="ask_failed">Datapavan could not look now. Go back and open this page again.</string>
     <!-- %1$s: the app's name. The list under it is of trackers, by the names of a public list. -->
     <string name="ask_seen">Datapavan saw %1$s contact these trackers</string>
-    <string name="ask_none">Datapavan has not seen %1$s contact a tracker that it knows. So there is nothing to ask about by name.</string>
+    <string name="ask_none">Datapavan has not seen %1$s contact a tracker that a letter could name. So there is nothing to ask about by name.</string>
     <!-- Where Datapavan looked: only the sentences that are so are shown, one under the other. -->
     <plurals name="ask_looked_log">
         <item quantity="one">Datapavan looked in your connection log, which keeps %1$d day.</item>
         <item quantity="other">Datapavan looked in your connection log, which keeps up to %1$d days.</item>
     </plurals>
     <string name="ask_looked_closed">Some days of the log could not be opened now, so they are missing here.</string>
-    <string name="ask_looked_memory">It looked at what it has in memory now.</string>
+    <string name="ask_looked_memory">Datapavan looked at what it has in memory now.</string>
     <string name="ask_looked_no_log">You keep no connection log. With one, Datapavan can look at earlier days too.</string>
     <string name="ask_looked_nowhere">Datapavan\'s VPN is off, so it had nothing to look at.</string>
     <!-- "Where": the destinations of connections sent through a circumvention tool, WireGuard or a proxy, which the log leaves out unless the user turns that on. -->
-    <string name="ask_looked_untold">For some of this app\'s connections, Datapavan does not know where they went, or did not keep it.</string>
+    <string name="ask_looked_untold">Datapavan does not know, or did not keep, where some of this app\'s connections went.</string>
     <!-- Under the list of trackers. -->
-    <string name="ask_counted">Only connections that got an answer count, and only names that the app itself gave. The app\'s history can show more.</string>
+    <string name="ask_counted">Datapavan counts only connections that got an answer, and only names that the app itself gave. It leaves out trackers of the app\'s own company, and names on the list that fit too many servers. The app\'s history can show more.</string>
     <!-- Where no tracker was found. -->
-    <string name="ask_none_limits">Only connections that got an answer count, and only names that the app itself gave. A tracker under another name, or through the app\'s own servers, does not show.</string>
-    <string name="ask_no_text">Datapavan could not write the letter now. Its data on this phone has no text for it.</string>
+    <string name="ask_none_limits">Datapavan counts only connections that got an answer, and only names that the app itself gave. It leaves out trackers of the app\'s own company, and names on the list that fit too many servers. A tracker under another name, or through the app\'s own servers, does not show. The app\'s history can show more.</string>
+    <string name="ask_no_text">Datapavan could not write the letter now. The data that Datapavan has on this phone holds no text for the letter.</string>
 
     <!-- Read before the letter: what it costs. The reader may be watched by someone close to them. -->
     <string name="ask_before">Read this first</string>
-    <string name="ask_before_mailbox">The letter stays in your mail app, and the answer comes to the same mailbox. It can show where you were and what you did. If several people use this phone, it can be about them too. If somebody else may read that mailbox or this phone, do not write the letter there. Your mail app can keep it as a draft, even if you never send it.</string>
-    <string name="ask_before_known">The maker learns that whoever has this mail address uses the app.</string>
+    <string name="ask_before_mailbox">The letter stays in your mail app, and the answer comes to the same mailbox. The answer can show where you were and what you did. If several people use this phone, the answer can be about them too. If somebody else may read that mailbox or this phone, do not write the letter there. Your mail app can keep the letter as a draft, even if you never send it.</string>
+    <string name="ask_before_known">The maker learns that the person with your mail address uses the app. If somebody else put the app on your phone, the maker may tell that person.</string>
     <string name="ask_before_law">The letter rests on a law of the European Union, the GDPR. The law also holds in Iceland, Liechtenstein and Norway. It helps you if you are there, or if the maker is. Elsewhere there may be no answer.</string>
     <!-- The study: J. L. Kröger, J. Lindemann, D. Herrmann, ARES 2020: 225 apps, 2015 to 2019, 19 to 26 % silent or not to be reached, 15 to 53 % fulfilled. -->
-    <string name="ask_before_answers">Many makers do not answer, or not in full. In a study of 225 apps, about one in five makers never answered or could not be reached.</string>
+    <string name="ask_before_answers">Many makers do not answer, or not in full. A study from 2015 to 2019 asked the makers of 225 apps. About one in five to one in four never answered or could not be reached.</string>
     <string name="ask_show">Show the letter</string>
 
     <string name="ask_letter_title">The letter</string>
-    <string name="ask_letter_means">It is in English, so that makers in many countries can read it. It asks for a copy of what they have about you, and what went to each of these trackers and why. It asks who else got data about you, and how long it is kept. You can change every word. The subject does not name the app, since others can see a subject on your screen.</string>
+    <string name="ask_letter_means">It is in English, so that makers in many countries can read it. It asks for a copy of what the maker has about you, and what went to each of these trackers and why. It asks who else got data about you, and how long that data is kept. You can change every word. The subject does not name the app, since others can see the subject of a mail on your screen.</string>
     <string name="ask_letter_name">If the maker knows you by a name or an account, write it under the letter. Your mail app adds your mail address, and perhaps your name, by itself.</string>
     <!-- The labels of the two fields of the letter. -->
     <string name="ask_letter_subject">Subject</string>
@@ -156,33 +160,35 @@
     <string name="ask_copied">Copied. You can paste it where you write your mail. It can stay in the clipboard until you copy something else.</string>
     <string name="ask_no_mail">No mail app opened. Copy the letter and paste it where you write your mail.</string>
     <string name="ask_where">Where to send it</string>
-    <string name="ask_where_body">The maker\'s mail address is on the app\'s page in the store or in its privacy policy. Datapavan does not look it up for you.</string>
+    <string name="ask_where_body">You can often find the maker\'s mail address on the app\'s page in the store or in its privacy policy. Datapavan does not look it up for you.</string>
     <!-- "Data safety": the part's name on Google Play, as Google writes it in the reader's language. -->
-    <string name="ask_store_says">On Google Play, that page has a part \"Data safety\": what the maker says the app collects and shares. Google says that its review does not check whether this is complete. If it says that no data is collected, you can ask in your letter how that fits the trackers named there. If it says only that no data is shared, that can be right: Google\'s rules leave out services that work for the maker alone, and what you agreed to.</string>
-    <string name="ask_store">Open the app\'s page in the store</string>
+    <string name="ask_store_says">On Google Play, that page has a part \"Data safety\": what the maker says the app collects and shares. Google says that its review does not check whether this is complete. If that part says that no data is collected, you can ask in your letter how that fits the trackers that the letter names. If it says only that no data is shared, that can be right: Google\'s rules leave out services that work for the maker alone, and what you agreed to.</string>
+    <string name="ask_store">Open the store page</string>
     <string name="ask_no_store">No store opened for this app. Look for its maker\'s website.</string>
 
     <!-- A page that knows nothing of any letter: what to do with an answer, or with none. -->
     <string name="ask_answers">What came back?</string>
-    <string name="ask_answers_keeps">Datapavan does not know whether you wrote to anybody. Note the day yourself.</string>
+    <string name="ask_answers_keeps">Datapavan does not know whether you wrote to anybody. If you send a letter, note the day yourself.</string>
     <string name="ask_answer_none">No answer after a month</string>
     <!-- %1$s: an address on the web. -->
-    <string name="ask_answer_none_body">The maker has one month. They can take two more if they tell you so in the first. You can write once more and name the day of your letter. You can also complain to an authority for data protection, with or without a second letter. It can be the one where you live or the one where the maker is. This page lists them: %1$s.</string>
-    <string name="ask_answer_cannot">They cannot find you</string>
-    <string name="ask_answer_cannot_body">Ask what they need to find you, and where it is on your phone. Think before you send it: from then on it stands beside your mail address.</string>
+    <string name="ask_answer_none_body">The maker has one month to answer. The maker can take two more months, but has to tell you so in the first. You can write once more and name the day of your letter. You can also complain to an authority for data protection, with or without a second letter. It can be the authority where you live or the one where the maker is. You find a list of them here: %1$s.</string>
+    <string name="ask_answer_cannot">They cannot find your data</string>
+    <string name="ask_answer_cannot_body">Ask what they need to find your data, and where you can see that on your phone. Think before you send it: from then on it stands beside your mail address.</string>
     <string name="ask_answer_card">They want an identity card</string>
     <string name="ask_answer_card_body">Most of the time they do not need one. Ask what else would do, such as a message from your account in the app. If you do send a copy, cover all that they did not ask for.</string>
     <string name="ask_answer_came">They answered</string>
-    <string name="ask_answer_came_body">Look for the names of others who got data about you, and for places and times. If something is missing, ask for it. You can also ask them to delete it, or to stop using it for advertising (Articles 17 and 21 of the GDPR).</string>
+    <string name="ask_answer_came_body">Look for the names of others who got data about you, and for places and times. If something is missing, ask for it. You can also ask the maker to delete your data, or to stop using it for advertising (Articles 17 and 21 of the GDPR).</string>
     <string name="ask_answer_trackers">The trackers themselves</string>
     <!-- %1$s: an address on the web. "It": the phone's advertising ID. -->
-    <string name="ask_answer_trackers_body">%1$s has letters to them. Most of them can find you only by your phone\'s advertising ID. Whoever gets it from your mail address knows from then on whose it is, so Datapavan does not offer such a letter.</string>
+    <string name="ask_answer_trackers_body">%1$s has letters to trackers. Most trackers can find your data only by your phone\'s advertising ID. A tracker that gets this ID from your mail address knows from then on whose ID it is. So Datapavan does not offer such a letter.</string>
 
     <!-- "The last seven days" (ADR 0069): a page of "Now". "Sees" and "saw": Datapavan's VPN ran, and Android said which app was in use. -->
     <string name="week_title">The last seven days</string>
+    <!-- In the place of everything else on the page, where the log's days cannot be opened. -->
+    <string name="week_closed">Datapavan cannot open the days of your log now. Unlock the phone, then open this page again.</string>
     <string name="week_reading">Reading the days. The first time can take a minute on an older phone.</string>
     <string name="week_needs_30">This page needs a connection log that keeps 30 days. With fewer, Datapavan does not know in which hours it saw anything. Whoever can open Datapavan on this phone can then read 30 days of where each app connected, and when.</string>
-    <string name="week_to_log">Open the Network screen</string>
+    <string name="week_to_log">Open the network screen</string>
 
     <string name="week_seen">What Datapavan could see</string>
     <!-- %1$d: hours, a number up to %2$d, which is the hours of seven days: 168, or one more or less where the clocks change. -->
@@ -193,28 +199,28 @@
     <string name="week_vpn_off">Datapavan\'s VPN is off now, so it does not see what apps send.</string>
     <!-- %1$s: names of apps, with commas between them. So in the next, and in "week_tools". -->
     <string name="week_outside">These apps are outside Datapavan\'s VPN now, and it does not see them: %1$s.</string>
-    <string name="week_not_kept">For some connections of these apps, where they went is not kept: %1$s.</string>
+    <string name="week_not_kept">Datapavan did not keep where some connections of these apps went: %1$s.</string>
     <!-- %1$s: a size, as "3 MB". So in the next. -->
     <string name="week_unnamed">For %1$s of what was sent, Android named no app.</string>
     <string name="week_no_state">Apps sent %1$s while Datapavan could not tell whether you were using them.</string>
 
     <string name="week_new">What is new</string>
-    <string name="week_new_marked">On these days an app sent far more in the background than before, or this much to a kind of place for the first time. Tap one to see which.</string>
+    <string name="week_new_marked">On these days an app sent far more in the background than on the days before, in all or to one kind of destination. Tap a line to see what it sent.</string>
     <string name="week_new_none">No day of this week is marked. That says nothing about an app.</string>
     <!-- %1$s: an app's name. %2$s: a date. -->
     <string name="week_new_day">%1$s, %2$s</string>
     <!-- Over a list of apps, each with the date of its installation. -->
-    <string name="week_new_installed">Installed in these days, and sent data while not on your screen, or when Datapavan could not tell:</string>
+    <string name="week_new_installed">These apps were installed in these seven days. They sent data while they were not on your screen, or while Datapavan could not tell whether they were:</string>
     <string name="week_no_state_only">Datapavan could not tell whether you were using it when it sent.</string>
-    <string name="week_new_noticed">If somebody else put an app on this phone, they may notice when you block or remove it. If that could be so, first talk to a service that supports people facing abuse, or to someone you trust. Use a phone or computer that this person cannot reach.</string>
+    <string name="week_new_noticed">If somebody else put an app on this phone, they may notice when you limit, block or remove it. If that could be so, first talk to a service that supports people facing abuse, or to someone you trust. Use a phone or computer that this person cannot reach.</string>
 
     <!-- "On your screen": an app that shows a notification, such as music or a call, can be in use without it. -->
-    <string name="week_unused">Sent while they were not on your screen</string>
-    <string name="week_unused_order">The order is the alphabet\'s and says nothing about an app. Tap one to see more of it.</string>
-    <string name="week_unused_none">In the hours in which Datapavan could see, it saw no app send data while it was not on your screen.</string>
-    <string name="week_unused_apart">Apart from the apps named below, Datapavan saw no app send data while it was not on your screen.</string>
-    <string name="week_unused_unknown">In these days Datapavan could not see which app was on your screen.</string>
-    <string name="week_notification_means">While its notification could show, you may have been using the app: for a call, music or directions. To which kinds of place it sent then is told only where the connection itself said so.</string>
+    <string name="week_unused">Apps that sent while not on your screen</string>
+    <string name="week_unused_order">The apps stand in the order of the alphabet, which says nothing about them. Tap an app to see more of it.</string>
+    <string name="week_unused_none">In the hours in which Datapavan could see, it saw no app send data while the app was not on your screen.</string>
+    <string name="week_unused_apart">In the hours in which Datapavan could see, it saw no app send data while the app was not on your screen. This does not cover the apps named below.</string>
+    <string name="week_unused_unknown">In these days there was no full hour in which Datapavan could see what apps sent and which app was on your screen.</string>
+    <string name="week_notification_means">While an app\'s notification could show, you may have been using the app: for a call, music or directions. For that time, this page names a kind of destination only where the connection itself named it.</string>
     <!-- %1$d: days, from 1 to 7. %2$s: a size. -->
     <plurals name="week_background">
         <item quantity="one">Sent %2$s in the background, on %1$d of the 7 days.</item>
@@ -237,24 +243,24 @@
     <string name="week_kind_crash">Crash reporting trackers</string>
     <string name="week_kind_open">Trackers whose kind the list leaves open</string>
     <string name="week_kind_same_company">Trackers of the app\'s own company</string>
-    <string name="week_kind_off">Places not on the tracker list, or with no name seen</string>
+    <string name="week_kind_off">Other destinations, not on the tracker list or with no name seen</string>
     <!-- %1$s: one of the kinds above. -->
-    <string name="week_may">Perhaps also, in the background or when Datapavan could not tell: %1$s</string>
+    <string name="week_may">Perhaps also, in the background or when Datapavan could not tell whether you were using the app: %1$s</string>
     <string name="week_may_any">Perhaps also to trackers: some of its connections did not say where they went.</string>
-    <string name="week_left_out">Where some of its connections went is not kept.</string>
+    <string name="week_left_out">Datapavan did not keep where some of its connections went.</string>
     <string name="week_blocked">Datapavan blocked some of its connections to trackers.</string>
     <!-- %1$d: how many there are, more than five. -->
     <string name="week_all">Show all apps (%1$d)</string>
     <string name="week_all_browsers">Show all browsers (%1$d)</string>
-    <string name="week_first">Show only the first five</string>
+    <string name="week_first">Show the first five</string>
 
     <string name="week_browsers">Browsers</string>
     <string name="week_browsers_what">Android says that these apps can open any website. What a browser sends is often what a website asked for.</string>
     <string name="week_limits">What this page does not say</string>
     <string name="week_not_spy">This page is not a check for spying apps. An app that is not here may still have sent something.</string>
     <plurals name="week_more">
-        <item quantity="one">%1$d more app sent something, but only while it was on your screen, or when Datapavan could not tell.</item>
-        <item quantity="other">%1$d more apps sent something, but only while they were on your screen, or when Datapavan could not tell.</item>
+        <item quantity="one">%1$d more app sent something, but only while it was on your screen, or when Datapavan could not tell whether it was.</item>
+        <item quantity="other">%1$d more apps sent something, but only while they were on your screen, or when Datapavan could not tell whether they were.</item>
     </plurals>
     <string name="week_tools">These apps carry other apps\' traffic, so nothing more is said of them: %1$s.</string>
 </resources>

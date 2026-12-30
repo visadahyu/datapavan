@@ -34,19 +34,20 @@ internal enum class Cause { INTERNET, TRACKERS, UNNAMED, WAY, NAMES }
 /**
  * The causes that stand for the app of [internet]: its own internet limited, and not let through for now; trackers blocked in it ([trackers]: covered, and not allowed for
  * now); traffic that Android names no app for refused, while any app is limited; its [way], where it is not the direct one; and names that get no answer where the
- * user's own way for them fails ([namesHeld]).
+ * user's own way for them fails ([namesHeld]). Nothing of a limit where it does not hold: with the VPN off, and on an Android 10 that is no longer asked.
  */
 internal fun causes(internet: AppInternet, all: InternetView, trackers: Boolean, way: AppWay, namesHeld: Boolean): List<Cause> = buildList {
-    if (internet.choice.cuts && internet.allowedUntil == null) add(Cause.INTERNET)
+    val holds = internet.running && internet.holds
+    if (holds && internet.choice.cuts && internet.allowedUntil == null) add(Cause.INTERNET)
     if (trackers) add(Cause.TRACKERS)
-    if (all.choices.isNotEmpty() && !all.unnamedLet) add(Cause.UNNAMED)
+    if (holds && all.choices.isNotEmpty() && !all.unnamedLet) add(Cause.UNNAMED)
     if (way != AppWay.Direct) add(Cause.WAY)
     if (namesHeld) add(Cause.NAMES)
 }
 
 /**
  * "This app does not work" on an app's page: what the user set that may be the cause, the likeliest first, each with its own undo; and where nothing is, how to tell whether it
- * is Datapavan at all. An app left out of the VPN is none of Datapavan's.
+ * is Datapavan at all. An app left out of the VPN is none of Datapavan's, nor is any while the VPN is off.
  */
 @Composable
 internal fun NotWorking(
@@ -58,7 +59,7 @@ internal fun NotWorking(
     actions: BlockingActions,
     onNetwork: () -> Unit,
 ) {
-    if (packages.isEmpty() || view.leftOut) return
+    if (packages.isEmpty() || view.leftOut || blocking.internet.tries == null) return
     var open by rememberSaveable(view.app.uid) { mutableStateOf(false) }
     if (!open) {
         OutlinedButton(onClick = { open = true }, modifier = Modifier.testTag("not-working")) { Text(stringResource(R.string.not_working)) }

@@ -177,7 +177,7 @@ class AskMakerActivity : ComponentActivity() {
             } catch (e: RuntimeException) {
                 null
             }
-            val app = AskedApp(label, services, MakerLetter.Looked(days.size, closed, memory, seen.untold), packageName)
+            val app = AskedApp(label, services, MakerLetter.Looked(days.size, closed, memory, seen.untold), packageName, named.packages)
             return app to MakerLetter.of(text, label, packageName, services)
         }
     }

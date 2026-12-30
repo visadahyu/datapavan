@@ -6,7 +6,7 @@
 #   1. "No internet" for A: its lookup gets no address, its connection is refused and its datagram "port unreachable", at once; the lab
 #      hears nothing of them, no handshake either; B, beside it, reaches all. "Now" says so, with how often A tried, and A's history;
 #   2. for B while it runs on in the background: what it has open ends as the choice is made, idle as it is, and its next connection is
-#      refused; "Allow internet for an hour" lets it through, and "Stop it now" ends that;
+#      refused; "Allow internet for an hour" lets it through, and "End the hour now" ends that;
 #   3. "Internet only while you use it" for B: it goes on on the screen and some 30 seconds after, though it runs a foreground service,
 #      which is no use; then it is refused, and nothing of it reaches the lab; on the screen again it goes at once;
 #   4. "Also while it shows a notification": it then goes on in the background;
@@ -238,10 +238,10 @@ lab_quiet 5 || fail "a connection of B reached the lab after the cut"
 ok "what B had open ended at the choice, idle as it was, and nothing of it reached the lab after"
 tap_text "Allow internet for an hour" || fail "B's page has no \"Allow internet for an hour\""
 within 10 kept_is ok || fail "the hour did not let B through: '$(kept)'"
-tap_text "Stop it now" || fail "B's page has no \"Stop it now\""
-within 10 cut_off || fail "\"Stop it now\" did not end the hour: '$(kept)'"
-lab_quiet 3 || fail "a connection of B reached the lab after \"Stop it now\""
-ok "\"Allow internet for an hour\" lets it through, and \"Stop it now\" ends that"
+tap_text "End the hour now" || fail "B's page has no \"End the hour now\""
+within 10 cut_off || fail "\"End the hour now\" did not end the hour: '$(kept)'"
+lab_quiet 3 || fail "a connection of B reached the lab after \"End the hour now\""
+ok "\"Allow internet for an hour\" lets it through, and \"End the hour now\" ends that"
 
 # 3. "Internet only while you use it".
 tap_text "Internet only while you use it" || fail "B's page has no \"Internet only while you use it\""

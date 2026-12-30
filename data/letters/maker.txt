@@ -6,7 +6,7 @@ I use your app {app} ({package}). On my phone it contacted servers of these serv
 
 {services}
 
-These are names from the public list of Exodus Privacy, or the name of the company behind them.
+These are names from the public list of Exodus Privacy, or the names of the companies behind them.
 
 This is a request under Article 15 of the General Data Protection Regulation (GDPR). Please tell me whether you process personal data about me, yourself or through others. If you do, please send me a copy of it, also of what is kept under an identifier and not under my name. Please also tell me:
 

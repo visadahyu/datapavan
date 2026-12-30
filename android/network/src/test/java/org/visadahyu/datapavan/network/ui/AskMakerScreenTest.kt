@@ -32,6 +32,8 @@ class AskMakerScreenTest {
         assertEquals(listOf(R.string.ask_looked_memory, R.string.ask_looked_no_log), lines(0))
         assertEquals(listOf(R.string.ask_looked_no_log, R.string.ask_looked_nowhere), lines(0, memory = false))
         assertEquals(R.string.ask_looked_untold, lines(30, untold = true).last())
+        fun anywhere(days: Int, closed: Int, memory: Boolean) = looksAnywhere(MakerLetter.Looked(days, closed, memory, untold = false))
+        assertEquals(listOf(true, true, false, false), listOf(anywhere(30, 2, false), anywhere(0, 0, true), anywhere(0, 0, false), anywhere(3, 3, false)))
     }
 
     /** The look through the days lives as long as the letter does, not as one drawing of the screen; and its failure ends the waiting. */

@@ -71,6 +71,7 @@ internal data class InternetView(
             else -> InternetOffer.ALL
         },
         usageAccess = usageAccess,
+        running = tries != null,
         holds = holds,
         namesTogether = namesTogether,
         unnamedLet = unnamedLet,
