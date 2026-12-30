@@ -7,7 +7,7 @@ import android.os.Bundle;
 import android.widget.TextView;
 
 /** The asked app's screen: each step of its life is said with its time. `--es do shown` starts its service, `pip` makes it a small window. */
-public class Screen extends Activity {
+public class StateScreen extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);

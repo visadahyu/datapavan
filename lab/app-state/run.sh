@@ -19,7 +19,7 @@ ad pm grant "$P.asked" android.permission.POST_NOTIFICATIONS 2>/dev/null >&2 || 
 ad input keyevent KEYCODE_WAKEUP; ad wm dismiss-keyguard; ad am force-stop "$P.asked"; ad input keyevent KEYCODE_HOME
 adb logcat -c </dev/null 2>/dev/null || true
 step() { ad log -t AppState "step $1"; }
-screen() { ad am start -n "$P.asked/$P.Screen" "$@" >/dev/null; }
+screen() { ad am start -n "$P.asked/$P.StateScreen" "$@" >/dev/null; }
 home() { ad input keyevent KEYCODE_HOME; }
 
 adb shell am instrument -w -e uid "$uid" -e seconds 72 "$P.asker/$P.Ask" </dev/null >/dev/null &

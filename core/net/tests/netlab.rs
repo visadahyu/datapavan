@@ -6932,7 +6932,7 @@ fn a_forwarded_flow_is_recorded_under_its_host_through_the_proxy_with_no_path_an
             let live = engine.activity();
             drop(app);
             let since = logged_since(&engine, before).await?;
-            assert_eq!(datapavan_net::log::VERSION, 9);
+            assert_eq!(datapavan_net::log::VERSION, 10);
             assert!(
                 logged_routes(&since).contains(&(plain.address, 3)),
                 "route 3 in the log: {:?}",

@@ -18,7 +18,7 @@
 
     <application android:name="org.visadahyu.lab.appstate.App" android:label="App state (Datapavan lab)" android:hasCode="true">
         <!-- What is asked about: a screen, a translucent one over it, a service it shows a notification for, one that others bind, a broadcast. -->
-        <activity android:name="org.visadahyu.lab.appstate.Screen" android:exported="true" android:launchMode="singleTask"
+        <activity android:name="org.visadahyu.lab.appstate.StateScreen" android:exported="true" android:launchMode="singleTask"
             android:supportsPictureInPicture="true"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation" />
         <activity android:name="org.visadahyu.lab.appstate.Over" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar"
