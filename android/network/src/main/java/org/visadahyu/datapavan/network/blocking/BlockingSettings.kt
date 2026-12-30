@@ -140,7 +140,7 @@ class BlockingSettings internal constructor(private val store: Store, private va
         private fun disk(context: Context): SharedPreferences = SealedSettings.of(context).section(Stores.BLOCKING)
     }
 
-    private class Preferences(private val prefs: SharedPreferences) : Store {
+    internal class Preferences(private val prefs: SharedPreferences) : Store {
         override fun boolean(key: String) = prefs.getBoolean(key, false)
         override fun putBoolean(key: String, value: Boolean) = prefs.edit { putBoolean(key, value) }
         override fun long(key: String) = prefs.getLong(key, 0)

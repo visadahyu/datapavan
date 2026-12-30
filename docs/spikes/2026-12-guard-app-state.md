@@ -1,7 +1,7 @@
 # Is an app on screen at the moment it opens a connection? (the milestone Guard, spike G0)
 
-- Date: 2026-12-30. Ran on the project's Galaxy A40 (Android 11); the emulators of Android 10, 12, 14, 15 and 17 are still to come.
-- The code: [lab/app-state](../../lab/app-state), two apps of this project's own; the record: [a40-android-11.txt](2026-12-guard-app-state/a40-android-11.txt).
+- Date: 2026-12-30. The project's Galaxy A40 (Android 11), one run; the emulators of Android 10 to 16, three runs each on one boot (GitHub run 52694199484, trial branch `guard-state`). Android 17 is still to come.
+- The code: [lab/app-state](../../lab/app-state), two apps of this project's own; the records: [2026-12-guard-app-state](2026-12-guard-app-state), read together by `lab/app-state/read.py`.
 
 ## The question
 
@@ -16,28 +16,25 @@ an accessibility service, a permission that lets an app read every screen, and t
    [code: `ActivityManagerService.getUidProcessState` and `registerUidObserver`, android-10.0.0_r47, android-12.0.0_r1, android-16.0.0_r1, main] and that Android's lists leave open to an app's reflection
    [code: `build/soong/scripts/hiddenapi/generate_hiddenapi_lists.py`, android-16.0.0_r1].
 
-## What the A40 said
+## What was measured
 
-Times in milliseconds from the first line of the asked app's own code in that step.
+How long after the asked app's own first line of code in a step its being on screen could be known (131 and 132 times it came on screen: opened anew, opened again, back from its service, in a small window, before and after the screen was off).
+A minus sign: known before.
 
-| Step | The usage event could be read | The importance said it | |
+| | Median | 9 in 10 within | The latest |
 |---|---|---|---|
-| Opened with no process of its own | 4 (15 after Android's own time of it) | -10 | before the app's screen was created (25) |
-| Opened again from the background | 59 (28 late) | 52 | the app's `onStart` ran first: a connection opened there is up to some 60 ms ahead of the answer |
-| Left with Home | 15 (paused), 475 (stopped) | 469 | |
-| Under another app's translucent screen | paused, not stopped | still on screen | |
-| Left with a foreground service running | a service's event, 10 late | 125, "foreground service" | |
-| Picture in picture | paused, not stopped | still on screen | |
-| **Its service bound by the app on screen, no screen of its own** | nothing, rightly | **on screen, wrongly** | what a launcher does for a widget's list |
-| Woken by a broadcast | nothing | cached or a service | |
-| The screen turned off over it | stopped, 10 late | 325 | |
+| The usage event could be read | 3 ms | 31 ms | 138, 343, 390, 565 and 2,008 ms |
+| The importance said "on screen" | -8 ms | 9 ms | 31, 35, 37, 51 and 108 ms |
 
-- Every event came into Android's record 3 to 121 ms after its moment, on one run of some 70 seconds.
-- One question of the importance took 0.8 ms (median of 16,791), 6 ms at the 99th percentile, 106 ms at the most.
+- **On a busy phone the events come late.** On Android 13's emulator just after its start, one came into Android's record 13.5 s after its moment and another 10 s; in that first opening the app had long left the screen before its event could be
+  read (so it is not in the table). The importance said it at once there too.
+- **The importance is wrong in one case:** an app with no screen whose service the app on screen has bound, as a launcher does for a widget's list, is "on screen" by it on Android 11 to 15 and not on 10 and 16. The events rightly say nothing.
+- A translucent screen of another app over it, and picture in picture, leave the app on screen by both. Left with a foreground service, it is 125 by the importance, and its service's event came 10 to 20 ms late on the A40.
+- One question of the importance took 0.14 to 0.8 ms at the median, 6 to 47 ms at the 99th percentile. What `queryEvents` costs was not timed: it is to be, before the build of unit 3.
 
 ## What follows
 
-- **The public way is enough,** read up to now and not to 2 seconds before: no accessibility service, no reflection. It is also the more exact: the importance calls an app on screen that is only bound by one.
-- **An answer "not on screen" is not final at once:** an app opened again can be some 60 ms ahead of its own event. So a connection that would be refused is held and the events are read again, for some
-  300 ms, before it is refused. The bound is set from the emulators' runs, a slow phone's among them.
+- **Neither alone is enough; together they are,** with no accessibility service. The events decide. While the importance says "on screen" and the events do not yet, the connection waits, for at most three seconds; where neither says it, it is refused
+  after 150 ms. A phone whose importance cannot be asked holds for 600 ms.
+- An app that is only bound by the one on screen waits three seconds and is refused, which is right, if slow.
 - An answer "on screen" holds for as long as ADR 0046 calls an app in use after the user left it (30 seconds), so an app in use is asked about at most twice a minute.

@@ -1,0 +1,116 @@
+Android API 29
+own process 29478731
+asking 10147 29497808
+importance -1 1000 29497891 29501303
+step cold
+told 400 33390460
+importance 1000 400 33329793 33500448
+importance 400 100 33562987 33608451
+told 100 33608598
+event 1 33590525 late 60
+own process 33665461
+event 11 33639286 late 62
+own create 33702028
+own start 33721486
+own resume 33722194
+step home
+own pause 37559900
+own stop 38594422
+told 400 38713208
+importance 100 400 38592227 38756099
+event 2 37566718 late 1267
+event 23 38762398 late 97
+step warm
+own start 45677005
+own resume 45697464
+importance 400 100 45613968 45712147
+told 100 45713644
+event 1 45765871 late 21
+step over
+own pause 48690430
+event 2 48713764 late 26
+own resume 52796747
+event 1 52885350 late 62
+step shown
+own pause 53872970
+own resume 53875306
+own shown 53878936
+event 19 53878111 late 9
+event 12 53981856 late 14
+step shown-home
+own pause 56139941
+event 2 56145638 late 4
+own stop 57111430
+importance 100 125 57128255 57178303
+told 125 57179382
+event 23 57536199 late 1069
+step unshown
+own start 61315227
+told 100 61320621
+importance 125 100 61320191 61352550
+own resume 61355609
+event 1 61315113 late 98
+event 20 61353160 late 60
+own unshown 61537788
+step unshown-home
+own pause 63518265
+event 2 63520300 late 15
+importance 100 400 64518245 64552775
+told 400 64562696
+own stop 64758383
+event 23 64778546 late 57
+step pip
+told 100 67727141
+importance 400 100 67725128 67727500
+event 1 67798852 late 31
+own start 67855962
+own resume 67856506
+own pip-true 68879433
+own pause 68887117
+event 2 68978853 late 43
+step pip-ended
+own resume 74022583
+event 1 74059912 late 11
+told 1000 74093987
+importance 100 1000 74077480 74096158
+event 23 74098367 late 16
+step bound
+told 400 75728453
+importance 1000 400 75484038 75731764
+importance 400 125 75921318 76087111
+own process 76190339
+own bound 76191162
+importance 125 300 80587671 80732133
+importance 300 400 80997395 81005855
+step woken
+importance 400 1000 82861227 82920665
+told 1000 82922896
+importance 1000 400 89388030 89394792
+told 400 89394953
+importance 400 300 89435477 89436749
+own process 89442207
+own woken 89442755
+importance 300 400 89443611 89445716
+step screen-off
+importance 400 100 92520318 92520768
+told 100 92524261
+event 1 92532368 late 22
+own create 92643525
+own start 92711432
+own resume 92712085
+own pause 95536831
+importance 100 325 95516742 95553534
+told 325 95562146
+own stop 95565258
+event 2 95560940 late 23
+event 23 95576599 late 19
+step screen-on
+own start 99807303
+own resume 99807580
+told 100 99808849
+event 1 99808031 late 9
+importance 325 100 99809934 99831706
+took asked=11029 median=208 p99=46998 most=480949
+step end
+own pause 102965299
+own stop 103916784

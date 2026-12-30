@@ -1,0 +1,113 @@
+package org.visadahyu.datapavan.network.internet
+
+import org.visadahyu.datapavan.network.blocking.Allowances
+
+/**
+ * What the user chose for one app's internet (ADR 0067, decision 1): [use], and the kinds of network it is kept off.
+ * An app with no choice has none kept: [ALLOWED].
+ */
+data class InternetChoice(val use: Use = Use.ALWAYS, val offWifi: Boolean = false, val offMobile: Boolean = false, val whileShown: Boolean = false) {
+    enum class Use(val word: String) {
+        /** "Internet allowed". */
+        ALWAYS("always"),
+
+        /** "Internet only while you use it". */
+        IN_USE("in-use"),
+
+        /** "No internet". */
+        NEVER("never"),
+    }
+
+    /** Whether the engine has anything to refuse for it. */
+    val cuts: Boolean get() = use != Use.ALWAYS || offWifi || offMobile
+
+    /**
+     * The same choice with nothing in it that says a thing twice: kept off both kinds of network is "No internet", and
+     * what stands under a choice that is not made any more goes with it.
+     */
+    fun plain(): InternetChoice = when {
+        use == Use.NEVER || offWifi && offMobile -> NONE
+        use == Use.ALWAYS -> copy(whileShown = false)
+        else -> this
+    }
+
+    companion object {
+        val ALLOWED = InternetChoice()
+        val NONE = InternetChoice(Use.NEVER)
+    }
+}
+
+/**
+ * The choices of every app, by package and never by UID, which an app gets anew when it is installed again (ADR 0067, decision 7), as
+ * lines of text for the store: `package TAB use TAB flags`. A line that is not one is no choice, and the app it named is told
+ * by [unread], so that a choice lost to a fault is never read as "allowed" in silence.
+ */
+object InternetChoices {
+    private const val OFF_WIFI = 'w'
+    private const val OFF_MOBILE = 'm'
+    private const val WHILE_SHOWN = 's'
+
+    fun line(packageName: String, choice: InternetChoice): String = with(choice.plain()) {
+        val flags = buildString {
+            if (offWifi) append(OFF_WIFI)
+            if (offMobile) append(OFF_MOBILE)
+            if (whileShown) append(WHILE_SHOWN)
+        }
+        "$packageName\t${use.word}\t$flags"
+    }
+
+    /** The choices in [lines]; those that cut nothing are left out. */
+    fun read(lines: Set<String>): Map<String, InternetChoice> = lines.mapNotNull(::parse).filter { it.second.cuts }.toMap()
+
+    /** How many of [lines] are no choice at all. */
+    fun unread(lines: Set<String>): Int = lines.count { parse(it) == null }
+
+    private fun parse(line: String): Pair<String, InternetChoice>? {
+        val parts = line.split('\t')
+        if (parts.size != 3 || parts[0].isEmpty() || parts[2].any { it !in "$OFF_WIFI$OFF_MOBILE$WHILE_SHOWN" }) return null
+        val use = InternetChoice.Use.entries.firstOrNull { it.word == parts[1] } ?: return null
+        return parts[0] to InternetChoice(use, OFF_WIFI in parts[2], OFF_MOBILE in parts[2], WHILE_SHOWN in parts[2]).plain()
+    }
+
+    /**
+     * The choice that holds for a UID whose packages chose [choices]: the strictest of each part, since Android tells whose a
+     * connection is by the UID alone, and a cut the user set on one of them must hold.
+     */
+    fun together(choices: Collection<InternetChoice>): InternetChoice = choices.map { it.plain() }.fold(InternetChoice.ALLOWED) { all, one ->
+        InternetChoice(
+            use = maxOf(all.use, one.use),
+            offWifi = all.offWifi || one.offWifi,
+            offMobile = all.offMobile || one.offMobile,
+            // The notification lets it through only where every package that is kept to its use has the switch on.
+            whileShown = listOf(all, one).filter { it.use == InternetChoice.Use.IN_USE }.let { kept -> kept.isNotEmpty() && kept.all { it.whileShown } },
+        )
+    }.plain()
+}
+
+/**
+ * The text the engine is handed the choices in ([org.visadahyu.datapavan.network.Engine.nativeInternet]), whole each time: `unnamed 1` while what
+ * Android names no app for is refused, then a line for each UID that is cut, `cut UID KINDS LEFT`: KINDS the sum of 1 for Wi-Fi and every other
+ * network but mobile data, 2 for mobile data, 4 for "only while you use it"; LEFT the milliseconds left of "Allow for an hour", 0 for none.
+ */
+object InternetHandover {
+    const val WIFI = 1
+    const val MOBILE = 2
+    const val IN_USE = 4
+
+    fun kinds(choice: InternetChoice): Int = with(choice.plain()) {
+        when (use) {
+            InternetChoice.Use.NEVER -> WIFI + MOBILE
+            else -> (if (offWifi) WIFI else 0) + (if (offMobile) MOBILE else 0) + (if (use == InternetChoice.Use.IN_USE) IN_USE else 0)
+        }
+    }
+
+    /** [choices] by UID; [left] the time left of an allowance by UID, at most [HOUR_MS]; [named] whether Android is still asked whose a connection is. */
+    fun text(choices: Map<Int, InternetChoice>, left: Map<Int, Long>, named: Boolean): String = buildList {
+        val cut = choices.filterValues { it.cuts }.toSortedMap()
+        add("unnamed ${if (cut.isNotEmpty() && named) 1 else 0}")
+        for ((uid, choice) in cut) add("cut $uid ${kinds(choice)} ${(left[uid] ?: 0).coerceIn(0, HOUR_MS)}")
+    }.joinToString("\n")
+
+    /** How long one tap allows an app, as [Allowances] holds it. */
+    const val HOUR_MS = 60 * 60 * 1000L
+}
