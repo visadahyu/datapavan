@@ -5,7 +5,7 @@
  },
  "/accessibility/": {
   "date": "2026-12-30",
-  "sha256": "129d78d7bb0725b89ef20ad8beb5b00e7775afc8067facdc41dbc93eabc3545e"
+  "sha256": "ba40280cf99d12dd1db3a498aee59fc6a9dc452e2e4a5709913c6dbaa6120fe8"
  },
  "/ar/": {
   "date": "2026-12-27",
@@ -27,13 +27,213 @@
   "date": "2026-12-28",
   "sha256": "36e789b00231cf4457df967ec61d799278f40331c51002cb1d30bace3ca40108"
  },
+ "/ar/guides/": {
+  "date": "2026-12-30",
+  "sha256": "4499c399ac60bceb5c9186dfc5303293368171848f53bd4407d106988b6f704d"
+ },
+ "/ar/guides/am-tunnel/": {
+  "date": "2026-12-30",
+  "sha256": "948acc412de2b97a82e41a3d26e79b2aff15578f2b7d319842c1cd614aaa2d80"
+ },
+ "/ar/guides/amnezia-vpn/": {
+  "date": "2026-12-30",
+  "sha256": "e14029802376aea128b35d602c814affaec12f402d0c9f47433d78c3b61ec7a2"
+ },
+ "/ar/guides/amneziawg/": {
+  "date": "2026-12-30",
+  "sha256": "5acbb092fe34fa325de9ec9ed7466b4f9591cb13c01d7fce36d592d0f7b69e65"
+ },
+ "/ar/guides/byebyedpi/": {
+  "date": "2026-12-30",
+  "sha256": "348ed0992ee0a0bcc4d632bd6eadc86ff300bea890d423cd64d287501ce8cef1"
+ },
+ "/ar/guides/clash-meta/": {
+  "date": "2026-12-30",
+  "sha256": "cef80761a25f64e2a296da50d68cf19baa497185d0fb72c5012f5c72161810fc"
+ },
+ "/ar/guides/defyx/": {
+  "date": "2026-12-30",
+  "sha256": "211daa0c4e43f85d3a7dcbd10ed314248edb5faca2142e774760ace8c92a50ef"
+ },
+ "/ar/guides/dnstt-xyz/": {
+  "date": "2026-12-30",
+  "sha256": "2de5f221a55c08b85ceb949cbec03b43695281948b19c601437fa01a21ec70c6"
+ },
+ "/ar/guides/exclave/": {
+  "date": "2026-12-30",
+  "sha256": "7ce7f3d09f41706163521ad384cd939c2a76c0a5ada47b0731f56355e39baf91"
+ },
+ "/ar/guides/flclash/": {
+  "date": "2026-12-30",
+  "sha256": "4190fee7c9348ed98b6804e780f57ca5d5e1bf1957707f2ded96ae5ea340370a"
+ },
+ "/ar/guides/geph/": {
+  "date": "2026-12-30",
+  "sha256": "2bf81fbfbd5b45b00338d0766e0c26348431ca25a08750e07dd5de9180e4f2b5"
+ },
+ "/ar/guides/happ/": {
+  "date": "2026-12-30",
+  "sha256": "10822f887099df335a6de49a5608e5a40824487db24bdca9a97a5e9267a7f784"
+ },
+ "/ar/guides/hiddify/": {
+  "date": "2026-12-30",
+  "sha256": "4b396aad5c83df1abdd86d346cd0a0d40ca72b1bbf2050d51ab8a43205f206a0"
+ },
+ "/ar/guides/http-injector/": {
+  "date": "2026-12-30",
+  "sha256": "b09caf161da49d1733b765d073e81361440fd79d840256be1b1576422cdc21d7"
+ },
+ "/ar/guides/husi/": {
+  "date": "2026-12-30",
+  "sha256": "573fc9f5aa8898c07602fd561f70899de8417ca62dc335d3e10c0e55c382ca6f"
+ },
+ "/ar/guides/invizible/": {
+  "date": "2026-12-30",
+  "sha256": "07a350472bac54ba5c5ecfa477873cf2ccc656c7db3e63176b50cf08e362c30b"
+ },
+ "/ar/guides/karing/": {
+  "date": "2026-12-30",
+  "sha256": "4c01835dd4bd2f0c64652400e2c8221b6f58c7d6109f9d71d252a5d23fda949c"
+ },
+ "/ar/guides/lantern/": {
+  "date": "2026-12-30",
+  "sha256": "49cea112749981f99984a59e09be2305752231a9a1ff69c4f3a1db3a5f0c4510"
+ },
+ "/ar/guides/mahsang/": {
+  "date": "2026-12-30",
+  "sha256": "bf47269fc3a28a6e50aad7461fbe773e4bfa3b4ed1f7d4dbcd959672c2507156"
+ },
+ "/ar/guides/masterdnsvpn-android/": {
+  "date": "2026-12-30",
+  "sha256": "b6820c9e81335004bb8a19ff114ff9ca7ff26e7ab8ca65363d233de7b4af0e37"
+ },
+ "/ar/guides/masterdnsvpn-gg/": {
+  "date": "2026-12-30",
+  "sha256": "84768f94236d7e824150014353aa7805b1b1bb385ada1c9d09ff82a09ab39b8a"
+ },
+ "/ar/guides/masterdnsvpn/": {
+  "date": "2026-12-30",
+  "sha256": "3ee25c53f56ff89d928850e2a15473df8a78ddf49911a148458001c3a39fa9a0"
+ },
+ "/ar/guides/mdv-hn/": {
+  "date": "2026-12-30",
+  "sha256": "3a66689cedc61aa1407c6e45df4f960c391e421dfeea49ae848b7b91ae7088cb"
+ },
+ "/ar/guides/mullvad/": {
+  "date": "2026-12-30",
+  "sha256": "3383842fdd3bd5d0d6a5abfa32cce55714259091dc0406337d202c9aee13a6a5"
+ },
+ "/ar/guides/nekobox/": {
+  "date": "2026-12-30",
+  "sha256": "c2557c859bda42e510355477665fb5bd727ea898900f36e272efdf00ef4719ff"
+ },
+ "/ar/guides/netmod/": {
+  "date": "2026-12-30",
+  "sha256": "9f5e6df6a43ce93eb409f12b72f5aa8ca7fd3845677d6ded08c35e31801f15c1"
+ },
+ "/ar/guides/npv-tunnel/": {
+  "date": "2026-12-30",
+  "sha256": "4a16f84c0467d2bb2878119852318d56b5e325d0936df95543a2a618f413a260"
+ },
+ "/ar/guides/oblivion/": {
+  "date": "2026-12-30",
+  "sha256": "8bed90da609b135b69b592c7d3ac211eb61b982c606486d957ae631f6c2a2e0b"
+ },
+ "/ar/guides/openvpn-android/": {
+  "date": "2026-12-30",
+  "sha256": "abe46fea3b787bc385a8e77d1563cbc7780deb0029cf4441a187bb9b989be37a"
+ },
+ "/ar/guides/openvpn-connect/": {
+  "date": "2026-12-30",
+  "sha256": "a80bc9195097ac011f5dba97ca9d623a3a141b8c6ec029d064c9b0c7de25b703"
+ },
+ "/ar/guides/orbot/": {
+  "date": "2026-12-30",
+  "sha256": "5b0971c4e5431618d4ecfedf3d755e88022ad3f651c37726ce3c26b6d00b7a42"
+ },
+ "/ar/guides/outline/": {
+  "date": "2026-12-30",
+  "sha256": "ecacbb94233d2f8e023c9917b7815c681f54946932b3b887f5cfdfb9c665e2cc"
+ },
+ "/ar/guides/proton-vpn/": {
+  "date": "2026-12-30",
+  "sha256": "bd55c148a706d424333b5eeaca5e38dfe73c8990c88e9cabc78b7cd31a79b6af"
+ },
+ "/ar/guides/psiphon-play/": {
+  "date": "2026-12-30",
+  "sha256": "180d9db07a9a66ad457743ed4cb1c3f08d1d3eee46adbab4ad2632cb179df6d5"
+ },
+ "/ar/guides/psiphon/": {
+  "date": "2026-12-30",
+  "sha256": "86581bddbfa50c8a358f5891ef839ae106a97bf04b95dc47bbddc9450a95e67e"
+ },
+ "/ar/guides/sagernet/": {
+  "date": "2026-12-30",
+  "sha256": "8f513bbc1abcb6f8b61025f518a3fa20b16c6eee49556e8aa05bf0d6688be10e"
+ },
+ "/ar/guides/shadowsocks/": {
+  "date": "2026-12-30",
+  "sha256": "89fa7c225237e3815cebe0ccdbf5ed1e4c42f3581e6f613c33b2870c4df5c89c"
+ },
+ "/ar/guides/sing-box/": {
+  "date": "2026-12-30",
+  "sha256": "99a075246d34a43eb13f9b542e9587aca76ab2b8836022cf02f63412a3b9ac85"
+ },
+ "/ar/guides/slipnet/": {
+  "date": "2026-12-30",
+  "sha256": "efb52562dbe1c29d0f1fafb212d1766dc90f6ac40503b8bf856b22bdca05c311"
+ },
+ "/ar/guides/surfboard/": {
+  "date": "2026-12-30",
+  "sha256": "0b2a739a5084cdfdca65fe426526b8047c8c8d8bf459fc022ce7469ee913fcba"
+ },
+ "/ar/guides/tor-vpn/": {
+  "date": "2026-12-30",
+  "sha256": "e1e2396d639f18f250f8f9fbc9c3e63cb4189e1dc369286dac9780e1f097fc7b"
+ },
+ "/ar/guides/v2box/": {
+  "date": "2026-12-30",
+  "sha256": "9ddb977aea7d1ae0444ada6427d677e7c1e6e0dd6b49356826198ef18e70756f"
+ },
+ "/ar/guides/v2rayng/": {
+  "date": "2026-12-30",
+  "sha256": "46588b6c4b60514a48118a3eed9d43cc6ea00cb5acebac5ab4b14d9634fc1d74"
+ },
+ "/ar/guides/v2raytun/": {
+  "date": "2026-12-30",
+  "sha256": "f259bbd353048db24cccce11a9f2ab6154352b2298ca90252a7dddb9a23b0d8f"
+ },
+ "/ar/guides/warp/": {
+  "date": "2026-12-30",
+  "sha256": "b4a24004cf3fbfa151135d2bbf87436cf9b01b767034e4cb75cdb9ba9ec878f1"
+ },
+ "/ar/guides/wg-tunnel/": {
+  "date": "2026-12-30",
+  "sha256": "5b6660810599f009e73d6346b3b6d1627ec98cbf0f91db1f556a9bc5aad767e3"
+ },
+ "/ar/guides/whitedns/": {
+  "date": "2026-12-30",
+  "sha256": "b9fa4bf77dc1b3304e1ede15a12711eb859a95ac0d5feb76e9cb6d19685cf083"
+ },
+ "/ar/guides/windscribe/": {
+  "date": "2026-12-30",
+  "sha256": "4bd55201915b91223c227bfac0aac341da63faed4feca4111096bde9d71ed574"
+ },
+ "/ar/guides/wireguard/": {
+  "date": "2026-12-30",
+  "sha256": "53f167ecddcf9be9c6688d33f07d7a92678f918bd88daa46a329c772141998f2"
+ },
+ "/ar/guides/zedsecure/": {
+  "date": "2026-12-30",
+  "sha256": "6ba7878bc6320766658bd65f2ec16c9b5841c26dc6f0b3d3127c76677a073afa"
+ },
  "/ar/learn/": {
-  "date": "2026-12-28",
-  "sha256": "c0c84479552c0c9a69cb5103596e9d2396396f202b4e25bcd197c19ea3a1f18b"
+  "date": "2026-12-30",
+  "sha256": "2d627fb23ffccba2966dac92634badde516356f511708087a66b095d0ccfbe8c"
  },
  "/ar/map/": {
   "date": "2026-12-30",
-  "sha256": "2d963f691e6fb6557a0ad6a581dc96cc0bee83a60a113f1f305357f82ebee6a4"
+  "sha256": "5ee1ab8339aa4183e0caa6ac206fc81f30e6822f39ef47bb000bf8e06dbd5d62"
  },
  "/ar/news/": {
   "date": "2026-12-30",
@@ -327,13 +527,213 @@
   "date": "2026-12-28",
   "sha256": "3a829698c79d715b0f06e5bea56b815f78626be3ce777fbd6ed3b54bab8a2a2f"
  },
+ "/de/guides/": {
+  "date": "2026-12-30",
+  "sha256": "9e68a74b20b95eafd97ed8c8f5be0616b33b5657152013b7321a5b203a279a1a"
+ },
+ "/de/guides/am-tunnel/": {
+  "date": "2026-12-30",
+  "sha256": "6538a16ba64c4a9f96d6bfe66124eaa775842af584aba917e6d08ecd342d28ae"
+ },
+ "/de/guides/amnezia-vpn/": {
+  "date": "2026-12-30",
+  "sha256": "7c4cd790975cd95e48fbc03c134ec0949427f7407620fdccf6b5f5e8f35cef73"
+ },
+ "/de/guides/amneziawg/": {
+  "date": "2026-12-30",
+  "sha256": "f288a3850e6951339a42dcd70d7025d4494d199c69dbcfd09138901d35bda1ed"
+ },
+ "/de/guides/byebyedpi/": {
+  "date": "2026-12-30",
+  "sha256": "1785a52970cd6bc8ab68a0a252fa9a0a39461e611e16178745e30c8aba831e2b"
+ },
+ "/de/guides/clash-meta/": {
+  "date": "2026-12-30",
+  "sha256": "879b63f4f6214db88b1bb60673f9b910bb72c1e92328bdbf64739f82a3e9abfe"
+ },
+ "/de/guides/defyx/": {
+  "date": "2026-12-30",
+  "sha256": "c44324482bac67d67113b9cd98ac4a0c7de80ca3d073b56836dc014ede5c20b9"
+ },
+ "/de/guides/dnstt-xyz/": {
+  "date": "2026-12-30",
+  "sha256": "6bbbc080053e30f273b00e66c65e408db505b2ef47f90078ae9eceda9dfb02a3"
+ },
+ "/de/guides/exclave/": {
+  "date": "2026-12-30",
+  "sha256": "3e7da4abdb9b683af909e4d1efd4aa8deb9e63ef7a32c31a48cd6fb99671a6d1"
+ },
+ "/de/guides/flclash/": {
+  "date": "2026-12-30",
+  "sha256": "498d8d4c33ac80ac08cd5181f57a22a5691766ea0b9c9970fc22ea8cd8362633"
+ },
+ "/de/guides/geph/": {
+  "date": "2026-12-30",
+  "sha256": "3ef5e25f1e6d01ace624539d1b0ffce990c4a3a58535de1b2f3a2a834e96804d"
+ },
+ "/de/guides/happ/": {
+  "date": "2026-12-30",
+  "sha256": "de29173c759f901f77c201d90185df8348934eeeaf9155b48cf63807c92caa79"
+ },
+ "/de/guides/hiddify/": {
+  "date": "2026-12-30",
+  "sha256": "50002cc2520132a53ae2d296bf0a5cc36bb2d1d48253ecf391a8261e629ef343"
+ },
+ "/de/guides/http-injector/": {
+  "date": "2026-12-30",
+  "sha256": "9f4fc0c1df9d2f02f9d07c8b2fd7582d54abbdb794e5721aef32857b1c0d33fd"
+ },
+ "/de/guides/husi/": {
+  "date": "2026-12-30",
+  "sha256": "4ebb745ba6994464e05b3bafd586ec9e0698e1ee9a7c0ba24b297221d1a46939"
+ },
+ "/de/guides/invizible/": {
+  "date": "2026-12-30",
+  "sha256": "f255af6e98bd17d822f4b9f93b1097e6b1630d178b8b5cf88cdf9729e5090f30"
+ },
+ "/de/guides/karing/": {
+  "date": "2026-12-30",
+  "sha256": "9a87a961d9791c2d2c57e70762fc6250bb13ec91c6f3923d41b38d15a97b624f"
+ },
+ "/de/guides/lantern/": {
+  "date": "2026-12-30",
+  "sha256": "18026e729d513cc35df7f3ee760426572830a790146bc2c60ace86d5735aaaf1"
+ },
+ "/de/guides/mahsang/": {
+  "date": "2026-12-30",
+  "sha256": "a0b7f8cb022e9db6f459a0749e92012a41c241c45ca034d56da41de9f10a0672"
+ },
+ "/de/guides/masterdnsvpn-android/": {
+  "date": "2026-12-30",
+  "sha256": "7908e405b3ed6e6d178649d6c2d3b03cde109bc9079160a2eb9c6f512e5332e3"
+ },
+ "/de/guides/masterdnsvpn-gg/": {
+  "date": "2026-12-30",
+  "sha256": "3bada292538d3e67d6d9082cf4e8f05c3639b8915a6f9b40b059e67e098056da"
+ },
+ "/de/guides/masterdnsvpn/": {
+  "date": "2026-12-30",
+  "sha256": "2bc75f1013bfa393629ec3e35cae4a53e24670889a158e36767ece561475e693"
+ },
+ "/de/guides/mdv-hn/": {
+  "date": "2026-12-30",
+  "sha256": "63c2983e92aa3dff9e6d89289afdbd73a692f5761682b7d5ad7c8b106ddd7188"
+ },
+ "/de/guides/mullvad/": {
+  "date": "2026-12-30",
+  "sha256": "8be9091295dc218f8c8dc4a9d535e73cacd04999c012d817565c716c20dbf7a0"
+ },
+ "/de/guides/nekobox/": {
+  "date": "2026-12-30",
+  "sha256": "aee299ebf2a249680b9c4c6f13e29df239bab3b09e3724c95942195b03aa9989"
+ },
+ "/de/guides/netmod/": {
+  "date": "2026-12-30",
+  "sha256": "af091f864145ae3c8e5d5718eafcac81700992f564072f89465957b442615008"
+ },
+ "/de/guides/npv-tunnel/": {
+  "date": "2026-12-30",
+  "sha256": "b6ccfb482be82bc5b58cad3ffb14020ee37b47c7aa28459b4508fb35c068d406"
+ },
+ "/de/guides/oblivion/": {
+  "date": "2026-12-30",
+  "sha256": "d0ce83ac595f933128fba6ef7248005e0f9e4c821f73ebef75da0b4de4908ed4"
+ },
+ "/de/guides/openvpn-android/": {
+  "date": "2026-12-30",
+  "sha256": "c8436a442c742666bc95908726acdc4d13ca8216e9fb421231d6fdb2d355916c"
+ },
+ "/de/guides/openvpn-connect/": {
+  "date": "2026-12-30",
+  "sha256": "5fecfe3a9748910802ad6240e8b98169b0fac9e22e19d48f256a99dd917f9806"
+ },
+ "/de/guides/orbot/": {
+  "date": "2026-12-30",
+  "sha256": "39e083cb701e557d7f82da18726c7fcc2cde44ca70a1bc051200a3d6551ab7fe"
+ },
+ "/de/guides/outline/": {
+  "date": "2026-12-30",
+  "sha256": "120f87a0864ef9037f8e861b10ac1d491cffb371827d6d43431217c218a13c4d"
+ },
+ "/de/guides/proton-vpn/": {
+  "date": "2026-12-30",
+  "sha256": "5bfdbe41bce56b5d0222b50691d176fdb3352e3a86d8d5c45235546aaf7580b4"
+ },
+ "/de/guides/psiphon-play/": {
+  "date": "2026-12-30",
+  "sha256": "33bea242dea7abeacaedcdcaacc89a6a8ceed4db0e959f454094c7ba87a38af0"
+ },
+ "/de/guides/psiphon/": {
+  "date": "2026-12-30",
+  "sha256": "9db9c141289718bd281d9f1df5596b2a34484a78cbf8f04343d467cdd3a7e685"
+ },
+ "/de/guides/sagernet/": {
+  "date": "2026-12-30",
+  "sha256": "5380b7f9e3621b8048dab4b4f477ab05ce84f262d56658a17c41dab52d59eac7"
+ },
+ "/de/guides/shadowsocks/": {
+  "date": "2026-12-30",
+  "sha256": "14129c4b9c335fe7a0c6d1856bb38da727e822b3fee353fb1fb5eced98627897"
+ },
+ "/de/guides/sing-box/": {
+  "date": "2026-12-30",
+  "sha256": "c30da63aaa0e517e8a86e2de24656efa53336409fadb1a5f5c2aa660a1ad2640"
+ },
+ "/de/guides/slipnet/": {
+  "date": "2026-12-30",
+  "sha256": "02fd074a01e9da13b9417908aabd8de6052ea9c35a42632a8a9006de82b08d17"
+ },
+ "/de/guides/surfboard/": {
+  "date": "2026-12-30",
+  "sha256": "fbfcf64816f33d0c93e5fc64b749bfe33fc544f3b2b2ccccefb26d8cbdcbf0f9"
+ },
+ "/de/guides/tor-vpn/": {
+  "date": "2026-12-30",
+  "sha256": "8814ee4f69d23f5110e9e631510e579d93fbddcb8c4c5d8422f5843eb8a90034"
+ },
+ "/de/guides/v2box/": {
+  "date": "2026-12-30",
+  "sha256": "2f7d65236c081f9cbe3ff2092c27ffce24d07a67a3c7c57ed8e7fdb0edc3a425"
+ },
+ "/de/guides/v2rayng/": {
+  "date": "2026-12-30",
+  "sha256": "ee94a0f8659eabdaa193aa9d7544be5be0d66108db76bf3d4d35907a0796d311"
+ },
+ "/de/guides/v2raytun/": {
+  "date": "2026-12-30",
+  "sha256": "842211f8c0ead67bc9276bd460e5758b62f9a58e7dc086b01343d93459b1c133"
+ },
+ "/de/guides/warp/": {
+  "date": "2026-12-30",
+  "sha256": "252ac4cb468a707356674465c2af5d7357fdabc167e641f27b4307e2cf10bf6f"
+ },
+ "/de/guides/wg-tunnel/": {
+  "date": "2026-12-30",
+  "sha256": "cac57606136a0aa3a3bcf343f0ababa56f3a2bd7a5db849ffc414dd9521996a8"
+ },
+ "/de/guides/whitedns/": {
+  "date": "2026-12-30",
+  "sha256": "1c796ef4aa8aeb8b149d80d946a2d37f81be7db6acbf056af22c24e216726d5c"
+ },
+ "/de/guides/windscribe/": {
+  "date": "2026-12-30",
+  "sha256": "51e78e29339aa49f9f38d87fd25d8dd0e9d04e1893e4408d46739b225ffaa286"
+ },
+ "/de/guides/wireguard/": {
+  "date": "2026-12-30",
+  "sha256": "7bafc33e681575da162693fa5e0ce0b3a3e64443fe4d1840a44217b65ef38df3"
+ },
+ "/de/guides/zedsecure/": {
+  "date": "2026-12-30",
+  "sha256": "8850af8b469a2ac4691598193a655decfd140cdac9e9a183f59b47919e2ec0e5"
+ },
  "/de/learn/": {
-  "date": "2026-12-28",
-  "sha256": "84f2b790ba6440f2c70a8341a645bfd662f52ed1de237a5d7ed82ad3c0abbbd2"
+  "date": "2026-12-30",
+  "sha256": "6a2fd1262f5ad75da603015414f5f7c16fd99f957fe203a52e0738597fe8edfb"
  },
  "/de/map/": {
   "date": "2026-12-30",
-  "sha256": "d217a8deba6ccca8fe88c2a302a6193da75b35e84063a6d72f950199a4eeef9f"
+  "sha256": "a4c61aabfb14440ba0a7265af7f66ff7b2386d9807c9e7c3f897b74a132c8abe"
  },
  "/de/news/": {
   "date": "2026-12-30",
@@ -619,13 +1019,213 @@
   "date": "2026-12-28",
   "sha256": "565018bdcf7e870a5260d378dd10a5b705bcf510f556533fe725d51ea1ebca54"
  },
+ "/es/guides/": {
+  "date": "2026-12-30",
+  "sha256": "8b57500c1ffc5768d7971e3293198b8b5040a182c70cbf5242e82c5ed1a5cfd3"
+ },
+ "/es/guides/am-tunnel/": {
+  "date": "2026-12-30",
+  "sha256": "c1751ab876495ad4a63e77697b332bb29dad4f2fe221d1313be01a9983c63ed7"
+ },
+ "/es/guides/amnezia-vpn/": {
+  "date": "2026-12-30",
+  "sha256": "4322d100a07ae62d6609bd756ab84433ab19303f14c1effc98f79615fa60c4be"
+ },
+ "/es/guides/amneziawg/": {
+  "date": "2026-12-30",
+  "sha256": "cd2fed55a08a8fbb89b2c4f0092ba29bd50847fe290137773ccbf1dce76538be"
+ },
+ "/es/guides/byebyedpi/": {
+  "date": "2026-12-30",
+  "sha256": "0ed57588fa02ed2d6e41ef2b3d6e1cbc5beb9bcdc9c8aef676cb8aefc5ab0105"
+ },
+ "/es/guides/clash-meta/": {
+  "date": "2026-12-30",
+  "sha256": "7b92957ae79eee25c1e60ff4988458745975cb6a59da2325054f489b66c7663d"
+ },
+ "/es/guides/defyx/": {
+  "date": "2026-12-30",
+  "sha256": "160c39970056ad1477e479f3915fc1c283c2e4f677c68fe2b211c34837e2c3f5"
+ },
+ "/es/guides/dnstt-xyz/": {
+  "date": "2026-12-30",
+  "sha256": "f6b9c6cf88241678d5a891ed1e6514061b343fbe948cb7b0fde26aca04a93806"
+ },
+ "/es/guides/exclave/": {
+  "date": "2026-12-30",
+  "sha256": "2200778d0dd60518efdfd66c6f40f3dd9518b13e755a0c51c650d4f9d9c47ac6"
+ },
+ "/es/guides/flclash/": {
+  "date": "2026-12-30",
+  "sha256": "dd54d8d37c918741e6457d136844215444ed584323d2e145fac229c6e4725a9a"
+ },
+ "/es/guides/geph/": {
+  "date": "2026-12-30",
+  "sha256": "8f0f0ed49c7307cb321f479cd38509ecb15a240adc17fedfe4a8cdb838c79638"
+ },
+ "/es/guides/happ/": {
+  "date": "2026-12-30",
+  "sha256": "427fb714916e8b40b81fe99378d652ddbdb80f623a337e11e9e30e0cdbbf7624"
+ },
+ "/es/guides/hiddify/": {
+  "date": "2026-12-30",
+  "sha256": "ac355d4e197321c98b59261b70798aeda16e6f1deed68c250b3ab74eebe3afa9"
+ },
+ "/es/guides/http-injector/": {
+  "date": "2026-12-30",
+  "sha256": "35c9373e53091cf527f7c3e1a540b2bca888a3343a4c2d13d55605414347db40"
+ },
+ "/es/guides/husi/": {
+  "date": "2026-12-30",
+  "sha256": "81da2217f4d272dde226ad847189db4e4e4725d22cc583a059e110e37e030774"
+ },
+ "/es/guides/invizible/": {
+  "date": "2026-12-30",
+  "sha256": "820c695ecbb46d383aaa566e464bca76d3d99846cdba0564e149cebeb55923ba"
+ },
+ "/es/guides/karing/": {
+  "date": "2026-12-30",
+  "sha256": "7e2fbe3d614b1d7911afb548c6c6a79a99bf55c36145d69354a0c5bedcc50b60"
+ },
+ "/es/guides/lantern/": {
+  "date": "2026-12-30",
+  "sha256": "09a91f201b5408fbfc5994835c47f4f48c007a17fd99ee5e292753504806e990"
+ },
+ "/es/guides/mahsang/": {
+  "date": "2026-12-30",
+  "sha256": "f65002ae21f2596e02dd3efc3e317a1314dc0c73d10dfced50771602a0fef670"
+ },
+ "/es/guides/masterdnsvpn-android/": {
+  "date": "2026-12-30",
+  "sha256": "b76d0cd0e101246e03fed5ca91041b63ac93deb1f133dd95d2a9c9013ca12e5e"
+ },
+ "/es/guides/masterdnsvpn-gg/": {
+  "date": "2026-12-30",
+  "sha256": "e36d5ff5aaaef470c1e71905d8eca34adbce2de5521aea022d6f4e877a6cfec4"
+ },
+ "/es/guides/masterdnsvpn/": {
+  "date": "2026-12-30",
+  "sha256": "7a68dd233d7dc0ce29324608631ccdc8635a451536b3d63d3f59b1b36ad7f920"
+ },
+ "/es/guides/mdv-hn/": {
+  "date": "2026-12-30",
+  "sha256": "8bf3182af800dccd3c842add50b2b08056c6939f924a4a0bf9d7cc40518a1b31"
+ },
+ "/es/guides/mullvad/": {
+  "date": "2026-12-30",
+  "sha256": "f836d8ff20fd457b191ada4798fc2fc91baf4323a6f800c8682a8798d4d0d6e7"
+ },
+ "/es/guides/nekobox/": {
+  "date": "2026-12-30",
+  "sha256": "556779500d71fedfd6dc574e3709c7896d5e8ff04261e0f81a44aed3d491ee35"
+ },
+ "/es/guides/netmod/": {
+  "date": "2026-12-30",
+  "sha256": "f892a663adb9e3cfece26201f38fbadc98b6a7392e13463bab853bef1d413ee0"
+ },
+ "/es/guides/npv-tunnel/": {
+  "date": "2026-12-30",
+  "sha256": "cb1d19776f6ee206f489fe3d9899dd44d6fccc56a99ec2226e1fd136b073318a"
+ },
+ "/es/guides/oblivion/": {
+  "date": "2026-12-30",
+  "sha256": "b477f932df7c0709315bf995ab594505d5d13976bb3bdb83abce63e2be70a8dc"
+ },
+ "/es/guides/openvpn-android/": {
+  "date": "2026-12-30",
+  "sha256": "821b155fb673ad917b935d9168bdf96801356730420ee5f59a095d7167f1d761"
+ },
+ "/es/guides/openvpn-connect/": {
+  "date": "2026-12-30",
+  "sha256": "db2fa397e23d2811a15a4f56758d8726c79a6758b1a3baacf563b17d37368f48"
+ },
+ "/es/guides/orbot/": {
+  "date": "2026-12-30",
+  "sha256": "b19920b4c86fb54b04751c43ae7e271342f2fab6917c943b284894abf82d63ef"
+ },
+ "/es/guides/outline/": {
+  "date": "2026-12-30",
+  "sha256": "95698cda5ea47387849eadc2dcecba9afcc5462e8bc1c758ae714f8f196ef079"
+ },
+ "/es/guides/proton-vpn/": {
+  "date": "2026-12-30",
+  "sha256": "4a092bc8717c29fbea063499d77a06afb9bab967b67c5cba0e1ebf7b1eeb1e81"
+ },
+ "/es/guides/psiphon-play/": {
+  "date": "2026-12-30",
+  "sha256": "3e6e2a861367488b333cf610175daac11fae9a73d5fdfe500f55b26484a0c15d"
+ },
+ "/es/guides/psiphon/": {
+  "date": "2026-12-30",
+  "sha256": "efbc6f9d087403b98c2e919895ee1686695a720e414e25713a74d92d443bec85"
+ },
+ "/es/guides/sagernet/": {
+  "date": "2026-12-30",
+  "sha256": "8a679854c44b1ee6fba03fcc1a6bbde6d66a510cbd6b3e3f9e86ecb5881d139c"
+ },
+ "/es/guides/shadowsocks/": {
+  "date": "2026-12-30",
+  "sha256": "6b7944c091fc6a438dcf400caaf54d48721460aa69de06ddb1d48a198a2f9b58"
+ },
+ "/es/guides/sing-box/": {
+  "date": "2026-12-30",
+  "sha256": "62a2fc8594ee413e826d33396a6350e9c5eccb940010c2656cb85208a0ae0dc3"
+ },
+ "/es/guides/slipnet/": {
+  "date": "2026-12-30",
+  "sha256": "aacee3406624eb4ed01b36318b9d54f9c8d0fcd24a519f62362bac76f5a46c8b"
+ },
+ "/es/guides/surfboard/": {
+  "date": "2026-12-30",
+  "sha256": "8120908d5737c9921e86797d8ad964d05330604be070773dd8addf5c008dd4c5"
+ },
+ "/es/guides/tor-vpn/": {
+  "date": "2026-12-30",
+  "sha256": "cc5feb1fcc80df633a6192db83765fe17a9b581a30bcb16f0497de6c50475629"
+ },
+ "/es/guides/v2box/": {
+  "date": "2026-12-30",
+  "sha256": "40c269a2c9781158f96b536765965368c5bee2f7763ab393891c0942873e179d"
+ },
+ "/es/guides/v2rayng/": {
+  "date": "2026-12-30",
+  "sha256": "eafbfd93587180bc1caf3dc3de59ba5e3a20de3b549e33f53368039963fbf0a3"
+ },
+ "/es/guides/v2raytun/": {
+  "date": "2026-12-30",
+  "sha256": "4db0e85bb4fbf2d5bce9473c4847ce82dbd96c04ceaa26ec36ed94708a39da95"
+ },
+ "/es/guides/warp/": {
+  "date": "2026-12-30",
+  "sha256": "5b9ce0f6400d1ce354b7a7bae736f8e1f7a55086595106b3a72e8c1c677189a5"
+ },
+ "/es/guides/wg-tunnel/": {
+  "date": "2026-12-30",
+  "sha256": "7eae1e6ca37d88d7585bb34a5b5fa2c498beae197aec75f09a974ed9b493d243"
+ },
+ "/es/guides/whitedns/": {
+  "date": "2026-12-30",
+  "sha256": "4f6940be3a2e0c3d5dd2c0337d241a349298933be4b3c602d9662efcb0616b6b"
+ },
+ "/es/guides/windscribe/": {
+  "date": "2026-12-30",
+  "sha256": "2e4bb4e7a0c01308db9a777fc1a04fe1aebe1c0f21a16072f1575a5d62907ed6"
+ },
+ "/es/guides/wireguard/": {
+  "date": "2026-12-30",
+  "sha256": "f23c8a6e167f8619e639b6d99b657ef67801bf0dc45c9d75d329704fba27f422"
+ },
+ "/es/guides/zedsecure/": {
+  "date": "2026-12-30",
+  "sha256": "095a41583142633c2a6fece3670635568af524717495373a84d2a4d2807918d2"
+ },
  "/es/learn/": {
-  "date": "2026-12-28",
-  "sha256": "32df081cae9768ea220fdf3a8f681f865335710c9ef95ed673d5baf0fbc45d70"
+  "date": "2026-12-30",
+  "sha256": "d9c21849cbee8cc81dd0566e07870efe702e8ab74024c8a3e380014ba73d5de8"
  },
  "/es/map/": {
   "date": "2026-12-30",
-  "sha256": "97c8d0909b1b557bb5d66fbf9388b8cfb59b1e9fada9b6932a5c481d7481c021"
+  "sha256": "3c1b8c79fee8f0156778c851e48e30a32b7a12f1c6baccb61bc02c5664714e7b"
  },
  "/es/news/": {
   "date": "2026-12-30",
@@ -913,7 +1513,7 @@
  },
  "/fa/guides/": {
   "date": "2026-12-30",
-  "sha256": "7243a2d0855c41d60045b450dda6f03c9e161356e2c1109543af6ab3c50ca1b5"
+  "sha256": "afff40fc96b7df7dad812efb2c52989bef948a5b8d012789ffe5647e6bb22480"
  },
  "/fa/guides/am-tunnel/": {
   "date": "2026-12-30",
@@ -1033,7 +1633,7 @@
  },
  "/fa/guides/orbot/": {
   "date": "2026-12-30",
-  "sha256": "d4247f3f206eb20f12cf3337b18f5e3fc5cd13dc803e04278e8c0c49c8926350"
+  "sha256": "a86ce67e5ea2d50cfc99189e0f673e81a63cb488916291782fd2c4914cdb7672"
  },
  "/fa/guides/outline/": {
   "date": "2026-12-30",
@@ -1045,7 +1645,7 @@
  },
  "/fa/guides/psiphon-play/": {
   "date": "2026-12-30",
-  "sha256": "716f382abb9777db23812af1189ebbf5291ee354580a93dfccba5cd5b556726e"
+  "sha256": "c7cb276eeaeaccc784d9f35391bb7a6d65ee6d0f929a0d45ea8902f1994cbcf9"
  },
  "/fa/guides/psiphon/": {
   "date": "2026-12-30",
@@ -1053,7 +1653,7 @@
  },
  "/fa/guides/sagernet/": {
   "date": "2026-12-30",
-  "sha256": "83a6a78667f3081f1051cb74a831b240841f1a7af754117e652b5673a2c9a02d"
+  "sha256": "91d07fa1b9a7074d1ae1c776c85b31911b2ec5c63983d851af44b2db95d9fd1f"
  },
  "/fa/guides/shadowsocks/": {
   "date": "2026-12-30",
@@ -1089,7 +1689,7 @@
  },
  "/fa/guides/warp/": {
   "date": "2026-12-30",
-  "sha256": "d49ce2946fb09bfb13c589649a0d530053a353a402f57a726b01fdec0ec5e317"
+  "sha256": "0d827e7de2e61ecdd87b48f140dab781cbde8cee8484ae3cca73808c0ca0b1cf"
  },
  "/fa/guides/wg-tunnel/": {
   "date": "2026-12-30",
@@ -1117,7 +1717,7 @@
  },
  "/fa/map/": {
   "date": "2026-12-30",
-  "sha256": "d5565748f5daf8393ae29e7f923fef87be9d8c61b89cff81f0cbc89209b873dd"
+  "sha256": "89703752ec2c290b6af750cde1cf6c37949de6056ff715ec9b98b0643098f7a2"
  },
  "/fa/news/": {
   "date": "2026-12-30",
@@ -1403,13 +2003,213 @@
   "date": "2026-12-28",
   "sha256": "18ec41f5d178e664f50723a54153c08c0c8e3addf028582bca5e063d977161b1"
  },
+ "/fr/guides/": {
+  "date": "2026-12-30",
+  "sha256": "d07bb5919fb0183ad080e244ff80fff0eb226aee911726aa8939ea217bcfbf81"
+ },
+ "/fr/guides/am-tunnel/": {
+  "date": "2026-12-30",
+  "sha256": "552bd402f18a8b5103f6edca43f806f61bd310f1f8af324570a660a4cc1d09e2"
+ },
+ "/fr/guides/amnezia-vpn/": {
+  "date": "2026-12-30",
+  "sha256": "d29e3c764896d56b17efed9a82e96b04497816b7ded2f1116fd0d120fee9e358"
+ },
+ "/fr/guides/amneziawg/": {
+  "date": "2026-12-30",
+  "sha256": "69d2b56f86c58506e583ac5f31b5519a900f24f0424b141203d53bd0809c2c1a"
+ },
+ "/fr/guides/byebyedpi/": {
+  "date": "2026-12-30",
+  "sha256": "dcb84eab42124b5d6b74848868840849fe2b6f3e62e4508abbf8263eedb6afa6"
+ },
+ "/fr/guides/clash-meta/": {
+  "date": "2026-12-30",
+  "sha256": "4a9d9973cf86ca0d9e886ffabc68132356ab5db68708afa1d27230539b21d03e"
+ },
+ "/fr/guides/defyx/": {
+  "date": "2026-12-30",
+  "sha256": "e15d68602ec33e9bd23d8b87f7e2d69f5802411ceb82d1f632ee7fac3170f22a"
+ },
+ "/fr/guides/dnstt-xyz/": {
+  "date": "2026-12-30",
+  "sha256": "d82b06657ad27c0cf7a5954d2044b86f0f181e9a77493b672abcc247a82d62cf"
+ },
+ "/fr/guides/exclave/": {
+  "date": "2026-12-30",
+  "sha256": "b994e532f0bccc2a353c540c09e87552c5611f879647cf691b2068fc338505a4"
+ },
+ "/fr/guides/flclash/": {
+  "date": "2026-12-30",
+  "sha256": "74fb0a68646e3434a5eb55da23b79534d898318d978e56b9a7e8001bbf634fc1"
+ },
+ "/fr/guides/geph/": {
+  "date": "2026-12-30",
+  "sha256": "598dd0caa1e23b18269e8dcb78eeeb4ca141580425950cb2883407a7bf6f8f54"
+ },
+ "/fr/guides/happ/": {
+  "date": "2026-12-30",
+  "sha256": "4bcad9d28b03c017f13fcc66c6ca3099918ac7bb2adb14d8b552291b6c4d7627"
+ },
+ "/fr/guides/hiddify/": {
+  "date": "2026-12-30",
+  "sha256": "93a69d183994c273845a7bf577bc05a52386debb0bd0ca934cbf0f6d99869e09"
+ },
+ "/fr/guides/http-injector/": {
+  "date": "2026-12-30",
+  "sha256": "ea47f8660ff4794714fbd3c93ff1fca5555b7535eb99e53317d40c3cbc99ee9e"
+ },
+ "/fr/guides/husi/": {
+  "date": "2026-12-30",
+  "sha256": "497b06d42505e55cb7ac1d6b4edd5a3ba7411446856415010477222c91b00013"
+ },
+ "/fr/guides/invizible/": {
+  "date": "2026-12-30",
+  "sha256": "4ad91e0f21143ac56235c6fa73362bf9f979f7dbad5e4562c3f3def178adac5e"
+ },
+ "/fr/guides/karing/": {
+  "date": "2026-12-30",
+  "sha256": "8e1c12821bfa24ba2531137931f08ef836a6ceb1bf914c10c57d171d458e6ee4"
+ },
+ "/fr/guides/lantern/": {
+  "date": "2026-12-30",
+  "sha256": "48ab458a32939b2ac1aabcb99f470c639c2e8b91e4495bfcb2936a1cdecc569d"
+ },
+ "/fr/guides/mahsang/": {
+  "date": "2026-12-30",
+  "sha256": "9667e90ecd435e8578fa67a1f7dde81b6defa0c03d0f00504e1dddb12f879ef9"
+ },
+ "/fr/guides/masterdnsvpn-android/": {
+  "date": "2026-12-30",
+  "sha256": "1d14b9ff2dca3a722845ad7778a7f5e493aa44c3db438b9a1107af5501444c21"
+ },
+ "/fr/guides/masterdnsvpn-gg/": {
+  "date": "2026-12-30",
+  "sha256": "6f2206514b100b003b1550c80ac793563fe31fbbb135816487f8cb58ad2836de"
+ },
+ "/fr/guides/masterdnsvpn/": {
+  "date": "2026-12-30",
+  "sha256": "bd3f29d54f037eef9340fed966f344c99ec579fa76bf8976a3f5a095e0267cc8"
+ },
+ "/fr/guides/mdv-hn/": {
+  "date": "2026-12-30",
+  "sha256": "cd06ef282e0dd231f339fe5fc20d200e609298e587c9f6794c8b0e6364a262be"
+ },
+ "/fr/guides/mullvad/": {
+  "date": "2026-12-30",
+  "sha256": "c83fbfe4dd643c0e57a476910e47ce22ab3782102ead3276b0c772864b4b47b3"
+ },
+ "/fr/guides/nekobox/": {
+  "date": "2026-12-30",
+  "sha256": "310b4965c1bb8cf2bdaea30834f9709d53167a5d892ef5d8238b1511a78b97a5"
+ },
+ "/fr/guides/netmod/": {
+  "date": "2026-12-30",
+  "sha256": "55c3494bc305df176ad1f319a47f79fae79aaf84ba65d8dd537dc94d6ee08e63"
+ },
+ "/fr/guides/npv-tunnel/": {
+  "date": "2026-12-30",
+  "sha256": "4697ed30c3b642c8219928c6dc661324cf18e3d297447f5f3cf06af3eda5e8ff"
+ },
+ "/fr/guides/oblivion/": {
+  "date": "2026-12-30",
+  "sha256": "a7a131b1f9b5be28f36303afbdbb2062967ec5fcffa333417c04390045264e23"
+ },
+ "/fr/guides/openvpn-android/": {
+  "date": "2026-12-30",
+  "sha256": "80adb880c8c2d07c40639494607da5bed3e88079821b0224b634524d837139c9"
+ },
+ "/fr/guides/openvpn-connect/": {
+  "date": "2026-12-30",
+  "sha256": "cbd521e1fa7953ff636b00255fa4983bf5526105d68d00462eafb901e2e9f279"
+ },
+ "/fr/guides/orbot/": {
+  "date": "2026-12-30",
+  "sha256": "fe9eda59c23ae646358619a3d937ecb0851bc77bbc91b8bcec729100b9a1d6ad"
+ },
+ "/fr/guides/outline/": {
+  "date": "2026-12-30",
+  "sha256": "15ed4ff695aaa4859e7137f0465a8ade8ff9f9ac4c6f08bc8a6f9898901159f1"
+ },
+ "/fr/guides/proton-vpn/": {
+  "date": "2026-12-30",
+  "sha256": "59f74fc36f53d9996ebf35d68808fdee049dc82df2f3fd84132b305922f929cf"
+ },
+ "/fr/guides/psiphon-play/": {
+  "date": "2026-12-30",
+  "sha256": "87dfe7ea76485854dd3d53c5ff48b5f933195c45d074ebd1f8e03e9d29bed908"
+ },
+ "/fr/guides/psiphon/": {
+  "date": "2026-12-30",
+  "sha256": "2b2d6b60d34a98f89a6d3b7cda28fce4f85094de5f116bbc6aa2507890738435"
+ },
+ "/fr/guides/sagernet/": {
+  "date": "2026-12-30",
+  "sha256": "af431abe004597fc39a6d4510460fcaafaf8b33cfc10c47713c6523010dcad66"
+ },
+ "/fr/guides/shadowsocks/": {
+  "date": "2026-12-30",
+  "sha256": "e62e0c039a45f15d41acfeb0b95a054022007ac6f0b797012a9ce085536f5062"
+ },
+ "/fr/guides/sing-box/": {
+  "date": "2026-12-30",
+  "sha256": "c9a6882010d6739638b3560be213493ca2f0b8d3eef938e8d4bff6122a67d001"
+ },
+ "/fr/guides/slipnet/": {
+  "date": "2026-12-30",
+  "sha256": "4714f781fc84a86df7167ad4a50d6e58654864e5f694d9e72a7ae043ec95695b"
+ },
+ "/fr/guides/surfboard/": {
+  "date": "2026-12-30",
+  "sha256": "6a0574028885fc9ad2d258882e219a0ba1074e4d0943433b54c3debbdbe908e5"
+ },
+ "/fr/guides/tor-vpn/": {
+  "date": "2026-12-30",
+  "sha256": "aec5bfc3fd64be726ccfc0cb3274f072e865f521940b71a31f5834ddb2935f90"
+ },
+ "/fr/guides/v2box/": {
+  "date": "2026-12-30",
+  "sha256": "ba9886730898051fc4dfb4c4fb10bf67841e605de70a0fdf04b94bac87960a38"
+ },
+ "/fr/guides/v2rayng/": {
+  "date": "2026-12-30",
+  "sha256": "522baf81d1d980562a3d9c10c103d38610a97277f5cd43dac16292c516f8b06d"
+ },
+ "/fr/guides/v2raytun/": {
+  "date": "2026-12-30",
+  "sha256": "fd709b814f3fbe92caafb3bc851a35beba54dc28e007faa839231469ecc24eb6"
+ },
+ "/fr/guides/warp/": {
+  "date": "2026-12-30",
+  "sha256": "a23d9b3483ebc81af23549bce59aaed41f07b112511e2907b7efbe526939c262"
+ },
+ "/fr/guides/wg-tunnel/": {
+  "date": "2026-12-30",
+  "sha256": "8fe7380e1e82c92e147b67dd90e30244b5ef10e86793173ada140611fef3e01a"
+ },
+ "/fr/guides/whitedns/": {
+  "date": "2026-12-30",
+  "sha256": "ec7f8454a1c6240b6421c4a4679e27099a6e4a71bdc0cd87fc21a52f96fc9395"
+ },
+ "/fr/guides/windscribe/": {
+  "date": "2026-12-30",
+  "sha256": "3b4239fc116512ce3813aa896197fc4dc2c71c0f9439c16696cd12abf761a8c9"
+ },
+ "/fr/guides/wireguard/": {
+  "date": "2026-12-30",
+  "sha256": "7a92e1cb9c08763dc4ffa4077a6a76d85236bce69f09f7d5cdc2250150bbf68b"
+ },
+ "/fr/guides/zedsecure/": {
+  "date": "2026-12-30",
+  "sha256": "ba85f762841c58be06fcb01f6a36c2b96078924fed2d6edc8b588a1e653d1d55"
+ },
  "/fr/learn/": {
-  "date": "2026-12-28",
-  "sha256": "b1fad1f8b0d26f73f8ef62a36bf4244122a7a52c9a6abfdc6140d4ad82883ef9"
+  "date": "2026-12-30",
+  "sha256": "83ce3cdb6966aa55aa1d21c5ab0fbf2a70dcd37b6a74d52f26097ec23e21985b"
  },
  "/fr/map/": {
   "date": "2026-12-30",
-  "sha256": "459f88100ab2ae15b1bde38d571fe9726a2764001a4116d5772bcb7f8ffc33e3"
+  "sha256": "5af2ed1e5bf7ad0287df588cc587d3de69ece5970089e48f001844867a00b5ad"
  },
  "/fr/news/": {
   "date": "2026-12-30",
@@ -2663,13 +3463,213 @@
   "date": "2026-12-28",
   "sha256": "8756ee2548f4f18f21702179cde702b469f82ab3ab94cc5293119e972857ef55"
  },
+ "/zh/guides/": {
+  "date": "2026-12-30",
+  "sha256": "178193d88fef89e12fc923949e70da6bb4b557f88a386236c9dc81a0a0d45863"
+ },
+ "/zh/guides/am-tunnel/": {
+  "date": "2026-12-30",
+  "sha256": "4d9b492aaf6f32d5026ee487a732f7ff880825683bfca3cb4539e3db1f53c030"
+ },
+ "/zh/guides/amnezia-vpn/": {
+  "date": "2026-12-30",
+  "sha256": "59739500fba8d31d488b2d9bb8ee6d111452d48528137710e9b1b530783fc17e"
+ },
+ "/zh/guides/amneziawg/": {
+  "date": "2026-12-30",
+  "sha256": "c073cf5ad63e31dae9c6a57884e6b7c9fad650caaed2eeeef272d7db782cc075"
+ },
+ "/zh/guides/byebyedpi/": {
+  "date": "2026-12-30",
+  "sha256": "97323469087ac2bd66171c7c1ebd604c1bf674eb44f623936a66582261b5ee7c"
+ },
+ "/zh/guides/clash-meta/": {
+  "date": "2026-12-30",
+  "sha256": "48b141cd84055d75969b7ef7a9d3cffde8ecf7d717521feeeeb9dcea720eabd9"
+ },
+ "/zh/guides/defyx/": {
+  "date": "2026-12-30",
+  "sha256": "7e514b007e9d6c4639d3f5be67e235eabfa1a661e7563f105037c67a198a9a5e"
+ },
+ "/zh/guides/dnstt-xyz/": {
+  "date": "2026-12-30",
+  "sha256": "3a6cc0e6263e0e7cb6faac339ff8252eb819c626e901b8d9b5319baaf4b42b07"
+ },
+ "/zh/guides/exclave/": {
+  "date": "2026-12-30",
+  "sha256": "2c34a380ad672fa7e7b6e2eb8aa0e34788325cf4d06b2f00d5713ccc74985983"
+ },
+ "/zh/guides/flclash/": {
+  "date": "2026-12-30",
+  "sha256": "d97b57d8e68b5b47360f098d68cd14298f5da18af6b20c2e99a9807a84ca2eb6"
+ },
+ "/zh/guides/geph/": {
+  "date": "2026-12-30",
+  "sha256": "d4330b68715495ee8dacb88ec7634d6e25d1b8e5e8c2c721f0dd6893d23be634"
+ },
+ "/zh/guides/happ/": {
+  "date": "2026-12-30",
+  "sha256": "968184e12079f32c0824d07f751363bf69aae48c6f9dc032cc6a214bf8773cd6"
+ },
+ "/zh/guides/hiddify/": {
+  "date": "2026-12-30",
+  "sha256": "f33ffb16ee69cbabd39f2b63cab18aca8b9968cfdf073f3abe19c30be65d3110"
+ },
+ "/zh/guides/http-injector/": {
+  "date": "2026-12-30",
+  "sha256": "d08d49071d2f78ccfa1aa0b78839e4b503c455392eda53c3d473bf9d5b865e62"
+ },
+ "/zh/guides/husi/": {
+  "date": "2026-12-30",
+  "sha256": "c6b5d1dcf299221f0fd7a4df002853e30bbda14b1fd7bc277b256292ecc01e22"
+ },
+ "/zh/guides/invizible/": {
+  "date": "2026-12-30",
+  "sha256": "548f1d1e9982c28bd4a5a9456132f19c1254f650efff41ea281631bce0363fdc"
+ },
+ "/zh/guides/karing/": {
+  "date": "2026-12-30",
+  "sha256": "c561f553316c11f756f4848513eec1afae562d48b6a7dd1882d5f46a6bcfcebc"
+ },
+ "/zh/guides/lantern/": {
+  "date": "2026-12-30",
+  "sha256": "da4a0de8f965bf73c0a281fca9d625bc2ee21761d794764960d116967304cb06"
+ },
+ "/zh/guides/mahsang/": {
+  "date": "2026-12-30",
+  "sha256": "0975b1e87c16724a911de9023b7e1291bceefaa459887aa12b3df5c702ed5a14"
+ },
+ "/zh/guides/masterdnsvpn-android/": {
+  "date": "2026-12-30",
+  "sha256": "98e39775f390b0acb37ce3571c43a8edf7f8857336a64cb106085bbe0475e969"
+ },
+ "/zh/guides/masterdnsvpn-gg/": {
+  "date": "2026-12-30",
+  "sha256": "e1ac8401d8e58991b7a6cb5c96d6f2089daa509c6c1cd535e428a3769df4dd7b"
+ },
+ "/zh/guides/masterdnsvpn/": {
+  "date": "2026-12-30",
+  "sha256": "60911e9ad56e77b955a2411c9ffcd8dff3ed007ddfafdb6fa0f6833c1e8935ac"
+ },
+ "/zh/guides/mdv-hn/": {
+  "date": "2026-12-30",
+  "sha256": "92cfebf0866a361c51d5854c242bc0cae639430915c071e02cec7c73d78f1751"
+ },
+ "/zh/guides/mullvad/": {
+  "date": "2026-12-30",
+  "sha256": "d0f58a89f85294a1a789ec32b7d419ded7b1dd6077a37ee44378f3313cdf905b"
+ },
+ "/zh/guides/nekobox/": {
+  "date": "2026-12-30",
+  "sha256": "d4b5ddde810c5ee219b1423ecd78eb19cb7a5187e6397b6768e39ce77faa9eb1"
+ },
+ "/zh/guides/netmod/": {
+  "date": "2026-12-30",
+  "sha256": "f316d6dcf944b786ddbf7cbac2f163201c9ab5be31803c1589143d040cfaa1b0"
+ },
+ "/zh/guides/npv-tunnel/": {
+  "date": "2026-12-30",
+  "sha256": "2cf7decd72044bcc7a110c4e1da49aa4b4f9ec21b16b28380e98c3da47c5a374"
+ },
+ "/zh/guides/oblivion/": {
+  "date": "2026-12-30",
+  "sha256": "a6013f7c5996acf1bc4da02badee9f4bb0da8fa2ff79075cd628d9b1a72d9e22"
+ },
+ "/zh/guides/openvpn-android/": {
+  "date": "2026-12-30",
+  "sha256": "6091f8960a5283eec1cda0efa9a522662fd53fe7af3c4721af92538590f99e0d"
+ },
+ "/zh/guides/openvpn-connect/": {
+  "date": "2026-12-30",
+  "sha256": "9c2d0dd09781c7181afe2d9f6c27ffa163f6708cdd9b8cb2aac35ea9a6c8e85b"
+ },
+ "/zh/guides/orbot/": {
+  "date": "2026-12-30",
+  "sha256": "7b390c54c84c45d7b4322dcafbd66c6b1839a8458c3dc161e9b4b055c764754f"
+ },
+ "/zh/guides/outline/": {
+  "date": "2026-12-30",
+  "sha256": "2ebe9b59351bd1e3ccec8a4301e66523b2e19c5b1130ef01ee7e4a51e4742bf0"
+ },
+ "/zh/guides/proton-vpn/": {
+  "date": "2026-12-30",
+  "sha256": "c8de9642aff902d6936e8949af2c30bfb480b1f989b76ceb397d303eea3a978a"
+ },
+ "/zh/guides/psiphon-play/": {
+  "date": "2026-12-30",
+  "sha256": "aa6df633e923c23f9f7d10583a873dc43a6bd72dae94e31829a7e129f3d5f7ba"
+ },
+ "/zh/guides/psiphon/": {
+  "date": "2026-12-30",
+  "sha256": "dad70a965bb2cc46c3b3f675b838ebb74482efc35e3c1b7e728f169f6661095d"
+ },
+ "/zh/guides/sagernet/": {
+  "date": "2026-12-30",
+  "sha256": "8088589ca7f93ff6d3c18823cac3a647ebf18fcad0505604697cd32b666f257c"
+ },
+ "/zh/guides/shadowsocks/": {
+  "date": "2026-12-30",
+  "sha256": "89557f199f5fc42abd70c515be6cd3fca040376989c1cca395fc7a99c148bf0a"
+ },
+ "/zh/guides/sing-box/": {
+  "date": "2026-12-30",
+  "sha256": "8dbb8e801f83a521a20a0bc716492180cf34414a6df65eaaafbc2bd0edb402a8"
+ },
+ "/zh/guides/slipnet/": {
+  "date": "2026-12-30",
+  "sha256": "3f4ccd3402b000813b9104e8f26beaf763a8198181136c4ab1973f4d93d7adfb"
+ },
+ "/zh/guides/surfboard/": {
+  "date": "2026-12-30",
+  "sha256": "f187566cb20fb57b03d11c5afc87bb3b036cbe78ee793a5e3703ccff51867c56"
+ },
+ "/zh/guides/tor-vpn/": {
+  "date": "2026-12-30",
+  "sha256": "a41c51af0c45d82521a62c2455ed3c92e1360c61416b36ac2974bb5a7053ebf6"
+ },
+ "/zh/guides/v2box/": {
+  "date": "2026-12-30",
+  "sha256": "dbc947e16dfc5dcb3fce6bde615182bf259152be0fac096c3edd772cfa31d5ff"
+ },
+ "/zh/guides/v2rayng/": {
+  "date": "2026-12-30",
+  "sha256": "18ad1fb79e750b081366534ca980b7ca1d86406767701318afb9e16230634b53"
+ },
+ "/zh/guides/v2raytun/": {
+  "date": "2026-12-30",
+  "sha256": "5bda911565dbfe1804a1486ac8c42bafad7c3c9576f597e28dd98d197ccaa1e3"
+ },
+ "/zh/guides/warp/": {
+  "date": "2026-12-30",
+  "sha256": "a8993e9f855a090f40ef66c37627ebb6f0d8286f775995c2bdb15beb7f021dfc"
+ },
+ "/zh/guides/wg-tunnel/": {
+  "date": "2026-12-30",
+  "sha256": "e319567fedc3a91543dd5f5be3445af16584e2ef558ebc70ab3fed2b84ff567e"
+ },
+ "/zh/guides/whitedns/": {
+  "date": "2026-12-30",
+  "sha256": "0fe90e8b52b712a04fb70bc55fcb8f768e09699bbcdcae40ed27d8899cdfa4c9"
+ },
+ "/zh/guides/windscribe/": {
+  "date": "2026-12-30",
+  "sha256": "cdb3cf179aa6161ff942122f93178e632a04fbde9f8cdf4785dd70ec4af36591"
+ },
+ "/zh/guides/wireguard/": {
+  "date": "2026-12-30",
+  "sha256": "e758ade48fcd12a6d95e119f1ba26c3a4b69bc54ff76670a68bf1c66219612c3"
+ },
+ "/zh/guides/zedsecure/": {
+  "date": "2026-12-30",
+  "sha256": "30a320274675f190d2469e52254eca6744dfb042317d0b1ebb20c8e44de76a76"
+ },
  "/zh/learn/": {
-  "date": "2026-12-28",
-  "sha256": "678243420fffbc6f352ca528c633896c74c61ced7d72452c7fd00aed350b9533"
+  "date": "2026-12-30",
+  "sha256": "2b48591a1e2e65ad3393c84d3b143ef195398f2f597426b431d3615a04f70e93"
  },
  "/zh/map/": {
   "date": "2026-12-30",
-  "sha256": "438192aabd0d53b14a3df21d51bd3e824ec768e4c9fa88e560bdd2003dad5446"
+  "sha256": "f6e6b0cd6ae230af64afdcb64c75650a396408a768439c1ed9bcc03007692bf7"
  },
  "/zh/news/": {
   "date": "2026-12-30",
