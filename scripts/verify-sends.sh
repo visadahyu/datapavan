@@ -358,7 +358,8 @@ says history-6 past_keep_nothing >/dev/null || fail "the history does not say th
 says_not history-6 past_marked
 says_not history-6 past_today
 days_read
-[ "${DAYS_READ% *}" = none ] || fail "under \"Keep nothing on this phone\" the days are read: $DAYS_READ"
+read -r found _ _ _ _ _ _ held <<<"$DAYS_READ"
+[ "$found" = none ] && [ "$held" = 0 ] || fail "under \"Keep nothing on this phone\" the days are read: $DAYS_READ"
 echo "ok: under \"Keep nothing on this phone\" no day is compared"
 no_crash_since "$run_mark" || fail "$(crash_said $? verify-sends.sh "$PKG")"
 echo "ok: no crash"
