@@ -27,6 +27,7 @@ internal object OwnerWords {
         Line.THEN_LOCKED -> R.string.owners_then_locked
         Line.THEN_NO_UDP -> R.string.owners_then_no_udp
         Line.THEN_BLOCKING -> R.string.owners_then_blocking
+        Line.THEN_CUT -> R.string.owners_then_cut
         Line.STOPPED -> R.string.owners_stopped
         Line.STOPPED_TOOL -> R.string.owners_stopped_tool
         Line.STOPPED_TUNNEL -> R.string.owners_stopped_tunnel
@@ -34,6 +35,7 @@ internal object OwnerWords {
         Line.STOPPED_LOCKED -> R.string.owners_stopped_locked
         Line.STOPPED_NO_UDP -> R.string.owners_stopped_no_udp
         Line.STOPPED_BLOCKING -> R.string.owners_stopped_blocking
+        Line.STOPPED_CUT -> R.string.owners_stopped_cut
     }
 
     /** The notification's text ([OwnerStages.notice]). */

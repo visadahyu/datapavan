@@ -2,18 +2,23 @@ package org.visadahyu.datapavan.network.internet
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import org.visadahyu.datapavan.audit.hasUsageAccess
 import org.visadahyu.datapavan.network.LeftOut
+import org.visadahyu.datapavan.network.NetworkVpnService
+import org.visadahyu.datapavan.network.PrivateDns
 import org.visadahyu.datapavan.network.activity.AppNames
 import org.visadahyu.datapavan.network.chain.ChainSettings
+import org.visadahyu.datapavan.network.owner.OwnerStages
+import org.visadahyu.datapavan.network.owner.Owners
 import org.visadahyu.datapavan.network.proxy.ProxyChoice
 import org.visadahyu.datapavan.network.ui.AppInternet
 import org.visadahyu.datapavan.network.ui.InternetOffer
 
 /**
  * The choices of internet per app as the screens read them (ADR 0067, decision 5): each app's [choices], its hour's end ([allowed]), what the
- * running engine refused by UID since the screen came on ([tries], null while none runs), and what decides which choice can be offered.
+ * running engine refused by UID so far ([tries], null while none runs), and what decides which choice can be offered.
  */
 internal data class InternetView(
     val choices: Map<String, InternetChoice> = emptyMap(),
@@ -30,10 +35,17 @@ internal data class InternetView(
     val unread: Int = 0,
     /** Whether the user lets through what Android names no app for ([InternetSettings.unnamedLet]). */
     val unnamedLet: Boolean = false,
+    /** Whether the choices hold: not once Android 10 is no longer asked whose a connection is (ADR 0067, decision 2 (g)). */
+    val holds: Boolean = true,
+    /** Whether Android looks names up for all apps together, so that those of a limited app can go out: Android 10, and Private DNS with a provider. */
+    val namesTogether: Boolean = false,
     /** The apps with a choice that are installed, one for each UID, as the screens name them. */
     val limited: List<AppNames.Named> = emptyList(),
 ) {
-    /** What Android named no app for and was refused since the screen came on. */
+    /** Whether a choice waits for usage access, which was taken away since: its app has no internet meanwhile (decision 3 (d)). */
+    val waits: Boolean get() = !usageAccess && choices.values.any { it.plain().use == InternetChoice.Use.IN_USE }
+
+    /** What Android named no app for and was refused so far. */
     val unnamedTries: Long get() = tries?.get(InternetTries.UNNAMED) ?: 0
 
     /**
@@ -59,6 +71,9 @@ internal data class InternetView(
             else -> InternetOffer.ALL
         },
         usageAccess = usageAccess,
+        holds = holds,
+        namesTogether = namesTogether,
+        unnamedLet = unnamedLet,
     )
 
     companion object {
@@ -92,6 +107,8 @@ internal data class InternetView(
                 self = context.packageName,
                 unread = settings.unread(),
                 unnamedLet = settings.unnamedLet,
+                holds = Owners.stage != OwnerStages.Stage.STOPPED,
+                namesTogether = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || NetworkVpnService.privateDns.value is PrivateDns.Strict,
                 // Only where the engine counts for them: the network screen, which reads this each second, names its list itself.
                 limited = if (tries == null) emptyList() else choices.keys.mapNotNullTo(sortedSetOf()) { uidOf(context, it) }.map(names::of),
             )

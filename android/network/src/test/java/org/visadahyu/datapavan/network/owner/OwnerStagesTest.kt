@@ -225,6 +225,10 @@ class OwnerStagesTest {
         assertEquals(listOf(Line.WHY, Line.STOPPED, Line.CURE), lines(Stage.STOPPED, true, none))
         val stopped = listOf(Line.WHY, Line.STOPPED_TOOL, Line.STOPPED_NO_UDP, Line.STOPPED_BLOCKING, Line.CURE)
         assertEquals(stopped, lines(Stage.STOPPED, true, tool.copy(blocking = true)))
+        // An app whose internet is cut has it again then, unless nobody has any.
+        assertEquals(listOf(Line.WHY, Line.BY, Line.THEN, Line.THEN_CUT, Line.CURE), lines(Stage.NEEDED, true, none.copy(cut = true)))
+        assertEquals(listOf(Line.WHY, Line.STOPPED, Line.STOPPED_CUT, Line.CURE), lines(Stage.STOPPED, true, none.copy(cut = true)))
+        assertEquals(listOf(Line.WHY, Line.STOPPED_NOWHERE, Line.CURE), lines(Stage.STOPPED, true, both.copy(cut = true)))
         assertEquals(listOf(Line.WHY, Line.STOPPED_TUNNEL, Line.CURE), lines(Stage.STOPPED, true, tunnel))
         assertEquals(listOf(Line.WHY, Line.STOPPED_NOWHERE, Line.CURE), lines(Stage.STOPPED, true, both))
         assertEquals(listOf(Line.WHY, Line.STOPPED_LOCKED, Line.CURE), lines(Stage.STOPPED, true, locked))

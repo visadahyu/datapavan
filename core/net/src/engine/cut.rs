@@ -65,7 +65,7 @@ const IN_USE_BOUND: Duration = Duration::from_secs(4);
 /// The next question about an app begins at the earliest so long after it was said not to be in use.
 const IN_USE_AGAIN: u64 = 100;
 
-/// Until Android has named one flow of this engine's, a flow it names no app for is asked about so many times more, so long
+/// Until Android has named one flow since the VPN was set up, a flow it names no app for is asked about so many times more, so long
 /// apart, before the cut refuses it: Android names none until the VPN is connected, some moments after its first packets.
 pub(super) const FIRST_NAME_TRIES: u32 = 5;
 pub(super) const FIRST_NAME_PAUSE: Duration = Duration::from_millis(100);
@@ -315,7 +315,7 @@ impl State {
 pub(super) struct Cuts {
     /// Whether any app has a choice: read before the lock.
     any: AtomicBool,
-    /// Whether Android has named a flow of this engine's.
+    /// Whether Android has named a flow since the VPN was last set up.
     named: AtomicBool,
     state: Mutex<State>,
     /// Woken when the setting or the network changed: every relayed connection waits on it, and every one being dialled.
@@ -376,6 +376,11 @@ impl Shared {
     /// How long since the phone started, in milliseconds.
     fn cut_now(&self) -> u64 {
         millis(self.clock.since_boot())
+    }
+
+    /// The VPN was set up again: Android may name nobody for a moment, as when it starts ([`Shared::asks_again`]).
+    pub(super) fn tunnel_anew(&self) {
+        self.cuts.named.store(false, Ordering::Relaxed);
     }
 
     /// The setting now, for the engine that comes next.
@@ -1322,6 +1327,8 @@ mod tests {
             assert_eq!(phone.0.load(Ordering::Relaxed), asked);
             if named.is_some() {
                 assert!(!shared.asks_again(None), "one was named");
+                shared.tunnel_anew();
+                assert!(shared.asks_again(None), "the VPN was set up again");
             }
         }
     }

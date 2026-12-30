@@ -88,6 +88,11 @@ class InternetSettingsTest {
         assertEquals(false, settings.unnamedLet)
         settings.unnamedLet = true
         settings.choose(listOf("org.example.a"), InternetChoice.NONE)
+        settings.choose(listOf("org.example.b"), InternetChoice.NONE)
         assertEquals(true, settings.unnamedLet)
+        settings.choose(listOf("org.example.a"), InternetChoice.ALLOWED)
+        assertEquals("one is limited still", true, settings.unnamedLet)
+        settings.choose(listOf("org.example.b"), InternetChoice.ALLOWED)
+        assertEquals("not for the next app that is limited", false, settings.unnamedLet)
     }
 }

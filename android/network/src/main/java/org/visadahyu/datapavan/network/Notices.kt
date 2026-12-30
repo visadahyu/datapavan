@@ -77,6 +77,12 @@ internal object Notices {
          * ([OwnFilter]): until the phone restarts, or the tunnel stops.
          */
         CUT_OFF(7_207, R.string.cut_off_title, R.string.cut_off_text),
+
+        /**
+         * A choice that rests on usage access waits, since the user took the access away: its app has no internet meanwhile (ADR 0067, decision 3 (d)). It
+         * names no app and no choice; the network screen, which it opens, says which. Until the access is back or the tunnel stops.
+         */
+        ACCESS(7_210, R.string.internet_access_title, R.string.internet_access_text),
     }
 
     private const val CHANNEL = "network-unlock"

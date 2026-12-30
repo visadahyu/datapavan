@@ -166,7 +166,7 @@ internal fun HistoryScreen(
                     SensorSection(sensors, view.app.packages.toSet())
                 }
                 // What of the internet it may use, above all that says what it did there (ADR 0067, decision 5).
-                InternetSection(context, blocking.internet.of(view.app.uid, view.app.packages), view.app.packages, blockingActions.internet)
+                InternetSection(context, blocking.internet.of(view.app.uid, view.app.packages), view.app.packages, behind = view.way != AppWay.Direct, blockingActions.internet)
                 NotWorking(
                     context, view.app.packages, blocking,
                     appBlocking(blocking, view.app.uid, view.app.packages, { names.name(it, view.hideHosts) }, names::company, view.hideHosts), view, blockingActions, onNetwork,

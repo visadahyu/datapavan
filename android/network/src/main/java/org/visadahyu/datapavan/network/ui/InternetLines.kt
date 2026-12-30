@@ -62,7 +62,8 @@ internal enum class InternetOffer {
 
 /**
  * One app's internet, for its row in "Now" and its page (ADR 0067, decision 5): the [choice] kept, until when it is allowed for an hour, what
- * was refused since the screen came on ([tries], null where nothing counts it), and whether usage access is there for "only while you use it".
+ * was refused so far ([tries], null where nothing counts it), and whether usage access is there for "only while you use it". And what of it does not hold here: nothing
+ * once Android 10 is no longer asked ([holds]); the names it looks up ([namesTogether]); what Android names no app for, where the user lets it through ([unnamedLet]).
  */
 internal data class AppInternet(
     val choice: InternetChoice,
@@ -70,6 +71,9 @@ internal data class AppInternet(
     val tries: Long? = null,
     val offer: InternetOffer = InternetOffer.ALL,
     val usageAccess: Boolean = true,
+    val holds: Boolean = true,
+    val namesTogether: Boolean = false,
+    val unnamedLet: Boolean = false,
 )
 
 /** The taps, by all the packages that share the app's UID. */
@@ -103,11 +107,39 @@ internal fun internetWords(choice: InternetChoice): Int = with(choice.plain()) {
 internal fun InternetRow(context: Context, internet: AppInternet, packages: List<String>, actions: InternetActions) {
     if (!internet.choice.cuts || packages.isEmpty()) return
     Text(stringResource(internetWords(internet.choice)), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("internet-choice"))
+    InternetOtherwise(internet)
     internet.tries?.takeIf { it > 0 }?.let { tries ->
         val n = tries.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
         Text(pluralStringResource(R.plurals.internet_tries, n, n), style = MaterialTheme.typography.bodyMedium)
     }
     InternetHour(context, internet, packages, actions)
+}
+
+/** Where it is not as the choice says: it does not hold on this phone any more, or it waits for usage access. */
+@Composable
+private fun InternetOtherwise(internet: AppInternet) {
+    val words = internetOtherwise(internet) ?: return
+    Text(stringResource(words), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("internet-otherwise"))
+}
+
+internal fun internetOtherwise(internet: AppInternet): Int? = when {
+    !internet.choice.cuts -> null
+    !internet.holds -> R.string.internet_past
+    !internet.usageAccess && internet.choice.plain().use == Use.IN_USE -> R.string.internet_no_access_waits
+    else -> null
+}
+
+/** What the choice does not stop, on this phone and with these settings (ADR 0067, decision 6); [behind], where the app goes through a tool or a WireGuard configuration. */
+internal fun internetLimits(internet: AppInternet, behind: Boolean): List<Int> = with(internet.choice.plain()) {
+    listOfNotNull(
+        R.string.internet_limit_vpn,
+        R.string.internet_limit_others,
+        R.string.internet_limit_carried,
+        R.string.internet_limit_names.takeIf { internet.namesTogether },
+        if (internet.unnamedLet) R.string.internet_limit_unnamed_let else R.string.internet_limit_unnamed,
+        R.string.internet_limit_network.takeIf { behind && (offWifi || offMobile) },
+        R.string.internet_limit_copies,
+    )
 }
 
 /**
@@ -121,7 +153,7 @@ internal fun InternetQuiet(context: Context, internet: InternetView, rows: Set<I
     val unnamed = only == null && internet.choices.isNotEmpty() && (internet.unnamedTries > 0 || internet.unnamedLet)
     if (quiet.isEmpty() && !unnamed) return
     Column(Modifier.testTag("internet-quiet"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.internet_quiet_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
+        if (quiet.isNotEmpty()) Text(stringResource(R.string.internet_quiet_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
         for (app in quiet) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = { onApp(app.uid) }) { Text(label(app, app.uid)) }
@@ -142,7 +174,7 @@ internal fun InternetQuiet(context: Context, internet: InternetView, rows: Set<I
 /** What becomes of what Android names no app for while an app is limited, and the switch that lets it through. */
 @Composable
 internal fun InternetUnnamed(let: Boolean, onChange: (Boolean) -> Unit) {
-    Text(stringResource(R.string.internet_unnamed_means), style = MaterialTheme.typography.bodySmall)
+    Text(stringResource(if (let) R.string.internet_unnamed_means_let else R.string.internet_unnamed_means), style = MaterialTheme.typography.bodySmall)
     Under(R.string.internet_unnamed_let, let, "internet-unnamed", start = 0, onChange)
 }
 
@@ -164,7 +196,7 @@ private fun InternetHour(context: Context, internet: AppInternet, packages: List
 
 /** The choice on an app's page: the three, what stands under them, the hour's undo, and what a cut does not do. */
 @Composable
-internal fun InternetSection(context: Context, internet: AppInternet, packages: List<String>, actions: InternetActions) {
+internal fun InternetSection(context: Context, internet: AppInternet, packages: List<String>, behind: Boolean, actions: InternetActions) {
     if (internet.offer == InternetOffer.NONE || packages.isEmpty()) return
     var asking by rememberSaveable { mutableStateOf(false) }
     val choice = internet.choice.plain()
@@ -188,9 +220,10 @@ internal fun InternetSection(context: Context, internet: AppInternet, packages: 
             }
             Choice(R.string.internet_never, choice.use == Use.NEVER, "internet-never") { choose(InternetChoice.NONE) }
         }
+        InternetOtherwise(internet)
         when {
             !inUse -> Text(stringResource(R.string.internet_keyboard), style = MaterialTheme.typography.bodySmall)
-            !internet.usageAccess && choice.use == Use.IN_USE -> Text(stringResource(R.string.internet_no_access_waits), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+            !internet.usageAccess && choice.use == Use.IN_USE -> Unit
             !internet.usageAccess -> Text(stringResource(R.string.internet_needs_access), style = MaterialTheme.typography.bodySmall)
             else -> Text(stringResource(R.string.internet_in_use_means), style = MaterialTheme.typography.bodySmall)
         }
@@ -202,7 +235,7 @@ internal fun InternetSection(context: Context, internet: AppInternet, packages: 
         if (choice.cuts) {
             InternetHour(context, internet, packages, actions)
             Text(stringResource(R.string.internet_limits_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
-            for (limit in listOf(R.string.internet_limit_vpn, R.string.internet_limit_others, R.string.internet_limit_unnamed, R.string.internet_limit_copies)) {
+            for (limit in internetLimits(internet, behind)) {
                 Text(stringResource(limit), style = MaterialTheme.typography.bodySmall)
             }
         }
@@ -245,8 +278,10 @@ internal fun InternetListSection(internet: InternetView, names: Map<String, Stri
             return@Column
         }
         Text(pluralStringResource(R.plurals.internet_list_count, internet.choices.size, internet.choices.size), style = MaterialTheme.typography.bodyMedium)
+        if (!internet.holds) Text(stringResource(R.string.internet_past), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
         InternetUnnamed(internet.unnamedLet, onUnnamed)
-        if (!open) {
+        // At once where one of them waits, which a notice says and leads here.
+        if (!open && !internet.waits) {
             OutlinedButton(onClick = { open = true }, modifier = Modifier.testTag("internet-list")) { Text(stringResource(R.string.internet_list_open)) }
             return@Column
         }
@@ -257,6 +292,7 @@ internal fun InternetListSection(internet: InternetView, names: Map<String, Stri
                 // An app that is not installed now keeps its choice for the day it is again.
                 Text(names[packageName]?.let(::isolate) ?: isolateLtr(packageName), style = MaterialTheme.typography.bodyLarge)
                 Text(stringResource(internetWords(choice)), style = MaterialTheme.typography.bodyMedium)
+                if (internet.holds) InternetOtherwise(AppInternet(choice, usageAccess = internet.usageAccess))
             }
         }
     }

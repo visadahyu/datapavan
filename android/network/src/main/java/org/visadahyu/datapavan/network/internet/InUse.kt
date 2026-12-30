@@ -56,7 +56,7 @@ internal class InUse(private val phone: Phone) {
     }
 
     /** The states carried from reading to reading, with no grace: what is wanted is the last moment itself. */
-    private val states = UsageStates(grace = 0)
+    private val states = UsageStates(grace = 0, overlap = OVERLAP_MS)
 
     /** The last reading: when it was made, and each app's last moment in use and with its notification, by the wall clock. Guarded by `this`. */
     private var readAt = Long.MIN_VALUE / 2
@@ -107,6 +107,12 @@ internal class InUse(private val phone: Phone) {
 
         /** Between two looks while a connection waits. */
         const val AGAIN_MS = 100L
+
+        /**
+         * Each reading reads again so much of the last: an event reached Android's record 13.5 seconds after its moment (spike G0, Android 13 just after its start),
+         * and one never read would leave the app on the screen refused, or one the user left in use, until it is opened again.
+         */
+        const val OVERLAP_MS = 60_000L
 
         /** How long one waits for the record: while the importance says "on screen", where it says it is not, and where it cannot be asked. */
         const val ON_SCREEN_WAIT_MS = 3_000L

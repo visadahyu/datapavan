@@ -39,6 +39,8 @@ class UsageStates(
     private val grace: Long = GRACE_MS,
     /** How long after a foreground service starts Android may wait before it shows its notification. */
     private val notificationDelay: Long = 0,
+    /** How much of the last reading each one reads again. */
+    private val overlap: Long = LATE_MS,
 ) {
     /** One usage event: its time (milliseconds since 1970), kind, package and, for activities and services, class. */
     data class Event(val time: Long, val kind: Kind, val packageName: String, val className: String? = null)
@@ -171,7 +173,7 @@ class UsageStates(
         val from = minOf(until, maxOf(floor, if (!fresh) start.time else toldUntil ?: startedAt))
         val run = Run(start, uidOf, keyboard, notifies)
         // Everything up to `until`; the base moves to the start of the next overlap, or, just after a clear, to `until`.
-        val keep = if (until - LATE_MS < forgotten) until else until - LATE_MS
+        val keep = if (until - overlap < forgotten) until else until - overlap
         var moved: Base? = null
         for (event in pending) {
             if (event.time >= until) break
@@ -444,7 +446,7 @@ class UsageStates(
         fun snapshot(time: Long): Base {
             val inUse = lastInUse.filterValues { it + grace > time }
             // A pause not followed by a resume yet is kept for as long as a reading reads again.
-            val kept = activities.filterValues { it.resumedAt != null || (it.at >= time - LATE_MS && it.at > forgotten) }
+            val kept = activities.filterValues { it.resumedAt != null || (it.at >= time - overlap && it.at > forgotten) }
             return Base(time, kept, services.toMap(), screenOn, screenOnSince, screenOffSince, keyguard, keyguardSince, inUse)
         }
 

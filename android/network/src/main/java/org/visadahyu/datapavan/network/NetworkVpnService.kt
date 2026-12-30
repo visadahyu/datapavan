@@ -822,7 +822,25 @@ class NetworkVpnService : VpnService() {
         // Before the engine has them, which asks by them.
         inUseShown = org.visadahyu.datapavan.network.internet.InternetByUid.shown(choices, ::uidOfApp, ::packagesOf)
         Engine.nativeInternet(org.visadahyu.datapavan.network.internet.InternetByUid.text(choices, settings.allowed(now), now, phone, ::uidOfApp, ::packagesOf))
+        // After: until the engine has an app's choice by its UID now, no way is said for it ([routeOfApp]).
+        internetUids = choices.keys.mapNotNullTo(HashSet(), ::uidOfApp)
         owners.letThrough = near || settings.unnamedLet || choices.isEmpty()
+        // The access given back, or the choice changed: else the next question shows it ([inUseLeft]).
+        if (inUseBlind && (choices.isEmpty() || org.visadahyu.datapavan.audit.hasUsageAccess(this))) accessMissing(false)
+    }
+
+    /** The UIDs of the apps with a choice that the engine was last handed ([routeOfApp]). Written on the main thread, read by the engine's. */
+    @Volatile
+    private var internetUids = emptySet<Int>()
+
+    /** Whether the notice stands that a choice waits for usage access. */
+    @Volatile
+    private var inUseBlind = false
+
+    /** Shows it, or takes it away. */
+    private fun accessMissing(on: Boolean) {
+        inUseBlind = on
+        Notices.show(this, Notices.Kind.ACCESS, on)
     }
 
     /** Who is in use at the moment the engine asks (ADR 0067, decision 3): one reader for the whole phone. */
@@ -838,7 +856,13 @@ class NetworkVpnService : VpnService() {
      * waits on no other thread but a reading's. Without usage access the answer is 0.
      */
     @Suppress("unused")
-    fun inUseLeft(uid: Int): Long = inUse.left(uid, uid in inUseShown)
+    fun inUseLeft(uid: Int): Long {
+        val left = inUse.left(uid, uid in inUseShown)
+        // Said once, and not again until the access was there meanwhile: a refusal for want of it is no "not in use" (decision 3 (d)).
+        val blind = left == 0L && !org.visadahyu.datapavan.audit.hasUsageAccess(this)
+        if (blind != inUseBlind) accessMissing(blind)
+        return left
+    }
 
     /** The kind of network the engine last judged the choices by. */
     @Volatile
@@ -1872,8 +1896,9 @@ class NetworkVpnService : VpnService() {
         val app = org.visadahyu.datapavan.network.proxy.ProxyChoice.appOf(uid)
         val packages = packageManager.getPackagesForUid(app)?.sorted().orEmpty()
         // An app whose internet is cut, installed again since: refused, as where nothing can be said, until the choices are handed by its new UID,
-        // which its install brings about (ADR 0067, decision 2 (b)).
-        if (org.visadahyu.datapavan.network.internet.InternetSettings.of(this).choices().keys.any { it in packages }) return ""
+        // which its install brings about (ADR 0067, decision 2 (b)). Once they are, the engine refuses it by them, its SDK Runtime with it, and only
+        // while they do.
+        if (app !in internetUids && org.visadahyu.datapavan.network.internet.InternetSettings.of(this).choices().keys.any { it in packages }) return ""
         // After a wipe while the tunnel runs, the routes as they were (Frozen; W9, part 1).
         val state = if (Frozen.on) Frozen.routes ?: return "" else try {
             org.visadahyu.datapavan.network.tunnel.TunnelStore.of(this).state()
@@ -2974,6 +2999,7 @@ class NetworkVpnService : VpnService() {
         // the tunnel, and what was asked is kept as it stands (ADR 0066).
         main.removeCallbacksAndMessages(ownersLook)
         Notices.show(this, Notices.Kind.OWNERS, false)
+        accessMissing(false)
         org.visadahyu.datapavan.network.owner.Owners.ended()
         routedByTunnel = false
         toldDnsNetwork = null

@@ -21,7 +21,7 @@ class InternetSettings internal constructor(private val store: BlockingSettings.
 
     /**
      * Whether what Android names no app for goes through while an app's internet is limited (ADR 0067, decision 2 (e)): off until the user turns it
-     * on, since a limited app's could be among it.
+     * on, since a limited app's could be among it, and off again once no app is limited any more ([choose]).
      */
     var unnamedLet: Boolean
         get() = store.boolean(UNNAMED)
@@ -32,6 +32,8 @@ class InternetSettings internal constructor(private val store: BlockingSettings.
         val those = packages.filterTo(sortedSetOf()) { it.isNotEmpty() && it != self }
         val others = store.strings(CHOICES).filterTo(mutableSetOf()) { it.substringBefore('\t') !in those }
         store.putStrings(CHOICES, if (choice.cuts) others + those.map { InternetChoices.line(it, choice) } else others)
+        // Let through for the apps that were limited then: the next one is not limited with a hole that nobody sees.
+        if (unnamedLet && choices().isEmpty()) unnamedLet = false
         again(those)
     }
 

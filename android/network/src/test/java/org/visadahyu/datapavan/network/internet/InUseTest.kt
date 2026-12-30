@@ -76,6 +76,35 @@ class InUseTest {
         assertTrue("${phone.waited}", phone.waited in 1_900..2_200)
     }
 
+    /** Spike G0's latest event, 13.5 seconds after its moment, while the app goes on asking: the readings meanwhile do not leave it behind. */
+    @Test
+    fun an_event_that_comes_much_too_late_is_still_read() {
+        phone.importance = true
+        phone.at(Kind.RESUMED, late = 13_500)
+        val opened = phone.now
+        assertEquals(0L, inUse.left(app, shown = false))
+        while (phone.now < opened + 13_000) {
+            assertEquals(0L, inUse.left(app, shown = false))
+            phone.now += 500
+        }
+        phone.now = opened + 13_600
+        assertEquals("on the screen all the while", 30_000L, inUse.left(app, shown = false))
+        // The user leaves it, and that comes as late: until then it counts as on the screen, and no longer.
+        phone.now += 20_000
+        val left = phone.now
+        phone.at(Kind.PAUSED, late = 13_500)
+        phone.at(Kind.STOPPED, late = 13_500)
+        while (phone.now < left + 13_000) {
+            assertEquals(30_000L, inUse.left(app, shown = false))
+            phone.now += 500
+        }
+        phone.now = left + 14_000
+        assertEquals("16 seconds are left of its 30", 16_000L, inUse.left(app, shown = false))
+        phone.now = left + 30_000
+        phone.importance = false
+        assertEquals(0L, inUse.left(app, shown = false))
+    }
+
     @Test
     fun an_app_only_bound_by_the_one_on_screen_is_refused_in_the_end() {
         phone.importance = true

@@ -86,7 +86,7 @@ moments late, and the screen's words for the choice say so. A Wi-Fi that is a ph
 
 (a) **One tap on the app's row** in "Now" and on its page: "Allow for an hour", and "No internet again" ends it sooner; decided on the time since the phone started, as ADR 0053's.
 
-(b) **What was refused is told where the user looks:** the app's row in "Now" says "No internet: your choice", with how many times it tried since the screen came on; its page says by which of the choices; the network screen has the list of all apps with a
+(b) **What was refused is told where the user looks:** the app's row in "Now" says "No internet: your choice", with how often it was refused so far (since the choice, or since the VPN last started: Datapavan does not say since when); its page says by which of the choices; the network screen has the list of all apps with a
 choice, so that one forgotten for months is found.
 
 (c) **"This app does not work":** its page puts the choices in the order in which they may be the cause (this one, a tracker blocked in it, traffic Android names no app for, the way it goes, the resolver), each with its own undo.
@@ -111,7 +111,7 @@ kept as the apps left out are.
 
 ### 8. Size
 
-The arm64 library's bound is 2 MiB (2,097,152 bytes). Before the first unit it was 2,066,208 bytes, after it 2,081,960: 15,752 for the engine's cut, and 15,192 left. (This record's first text said 55,720 left, a size recorded two days earlier, before other work of
+The arm64 library's bound is 2 MiB (2,097,152 bytes). Before the first unit it was 2,066,208 bytes, after it 2,081,960: 15,752 for the engine's cut, and 15,192 left. With all units and both reviews' mends the engine's part is @@GROWTH@@ bytes, after a pass that took out some 5 KB, and @@LEFT@@ are left. (This record's first text said 55,720 left, a size recorded two days earlier, before other work of
 0.3.0 came in.) The engine's part may take 24 KiB over all its units, measured at each; past that the maintainer decides what gives way.
 
 ## Checks

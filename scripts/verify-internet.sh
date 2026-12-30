@@ -97,6 +97,9 @@ hello() { run_fixture "$1" hello --es name "$PLAIN" --es host "$HOST" --es port 
 quic() { run_fixture "$1" quic --es host "$HOST" --es port "$UDP_PORT" --es first "$QUIC_FIRST" --es second "$QUIC_SECOND"; }
 # How many lines of the lab's events match the pattern $1.
 events() { grep -cE "$1" "$WORK/events.log" || true; }
+# What the fixtures alone can have brought about: the lab's own name, and any connection or datagram. Another app's lookup, for a name of its own, can fall to
+# the lab too, which stands for the network's resolver.
+OURS="^(dns ${PLAIN//./\\.} |tcp-|udp )"
 
 # The page of the app $1, by a tap on its row in "Now", which its traffic put there.
 page_of() {
@@ -164,18 +167,18 @@ ok "before any choice, both apps reach the lab: a lookup, a connection and datag
 
 # 1. "No internet" for A, and B beside it.
 choose "$A" "No internet" "never .*"
-before=$(wc -l <"$WORK/events.log")
+before=$(events "$OURS")
 if sdk_below 30; then
     [ "$(lookup "$A")" = "ok $HOST" ] || fail "Android 10: A's lookup, its resolver's, was not answered as one of no app"
-    before=$(wc -l <"$WORK/events.log")
+    before=$(events "$OURS")
 else
     [ "$(lookup "$A")" = none ] || fail "A's lookup got an address"
 fi
 [ "$(hello "$A")" = refused ] || fail "A's connection was not refused"
 [ "$(quic "$A")" = unreachable ] || fail "A's datagram did not get \"port unreachable\""
 sleep 1
-after=$(wc -l <"$WORK/events.log")
-[ "$after" = "$before" ] || fail "the lab heard something of A: $(tail -n "$((after - before))" "$WORK/events.log" | paste -sd ';')"
+after=$(events "$OURS")
+[ "$after" = "$before" ] || fail "the lab heard something of A: $(grep -E "$OURS" "$WORK/events.log" | tail -n "$((after - before))" | paste -sd ';')"
 tries=$(dump | sed -n "s/^ *internet-tries $A_UID //p")
 [ "${tries:-0}" -ge 2 ] || fail "the network part counted '$tries' tries of A"
 ok "A has no internet: no address, a refusal, \"port unreachable\", and the lab heard nothing, no handshake either ($tries tries counted)"
@@ -188,10 +191,12 @@ ok "A's history says that it was refused, and by whose choice"
 # 2. What B has open ends at the choice; the hour, and its end.
 keep_b 240
 within 15 kept_is ok || fail "B's service did not reach the lab: '$(kept)'"
-fixture_log | grep_whole '^held open$' || fail "B's idle connection did not open"
+held_open() { fixture_log | grep_whole '^held open$'; }
+within 10 held_open || fail "B's idle connection did not open"
 choose "$B" "No internet" "never .*"
 within 5 kept_is refused || fail "B's connections were not refused once it was cut: '$(kept)'"
-fixture_log | grep_whole '^held reset ' || fail "B's idle connection was not ended by the cut: $(fixture_log | grep '^held' | paste -sd ';')"
+held_reset() { fixture_log | grep_whole '^held reset '; }
+within 5 held_reset || fail "B's idle connection was not ended by the cut: $(fixture_log | grep '^held' | paste -sd ';')"
 opened=$(events '^tcp-open ')
 sleep 5
 [ "$(events '^tcp-open ')" = "$opened" ] || fail "a connection of B reached the lab after the cut"

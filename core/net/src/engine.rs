@@ -2262,6 +2262,7 @@ impl Loop {
             }
             self.handle(&mut buffer[..n]).await;
         }
+        self.shared.tunnel_anew();
         self.go_on_with_routes();
         let kept = self.shared.limits.old_tunnel_kept;
         tokio::spawn(async move {

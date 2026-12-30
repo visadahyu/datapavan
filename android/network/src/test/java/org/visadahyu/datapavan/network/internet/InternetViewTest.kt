@@ -2,8 +2,11 @@ package org.visadahyu.datapavan.network.internet
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.activity.AppNames.Named
 import org.visadahyu.datapavan.network.ui.InternetOffer
+import org.visadahyu.datapavan.network.ui.internetLimits
+import org.visadahyu.datapavan.network.ui.internetOtherwise
 
 /** What the screens say of an app's internet (ADR 0067, decision 5). */
 class InternetViewTest {
@@ -29,6 +32,35 @@ class InternetViewTest {
         assertEquals(5L, view.unnamedTries)
         assertEquals(0L, view.copy(tries = null).unnamedTries)
         assertEquals("no app is chosen for by no name", InternetOffer.NONE, view.of(null, emptyList()).offer)
+    }
+
+    /** Where a choice is not as it reads: usage access taken away, and Android 10 no longer asked; and nothing is said of an app with none. */
+    @Test
+    fun a_choice_that_does_not_hold_says_so() {
+        val kept = view.copy(choices = mapOf("cut" to InternetChoice.NONE, "kept" to InternetChoice(InternetChoice.Use.IN_USE)), usageAccess = true)
+        fun said(view: InternetView, name: String) = internetOtherwise(view.of(10_100, listOf(name)))
+        assertEquals(listOf(null, null, null), listOf("cut", "kept", "free").map { said(kept, it) })
+        assertEquals(false, kept.waits)
+        val blind = kept.copy(usageAccess = false)
+        assertEquals(listOf(null, R.string.internet_no_access_waits, null), listOf("cut", "kept", "free").map { said(blind, it) })
+        assertEquals(true, blind.waits)
+        val past = blind.copy(holds = false)
+        assertEquals(listOf(R.string.internet_past, R.string.internet_past, null), listOf("cut", "kept", "free").map { said(past, it) })
+    }
+
+    /** What a choice does not stop is said where it is so, and only there. */
+    @Test
+    fun what_a_choice_does_not_stop_is_said_by_the_phone_and_the_settings() {
+        val always = listOf(R.string.internet_limit_vpn, R.string.internet_limit_others, R.string.internet_limit_carried, R.string.internet_limit_unnamed, R.string.internet_limit_copies)
+        fun said(view: InternetView, choice: InternetChoice, behind: Boolean = false) = internetLimits(view.copy(choices = mapOf("a" to choice)).of(10_100, listOf("a")), behind)
+        assertEquals(always, said(view, InternetChoice.NONE, behind = true))
+        val together = said(view.copy(namesTogether = true), InternetChoice.NONE)
+        assertEquals(always.toSet() + R.string.internet_limit_names, together.toSet())
+        val let = said(view.copy(unnamedLet = true), InternetChoice.NONE)
+        assertEquals(always.map { if (it == R.string.internet_limit_unnamed) R.string.internet_limit_unnamed_let else it }, let)
+        val offWifi = InternetChoice(offWifi = true)
+        assertEquals(always, said(view, offWifi))
+        assertEquals(always.toSet() + R.string.internet_limit_network, said(view, offWifi, behind = true).toSet())
     }
 
     @Test

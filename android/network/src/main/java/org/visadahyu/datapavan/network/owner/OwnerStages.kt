@@ -194,8 +194,8 @@ internal object OwnerStages {
     /** What the screens and the notification say, in this order. */
     enum class Line {
         WHY, WHY_MAYBE, UNSEEN, BY, TODAY, SOON, UNNAMED,
-        THEN, THEN_TOOL, THEN_TUNNEL, THEN_NOWHERE, THEN_LOCKED, THEN_NO_UDP, THEN_BLOCKING,
-        STOPPED, STOPPED_TOOL, STOPPED_TUNNEL, STOPPED_NOWHERE, STOPPED_LOCKED, STOPPED_NO_UDP, STOPPED_BLOCKING,
+        THEN, THEN_TOOL, THEN_TUNNEL, THEN_NOWHERE, THEN_LOCKED, THEN_NO_UDP, THEN_BLOCKING, THEN_CUT,
+        STOPPED, STOPPED_TOOL, STOPPED_TUNNEL, STOPPED_NOWHERE, STOPPED_LOCKED, STOPPED_NO_UDP, STOPPED_BLOCKING, STOPPED_CUT,
 
         /** In the notification alone: where to read what it changes ([notice]). */
         MORE,
@@ -242,6 +242,7 @@ internal object OwnerStages {
         if (way == Way.NOWHERE || way == Way.LOCKED) return@buildList
         if (way == Way.TOOL && !rules.udp) add(if (stopped) Line.STOPPED_NO_UDP else Line.THEN_NO_UDP)
         if (rules.blocking) add(if (stopped) Line.STOPPED_BLOCKING else Line.THEN_BLOCKING)
+        if (rules.cut) add(if (stopped) Line.STOPPED_CUT else Line.THEN_CUT)
     }
 
     /**
