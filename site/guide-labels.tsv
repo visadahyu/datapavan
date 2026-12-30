@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: CC0-1.0
 # The labels of guide-labels.tsv in the languages of the website's translated guides, as each tool's own translation has
 # them at guides.tsv's commit: written by scripts/guide-labels.py, never by hand and never translated by the project. The app
-# does not carry this file: it reads a label from the installed tool. No row: the tool has no such word in that language, and
+# does not carry this file: it reads a label from the installed tool. The words are the tools' authors', as data/tools/LICENSE
+# says of guide-labels.tsv, and the project claims no right in them. No row: the tool has no such word in that language, and
 # the page quotes the English one.
 # Columns: guide, key, lang and text as in guide-labels.tsv; source, the line that holds the text.
 v2rayng	settings	ru	Настройки	https://github.com/2dust/v2rayNG/blob/57907cf354d9769200ed4717b4430d605abe0952/V2rayNG/app/src/main/res/values-ru/strings.xml#L174

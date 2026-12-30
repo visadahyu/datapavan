@@ -220,7 +220,7 @@ it. A label written in code or in Flutter's files is what the source had at the 
 version may say otherwise. The website is in English until the translations unit, with parts 1, 2a and 3a's strings
 (ADR 0030); a translated page will quote each tool's labels in its language from the tool's own files. *Since 2026-12-30 the
 website's guides are in all of the site's eight languages, at the maintainer's word:* in the network part's strings of each,
-with the labels from each tool's own translation at the guide's commit (`data/tools/guide-labels-site.tsv`, read by
+with the labels from each tool's own translation at the guide's commit (`site/guide-labels.tsv`, read by
 `scripts/guide-labels.py`), and in English, marked as English, where the tool has none. The app does not carry that file. Every tool but
 the four the run tried waits for the maintainer's word for a device check.
 
