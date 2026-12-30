@@ -26,6 +26,9 @@ internal class HeldDay(val day: Long, sums: DayRecord.Sums) {
     /** Whether the network part ran, and could tell the apps' states, for long enough that the day counts. */
     val counts: Boolean = sums.hours >= SendMarks.HOURS_TO_COUNT
 
+    /** For how many whole hours it did. */
+    val hours: Int = sums.hours
+
     /** The apps that came back into the VPN on it. */
     val returned: Set<Int> = sums.returned
     val apps: Map<Int?, App> = sums.apps.mapValues { (_, app) -> App(app) }

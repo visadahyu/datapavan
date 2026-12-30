@@ -77,5 +77,5 @@ internal fun MarkedQuiet(quiet: List<MarkRows.Quiet>, onMarked: (Int, Int) -> Un
 }
 
 /** A local day, given as days since 1970, as the phone writes a date. */
-private fun dateText(day: Long): String =
+internal fun dateText(day: Long): String =
     DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(LocalDate.ofEpochDay(day).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()))

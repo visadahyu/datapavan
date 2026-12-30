@@ -56,6 +56,7 @@ import org.visadahyu.datapavan.network.activity.SensorUses
 import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.activity.Split
 import org.visadahyu.datapavan.network.activity.TrackerMarks
+import org.visadahyu.datapavan.network.activity.WeekView
 import org.visadahyu.datapavan.network.blocking.BlockingFacts
 import org.visadahyu.datapavan.network.blocking.BlockingSettings
 import org.visadahyu.datapavan.network.blocking.BlockingState
@@ -129,6 +130,19 @@ class NowActivity : ComponentActivity() {
     /** Whether the days by which apps are marked could not be opened then. */
     private val marksClosed = mutableStateOf(false)
     private var marking: Job? = null
+
+    /** The page of the last seven days, null while it is closed (ADR 0069), and its reading under way. */
+    private val week = mutableStateOf<WeekView?>(null)
+    private var weekRead: Job? = null
+    private val weekActions = org.visadahyu.datapavan.network.ui.WeekActions(
+        onOpen = {
+            week.value = WeekView.Reading
+            readWeek()
+        },
+        onClose = ::closeWeek,
+        onDay = { uid, day -> openHistory(uid, (LocalDate.now().toEpochDay() - day).coerceAtLeast(0).toInt(), tool = false) },
+        onLog = { startActivity(Intent(this, MainActivity::class.java)) },
+    )
 
     /** Whether the network's own proxy asked the engine for a password, read with each snapshot (S2). */
     private val beneathPassword = mutableStateOf(false)
@@ -290,6 +304,8 @@ class NowActivity : ComponentActivity() {
         savedInstanceState?.let { saved ->
             window.intValue = saved.getInt(SAVED_WINDOW, Snapshot.TEN_MINUTES)
             paused.value = saved.getBoolean(SAVED_PAUSED)
+            // That the page was open, and nothing of it.
+            if (saved.getBoolean(SAVED_WEEK)) week.value = WeekView.Reading
             NowRows.Order.restore(order, saved.getIntArray(SAVED_ORDER))
             // Which page, which day and which app: no use of it.
             saved.getString(SAVED_SENSOR)?.let { kind ->
@@ -308,6 +324,7 @@ class NowActivity : ComponentActivity() {
             val running by NetworkVpnService.running.collectAsState()
             val proxies by org.visadahyu.datapavan.network.proxy.ProxyContext.state.collectAsState()
             val stretches by Stretches.told.collectAsState()
+            val profile by Profile.state.collectAsState()
             val outside by org.visadahyu.datapavan.network.outside.Outside.told.collectAsState()
             NetworkTheme {
                 org.visadahyu.datapavan.safety.ProtectedContent {
@@ -323,6 +340,9 @@ class NowActivity : ComponentActivity() {
                         push = push,
                         marked = marked.value,
                         marksClosed = marksClosed.value,
+                        week = week.value,
+                        weekActions = weekActions,
+                        weekOffered = !profile,
                         splits = splits.value,
                         only = only.value,
                         window = window.intValue,
@@ -368,6 +388,7 @@ class NowActivity : ComponentActivity() {
                     proxyActions = proxyActions,
                     toolActions = toolActions,
                     onOnly = {
+                        closeWeek()
                         only.value = it
                         history.value = null
                         sensors.open(null)
@@ -418,7 +439,9 @@ class NowActivity : ComponentActivity() {
                     // Nor before this screen-on's clear has run (review N6): the engine may still hold what came while it was off.
                     val open = org.visadahyu.datapavan.network.lock.AppLock.gate.value == org.visadahyu.datapavan.network.lock.AppLock.Gate.OPEN &&
                         org.visadahyu.datapavan.network.lock.LockGate.screenCleared(this@NowActivity, NetworkProcess.screen.value)
-                    val page = sensors.view.asked != null
+                    val page = sensors.view.asked != null || week.value != null
+                    // What was read of the week went while its page stayed, as at a screen-off.
+                    if (open && week.value == WeekView.Reading && weekRead?.isActive != true) readWeek()
                     if (open) turnDay()
                     // What was read of the other days went while the history stayed: a retention chosen beside it, on a divided screen.
                     if (open) history.value?.let { if (it.past == null && (it.day != null || it.days.isEmpty())) readPast(it.app.uid, it.days.getOrNull(it.index), it.tool) }
@@ -448,6 +471,7 @@ class NowActivity : ComponentActivity() {
         outState.putBoolean(SAVED_PAUSED, paused.value)
         outState.putIntArray(SAVED_ORDER, NowRows.Order.save(order))
         outState.putString(SAVED_ONLY, only.value)
+        outState.putBoolean(SAVED_WEEK, week.value != null)
         history.value?.let {
             outState.putBoolean(SAVED_HISTORY, true)
             outState.putBoolean(SAVED_HISTORY_NO_APP, it.app.uid == null)
@@ -495,7 +519,32 @@ class NowActivity : ComponentActivity() {
         dropMarks()
     }
 
+    private fun closeWeek() {
+        weekRead?.cancel()
+        week.value = null
+    }
+
+    /** Reads the last seven days for their page ([PastReader.week]), with the names of the apps that it speaks of. */
+    private fun readWeek() {
+        weekRead?.cancel()
+        val clears = PastDays.current.clears.value
+        weekRead = lifecycleScope.launch {
+            val (choice, blocked) = withContext(worker) { readChoices() to readBlocking() }
+            val read = pastReader.week({ choice.isTool(it) || it == choice.pacHandler }, blocked) ?: return@launch
+            val of = (read as? WeekView.Read)?.week
+            val uids = of?.let { (it.apps + it.browsers).map { app -> app.uid } + it.marked.map { app -> app.uid } + it.installed.map { app -> app.uid } + it.tools + it.notKept }.orEmpty().distinct()
+            val known = names.keys.toSet()
+            val named = withContext(worker) { uids.filter { it !in known }.associateWith(appNames::of) }
+            // Never into a page whose days went meanwhile, or that was closed or left the screen.
+            if (PastDays.current.clears.value != clears || week.value == null || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return@launch
+            names.putAll(named)
+            week.value = read
+        }
+    }
+
     private fun dropMarks() {
+        weekRead?.cancel()
+        if (week.value != null) week.value = WeekView.Reading
         marking?.cancel()
         marked.value = emptyMap()
         marksClosed.value = false
@@ -1143,6 +1192,7 @@ class NowActivity : ComponentActivity() {
         private const val SAVED_PAUSED = "paused"
         private const val SAVED_ORDER = "order"
         private const val SAVED_ONLY = "only"
+        private const val SAVED_WEEK = "week"
         private const val SAVED_HISTORY = "history"
         private const val SAVED_HISTORY_UID = "history_uid"
         private const val SAVED_HISTORY_NO_APP = "history_no_app"

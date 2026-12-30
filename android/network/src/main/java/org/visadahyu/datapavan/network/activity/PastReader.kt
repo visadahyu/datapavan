@@ -2,13 +2,18 @@ package org.visadahyu.datapavan.network.activity
 
 import android.content.Context
 import android.content.pm.PackageManager
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 import org.visadahyu.datapavan.network.LeftOut
 import org.visadahyu.datapavan.network.NetworkProcess
+import org.visadahyu.datapavan.network.NetworkVpnService
 import org.visadahyu.datapavan.network.R
+import org.visadahyu.datapavan.network.blocking.BlockingFacts
 import org.visadahyu.datapavan.network.blocking.BlockingSettings
 import org.visadahyu.datapavan.network.blocking.BlockingState
 import org.visadahyu.datapavan.network.log.ConnectionLog
@@ -100,6 +105,32 @@ internal class PastReader(
             // With no list of trackers the rows say so already.
             BaselineStore.Reading.Closed -> Marks(emptyList(), closed = list() != null)
             is BaselineStore.Reading.Kept -> Marks(read.baseline.marked(::app).map { Compared.Marked(it.key, it.value, null) })
+        }
+    }
+
+    /**
+     * The last seven days that are over (ADR 0069), by the log alone, and only where it keeps 30: with fewer it does not know in which hours Datapavan saw anything.
+     * Null where what was read went meanwhile.
+     */
+    suspend fun week(carries: (Int) -> Boolean, blocking: BlockingView): WeekView? = withContext(thread) {
+        val log = ConnectionLog.of(context)
+        when {
+            Profile.on(context) -> return@withContext WeekView.Not(R.string.past_keep_nothing)
+            log.retentionDays < ConnectionLog.KEPT_TO_COMPARE -> return@withContext WeekView.Not(R.string.week_needs_30, log = true)
+            list() == null -> return@withContext WeekView.Not(R.string.split_no_list)
+        }
+        when (val read = keptDays { isActive }) {
+            PastDays.Reading.Gone -> null
+            PastDays.Reading.Closed -> WeekView.Not(R.string.past_closed)
+            is PastDays.Reading.Days -> {
+                val browsers = BlockingFacts.browsers(context.packageManager)
+                val zone = ZoneId.systemDefault()
+                fun start(day: Long) = LocalDate.ofEpochDay(day).atStartOfDay(zone)
+                val hours = ChronoUnit.HOURS.between(start(read.today - Week.DAYS), start(read.today)).toInt()
+                val week = Week.of(read.today, read.days, hours, { app(it, carries(it), blocking) }) { uid -> installed(uid).packages.any { it in browsers } }
+                val outside = (NetworkVpnService.leftOutNow.value?.apps ?: LeftOut.of(context).apps).mapNotNull { AppNames.label(context.packageManager, it) }
+                WeekView.Read(week, outside.sortedWith(java.text.Collator.getInstance()))
+            }
         }
     }
 

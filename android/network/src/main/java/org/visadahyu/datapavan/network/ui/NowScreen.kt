@@ -61,6 +61,7 @@ import org.visadahyu.datapavan.network.activity.SendingRows
 import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.activity.Split
 import org.visadahyu.datapavan.network.activity.TrackerMarks
+import org.visadahyu.datapavan.network.activity.WeekView
 import org.visadahyu.datapavan.network.dns.OnlyOdoh
 import org.visadahyu.datapavan.network.log.AppState
 import org.visadahyu.datapavan.network.owner.Owners
@@ -118,6 +119,10 @@ internal data class NowView(
     val marked: Map<Int, Compared.Marked> = emptyMap(),
     /** Whether the other days could not be opened, so that no app is marked. */
     val marksClosed: Boolean = false,
+    /** The page of the last seven days, where it is open (ADR 0069), what it does, and whether it is there at all. */
+    val week: WeekView? = null,
+    val weekActions: WeekActions = WeekActions(),
+    val weekOffered: Boolean = false,
     /**
      * What each app sent while it was not used, by the kinds of its destinations, in each of the three windows ([Split.now]; ADR 0061,
      * decision 2), made with the snapshot; null while no list of trackers was read.
@@ -241,6 +246,7 @@ internal fun NowScreen(
     // Kept here, above the history, so that coming back from it, or a rotation, finds the list where it was
     // (review c1 of W5's third part, screens, M2).
     val listState = rememberLazyListState()
+    val weekState = rememberLazyListState()
     // The app whose choice "Log where APP connects through a proxy" asks for its confirmation (unit C), kept across a
     // rotation: an SDK Runtime UID's row asks for its app.
     var asking by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -272,6 +278,9 @@ internal fun NowScreen(
                 history, view.groups[history.app.uid], view.trackers, view.companies, onDay, onCloseHistory, view.tunnelNames, onLogSwitch,
                 view.blocking, blockingActions, view.proxies, view.choices, onChoice, onToolChoice, view.sensors, onOnly, onNetwork, onAsk,
             )
+        } else if (view.week != null) {
+            BackHandler(onBack = view.weekActions.onClose)
+            WeekScreen(view.week, view.names, weekState, view.weekActions)
         } else if (view.sensors.asked != null) {
             BackHandler { view.sensors.actions.onPress(Press.BACK) }
             SensorPage(view.sensors, view.sensors.asked)
@@ -372,6 +381,9 @@ private fun NowList(
                 Facts(view, snapshot, onAllowAccess)
                 // At its head, not under the apps, where nobody comes who has many: each app's own page has the line too.
                 WrongLine()
+                if (view.weekOffered && view.only == null) {
+                    OutlinedButton(onClick = view.weekActions.onOpen, modifier = Modifier.testTag("now-week")) { Text(stringResource(R.string.week_title)) }
+                }
                 WindowChoice(window, onWindow)
                 Text(stringResource(R.string.now_sort_note), style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = onSort) { Text(stringResource(R.string.now_sort)) }

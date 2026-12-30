@@ -81,6 +81,7 @@ point 5), and holds them.
 | [0066](0066-android-10s-lost-descriptors.md) | Android 10's lost descriptors: what is still asked of it, and until when | Accepted |
 | [0067](0067-internet-per-app.md) | Internet per app: allowed, only while you use it, or not at all, refused before a byte leaves | Proposed |
 | [0068](0068-asking-an-apps-maker-what-was-sent.md) | Asking an app's maker what was sent: one letter, which the user sends | Accepted |
+| [0069](0069-the-last-seven-days.md) | The last seven days: a page that says first what it did not see | Accepted |
 
 ## Template
 

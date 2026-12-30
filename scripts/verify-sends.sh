@@ -10,6 +10,8 @@
 #      six earlier days that count nothing is marked, and the page says "6 so far";
 #   2. with a seventh the first 12 kB to a kind of tracker are marked, in the history and on the row in "Now", and nothing else is;
 #   3. a day of 9 kB before, and 9 kB today, are not marked; 900 kB more today are, with "at most 9 kB" beside them;
+#   3b. the last seven days (ADR 0069) say for how many hours Datapavan saw anything and what was sent in each state, without today; with 7 days
+#      kept there is no such week, and the page says why;
 #   4. of 200,000 connections in the log the comparison is made, and it says how long the days' first and second reading take;
 #   5. under "Keep nothing on this phone" no day is compared.
 #
@@ -297,6 +299,36 @@ says_about history-4 past_today_analytics 909000
 says_about history-4 past_most 9000
 echo "ok: 9 kB on a day after one of 9 kB are not marked, and 909 kB are, with the 9 kB beside them"
 
+# The page of the last seven days (ADR 0069): seven days that are over with six hours each, and what was sent on one of them in each state.
+week_open() {
+    adb shell am start -n "$PKG/$NETWORK_SCREEN" --activity-clear-top --ez now true </dev/null >/dev/null
+    within 15 has_id now || fail "\"Now\" did not open"
+    tap_text "The last seven days" || fail "\"Now\" has no button to the last seven days"
+    within 15 has_id week || fail "the page of the last seven days did not open"
+}
+days_before 7 "$APP_UID:9000:background:$TRACKER" "$APP_UID:4000000:notification:$OTHER"
+send 700000 "$TRACKER"
+told
+week_open
+for _ in 1 2 3 4 5; do
+    page week-1
+    if ! says week-1 week_reading >/dev/null; then break; fi
+done
+says_this week-1 week_seen_hours 42
+says_about week-1 week_background 9000
+says_about week-1 week_notification 4000000
+says week-1 week_new_none >/dev/null || fail "the week does not say that no day of it is marked"
+says week-1 week_not_spy >/dev/null || fail "the week does not say that it is no check for spying apps"
+grep -qh 'text="Analytics trackers: on 1 day"' "$SCREENS"/week-1.*.xml || fail "the week does not say on how many days the shell sent to analytics trackers"
+echo "ok: the last seven days say 42 hours, and what the shell sent in the background and with a notification on one of them, today's 700 kB not among it"
+asked 'log-retention 7 set' log-retention 7 || fail "retention could not be set to 7 days"
+week_open
+page week-2
+says week-2 week_needs_30 >/dev/null || fail "with 7 days kept, the page does not say why there is no week"
+says_not week-2 week_seen_hours
+asked 'log-retention 30 set' log-retention 30 || fail "retention could not be set"
+echo "ok: with 7 days kept there is no week, and the page says why"
+
 days_before 7
 # No screen of Datapavan's reads the days meanwhile: "Now" does as it opens.
 adb shell input keyevent KEYCODE_HOME </dev/null
@@ -352,6 +384,9 @@ says now-6 split_analytics >/dev/null || fail "\"Now\" does not show what the sh
 says_not now-6 past_today_analytics
 says_not now-6 past_today
 says_not now-6 now_marked_yesterday
+adb shell am start -n "$PKG/$NETWORK_SCREEN" --activity-clear-top --ez now true </dev/null >/dev/null
+within 15 has_id now || fail "\"Now\" did not open for all apps"
+! scroll_to "The last seven days" || fail "under \"Keep nothing on this phone\" \"Now\" offers the last seven days"
 history_open
 page history-6
 says history-6 past_keep_nothing >/dev/null || fail "the history does not say that nothing is compared under \"Keep nothing on this phone\""

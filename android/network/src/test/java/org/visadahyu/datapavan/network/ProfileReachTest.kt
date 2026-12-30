@@ -115,7 +115,10 @@ class ProfileReachTest {
             assertTrue(drop, "past = null" in body && "dropMarks()" in body)
         }
         // A reading that comes back after either finds its days gone.
-        assertEquals(2, Regex("if \\(PastDays\\.current\\.clears\\.value != clears \\|\\| ").findAll(now).count())
+        assertEquals("the marks, the history's days and the week", 3, Regex("if \\(PastDays\\.current\\.clears\\.value != clears \\|\\| ").findAll(now).count())
+        // The page of the last seven days (ADR 0069) keeps that it is open, and nothing that it showed.
+        val marks = now.substringAfter("private fun dropMarks() {").substringBefore("\n    }\n")
+        assertTrue(marks, "weekRead?.cancel()" in marks && "if (week.value != null) week.value = WeekView.Reading" in marks)
         assertTrue("PastDays.current.forget()" in now.substringAfter("private fun turnDay() {").substringBefore("\n    }\n"))
         assertTrue("PastDays.current.forget()" in now.substringAfter("override fun onDestroy() {").substringBefore("\n    }\n"))
     }

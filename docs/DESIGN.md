@@ -119,7 +119,7 @@ Shipping without network permission at all is a strong trust signal: the app *ca
 
 ### v0.4 "Report", in Datapavan Advanced
 
-- A weekly plain-language report, exportable as PDF or JSON.
+- **The last seven days:** a page in plain words, which says first for how many hours Datapavan saw anything ([ADR 0069](decisions/0069-the-last-seven-days.md)). No file and no notice at first.
 - **GDPR helper:** a GDPR Article 15 request to an app's maker, naming the trackers that Datapavan saw the app contact, which the user sends ([ADR 0068](decisions/0068-asking-an-apps-maker-what-was-sent.md)). None to the tracking companies: such a letter needs the phone's advertising ID, and ties it to a mailbox for good.
 
 ### Later (stage 2 preview; full plan in [ROADMAP.md](../ROADMAP.md))
@@ -1589,6 +1589,7 @@ Each decision is recorded in full, with context and consequences, as an ADR in
 | [0066](decisions/0066-android-10s-lost-descriptors.md) | Android 10's lost descriptors: what is still asked of it, and until when | Accepted |
 | [0067](decisions/0067-internet-per-app.md) | Internet per app: allowed, only while you use it, or not at all, refused before a byte leaves | Proposed |
 | [0068](decisions/0068-asking-an-apps-maker-what-was-sent.md) | Asking an app's maker what was sent: one letter, which the user sends | Accepted |
+| [0069](decisions/0069-the-last-seven-days.md) | The last seven days: a page that says first what it did not see | Accepted |
 
 ## 15. Names
 
