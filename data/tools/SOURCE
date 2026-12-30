@@ -11,6 +11,8 @@ not-settled: values marked 'unknown' or ending in '?' need a device test. v2rayN
   Orbot in proxy mode were tested on devices on 2026-11-11 (docs/spikes/2026-11-real-tools.md): the port
   bound, the SOCKS5 greeting and UDP ASSOCIATE agree with the table. Notes in
   docs/spikes/2026-11-table-of-tools.md.
+site-labels: 145 labels of 14 guides in Russian and Persian (guide-labels-site.tsv), read on 2026-12-30 by
+  scripts/guide-labels.py from each tool's own translation at the commit guides.tsv names
 guides-method: each tool's steps read by hand from its source at the release tag guides.tsv names, every step, label,
   listener and auth with the line that shows it; scripts/guides.py checks them against this table, and with --against
   against clones of the sources (2026-11-21: 532 lines found, none missing). The labels are each tool's own UI words,
