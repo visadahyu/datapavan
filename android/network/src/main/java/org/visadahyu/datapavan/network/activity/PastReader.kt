@@ -2,9 +2,7 @@ package org.visadahyu.datapavan.network.activity
 
 import android.content.Context
 import android.content.pm.PackageManager
-import java.time.LocalDate
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.isActive
@@ -18,6 +16,7 @@ import org.visadahyu.datapavan.network.blocking.BlockingSettings
 import org.visadahyu.datapavan.network.blocking.BlockingState
 import org.visadahyu.datapavan.network.log.ConnectionLog
 import org.visadahyu.datapavan.network.log.SumsKeys
+import org.visadahyu.datapavan.network.owner.Owners
 import org.visadahyu.datapavan.network.proxy.ProxyContext
 import org.visadahyu.datapavan.network.summary.NoticeDays
 import org.visadahyu.datapavan.network.summary.NoticeMarks
@@ -124,12 +123,13 @@ internal class PastReader(
             PastDays.Reading.Closed -> WeekView.Not(R.string.past_closed)
             is PastDays.Reading.Days -> {
                 val browsers = BlockingFacts.browsers(context.packageManager)
-                val zone = ZoneId.systemDefault()
-                fun start(day: Long) = LocalDate.ofEpochDay(day).atStartOfDay(zone)
-                val hours = ChronoUnit.HOURS.between(start(read.today - Week.DAYS), start(read.today)).toInt()
-                val week = Week.of(read.today, read.days, hours, { app(it, carries(it), blocking) }) { uid -> installed(uid).packages.any { it in browsers } }
-                val outside = (NetworkVpnService.leftOutNow.value?.apps ?: LeftOut.of(context).apps).mapNotNull { AppNames.label(context.packageManager, it) }
-                WeekView.Read(week, outside.sortedWith(java.text.Collator.getInstance()))
+                val known = HashMap<Int, Installed>()
+                fun known(uid: Int) = known.getOrPut(uid) { installed(uid) }
+                val week = Week.of(read.today, read.days, Week.hoursOf(read.today, ZoneId.systemDefault()), { app(it, carries(it), blocking, known(it)) }) { uid -> known(uid).packages.any { it in browsers } }
+                // Datapavan itself puts the user's tool outside, where that has to reach the network by itself.
+                val tool = known(Owners.toolOut).packages
+                val outside = ((NetworkVpnService.leftOutNow.value?.apps ?: LeftOut.of(context).apps) + tool).mapNotNull { AppNames.label(context.packageManager, it) }
+                WeekView.Read(week, outside.distinct().sortedWith(java.text.Collator.getInstance()), off = !NetworkVpnService.running.value)
             }
         }
     }
@@ -203,8 +203,7 @@ internal class PastReader(
         return Installed(names, infos.minOfOrNull { it.firstInstallTime }, infos.filter { it.lastUpdateTime > it.firstInstallTime }.maxOfOrNull { it.lastUpdateTime })
     }
 
-    private fun app(uid: Int, carries: Boolean, blocking: BlockingView): Compared.App {
-        val installed = installed(uid)
+    private fun app(uid: Int, carries: Boolean, blocking: BlockingView, installed: Installed = installed(uid)): Compared.App {
         val log = ConnectionLog.of(context)
         val out = LeftOut.holds(context, uid, installed.packages)
         return Compared.App(uid, installed.first?.let(log::dayOf), installed.updated?.let(log::dayOf), carries, out, blockedNow(blocking, uid, installed.packages))

@@ -306,7 +306,8 @@ week_open() {
     tap_text "The last seven days" || fail "\"Now\" has no button to the last seven days"
     within 15 has_id week || fail "the page of the last seven days did not open"
 }
-days_before 7 "$APP_UID:9000:background:$TRACKER" "$APP_UID:4000000:notification:$OTHER"
+# Fourteen earlier days: the one with the sends has eleven before it, so that something could be marked.
+days_before 14 "$APP_UID:9000:background:$TRACKER" "$APP_UID:4000000:notification:$OTHER"
 send 700000 "$TRACKER"
 told
 week_open
@@ -321,6 +322,15 @@ says week-1 week_new_none >/dev/null || fail "the week does not say that no day 
 says week-1 week_not_spy >/dev/null || fail "the week does not say that it is no check for spying apps"
 grep -qh 'text="Analytics trackers: on 1 day"' "$SCREENS"/week-1.*.xml || fail "the week does not say on how many days the shell sent to analytics trackers"
 echo "ok: the last seven days say 42 hours, and what the shell sent in the background and with a notification on one of them, today's 700 kB not among it"
+days_before 14 "$APP_UID:12000:background:$TRACKER"
+week_open
+for _ in 1 2 3 4 5; do
+    page week-3
+    if ! says week-3 week_reading >/dev/null; then break; fi
+done
+says week-3 week_new_marked >/dev/null || fail "a first 12 kB to a kind of tracker, three days ago, are not among what is new"
+says_not week-3 week_new_none
+echo "ok: a day that is marked stands under what is new"
 asked 'log-retention 7 set' log-retention 7 || fail "retention could not be set to 7 days"
 week_open
 page week-2

@@ -187,7 +187,8 @@
     <string name="week_seen_hours">Hours in which Datapavan could see: at least %1$d of %2$d.</string>
     <!-- Two dates. -->
     <string name="week_seen_days">The days are %1$s to %2$s. Today is not among them.</string>
-    <string name="week_seen_rest">What apps sent in the other hours is not on this page.</string>
+    <string name="week_seen_rest">In the other hours Datapavan saw nothing, or only a part, or could not tell whether you were using an app.</string>
+    <string name="week_vpn_off">Datapavan\'s VPN is off now, so it does not see what apps send.</string>
     <!-- %1$s: names of apps, with commas between them. So in the next, and in "week_tools". -->
     <string name="week_outside">These apps are outside Datapavan\'s VPN now, and it does not see them: %1$s.</string>
     <string name="week_not_kept">For some connections of these apps, where they went is not kept: %1$s.</string>
@@ -196,18 +197,22 @@
     <string name="week_no_state">Apps sent %1$s while Datapavan could not tell whether you were using them.</string>
 
     <string name="week_new">What is new</string>
-    <string name="week_new_marked">On these days an app sent far more in the background than on the days before. Tap one to see that day.</string>
+    <string name="week_new_marked">On these days an app sent far more in the background than before, or this much to a kind of place for the first time. Tap one to see which.</string>
     <string name="week_new_none">No day of this week is marked. That says nothing about an app.</string>
     <!-- %1$s: an app's name. %2$s: a date. -->
     <string name="week_new_day">%1$s, %2$s</string>
     <!-- Over a list of apps, each with the date of its installation. -->
-    <string name="week_new_installed">Installed in these days, and sent data while you were not using it, or when Datapavan could not tell:</string>
+    <string name="week_new_installed">Installed in these days, and sent data while not on your screen, or when Datapavan could not tell:</string>
     <string name="week_no_state_only">Datapavan could not tell whether you were using it when it sent.</string>
     <string name="week_new_noticed">If somebody else put an app on this phone, they may notice when you block or remove it. If that could be so, first talk to a service that supports people facing abuse, or to someone you trust. Use a phone or computer that this person cannot reach.</string>
 
-    <string name="week_unused">Sent while you were not using them</string>
+    <!-- "On your screen": an app that shows a notification, such as music or a call, can be in use without it. -->
+    <string name="week_unused">Sent while they were not on your screen</string>
     <string name="week_unused_order">The order is the alphabet\'s and says nothing about an app. Tap one to see more of it.</string>
-    <string name="week_unused_none">In the hours in which Datapavan could see, it saw no app send data while you were not using it.</string>
+    <string name="week_unused_none">In the hours in which Datapavan could see, it saw no app send data while it was not on your screen.</string>
+    <string name="week_unused_apart">Apart from the apps named below, Datapavan saw no app send data while it was not on your screen.</string>
+    <string name="week_unused_unknown">In these days Datapavan could not see which app was on your screen.</string>
+    <string name="week_notification_means">While its notification could show, you may have been using the app: for a call, music or directions. To which kinds of place it sent then is told only where the connection itself said so.</string>
     <!-- %1$d: days, from 1 to 7. %2$s: a size. -->
     <plurals name="week_background">
         <item quantity="one">Sent %2$s in the background, on %1$d of the 7 days.</item>
@@ -232,19 +237,22 @@
     <string name="week_kind_same_company">Trackers of the app\'s own company</string>
     <string name="week_kind_off">Places not on the tracker list, or with no name seen</string>
     <!-- %1$s: one of the kinds above. -->
-    <string name="week_may">Perhaps also, by a name that is not certain: %1$s</string>
+    <string name="week_may">Perhaps also, in the background or when Datapavan could not tell: %1$s</string>
+    <string name="week_may_any">Perhaps also to trackers: some of its connections did not say where they went.</string>
     <string name="week_left_out">Where some of its connections went is not kept.</string>
     <string name="week_blocked">Datapavan blocked some of its connections to trackers.</string>
-    <!-- %1$d: how many apps there are, more than five. -->
-    <string name="week_all">Show all %1$d</string>
+    <!-- %1$d: how many there are, more than five. -->
+    <string name="week_all">Show all apps (%1$d)</string>
+    <string name="week_all_browsers">Show all browsers (%1$d)</string>
+    <string name="week_first">Show only the first five</string>
 
     <string name="week_browsers">Browsers</string>
-    <string name="week_browsers_what">What a browser sends is mostly what the websites you opened asked for.</string>
+    <string name="week_browsers_what">Android says that these apps can open any website. What a browser sends is often what a website asked for.</string>
     <string name="week_limits">What this page does not say</string>
     <string name="week_not_spy">This page is not a check for spying apps. An app that is not here may still have sent something.</string>
     <plurals name="week_more">
-        <item quantity="one">%1$d more app sent something, but only while you were using it, or when Datapavan could not tell.</item>
-        <item quantity="other">%1$d more apps sent something, but only while you were using them, or when Datapavan could not tell.</item>
+        <item quantity="one">%1$d more app sent something, but only while it was on your screen, or when Datapavan could not tell.</item>
+        <item quantity="other">%1$d more apps sent something, but only while they were on your screen, or when Datapavan could not tell.</item>
     </plurals>
     <string name="week_tools">These apps carry other apps\' traffic, so nothing more is said of them: %1$s.</string>
 </resources>

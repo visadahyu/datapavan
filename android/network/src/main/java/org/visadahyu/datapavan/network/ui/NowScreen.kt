@@ -27,6 +27,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -246,7 +247,15 @@ internal fun NowScreen(
     // Kept here, above the history, so that coming back from it, or a rotation, finds the list where it was
     // (review c1 of W5's third part, screens, M2).
     val listState = rememberLazyListState()
-    val weekState = rememberLazyListState()
+    // And of the page of the last seven days, until it is closed (its review of 2026-12-30, M8).
+    val weekList = rememberLazyListState()
+    var weekWhole by rememberSaveable { mutableStateOf(intArrayOf()) }
+    LaunchedEffect(view.week == null) {
+        if (view.week == null) {
+            weekWhole = intArrayOf()
+            weekList.requestScrollToItem(0)
+        }
+    }
     // The app whose choice "Log where APP connects through a proxy" asks for its confirmation (unit C), kept across a
     // rotation: an SDK Runtime UID's row asks for its app.
     var asking by rememberSaveable { mutableStateOf<Int?>(null) }
@@ -278,12 +287,14 @@ internal fun NowScreen(
                 history, view.groups[history.app.uid], view.trackers, view.companies, onDay, onCloseHistory, view.tunnelNames, onLogSwitch,
                 view.blocking, blockingActions, view.proxies, view.choices, onChoice, onToolChoice, view.sensors, onOnly, onNetwork, onAsk,
             )
-        } else if (view.week != null) {
-            BackHandler(onBack = view.weekActions.onClose)
-            WeekScreen(view.week, view.names, weekState, view.weekActions)
         } else if (view.sensors.asked != null) {
+            // Before the week, from whose apps' pages it opens too: Back leads there again.
             BackHandler { view.sensors.actions.onPress(Press.BACK) }
             SensorPage(view.sensors, view.sensors.asked)
+        } else if (view.week != null) {
+            BackHandler(onBack = view.weekActions.onClose)
+            val place = WeekPlace(weekList, weekWhole.toSet()) { all -> weekWhole = if (all in weekWhole) weekWhole.filter { it != all }.toIntArray() else weekWhole + all }
+            WeekScreen(view.week, view.names, place, view.weekActions)
         } else {
             NowList(view, listState, onWindow, onSort, onAll, onHistory, onAllowAccess, onLogSwitch, blockingActions, onPause, onChoice, onToolChoice, onMarked)
         }

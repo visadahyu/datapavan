@@ -1,6 +1,8 @@
 package org.visadahyu.datapavan.network.activity
 
 import java.io.File
+import java.time.LocalDate
+import java.time.ZoneId
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -108,6 +110,50 @@ class WeekTest {
         assertTrue(WeekSay(R.string.week_may, kind = R.string.week_kind_profiling) in WeekRows.says(of))
     }
 
+    /** A connection with no name in a tunnel may have gone to any tracker: that is one sentence, and no list of eight kinds. */
+    @Test
+    fun aConnectionWithNoNameNamesNoKind() {
+        val days = Days().send(today - 1, 500, ANALYTICS)
+        for (place in SendMarks.FIRST_KIND until OFF_LIST) days.maybe(today - 1, 90, place)
+        val says = WeekRows.says(week(days).apps.single()).map { it.words }
+        assertEquals(1, says.count { it == R.string.week_may_any })
+        assertEquals(0, says.count { it == R.string.week_may })
+    }
+
+    /** That no app sent anything is said only of hours that were seen, and never over browsers or tools that did. */
+    @Test
+    fun noAppIsSaidOnlyWhereItIsSo() {
+        fun over(days: Days, tools: Set<Int> = emptySet(), browsers: Set<Int> = emptySet()) = WeekRows.over(week(days, tools = tools, browsers = browsers))
+        val sent = { Days().send(today - 1, 10) }
+        assertEquals(R.string.week_unused_none, over(Days()))
+        assertEquals(R.string.week_unused_order, over(sent()))
+        assertEquals(R.string.week_unused_apart, over(sent(), browsers = setOf(app)))
+        assertEquals(R.string.week_unused_apart, over(sent(), tools = setOf(app)))
+        assertEquals("a log that was just set to 30 days", R.string.week_unused_unknown, over(Days(hours = { 0 }).send(today - 1, 10, state = State.NONE)))
+    }
+
+    /** Each kind has its own words, in the order of the ten numbers. */
+    @Test
+    fun theKindsHaveTheirWords() {
+        val words = listOf(
+            SendMarks.ANALYTICS to R.string.week_kind_analytics, ADVERTISEMENT to R.string.week_kind_advertising, PROFILING to R.string.week_kind_profiling,
+            SendMarks.IDENTIFICATION to R.string.week_kind_identification, SendMarks.LOCATION to R.string.week_kind_location, SendMarks.CRASH_REPORTING to R.string.week_kind_crash,
+            SendMarks.NO_STATED_KIND to R.string.week_kind_open, SendMarks.SAME_COMPANY to R.string.week_kind_same_company, OFF_LIST to R.string.week_kind_off,
+        )
+        assertEquals((SendMarks.FIRST_KIND until SendMarks.NUMBERS).toList(), words.map { it.first })
+        for ((place, of) in words) assertEquals("$place", of, WeekRows.kind(place))
+    }
+
+    /** Seven days have an hour more or less where the clocks change in them. */
+    @Test
+    fun theHoursOfSevenDays() {
+        fun hours(before: String, zone: String = "Europe/Berlin") = Week.hoursOf(LocalDate.parse(before).toEpochDay(), ZoneId.of(zone))
+        assertEquals(168, hours("2026-12-30"))
+        assertEquals(169, hours("2026-10-28"))
+        assertEquals(167, hours("2026-03-31"))
+        assertEquals(168, hours("2026-10-28", "Europe/Istanbul"))
+    }
+
     /** Browsers and tools send what websites and other apps ask for: neither stands among the apps. */
     @Test
     fun browsersAndToolsStandApart() {
@@ -124,10 +170,21 @@ class WeekTest {
     fun anAppInstalledInTheseDaysIsNew() {
         val days = Days().send(today - 4, 3_000).send(today - 6, 77_000).send(today - 1, 5, state = State.NONE, uid = other).send(today - 1, 5, state = State.IN_USE, uid = 10_125)
         val week = week(days, installed = { today - 5 })
-        assertEquals(setOf(Week.New(app, today - 5, listed = true, last = today - 4), Week.New(other, today - 5, listed = false, last = today - 1)), week.installed.toSet())
+        assertEquals(setOf(Week.New(app, today - 5, null, today - 4), Week.New(other, today - 5, R.string.week_no_state_only, today - 1)), week.installed.toSet())
         assertEquals("what an earlier app with its number sent is not its own", 3_000L, week.apps.single().background?.bytes)
         assertEquals("one that sent only in use is among the others", 1, week.more)
         assertEquals("installed long ago", emptyList<Week.New>(), week(days, installed = { today - 8 }).installed)
+        assertEquals("a tool, whose traffic is others'", listOf(Week.New(app, today - 5, R.string.past_tool, today - 4)), week(days, { today - 5 }, tools = setOf(app)).installed.filter { it.uid == app })
+    }
+
+    /** An app's SDK Runtime has a number of its own, ten thousand above, and is no app of its own: it makes its app new, and is not one more. */
+    @Test
+    fun anSdkRuntimeIsItsApps() {
+        val days = Days().send(today - 2, 10).send(today - 1, 10, state = State.NONE, uid = app + 10_000).send(today - 1, 10, state = State.NONE, uid = other + 10_000)
+        val week = week(days, installed = { if (it == other) today - 3 else 0 })
+        assertEquals(listOf(Week.New(other, today - 3, R.string.week_no_state_only, today - 1)), week.installed)
+        assertEquals(0, week.more)
+        assertEquals(1, week(days).more)
     }
 
     /** What is new is what the app's own page marks on that day, by one rule. */
@@ -161,6 +218,7 @@ class WeekTest {
         val week = week(Days().send(today - 1, 10, TOTAL).leaveOut(today - 1, 10), updated = today - 2)
         assertEquals(setOf(app), week.notKept)
         assertEquals(listOf(R.plurals.week_background, R.string.week_left_out, R.string.past_updated), WeekRows.says(week.apps.single()).map { it.words })
+        assertEquals("the last one is all that Android tells", today, week(Days().send(today - 1, 10), updated = today).apps.single().updated)
         assertNull("an update before the week", week(Days().send(today - 1, 10), updated = today - 9).apps.single().updated)
     }
 
@@ -171,18 +229,48 @@ class WeekTest {
         assertEquals(listOf(2, 4, 3, 1), WeekRows.sorted(names.keys, { it }, names::getValue))
     }
 
-    /** The page: what was seen stands first, the standing sentence under everything and behind no condition; nothing of the microphone; and only with 30 days kept. */
+    /** The page: what was seen stands first, the standing sentence under everything and behind no condition; and only with 30 days kept. */
     @Test
     fun whatThePageSaysAlways() {
-        val screen = File("src/main/java/org/visadahyu/datapavan/network/ui/WeekScreen.kt").readText()
-        val page = screen.substringAfter("LazyListScope.week(").substringBefore("\n}\n")
-        val parts = listOf("Seen(view, names)", "New(week, names, actions)", "R.string.week_unused)", "Apps(week.apps", "R.string.week_browsers)", "R.string.week_not_spy").map(page::indexOf)
+        val page = screen.substringAfter("private fun LazyListScope.week(").substringBefore("\n}\n")
+        val parts = listOf("Seen(view, names)", "New(week, names, actions)", "R.string.week_unused)", "apps(week.apps", "R.string.week_browsers)", "R.string.week_not_spy").map(page::indexOf)
         assertEquals("in this order", parts.sorted(), parts)
         assertTrue(parts.all { it > 0 })
         assertTrue("\n            Text(stringResource(R.string.week_not_spy)" in page && "    item {\n        // Always" in page)
-        assertFalse(Regex("(?i)sensor|micro(phone)?\\b.*R\\.string|camera.*R\\.string").containsMatchIn(page))
+        val seen = screen.substringAfter("private fun Seen(").substringBefore("\n}\n")
+        assertEquals("the hours before all else", seen.indexOf("R.string.week_seen_hours"), Regex("R\\.string\\.week_(?!seen\\))").find(seen)?.range?.first)
+        assertTrue("\n        Text(stringResource(R.string.week_seen_hours" in seen)
+        val new = screen.substringAfter("private fun New(").substringBefore("\n}\n")
+        assertTrue("whoever put it there may notice: before the way to it", new.indexOf("R.string.week_new_noticed") in 1 until new.indexOf("week.installed, { it.uid }"))
         val reader = File("src/main/java/org/visadahyu/datapavan/network/activity/PastReader.kt").readText().substringAfter("suspend fun week(").substringBefore("\n    }\n")
         assertTrue("log.retentionDays < ConnectionLog.KEPT_TO_COMPARE -> return@withContext WeekView.Not(R.string.week_needs_30, log = true)" in reader)
         assertTrue("Profile.on(context) -> return@withContext" in reader)
+        assertTrue("the user's list, and the tool that Datapavan puts outside itself", "LeftOut.of(context).apps) + tool)" in reader)
     }
+
+    /** Nothing of the microphone or the cameras anywhere on it (ADR 0061, decision 3a), nor a tracker's name, nor an order but the alphabet's. */
+    @Test
+    fun whatThePageNeverSays() {
+        val rows = File("src/main/java/org/visadahyu/datapavan/network/activity/Week.kt").readText()
+        val words = Regex("R\\.(?:string|plurals)\\.([a-z0-9_]+)").findAll(screen + rows).map { it.groupValues[1] }.toSet()
+        assertEquals(emptyList<String>(), words.filter { Regex("sensor|microphone|camera|recor").containsMatchIn(it) })
+        val said = File("src/main/res/values/strings_untranslated.xml").readText().lines().filter { "name=\"week_" in it }
+        assertTrue(said.size > 40)
+        assertEquals(emptyList<String>(), said.filter { Regex("(?i)microphone|camera|record").containsMatchIn(it) })
+        assertEquals("every list is sorted by its names", 3, Regex("WeekRows\\.sorted\\(").findAll(screen).count())
+        assertFalse(Regex("sortedBy|sortedWith|maxBy").containsMatchIn(screen))
+    }
+
+    /** From an app's page to the microphone's and back; and the list where it was, until the page is closed. */
+    @Test
+    fun theWayThroughThePages() {
+        val now = File("src/main/java/org/visadahyu/datapavan/network/ui/NowScreen.kt").readText()
+        val order = listOf("if (history != null) {", "} else if (view.sensors.asked != null) {", "} else if (view.week != null) {", "NowList(view").map(now::indexOf)
+        assertEquals(order.sorted(), order)
+        assertTrue(order.all { it > 0 })
+        assertTrue("LaunchedEffect(view.week == null)" in now && now.indexOf("val weekList = rememberLazyListState()") < order.first())
+        assertFalse("kept above the page, not in it", "rememberLazyListState" in screen)
+    }
+
+    private val screen = File("src/main/java/org/visadahyu/datapavan/network/ui/WeekScreen.kt").readText()
 }
