@@ -88,6 +88,8 @@ internal class InUse(private val phone: Phone) {
         val events = phone.events(states.queryFrom(now, booted)) ?: return false
         // One millisecond past now: an event of this very moment is wanted here.
         val reading = states.read(events, now + 1, phone::uidOf, phone.keyboard(), startedAt = booted, bootedAt = booted, notifies = phone::notifies, screenNow = phone.screenOn())
+        // What this reading covers is told anew: an app that was taken for in use, since the event of its end came late, was so no longer than that event says.
+        for (kept in listOf(used, notified)) kept.replaceAll { _, at -> minOf(at, reading.from) }
         for (interval in reading.intervals) {
             val kept = when (interval.state) {
                 States.IN_USE -> used
