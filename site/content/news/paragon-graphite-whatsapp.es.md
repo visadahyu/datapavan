@@ -3,6 +3,7 @@ title: "WhatsApp avisa a unas 90 personas sobre el software espía de Paragon; h
 date: 2025-01-31
 categories: ["spyware"]
 params:
+  head: "WhatsApp avisa a unas 90 personas: software espía de Paragon"
   source: "Citizen Lab"
   link: "https://citizenlab.ca/2025/03/a-first-look-at-paragons-proliferating-spyware-operations/"
   source2: "The Hacker News"

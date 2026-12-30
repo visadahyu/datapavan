@@ -3,6 +3,7 @@ title: "Citizen Lab подробно описала Webloc, инструмент
 date: 2026-04-09
 categories: ["spyware", "data"]
 params:
+  head: "Webloc: слежка за телефонами по данным приложений и рекламы"
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/analysis-of-penlinks-ad-based-geolocation-surveillance-tech/"
   source2: "The Hacker News"

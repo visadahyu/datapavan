@@ -3,6 +3,7 @@ title: "WhatsApp corrige trois failles ; l’une, dans l’appli Android, a pu 
 date: 2026-11-20
 categories: ["flaws"]
 params:
+  head: "WhatsApp corrige trois failles, l’une peut-être exploitée"
   source: "WhatsApp"
   link: "https://www.whatsapp.com/security/advisories/2026"
   source2: "The Hacker News"

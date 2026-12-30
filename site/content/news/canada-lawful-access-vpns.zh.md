@@ -3,6 +3,7 @@ title: "Windscribe 将离开加拿大：一项新法律可能要求在线服务�
 date: 2026-12-16
 categories: ["law", "vpns"]
 params:
+  head: "Windscribe 将离开加拿大：新法可能要求保存元数据"
   source: "Parliament of Canada"
   link: "https://www.parl.ca/DocumentViewer/en/45-1/bill/C-22/royal-assent"
   source2: "Windscribe"

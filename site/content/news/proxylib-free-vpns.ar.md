@@ -3,6 +3,7 @@ title: "تطبيقات VPN مجانية على Google Play حوّلت الهوا
 date: 2024-03-26
 categories: ["vpns", "malware"]
 params:
+  head: "تطبيقات VPN مجانية حوّلت الهواتف سرًّا إلى خوادم وكيلة"
   source: "BleepingComputer (on HUMAN's research)"
   link: "https://www.bleepingcomputer.com/news/security/free-vpn-apps-on-google-play-turned-android-phones-into-proxies/"
   source2: "Malwarebytes"

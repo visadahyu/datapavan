@@ -3,6 +3,7 @@ title: "الربط بشريحة SIM: الهند تقول إن على تطبيق�
 date: 2026-12-12
 categories: ["law"]
 params:
+  head: "الهند: ربط تطبيقات المراسلة بشريحة SIM من ١ يناير ٢٠٢٧"
   source: "Press Information Bureau, Government of India"
   link: "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2348812"
   source2: "Internet Freedom Foundation"

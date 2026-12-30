@@ -3,6 +3,7 @@ title: "العثور على حزمة SDK باسم SpinOk ذات ميزات تج�
 date: 2023-05-29
 categories: ["data", "malware"]
 params:
+  head: "حزمة SpinOk بميزات تجسس: ٤٢١ مليون تنزيل للتطبيقات"
   source: "Doctor Web"
   link: "https://news.drweb.com/show/?i=14705"
   source2: "Security Affairs"

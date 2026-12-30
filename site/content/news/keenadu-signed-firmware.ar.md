@@ -3,6 +3,7 @@ title: "العثور على الباب الخلفي Keenadu في برامج ثا
 date: 2026-02-17
 categories: ["malware"]
 params:
+  head: "Keenadu: باب خلفي في برامج ثابتة موقَّعة لأجهزة لوحية"
   source: "Kaspersky Securelist"
   link: "https://securelist.com/keenadu-android-backdoor/118913/"
   source2: "BleepingComputer"

@@ -3,6 +3,7 @@ title: "WhatsApp 修复三个漏洞；其中 Android 应用的一个可能被用
 date: 2026-11-20
 categories: ["flaws"]
 params:
+  head: "WhatsApp 修复三个漏洞，其一可能已被用于诈骗"
   source: "WhatsApp"
   link: "https://www.whatsapp.com/security/advisories/2026"
   source2: "The Hacker News"

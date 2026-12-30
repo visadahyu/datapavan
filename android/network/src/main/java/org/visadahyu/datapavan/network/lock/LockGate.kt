@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.KeyboardType
@@ -487,7 +488,16 @@ internal fun SetCodeGate(onSet: () -> Unit, onCancel: () -> Unit) {
 /** A code-change or a code for the profile, as a full screen with a way back. */
 @Composable
 internal fun SetCodeScreen(onSet: () -> Unit, onCancel: () -> Unit) {
-    Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.background) {
+    // Named for screen readers, which say it as it takes the page's place: without a name TalkBack went on reading where
+    // the page before it had been (the walk of 2026-12-30).
+    val paneName = stringResource(R.string.lock_set_title)
+    Surface(
+        modifier = Modifier.fillMaxSize().semantics {
+            testTagsAsResourceId = true
+            paneTitle = paneName
+        },
+        color = MaterialTheme.colorScheme.background,
+    ) {
         Column(
             modifier = Modifier.safeDrawingPadding().verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),

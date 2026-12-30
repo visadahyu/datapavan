@@ -3,6 +3,7 @@ title: "در پشتی Keenadu در فرم‌ور تبلت‌های اندروی�
 date: 2026-02-17
 categories: ["malware"]
 params:
+  head: "Keenadu: در پشتی در فرم‌ور امضاشده تبلت‌های اندرویدی"
   source: "Kaspersky Securelist"
   link: "https://securelist.com/keenadu-android-backdoor/118913/"
   source2: "BleepingComputer"

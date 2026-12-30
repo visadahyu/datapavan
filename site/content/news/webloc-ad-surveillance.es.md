@@ -3,6 +3,7 @@ title: "Citizen Lab detalla Webloc, una herramienta que rastrea teléfonos media
 date: 2026-04-09
 categories: ["spyware", "data"]
 params:
+  head: "Webloc rastrea teléfonos con datos de apps y publicidad"
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/analysis-of-penlinks-ad-based-geolocation-surveillance-tech/"
   source2: "The Hacker News"

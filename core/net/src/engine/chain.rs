@@ -222,8 +222,10 @@ impl Shared {
     /// The way of the app `uid`, cut or not. An app sent through a tunnel
     /// goes there, whatever the chain says (each app has one route, W7); and while any app goes through a
     /// tunnel, a flow whose app Android cannot name goes through the default one, never directly (ADR 0035,
-    /// question 7 as settled).
+    /// question 7 as settled). An app's part in Android's SDK Runtime has a UID of its own, which the network part never names,
+    /// and goes the app's way.
     fn app_way(&self, uid: Option<u32>) -> Route {
+        let uid = uid.map(super::proxied::app_of);
         // An app the network part did not name when it last handed its routes over, one installed since (with a new UID
         // when installed again), goes where the network part answered, asked at its first flow, and nowhere until then,
         // never on a default way: directly it could be an app the user sends through a tunnel or the tool (the
@@ -841,6 +843,32 @@ mod tests {
         for to in local {
             assert!(is(&shared.tcp_route(None, to), false), "no tunnel: {to}");
         }
+    }
+
+    /// An app's part in Android's SDK Runtime, whose UID is ten thousand above the app's, goes the app's way, into its tunnel or
+    /// through the tool, and never directly beside it; that of an app the network part did not name goes nowhere until it
+    /// answered for the app.
+    #[test]
+    fn the_sdk_runtime_of_an_app_goes_the_apps_way() {
+        use super::super::tunnels::AppRoute;
+        const TUNNELLED: u32 = 10_700;
+        const NEW: u32 = 10_800;
+        let shared = shared();
+        let server = SocketAddr::from(([93, 184, 216, 34], 443));
+        let route = |uid: u32| shared.route(Some(uid + 10_000), server);
+        *lock(&shared.chain) = Some(Arc::new(chain(Some(&[CHAINED]))));
+        shared.tunnels.set(&super::super::TunnelSetting {
+            routes: std::iter::once((TUNNELLED, 1)).collect(),
+            known: Some(Arc::new([CHAINED, DIRECT, TUNNELLED].into_iter().collect())),
+            ..Default::default()
+        });
+        assert!(matches!(route(TUNNELLED), Route::Tunnel(1)));
+        assert!(is(&route(CHAINED), true));
+        assert!(is(&route(DIRECT), false));
+        assert!(matches!(route(NEW), Route::Refused));
+        let now = std::time::Instant::now();
+        shared.tunnels.answered(NEW, Some(AppRoute::Tunnel(1)), now);
+        assert!(matches!(route(NEW), Route::Tunnel(1)));
     }
 
     /// With unnamed flows handed to the tool (ADR 0066, decision 5), a flow of no named app goes through it, to a

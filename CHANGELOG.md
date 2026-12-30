@@ -26,7 +26,8 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
   Where the relays are blocked, "Now", the names' section and a notification say so, and one tap uses the other encrypted ways
   for an hour. Off by default (ADR 0042, "Only Oblivious DoH").
 - Advanced: **what went outside the VPN,** as far as Android's own count tells. "Now" says how much each app that you left out sent
-  and received, and how much all the others did, at the least, in a time without the VPN. It needs usage access. Whether traffic
+  and received, and how much all the others did, at the least, in a time without the VPN. It needs usage access. Where the VPN
+  was set up again and the phone was too busy to tell whether apps were without it for a moment, "Now" says that too. Whether traffic
   went around the VPN while it was on is not shown yet (DESIGN §13.3, BH4).
 - Advanced: **which apps keep a connection open while you are not using them:** for how long, with whom, how often a little data
   passed and how much. It is a fact and no warning: messengers, players and push services do it. An app can easily avoid the line,
@@ -85,6 +86,7 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 
 ### Fixed
 
+- Advanced: the page that sets Datapavan Advanced's own code now tells a screen reader its name as it opens.
 - Advanced: a download could stand still for good after the VPN was set up again in the middle of it, as it is some minutes after
   an update: the connection had broken off, and an app that only reads was never told. It is told now, and can begin again.
 - Advanced: after the phone changed networks, an app that only waits for messages through WireGuard could hear nothing until
@@ -108,9 +110,18 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
   through your circumvention tool, that is data which the tool should have hidden. Now Datapavan stops handing out downloads just before, and goes
   on just after. They pause for a moment and more often survive it. When another app takes
   the VPN's place, Datapavan hears of it only afterwards, and up to some 100 kB can still go that way. Versions up to 0.2.2 have this (read in their code, not measured on them).
+- Advanced: **a part of an app that Android runs beside it could go directly** though you had chosen the app for your circumvention tool or a WireGuard
+  configuration, and tracker blocking did not cover it in any case. Android 13 and later can run an app's advertising libraries that way ("SDK Runtime"), under
+  a number of their own, by which Datapavan did not know the app. Now such a part goes the app's way, and is blocked as the app is. Google
+  [has said that it ends the SDK Runtime](https://privacysandbox.google.com/blog/update-on-plans-for-privacy-sandbox-technologies). Found by reading our own code; not seen on
+  a phone. Versions up to 0.2.2 have this, but where you send every app through your tool.
 - Both editions: the data pack's list of the attestation keys that Google revoked is of 30 December 2026: 58 more than in 0.2.2, whose list is of
   29 October. A phone that answers with one of those keys could pass the hardware check until now. Google's page has a third root key now,
   for post-quantum keys alone; Datapavan does not trust it, since no answer it asks for can end there.
+- Both editions: **the key that signs Lantern for Android leaked** in December 2026, as [its maker says](https://github.com/getlantern/lantern/pull/9435).
+  Whoever has it can make an app that a phone takes as an update of Lantern. Datapavan no longer shows a copy signed with that key as genuine: it says that the
+  copy cannot be confirmed. It says so of genuine copies too, until Lantern's maker gives the app another key, so an update does not take the
+  warning away yet. If you use Lantern, install it from its maker's own page or from Google Play only.
 
 ## [0.2.2] - 2026-12-26
 
@@ -122,7 +133,7 @@ project has reviewed their code or their security yet. The larger release planne
 
 ### Known
 
-*Added on 2026-12-28, after the release: two faults found while 0.3.0 was built, which mends both.*
+*Added on 2026-12-28 and 2026-12-30, after the release: four faults found while 0.3.0 was built, which mends them.*
 
 - Advanced: **a piece of what apps download can go past the VPN** while the VPN is set up again, as when you leave an app out, a
   network uses the VPN's own addresses, or Advanced is updated. For that moment Android has no VPN for the apps, and it was known
@@ -132,6 +143,11 @@ project has reviewed their code or their security yet. The larger release planne
   hide. This was read in the code of 0.2.2 and not measured on it; the versions before have it too. How it is with Android's
   "Block connections without VPN" on has not been measured. Until 0.3.0, let downloads end before you change which apps are left out.
 - Advanced: such a download can stand still for good afterwards, without a word to the app. Begin it again.
+- Advanced: **a part of an app that Android runs beside it can go directly** though you chose the app for your circumvention tool or a WireGuard configuration,
+  and tracker blocking does not cover it: an app's advertising libraries in the "SDK Runtime" of Android 13 and later. Sending every app through
+  your tool closes the first. Found by reading our own code; not seen on a phone.
+- Both editions show a copy of **Lantern** as genuine that is signed with the key which [leaked in December](https://github.com/getlantern/lantern/pull/9435). Whoever has
+  that key can make such a copy. Install Lantern from its maker's own page or from Google Play only.
 
 ### Security
 

@@ -3,6 +3,7 @@ title: "هک Gravy Analytics نشان می‌دهد داده مکانی برنا
 date: 2025-01-07
 categories: ["data"]
 params:
+  head: "هک Gravy Analytics: داده مکانی برنامه‌ها در دست دلال‌ها"
   source: "404 Media"
   link: "https://www.404media.co/hackers-claim-massive-breach-of-location-data-giant-threaten-to-leak-data/"
   source2: "The Register"

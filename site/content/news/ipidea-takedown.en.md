@@ -3,6 +3,7 @@ title: "Google disrupts IPIDEA, a proxy network built on ordinary apps"
 date: 2026-01-29
 categories: ["malware", "data"]
 params:
+  head: "IPIDEA: Google disrupts a proxy network in ordinary apps"
   source: "Google Threat Intelligence Group"
   link: "https://cloud.google.com/blog/topics/threat-intelligence/disrupting-largest-residential-proxy-network"
   source2: "iTnews"

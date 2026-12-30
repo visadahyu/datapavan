@@ -3,6 +3,7 @@ title: "WhatsApp funktioniert ab Januar nicht mehr auf iPhones mit anfälligem i
 date: 2026-12-16
 categories: ["flaws", "malware"]
 params:
+  head: "WhatsApp ab Januar nicht mehr auf iPhones mit anfälligem iOS"
   source: "WhatsApp Help Center"
   link: "https://faq.whatsapp.com/239772381906374/?cms_platform=iphone&lang=en"
   source2: "BleepingComputer"

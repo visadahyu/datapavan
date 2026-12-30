@@ -1113,8 +1113,8 @@
     <string name="chain_port_stranger">Une autre appli écoutait sur le port de votre outil de contournement. Datapavan ne lui a rien envoyé et a cherché votre outil à nouveau.</string>
     <string name="frozen_title">Le VPN de Datapavan</string>
     <string name="frozen_body">Désactivez le VPN pour voir ses réglages.</string>
-    <string name="signature_compromised">Cette copie de l\'appli %1$s est signée avec une clé que son développeur a signalée comme divulguée depuis le %2$s. Cette copie ne peut donc pas être confirmée. Mettez à jour %1$s, ou réinstallez-la depuis son site officiel ou sa boutique officielle.</string>
-    <string name="signature_compromised_other_name">Cette appli n\'est pas %1$s, mais elle est signée avec une clé du développeur de %1$s, que ce développeur a signalée comme divulguée depuis le %2$s. Il peut s\'agir d\'une version de %1$s sous un autre nom, ou d\'une appli créée par quiconque détient cette clé : la clé de cette appli n\'indique donc rien sur son auteur.</string>
+    <string name="signature_compromised">Cette copie de l\'appli %1$s est signée avec une clé que son développeur a signalée comme divulguée. Pour Datapavan, cette clé est divulguée depuis le %2$s. Cette copie ne peut donc pas être confirmée. N\'installez %1$s et ses mises à jour que depuis son site officiel ou sa boutique officielle. Cet avertissement reste affiché jusqu\'à ce que le développeur signe l\'appli avec une nouvelle clé.</string>
+    <string name="signature_compromised_other_name">Cette appli n\'est pas %1$s, mais elle est signée avec une clé du développeur de %1$s, que ce développeur a signalée comme divulguée. Pour Datapavan, cette clé est divulguée depuis le %2$s. L\'appli peut être une version de %1$s sous un autre nom, ou une appli créée par quiconque détient cette clé : la clé de cette appli n\'indique donc rien sur son auteur.</string>
     <string name="setup_what_preview">Datapavan Advanced est une préversion. Personne en dehors du projet n\'a encore examiné son code ni sa sécurité.</string>
     <string name="stopped_title">Le VPN de Datapavan est désactivé</string>
     <string name="stopped_text">Il s\'est arrêté sans que vous l\'ayez désactivé. Tant qu\'il est désactivé, toutes les applis vont directement sur Internet, sauf si Android bloque les connexions sans VPN.</string>
@@ -1454,7 +1454,7 @@
         <item quantity="many">Le journal n\'indique pas %1$d utilisations courtes du micro ou d\'un appareil photo ce jour-là : il y en avait trop.</item>
         <item quantity="other">Le journal n\'indique pas %1$d utilisations courtes du micro ou d\'un appareil photo ce jour-là : il y en avait trop.</item>
     </plurals>
-    <string name="sensor_day_no_record">Pour ce jour, le journal ne dit pas ce qui a été utilisé pendant des appels téléphoniques. Il ne le dit que si le VPN de Datapavan a fonctionné six heures ou plus ce jour-là et n\'a pas planté.</string>
+    <string name="sensor_day_no_record">Pour ce jour, le journal ne dit pas ce qui a été utilisé pendant des appels téléphoniques. Il ne le dit que si le VPN de Datapavan a fonctionné six heures ou plus ce jour-là. Après un plantage, le compte de ces heures repart de zéro.</string>
     <string name="sensor_day_today">Ce qui a été utilisé aujourd\'hui pendant un appel téléphonique, ou peu avant ou après, est ajouté après minuit, sans ses heures.</string>
     <string name="sensor_limits_title">Ce que cette page ne voit pas</string>
     <string name="sensor_limit_inferred">Datapavan déduit ses listes de ce qu\'Android dit de l\'activité de chaque appli. Il peut s\'agir d\'une appli qui n\'est pas dans la liste.</string>

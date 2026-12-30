@@ -3,6 +3,7 @@ title: "Meta Muse будет передавать ваши интересы в F
 date: 2026-12-18
 categories: ["data"]
 params:
+  head: "Meta Muse передаст ваши интересы в Facebook для рекламы"
   source: "Meta (Muse blog)"
   link: "https://muse.ai/blog/muse-interests-connector"
   source2: "Meta Help Center"

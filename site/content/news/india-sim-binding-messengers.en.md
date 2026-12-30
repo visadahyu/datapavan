@@ -3,6 +3,7 @@ title: "SIM binding: India says messaging apps must check for the account's SIM 
 date: 2026-12-12
 categories: ["law"]
 params:
+  head: "India: SIM binding for messaging apps from 1 January 2027"
   source: "Press Information Bureau, Government of India"
   link: "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2348812"
   source2: "Internet Freedom Foundation"

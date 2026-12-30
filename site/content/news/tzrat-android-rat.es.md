@@ -3,6 +3,7 @@ title: "ESET descubre TZRat, un malware para Android que se hace pasar por Chrom
 date: 2026-12-01
 categories: ["malware"]
 params:
+  head: "TZRat: malware de Android que se hace pasar por Chrome"
   source: "ESET"
   link: "https://www.eset.com/blog/en/research/silent-takeover-new-android-malware-secretly-streams-screens/"
   source2: "The Hacker News"

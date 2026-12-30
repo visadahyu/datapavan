@@ -3,6 +3,7 @@ title: "Un sénateur américain dit que des gouvernements ont demandé des relev
 date: 2023-12-06
 categories: ["spyware", "data"]
 params:
+  head: "Sénateur US : des gouvernements ont demandé des données push"
   source: "Benton Institute (on Senator Wyden's letter)"
   link: "https://www.benton.org/headlines/letter-senator-ron-wyden-d-or-us-attorney-general-merrick-garland"
   source2: "UPI"

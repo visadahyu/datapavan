@@ -3,6 +3,7 @@ title: "FBI 就 BADBOX 2.0 发出警告：数百万台家用设备被感染，�
 date: 2025-06-05
 categories: ["malware"]
 params:
+  head: "BADBOX 2.0：FBI 警告数百万台家用设备被感染"
   source: "FBI Internet Crime Complaint Center"
   link: "https://www.ic3.gov/PSA/2025/PSA250605"
   source2: "Google"

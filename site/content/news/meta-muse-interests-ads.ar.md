@@ -3,6 +3,7 @@ title: "Meta Muse سيشارك اهتماماتك مع Facebook وInstagram لأ
 date: 2026-12-18
 categories: ["data"]
 params:
+  head: "Meta Muse سيشارك اهتماماتك مع Facebook للإعلانات"
   source: "Meta (Muse blog)"
   link: "https://muse.ai/blog/muse-interests-connector"
   source2: "Meta Help Center"

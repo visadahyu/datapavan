@@ -3,6 +3,7 @@ title: "Keenadu backdoor found in validly signed Android tablet firmware"
 date: 2026-02-17
 categories: ["malware"]
 params:
+  head: "Keenadu backdoor in validly signed Android tablet firmware"
   source: "Kaspersky Securelist"
   link: "https://securelist.com/keenadu-android-backdoor/118913/"
   source2: "BleepingComputer"

@@ -3,6 +3,7 @@ title: "Des applis VPN gratuites sur Google Play transformaient secrètement des
 date: 2024-03-26
 categories: ["vpns", "malware"]
 params:
+  head: "VPN gratuits : des téléphones changés en proxys à votre insu"
   source: "BleepingComputer (on HUMAN's research)"
   link: "https://www.bleepingcomputer.com/news/security/free-vpn-apps-on-google-play-turned-android-phones-into-proxies/"
   source2: "Malwarebytes"

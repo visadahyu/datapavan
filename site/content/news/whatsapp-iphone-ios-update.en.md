@@ -3,6 +3,7 @@ title: "WhatsApp will stop working on iPhones with a vulnerable iOS from January
 date: 2026-12-16
 categories: ["flaws", "malware"]
 params:
+  head: "WhatsApp to stop on iPhones with a vulnerable iOS in January"
   source: "WhatsApp Help Center"
   link: "https://faq.whatsapp.com/239772381906374/?cms_platform=iphone&lang=en"
   source2: "BleepingComputer"

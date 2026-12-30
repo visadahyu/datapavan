@@ -3,6 +3,7 @@ title: "Google retire des applis contenant un SDK de collecte de données, estim
 date: 2022-04-06
 categories: ["data"]
 params:
+  head: "Measurement Systems : Google retire des applis avec ce SDK"
   source: "SiliconANGLE (on the AppCensus findings)"
   link: "https://siliconangle.com/2022/04/06/google-removes-android-apps-spyware-linked-us-security-agencies/"
   source2: "Bitdefender"

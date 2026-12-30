@@ -3,6 +3,7 @@ title: "تطبيقات Facebook وInstagram وYandex ربطت تصفح الوي�
 date: 2025-06-03
 categories: ["data"]
 params:
+  head: "تطبيقات Meta وYandex ربطت تصفح الويب بالمستخدمين"
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"
   source2: "Privacy International"

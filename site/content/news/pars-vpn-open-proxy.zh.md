@@ -3,6 +3,7 @@ title: "Datapavan 实验室：Pars VPN 连接期间在手机上运行一个无�
 date: 2026-12-19
 categories: ["own-findings", "vpns", "flaws"]
 params:
+  head: "Pars VPN 在手机上运行无需密码的开放代理"
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/pars-vpn-open-proxy.md"
   source2: "Google Play"

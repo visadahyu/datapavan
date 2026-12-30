@@ -3,6 +3,7 @@ title: "Google Messages pouvait exécuter le code d’un attaquant par RCS, sans
 date: 2026-12-21
 categories: ["flaws"]
 params:
+  head: "Google Messages : faille RCS zéro clic pour exécuter du code"
   source: "Tower of Hanoi"
   link: "https://towerofhanoi.it/writeups/google-messages-rcs-rce/"
   source2: "The Hacker News"

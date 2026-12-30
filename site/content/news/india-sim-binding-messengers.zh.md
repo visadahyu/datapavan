@@ -3,6 +3,7 @@ title: "SIM 卡绑定：印度称，自 2027 年 1 月 1 日起，即时通讯�
 date: 2026-12-12
 categories: ["law"]
 params:
+  head: "印度：即时通讯应用 2027 年 1 月 1 日起须绑定 SIM 卡"
   source: "Press Information Bureau, Government of India"
   link: "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2348812"
   source2: "Internet Freedom Foundation"

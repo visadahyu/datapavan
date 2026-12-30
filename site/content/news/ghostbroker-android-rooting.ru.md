@@ -3,6 +3,7 @@ title: "GhostBroker, вредоносная программа для Android с
 date: 2026-12-17
 categories: ["malware", "flaws"]
 params:
+  head: "GhostBroker: Android-вредонос может получить root"
   source: "ESET"
   link: "https://www.eset.com/blog/en/research/trading-trouble-ghostbroker-roots-android-devices-darkswordbroker-targets-ios/"
   source2: "The Hacker News"

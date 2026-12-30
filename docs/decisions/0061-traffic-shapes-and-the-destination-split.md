@@ -204,8 +204,8 @@ its own.
 
 **The rules,** for all four:
 - **A day that counts** is one on which the network part ran six hours or more with usage access, since without it no
-  app has a state. The flags keep their own count of such days: with the log, one sealed mark for each day, gone with
-  that day (ADR 0037); with the baseline, a number for the phone. A comparison needs **seven besides today;** until then
+  app has a state. The flags keep their own count of such days: with the log, how many whole hours of
+  each day could tell the apps' states, gone with that day (ADR 0037, as built); with the baseline, a number for the phone. A comparison needs **seven besides today;** until then
   the view says how many there are ("Datapavan marks a day only after 7 days that count. It has 3 from before this day."). Bytes seen on other days
   still count towards a most.
 - **An app is held back** for seven days that count after it was installed (Android's own install date, read and not

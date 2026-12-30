@@ -27,7 +27,7 @@ not work for you.
 | Large text on the same screens of Basic: every text grows at Android's largest font size and display size with bold text | CI (English, Persian), locally (more languages) | the same script's large pass: each text's height compared with its height at the default size; the pictures read by eye, since a text cut off inside a box that grew does not show in the numbers |
 | A keyboard's Tab (or a switch, which moves the same focus) reaches every button that Basic's summary and settings first show, in reading order | CI (English, Persian) | the same script's keyboard walk: Tab after Tab, the focused element read from each dump |
 | The colours of both themes | CI | `ThemeTest`: every text colour on every ground |
-| What TalkBack says on arriving at each screen and item by item, in which language and voice, and each screen's accessibility tree (roles, headings, states, names, each text's language), on 39 screens in each language on 2026-12-29 ([the latest walk](#the-latest-talkback-walk)); every screen of both editions, which ADR 0039's gate 9 asks before Datapavan Advanced's first release: not done for 0.2.1 or 0.2.2, whose notes name the gate; planned for January 2027 | locally, last on 2026-12-29 (below) | `scripts/talkback-walk.sh` on an emulator with TalkBack, with a speech engine and an accessibility service of our own that write down what TalkBack says and what each screen holds; `scripts/talkback-check.py` reads the record |
+| What TalkBack says on arriving at each screen and item by item, in which language and voice, and each screen's accessibility tree (roles, headings, states, names, each text's language), on 57 screens in each language, 39 on 2026-12-29 and 18 more on 2026-12-30 ([the latest walk](#the-latest-talkback-walk)); every screen of both editions, which ADR 0039's gate 9 asks before Datapavan Advanced's first release: not done for 0.2.1 or 0.2.2, whose notes name the gate; planned for January 2027 | locally, last on 2026-12-30 (below) | `scripts/talkback-walk.sh` on an emulator with TalkBack, with a speech engine and an accessibility service of our own that write down what TalkBack says and what each screen holds; `scripts/talkback-check.py` reads the record |
 | Every page of the website: axe-core's WCAG 2.0 to 2.2 A and AA rules, reflow at 320 px, text spacing, text at 200%, a keyboard walk with the contrast of each focus ring, forced colours | locally, before each deployment | `scripts/a11y-site.sh` |
 | What the website can be held to without a browser: languages and directions, headings, names, the language list, landmarks, zoom, the colours of both schemes, each language's site map against the pages built, links to the repository's files | CI, every change | `scripts/check-site.py` |
 | People who use a screen reader every day, and people who use large text or magnification | asked before Datapavan Advanced's first release; not done for 0.2.1 or 0.2.2, whose notes name the gate; planned for March 2027, which depends on finding the people | the test with real users that gates it ([ADR 0045](https://github.com/visadahyu/datapavan/blob/main/docs/decisions/0045-three-editions-of-one-app.md), decision 8) |
@@ -41,7 +41,7 @@ Read again when a screen or a page is added or changed:
 
 - **Reaching a page more than one way (2.4.5).** On the site, every page is in the site map of its language, which
   every page's footer links, beside the header's navigation and the footer's own links; the guides, which are in
-  English only, are in every language's map, marked as English, and in their own index. `check-site.py` holds each
+  English, Russian and Persian only, are in every language's map, marked as English in the others, and in their own index. `check-site.py` holds each
   map to the pages built. The apps are not a set of web pages, and EN 301 549 does not apply 2.4.5 to software; each
   screen is reached from the bottom bar or from the screen before it, and the plan also from its launcher shortcut.
 - **The same thing named the same way (3.2.3, 3.2.4).** The bottom bar's four destinations keep their order and
@@ -73,6 +73,20 @@ Read again when a screen or a page is added or changed:
   own colours already pass WCAG AA in both themes, and do not change with that setting yet: a known gap, below.
 
 ## The latest TalkBack walk
+
+On 2026-12-30, the screens that no walk had reached (`WALK_ONLY=rest scripts/talkback-walk.sh`), with TalkBack 17.0 at its default
+settings on Android 17 (an emulator), with Datapavan Advanced set to English, Persian and Arabic on a phone set to English: 18
+screens in each language, 54 in all, some 2,300 utterances. They are "Keep nothing on this phone", off, on, with a code set and with a panic app
+connected; the page that sets the code, and the same page after a code that is too short; the lock, after a wrong code, and what it
+says to somebody who forgot the code; the apps chosen one by one, with none and with one; the import of a WireGuard configuration
+before it is kept; and the questions that Datapavan asks: before the switch goes on, before a panic app is connected, by the
+app's request and by hand, before one goes, before a configuration goes, and before everything is wiped.
+
+- **One fault was found and mended:** as the page that sets the code opened, TalkBack first read two items of the page before it. The page now
+  says its name as it opens, once TalkBack has ended the item that it was reading. That was in a first run, in English alone; the 54 screens above are of the app as mended.
+- **Then no problem on any screen.** Every item has a name, every page a heading, and each question over a page says its title as it opens,
+  and "Dialog" before it, but for the one before a panic app is connected by hand, which says the app's name there. Where the panic app
+  itself asks, the question is a page of its own.
 
 On 2026-12-29, after 0.3.0's last translations, with TalkBack 17.0 at its default settings on Android 17 (an emulator), with
 Datapavan Advanced set to English, Persian and Arabic on a phone set to English: 39 screens in each language, 117 in all, some
@@ -126,13 +140,14 @@ walk of 2026-12-05 above heard them in Persian and Arabic.
 
 Not walked yet:
 
-- an app's history, which needs the VPN on with traffic;
-- the guides;
-- the WireGuard screens and the import's confirmation;
-- what 0.2.2 adds: the page "Your number and your SIM", the SIM's card over the list of apps that the phone's own software
-  installed, and the screen of the apps left out as it is now;
-- what 0.3.0 adds: "Microphone" and "Cameras", an app's days compared, Android's record of last use and its guide, the public record on "Is this
-  copy genuine?", "If Datapavan is wrong", the checklist's new switches, and the widget;
+- the SIM's card over the list of apps that the phone's own software installed;
+- an app's days compared, which needs a log of several days;
+- the widget, which stands on the launcher;
+- "Microphone" and "Cameras" with a use on them;
+- the questions before another VPN's place is taken, before a stop while Android blocks connections without a VPN, and before an app's proxy or a tool's
+  own connections are logged;
+- three pages of the lock: the one in every network screen's place after a wipe while the VPN runs, the one after the code's key was lost, and the one that
+  asks for a code first;
 - any screen with the phone itself set to Persian or Arabic.
 
 What the walk found:
@@ -183,13 +198,11 @@ What the walk found:
   colours pass WCAG AA in both themes, but do not yet change with that setting.
 - **The keyboard in the apps:** the walk checks that Tab reaches every button in order, not how visible the focus is
   (Material's own focus tint, which no check measures yet, 2.4.7), and not the arrow keys.
-- **The walk does not reach every screen yet:** the screens of Advanced's own lock (setting a code, entering it, forgetting it), the
-  screen of "Keep nothing on this phone", the list of the apps you chose, the import of a WireGuard configuration, connecting a panic
-  app, the questions in windows of their own but for one, and a phone set to Persian or Arabic. Gate 9 of ADR 0039 asks for them before Datapavan Advanced's first release; 0.2.1 and 0.2.2 do not have them, and their notes say so. The walk of every screen is planned for January 2027.
+- **The walk does not reach every screen yet:** what is left stands under "Not walked yet", above. Gate 9 of ADR 0039 asks for them before Datapavan Advanced's first release; 0.2.1 and 0.2.2 do not have them, and their notes say so. The walk of every screen is planned for January 2027.
 - **No independent audit yet.** The checks above are the project's own and automated tools' own. A review by
   people who use assistive technology every day comes with Datapavan Advanced's test with real users; a professional
   accessibility audit is not planned yet.
-- **The website's guides are in English only.** Every page says so where it links them.
+- **The website's guides are in English, Russian and Persian only.** Every page in another language says so where it links them.
 
 ## Tell us
 

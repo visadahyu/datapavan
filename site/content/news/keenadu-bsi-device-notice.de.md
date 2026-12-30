@@ -3,6 +3,7 @@ title: "Das BSI warnt Besitzer von mit Keenadu infizierten Android-Geräten mit 
 date: 2026-12-16
 categories: ["malware"]
 params:
+  head: "Keenadu: BSI warnt Besitzer infizierter Android-Geräte"
   source: "BSI"
   link: "https://www.bsi.bund.de/DE/Service-Navi/Presse/Pressemitteilungen/Presse2026/260316_BSI_informiert_Betroffene_Keenadu.html"
   source2: "BfDI"

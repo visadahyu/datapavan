@@ -3,6 +3,7 @@ title: "La muestra gratuita de un corredor de datos contenía 3600 millones de p
 date: 2024-07-16
 categories: ["data"]
 params:
+  head: "Corredor de datos: 3600 millones de ubicaciones en Alemania"
   source: "netzpolitik.org"
   link: "https://netzpolitik.org/2024/data-broker-files-how-data-brokers-sell-our-location-data-and-jeopardise-national-security/"
   source2: "The Record"

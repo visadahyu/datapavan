@@ -891,7 +891,7 @@ impl Tunnels {
             // Flows of a tunnel gone or set anew end, whose source may no longer be the configuration's.
             table.end_where(|(_, flow, protocol)| {
                 replaced.contains(&flow.tunnel)
-                    || (protocol == UDP && moved.contains(&flow.uid))
+                    || (protocol == UDP && moved.contains(&flow.uid.map(super::proxied::app_of)))
                     || (protocol == UDP
                         && default_moved
                         && flow.uid.is_none_or(|uid| uid == super::unnamed::AID_DNS))
@@ -4074,6 +4074,43 @@ pub(super) mod tests {
         drop(runtime);
     }
 
+    /// Of an app's part in Android's SDK Runtime, whose number the network part never names, it is asked as of the app, and the part goes by
+    /// that answer.
+    #[tokio::test]
+    async fn the_kotlin_side_is_asked_of_the_app_for_its_sdk_runtime() {
+        use super::super::chain::Route;
+        struct Runtime;
+        impl super::super::Platform for Runtime {
+            fn owner(&self, _: u8, _: SocketAddr, _: SocketAddr) -> Option<u32> {
+                Some(20_400)
+            }
+            fn protect(&self, _: std::os::fd::RawFd) -> bool {
+                true
+            }
+            fn log(&self, _: &[u8]) {}
+            fn route_of_app(&self, uid: u32) -> Option<AppRoute> {
+                Some(if uid == 10_400 {
+                    AppRoute::Tunnel(1)
+                } else {
+                    AppRoute::Direct
+                })
+            }
+        }
+        let shared = Arc::new(super::super::tests::shared_with(Arc::new(Runtime)));
+        let mut named = setting(
+            vec![configured(1, "0.0.0.0/0", false)],
+            &[(10_300, 1)],
+            false,
+        );
+        named.known = Some(Arc::new([10_300].into_iter().collect()));
+        shared.tunnels.set(&named);
+        let web = SocketAddr::from(([93, 184, 216, 34], 443));
+        let app = SocketAddr::from((shared.addresses.tun4, 40_000));
+        let uid = super::super::upstream::owner(&shared, TCP, app, web).await;
+        assert_eq!(uid, Some(20_400));
+        assert!(matches!(shared.route(uid, web), Route::Tunnel(1)));
+    }
+
     /// "Local network directly", per configuration and off by default: a tunnelled app's private,
     /// link-local, unique-local and multicast destinations go directly, but not the configuration's own
     /// network, its DNS server, or the network part's addresses.
@@ -5601,6 +5638,47 @@ pub(super) mod tests {
                 .is_none_or(|uid| uid == super::super::unnamed::AID_DNS)),
             "none of no app's or the resolver's left"
         );
+    }
+
+    /// An app's UDP flows end as its route changes, and those of its part in Android's SDK Runtime with them; another app's stay.
+    #[test]
+    fn a_route_that_moves_ends_the_flows_of_the_app_and_of_its_sdk_runtime() {
+        let shared = shared();
+        let set = |to: u32| {
+            let two = vec![
+                configured(1, "0.0.0.0/0", false),
+                configured(2, "0.0.0.0/0", false),
+            ];
+            shared
+                .tunnels
+                .set(&setting(two, &[(10_300, to), (10_301, 1)], false));
+        };
+        set(1);
+        let at = shared.addresses;
+        for (port, uid) in [
+            (5_001, 10_300),
+            (5_002, 20_300),
+            (5_003, 10_301),
+            (5_004, 20_301),
+        ] {
+            let app = SocketAddr::from((at.tun4, port));
+            let ends = (
+                SocketAddr::from(([10, 77, 0, 2], port)),
+                SocketAddr::from(([10, 77, 0, 1], 443)),
+            );
+            let flow = Tflow::new((1, Some(uid)), (0, None), ends, true, 0);
+            let to = SocketAddr::from(([93, 184, 216, 34], 443));
+            let opened = shared.tunnels.open((UDP, app, to), flow, Instant::now());
+            assert!(opened.is_ok());
+        }
+        set(2);
+        let mut left: Vec<Option<u32>> = lock(&shared.tunnels.table)
+            .flows
+            .values()
+            .map(|flow| flow.uid)
+            .collect();
+        left.sort_unstable();
+        assert_eq!(left, [Some(10_301), Some(20_301)]);
     }
 
     /// "Only Oblivious `DoH`": the open flows of lookups of no app, over UDP and TCP, end at the tap and are decided again; an

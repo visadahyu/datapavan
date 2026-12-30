@@ -9,8 +9,8 @@ one h1 and no skipped heading level, names for links, controls, pictures and dra
 main with a link to it first, zoom allowed, and the contrast of the stylesheet's colours in both schemes. The rest is
 scripts/a11y-site.sh's, run locally. For the news (ADR 0063, amendment 1): a page for every item in every language it
 has a file for, each kept in the indexes and its English one in llms.txt, its anchor kept on the list; every item's
-categories valid, one to three, the same in each language; and each category's page in each language, with the
-filter marking it."""
+categories valid, one to three, the same in each language; its title for search results no wider than HEAD_WIDTH; and each
+category's page in each language, with the filter marking it."""
 import base64
 import datetime
 import gzip
@@ -19,6 +19,7 @@ import html as markup
 import json
 import re
 import sys
+import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -161,6 +162,15 @@ def search_script(page, name, html):
     return None, target.stat().st_size
 
 
+# What search results show of a title, about: in letters, a Chinese character counting as two (site/README.md, "News").
+HEAD_WIDTH = 60
+
+
+def width(text):
+    """How wide a line of text is, in letters: a wide character is two, a joiner or a vowel sign above a letter none."""
+    return sum(0 if unicodedata.category(c) in ("Mn", "Cf") else 2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in text)
+
+
 def news():
     """The news (ADR 0063, amendment 1): each item's page in each language it has a file for, its categories, its
     anchor on the list, and each category's page with the filter."""
@@ -192,6 +202,11 @@ def news():
                 bad.append(f"{prefix}news/{slug}/index.html: its microdata has no {prop}")
         if '<meta name="robots"' in html:
             bad.append(f"{prefix}news/{slug}/index.html is kept out of the indexes")
+        title = re.search(r"<title>([^<]*)</title>", html)
+        head = markup.unescape(title[1]).split(" · ")[0] if title else ""
+        if width(head) > HEAD_WIDTH:
+            bad.append(f"{prefix}news/{slug}/index.html: its title for search results is {width(head)} letters wide, over {HEAD_WIDTH}: "
+                       "give the item a shorter `head`")
         listing = SITE / f"{prefix}news/index.html"
         listed = listing.read_text(encoding="utf-8") if listing.exists() else ""
         if not re.search(rf'<li id="{re.escape(slug)}">(?:(?!</li>).)*?href="[./]*{prefix}news/{re.escape(slug)}/"', listed, re.S):

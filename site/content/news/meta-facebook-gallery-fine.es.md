@@ -3,6 +3,7 @@ title: "Italia multa a Meta con 805 millones de euros por el acceso de la app de
 date: 2026-11-14
 categories: ["law", "data"]
 params:
+  head: "Italia multa a Meta con 805 M€ por el acceso a fotos"
   source: "Garante Privacy"
   link: "https://garanteprivacy.it/home/docweb/-/docweb-display/docweb/10321080"
   source2: "Security Affairs"

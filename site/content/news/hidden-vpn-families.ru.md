@@ -3,6 +3,7 @@ title: "Исследование объединяет VPN-приложения �
 date: 2025-08-14
 categories: ["vpns", "flaws"]
 params:
+  head: "VPN-приложения с 700+ млн скачиваний: три семейства"
   source: "Mixon-Baca, Knockel and Crandall (FOCI 2025)"
   link: "https://petsymposium.org/foci/2025/foci-2025-0008.php"
   source2: "Help Net Security"

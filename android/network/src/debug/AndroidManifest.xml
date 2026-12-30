@@ -30,5 +30,18 @@
             android:name="org.visadahyu.datapavan.network.GuideActivity"
             android:exported="true"
             tools:replace="android:exported" />
+        <!--
+            0.3.0: the page of "Keep nothing on this phone" with the code and the panic app, and the list of the apps chosen one by
+            one, for scripts/talkback-walk.sh: their links stand in lists that the walk cannot scroll to while TalkBack holds its
+            focus. Both stay behind the lock.
+        -->
+        <activity
+            android:name="org.visadahyu.datapavan.network.ProfileActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
+        <activity
+            android:name="org.visadahyu.datapavan.network.ChosenActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
     </application>
 </manifest>

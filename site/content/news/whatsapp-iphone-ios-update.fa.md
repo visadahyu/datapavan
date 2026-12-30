@@ -3,6 +3,7 @@ title: "واتس‌اپ از ژانویه روی آیفون‌هایی که iOS 
 date: 2026-12-16
 categories: ["flaws", "malware"]
 params:
+  head: "واتس‌اپ از ژانویه روی آیفون‌های با iOS آسیب‌پذیر کار نمی‌کند"
   source: "WhatsApp Help Center"
   link: "https://faq.whatsapp.com/239772381906374/?cms_platform=iphone&lang=en"
   source2: "BleepingComputer"

@@ -3,6 +3,7 @@ title: "کد v2rayNG هنوز به هر برنامه‌ای روی گوشی اج
 date: 2026-12-19
 categories: ["own-findings", "vpns", "flaws"]
 params:
+  head: "کد v2rayNG به هر برنامه‌ای اجازه می‌دهد وی‌پی‌انش را خاموش کند"
   source: "داتاپاوان"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/v2rayng-tasker-receiver.md"
   source2: "مخزن v2rayNG در GitHub"

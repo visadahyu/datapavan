@@ -3,6 +3,7 @@ title: "Pixnapping: تطبيق Android بلا أي أذونات كان بوسع�
 date: 2025-10-13
 categories: ["flaws"]
 params:
+  head: "Pixnapping: تطبيق بلا أذونات كان بوسعه قراءة الشاشات"
   source: "Pixnapping researchers"
   link: "https://www.pixnapping.com/"
   source2: "BleepingComputer"

@@ -5,3 +5,4 @@
 # shown as genuine, and a lineage through it makes no later key genuine. Each certificate is listed once.
 # Columns: the package whose developer reported the leak, SHA-256 of the signing certificate, the day from which the
 # key is held to have leaked (YYYY-MM-DD), the notice.
+org.getlantern.lantern	108f612ae55354078ec12b10bb705362840d48fa78b9262c11b6d0adeff6f289	2026-12-15	https://github.com/getlantern/lantern/pull/9435

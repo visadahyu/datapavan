@@ -3,6 +3,7 @@ title: "ThreatFabric 详述 Bazuka：一款躲在主屏幕截图后面的 Androi
 date: 2026-11-18
 categories: ["malware"]
 params:
+  head: "Bazuka：躲在主屏幕截图后面的 Android 恶意软件"
   source: "ThreatFabric"
   link: "https://www.threatfabric.com/blogs/bazuka-the-fraud-framework-that-can-do-it-all"
   source2: "The Hacker News"

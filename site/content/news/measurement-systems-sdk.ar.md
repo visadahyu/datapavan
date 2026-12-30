@@ -3,6 +3,7 @@ title: "Google تزيل تطبيقات تحمل حزمة SDK لجمع البيا
 date: 2022-04-06
 categories: ["data"]
 params:
+  head: "Measurement Systems: Google تزيل تطبيقات تحمل هذه الحزمة"
   source: "SiliconANGLE (on the AppCensus findings)"
   link: "https://siliconangle.com/2022/04/06/google-removes-android-apps-spyware-linked-us-security-agencies/"
   source2: "Bitdefender"

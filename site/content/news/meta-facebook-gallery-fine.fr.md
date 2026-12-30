@@ -3,6 +3,7 @@ title: "L’Italie inflige à Meta une amende de 805 millions d’euros pour l�
 date: 2026-11-14
 categories: ["law", "data"]
 params:
+  head: "Italie : 805 M€ d’amende à Meta pour l’accès aux photos"
   source: "Garante Privacy"
   link: "https://garanteprivacy.it/home/docweb/-/docweb-display/docweb/10321080"
   source2: "Security Affairs"

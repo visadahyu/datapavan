@@ -3,6 +3,7 @@ title: "Las apps de Facebook, Instagram y Yandex vincularon la navegación web a
 date: 2025-06-03
 categories: ["data"]
 params:
+  head: "Apps de Meta y Yandex vinculaban la navegación a usuarios"
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"
   source2: "Privacy International"

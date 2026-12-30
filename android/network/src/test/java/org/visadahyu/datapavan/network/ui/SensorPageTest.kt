@@ -764,7 +764,7 @@ class SensorPageTest {
     /** Today first; a day without its record; a log of one day; and one that is read, or shut. */
     @Test
     fun aKeptDaySaysWhatItHasNot() {
-        val noRecord = "For this day the log does not say what was in use during phone calls. It says so only if Datapavan's VPN ran for six hours or more that day and did not crash."
+        val noRecord = "For this day the log does not say what was in use during phone calls. It says so only if Datapavan's VPN ran for six hours or more that day. After a crash, those hours are counted anew."
         val today = "What was in use during a phone call today, or close to one, is added after midnight, without its times."
         val oneDay = "With one day, the log leaves out which apps may have used the microphone or a camera during your phone calls."
         assertTrue(kept(keptView(emptyList())).let { noRecord in it && today !in it && oneDay !in it })

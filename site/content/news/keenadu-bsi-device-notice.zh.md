@@ -3,6 +3,7 @@ title: "德国 BSI 通过恶意软件本身，向感染 Keenadu 的 Android 设�
 date: 2026-12-16
 categories: ["malware"]
 params:
+  head: "Keenadu：德国 BSI 向受感染的 Android 设备弹窗示警"
   source: "BSI"
   link: "https://www.bsi.bund.de/DE/Service-Navi/Presse/Pressemitteilungen/Presse2026/260316_BSI_informiert_Betroffene_Keenadu.html"
   source2: "BfDI"

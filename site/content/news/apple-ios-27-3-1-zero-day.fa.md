@@ -3,6 +3,7 @@ title: "iOS ۲۷.۳.۱ نقصی در پشتیبان‌گیری را رفع می�
 date: 2026-12-21
 categories: ["flaws"]
 params:
+  head: "iOS ۲۷.۳.۱: رفع نقص آیفون که شاید در حمله به کار رفته باشد"
   source: "Apple"
   link: "https://support.apple.com/en-us/150281"
   source2: "The Hacker News"

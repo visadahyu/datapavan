@@ -294,7 +294,7 @@ The items, in order:
   [docs/RESTRICTED-REGIONS.md](docs/RESTRICTED-REGIONS.md)). The tool becomes a pipe, not the owner of
   the phone's network: no inbound access from the VPN provider's network, and proxy-like behaviour,
   including the tool's own, is flagged. Per-tool guides for proxy mode.
-- Apps that bypass Datapavan's resolver are flagged; TLS fingerprints identify the client library.
+- Apps that bypass Datapavan's resolver are flagged. Naming the client library by its TLS fingerprint is planned.
 - A sensor activity log: when the microphone recorded or the camera was on, and whether the screen was off. Outside the app only counts appear: the summary notification's minutes of use while the screen was off, and an opt-in notice that names no app (ADR 0025's list of what may show outside the app, amended for 0.3.0). Android hides which app records, so the app is inferred from what was on screen and which services ran. A feasibility spike comes first.
 - Apps that keep their own always-on connection instead of the system push service are flagged.
 - An optional advanced mode, granted once over USB, reads Android's own record of each app's last use of the microphone and cameras, and of each app's last read of the clipboard (its time, never what it held; the amendment of 2026-12-19), and names the app where that record rules out every other; Android's history of that use, which the same permission can open on Android 11 to 16 to an app built for it, is not read, and the build refuses the means (the amendment of 2026-12-22) ([ADR 0060](docs/decisions/0060-sensor-log-and-the-usb-grant.md)).

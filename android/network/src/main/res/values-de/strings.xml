@@ -1086,8 +1086,8 @@
     <string name="frozen_title">Das VPN von Datapavan</string>
     <string name="frozen_body">Schalten Sie das VPN aus, um seine Einstellungen zu sehen.</string>
     <!-- "seit dem" before a date is right; lint's list of typos takes it for "seitdem" (round B, 2026-12-03). -->
-    <string name="signature_compromised" tools:ignore="Typos">Diese Kopie von %1$s ist mit einem Schlüssel signiert, den ihr Entwickler als seit dem %2$s geleakt gemeldet hat. Daher lässt sich diese Kopie nicht bestätigen. Aktualisieren Sie %1$s oder installieren Sie es erneut von der offiziellen Website oder aus dem offiziellen Store.</string>
-    <string name="signature_compromised_other_name" tools:ignore="Typos">Diese App ist nicht %1$s, aber sie ist mit einem Schlüssel des Entwicklers von %1$s signiert, den dieser als seit dem %2$s geleakt gemeldet hat. Sie kann ein Build von %1$s unter anderem Namen sein oder eine App von jemandem, der den Schlüssel besitzt; ihr Schlüssel sagt also nichts darüber, wer sie gemacht hat.</string>
+    <string name="signature_compromised" tools:ignore="Typos">Diese Kopie von %1$s ist mit einem Schlüssel signiert, den ihr Entwickler als geleakt gemeldet hat. Datapavan behandelt diesen Schlüssel als seit dem %2$s geleakt. Daher lässt sich diese Kopie nicht bestätigen. Installieren Sie %1$s und Updates dafür nur von der offiziellen Website oder aus dem offiziellen Store. Diese Warnung bleibt, bis der Entwickler die App mit einem neuen Schlüssel signiert.</string>
+    <string name="signature_compromised_other_name" tools:ignore="Typos">Diese App ist nicht %1$s, aber sie ist mit einem Schlüssel des Entwicklers von %1$s signiert, den dieser als geleakt gemeldet hat. Datapavan behandelt diesen Schlüssel als seit dem %2$s geleakt. Die App kann ein Build von %1$s unter anderem Namen sein oder eine App von jemandem, der den Schlüssel besitzt; ihr Schlüssel sagt also nichts darüber, wer sie gemacht hat.</string>
     <string name="setup_what_preview">Datapavan Advanced ist eine Vorschau. Niemand außerhalb des Projekts hat seinen Code oder seine Sicherheit bisher geprüft.</string>
     <string name="stopped_title">Das VPN von Datapavan ist aus</string>
     <string name="stopped_text">Es hat gestoppt, ohne dass Sie es ausgeschaltet haben. Solange es aus ist, gehen alle Apps direkt ins Internet, es sei denn, Android blockiert Verbindungen ohne VPN.</string>
@@ -1410,7 +1410,7 @@
         <item quantity="one">Das Protokoll führt %1$d kurze Nutzung des Mikrofons oder einer Kamera an diesem Tag nicht auf: Es waren zu viele.</item>
         <item quantity="other">Das Protokoll führt %1$d kurze Nutzungen des Mikrofons oder einer Kamera an diesem Tag nicht auf: Es waren zu viele.</item>
     </plurals>
-    <string name="sensor_day_no_record">Für diesen Tag sagt das Protokoll nicht, was während Telefonanrufen in Benutzung war. Das sagt es nur, wenn das VPN von Datapavan an diesem Tag sechs Stunden oder länger lief und nicht abgestürzt ist.</string>
+    <string name="sensor_day_no_record">Für diesen Tag sagt das Protokoll nicht, was während Telefonanrufen in Benutzung war. Das sagt es nur, wenn das VPN von Datapavan an diesem Tag sechs Stunden oder länger lief. Nach einem Absturz beginnt die Zählung dieser Stunden von vorn.</string>
     <string name="sensor_day_today">Was heute während eines Telefonanrufs oder kurz davor oder danach in Benutzung war, kommt nach Mitternacht hinzu, ohne seine Zeiten.</string>
     <string name="sensor_limits_title">Was diese Seite nicht sehen kann</string>
     <string name="sensor_limit_inferred">Datapavan leitet seine Listen daraus ab, was Android über die Tätigkeit jeder App sagt. Es kann eine App sein, die nicht aufgeführt ist.</string>
