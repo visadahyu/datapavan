@@ -89,6 +89,9 @@ internal fun NetworkScreen(
     onLogSwitchShown: () -> Unit = {},
     blocking: BlockingSettingsView = BlockingSettingsView(),
     blockingActions: BlockingSettingsActions = BlockingSettingsActions(),
+    internet: org.visadahyu.datapavan.network.internet.InternetView = org.visadahyu.datapavan.network.internet.InternetView(),
+    internetNames: Map<String, String> = emptyMap(),
+    onInternetApp: (String) -> Unit = {},
     /** ADR 0047's switch (W9, part 1): the retention's choice hidden while it is on, "Delete everything now" shown. */
     profile: Boolean = false,
     /** Whether Advanced's own code is set, for "Lock now". */
@@ -276,7 +279,9 @@ internal fun NetworkScreen(
                     routed = tunnelCarries || toolCarries,
                     onTurn = onLeftOutTurn,
                     onListLeft = onLeftOutListLeft,
+                    limitedApps = internet.choices.keys,
                 )
+                InternetListSection(internet, internetNames, onInternetApp)
             }
             LogSettings(
                 retentionDays, deleted, logLock, screenLock, onRetention, onDelete, profile = profile,
@@ -490,6 +495,8 @@ private fun LeftOutSection(
     routed: Boolean = false,
     onTurn: (org.visadahyu.datapavan.network.LeftOutTurn) -> Unit = {},
     onListLeft: () -> Unit = {},
+    /** The apps whose internet the user limited (ADR 0067): outside the VPN nothing could, so they are not left out while they are. */
+    limitedApps: Set<String> = emptySet(),
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -523,7 +530,8 @@ private fun LeftOutSection(
                 val out = app.packageName in leftOut
                 // The chain's tool cannot be left out (C1, the audit's J2), nor while the chain is on any installed tool it
                 // can go through (K J-3); one left out before can be taken back in.
-                val kept = !out && !org.visadahyu.datapavan.network.chain.ChainStart.mayLeaveOut(app.packageName, chainOn, chainTool, tools)
+                val limited = !out && app.packageName in limitedApps
+                val kept = limited || !out && !org.visadahyu.datapavan.network.chain.ChainStart.mayLeaveOut(app.packageName, chainOn, chainTool, tools)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -535,7 +543,7 @@ private fun LeftOutSection(
                     Checkbox(checked = out, onCheckedChange = null, enabled = !kept)
                     Text(app.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(start = 12.dp))
                 }
-                if (kept) Text(stringResource(R.string.left_out_tool_kept), style = MaterialTheme.typography.bodyMedium)
+                if (kept) Text(stringResource(if (limited) R.string.internet_left_out_kept else R.string.left_out_tool_kept), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }

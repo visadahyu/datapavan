@@ -669,6 +669,8 @@ private fun AppRow(
             // a chained or tunnelled app's rows are never named by their hosts.
             val names = RowNames(view.blocking.facts, view.companies, view.trackers)
             val packages = named?.packages.orEmpty()
+            // Before what was blocked in it: a cut app reaches nothing a tracker's row could name (ADR 0067).
+            InternetRow(context, view.blocking.internet.of(app.uid, packages), packages, blockingActions.internet)
             val hideHosts = LogSwitch.hidesHosts(app, tool, switchOn, toolChosen)
             appBlocking(view.blocking, app.uid, packages, { names.name(it, hideHosts) }, names::company, hideHosts)
                 ?.let { AppBlockingLines(context, it, packages, blockingActions) }

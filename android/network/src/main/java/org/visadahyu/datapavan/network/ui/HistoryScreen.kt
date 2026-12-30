@@ -161,6 +161,8 @@ internal fun HistoryScreen(
                     OutlinedButton(onClick = { onOnly(packageName) }, modifier = Modifier.testTag("history-see-now")) { Text(stringResource(R.string.history_see_now)) }
                     SensorSection(sensors, view.app.packages.toSet())
                 }
+                // What of the internet it may use, above all that says what it did there (ADR 0067, decision 5).
+                InternetSection(context, blocking.internet.of(view.app.uid, view.app.packages), view.app.packages, blockingActions.internet)
                 // Of now, and so above the days.
                 SendingLines(view.sending.orEmpty(), "history-sending")
                 // Android's PAC proxy connects for other apps, the apps left out included (B5): said once, on its page.

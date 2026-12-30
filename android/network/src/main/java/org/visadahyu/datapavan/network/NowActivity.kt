@@ -206,6 +206,11 @@ class NowActivity : ComponentActivity() {
         onBlockAppAgain = { packages -> changeBlocking { settings, _ -> packages.forEach(settings::blockAppAgain) } },
         onAllowEntries = { packages, hosts -> changeBlocking { settings, _ -> packages.forEach { settings.allowEntries(it, hosts) } } },
         onBlockEntriesAgain = { packages, hosts -> changeBlocking { settings, _ -> packages.forEach { settings.blockEntriesAgain(it, hosts) } } },
+        internet = org.visadahyu.datapavan.network.ui.InternetActions(
+            onChoose = { packages, choice -> changeInternet { it.choose(packages, choice) } },
+            onAllow = { packages -> changeInternet { it.allow(packages, System.currentTimeMillis()) } },
+            onAgain = { packages -> changeInternet { it.again(packages) } },
+        ),
     )
 
     /** The user's choice for one app as last read ([readChoices]; unit C). */
@@ -859,7 +864,11 @@ class NowActivity : ComponentActivity() {
         val facts = BlockingState.facts.value ?: ownFacts
             ?: BlockingFacts.read(this, settings.browsers, covering = settings.on, hand = null).also { ownFacts = it }
         val tallies = if (NetworkVpnService.running.value) Tallies.parse(Engine.nativeBlocked()) else emptyList()
-        return BlockingView(settings.on, facts, tallies, settings.appsAllowed(now), settings.entriesAllowed(), settings.pausedUntil(now))
+        val tries = if (NetworkVpnService.running.value) org.visadahyu.datapavan.network.internet.InternetTries.parse(Engine.nativeInternetTries()) else null
+        return BlockingView(
+            settings.on, facts, tallies, settings.appsAllowed(now), settings.entriesAllowed(), settings.pausedUntil(now),
+            org.visadahyu.datapavan.network.internet.InternetView.read(this, now, tries),
+        )
     }
 
     /** A tap of the undo: the allowance written, handed to the running service at once, and the view read again. */
@@ -871,6 +880,12 @@ class NowActivity : ComponentActivity() {
                     .putExtra(NetworkVpnService.EXTRA_FULL, false),
             )
         }
+        lifecycleScope.launch { blocking.value = withContext(worker) { readBlocking() } }
+    }
+
+    /** A choice of an app's internet, or its hour: kept, handed to the running service, and read again (ADR 0067). */
+    private fun changeInternet(change: (org.visadahyu.datapavan.network.internet.InternetSettings) -> Unit) {
+        org.visadahyu.datapavan.network.internet.InternetChange.change(this, change)
         lifecycleScope.launch { blocking.value = withContext(worker) { readBlocking() } }
     }
 

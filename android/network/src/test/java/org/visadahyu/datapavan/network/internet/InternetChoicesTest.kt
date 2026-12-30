@@ -65,4 +65,29 @@ class InternetChoicesTest {
         assertEquals("unnamed 0", InternetHandover.text(mapOf(10_100 to InternetChoice.ALLOWED), emptyMap(), named = true))
         assertEquals("unnamed 0\ncut 10100 3 0", InternetHandover.text(mapOf(10_100 to InternetChoice.NONE), emptyMap(), named = false))
     }
+
+    @Test
+    fun a_choice_follows_its_package_to_the_uid_it_has_now() {
+        val choices = mapOf("a" to InternetChoice.NONE, "b" to InternetChoice(offMobile = true), "gone" to InternetChoice.NONE)
+        val uids = mapOf("a" to 10_100, "b" to 10_200, "b2" to 10_200)
+        val packages = { uid: Int -> uids.filterValues { it == uid }.keys.toList() }
+        fun text(allowed: Map<String, Long>) = InternetByUid.text(choices, allowed, now = 1_000, named = true, uids::get, packages)
+        assertEquals("unnamed 1\ncut 10100 3 0\ncut 10200 2 0", text(emptyMap()))
+        assertEquals("unnamed 1\ncut 10100 3 0\ncut 10200 2 500", text(mapOf("b" to 1_500)))
+        assertEquals("a UID whose packages Android does not tell keeps its choice", "unnamed 1\ncut 10100 3 0\ncut 10200 2 0",
+            InternetByUid.text(choices, emptyMap(), 1_000, true, uids::get) { emptyList() })
+    }
+
+    @Test
+    fun an_hour_for_one_package_of_a_uid_does_not_free_another() {
+        val choices = mapOf("a" to InternetChoice.NONE, "a2" to InternetChoice.NONE)
+        val text = InternetByUid.text(choices, mapOf("a" to 9_000), now = 1_000, named = true, { 10_100 }) { listOf("a", "a2") }
+        assertEquals("unnamed 1\ncut 10100 3 0", text)
+    }
+
+    @Test
+    fun the_tries_are_read_by_uid_and_what_is_no_line_is_skipped() {
+        assertEquals(mapOf(10_100 to 5L, -1 to 2L), InternetTries.parse("10100\t2\t3\n4294967295\t0\t2\n\n10200\t1\nx\t1\t1\n10300\t1\t1\t1"))
+        assertEquals(emptyMap<Int, Long>(), InternetTries.parse(""))
+    }
 }

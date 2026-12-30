@@ -47,7 +47,8 @@ internal object OwnerStages {
     }
 
     /**
-     * What the user chose that depends on a flow's app: apps through the [tool], through a [tunnel], [blocking]. And what
+     * What the user chose that depends on a flow's app: apps through the [tool], through a [tunnel], [blocking], and an app
+     * whose internet is cut ([cut], ADR 0067, decision 2 (g)). And what
      * decides how it goes on after the stop: whether Android blocks connections without a VPN ([lockdown]), and whether
      * the tool carries UDP ([udp]), which is off unless the user turned it on.
      */
@@ -55,13 +56,14 @@ internal object OwnerStages {
         val tool: Boolean = false,
         val tunnel: Boolean = false,
         val blocking: Boolean = false,
+        val cut: Boolean = false,
         val lockdown: Boolean = false,
         val udp: Boolean = false,
     ) {
         val routed: Boolean get() = tool || tunnel
 
         /** Whether any of them needs a flow's app, so that Android is asked to the stop, not to the first stage's end alone. */
-        val ask: Boolean get() = routed || blocking
+        val ask: Boolean get() = routed || blocking || cut
     }
 
     enum class Answer {
@@ -81,7 +83,8 @@ internal object OwnerStages {
      * an app that sends its own lookups has a way of its own then, which Android's resolver's are not given.
      */
     fun answer(stage: Stage, lookup: Boolean, rules: Rules): Answer = when {
-        lookup && !rules.routed -> Answer.RESOLVER
+        // An app that sends its own lookups is asked about while any app is cut too: its names must not go out (ADR 0067).
+        lookup && !rules.routed && !rules.cut -> Answer.RESOLVER
         stage == Stage.ALL -> Answer.ASK
         stage == Stage.NEEDED && rules.ask -> Answer.ASK
         else -> Answer.NONE

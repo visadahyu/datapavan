@@ -129,10 +129,7 @@ internal class StateTracker(
      * notification". Below Android 13 notifications are on unless the user turned them off, which another
      * app cannot see.
      */
-    private val notifying = Grants { packageName ->
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            context.packageManager.checkPermission(Manifest.permission.POST_NOTIFICATIONS, packageName) ==
-            PackageManager.PERMISSION_GRANTED
+    private val notifying = Grants { packageName -> mayNotify(context, packageName)
     }
 
     private val uids = Uids { packageName ->
@@ -343,42 +340,9 @@ internal class StateTracker(
      * access is the package's, declared by the audit's manifest (`:app`, ADR 0022), which the network process
      * shares, so the network part's library declares nothing new (ADR 0046: "No new permission").
      */
-    @SuppressLint("MissingPermission")
-    private fun events(from: Long, until: Long): List<UsageStates.Event>? {
-        // Right after a clock set back the span can be empty, which Android 15's query refuses (review b2 of
-        // W5's second part, fresh, nit): an empty span has no events.
-        if (from >= until) return emptyList()
-        val events = try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-                usage.queryEvents(UsageEventsQuery.Builder(from, until).setEventTypes(*EVENT_TYPES).build())
-            } else {
-                usage.queryEvents(from, until)
-            }
-        } catch (e: SecurityException) {
-            null
-        } catch (e: IllegalArgumentException) {
-            // Refused as not valid: nothing is known of the span, told as such, never as no events (review b3,
-            // R9). The guard above keeps it from happening on AOSP.
-            null
-        } ?: return null
-        val read = mutableListOf<UsageStates.Event>()
-        val event = UsageEvents.Event()
-        while (events.getNextEvent(event)) {
-            val kind = KINDS[event.eventType] ?: continue
-            read += UsageStates.Event(event.timeStamp, kind, event.packageName, event.className)
-        }
-        return read
-    }
+    private fun events(from: Long, until: Long): List<UsageStates.Event>? = read(usage, from, until)
 
-    /** The default keyboard's UID (decision 5: in use while the screen is on), if Android says which it is. */
-    private fun keyboard(uidOf: (String) -> Int?): Int? {
-        val component = try {
-            Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
-        } catch (e: SecurityException) {
-            null
-        } ?: return null
-        return uidOf(component.substringBefore('/'))
-    }
+    private fun keyboard(uidOf: (String) -> Int?): Int? = keyboardOf(context, uidOf)
 
     companion object {
         /** How far before the tracker's start its first reading tells, to cover the engine started just before. */
@@ -406,5 +370,46 @@ internal class StateTracker(
         )
 
         private val EVENT_TYPES = KINDS.keys.toIntArray()
+
+        @SuppressLint("MissingPermission")
+        internal fun read(usage: UsageStatsManager, from: Long, until: Long): List<UsageStates.Event>? {
+            // Right after a clock set back the span can be empty, which Android 15's query refuses (review b2 of
+            // W5's second part, fresh, nit): an empty span has no events.
+            if (from >= until) return emptyList()
+            val events = try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+                    usage.queryEvents(UsageEventsQuery.Builder(from, until).setEventTypes(*EVENT_TYPES).build())
+                } else {
+                    usage.queryEvents(from, until)
+                }
+            } catch (e: SecurityException) {
+                null
+            } catch (e: IllegalArgumentException) {
+                // Refused as not valid: nothing is known of the span, told as such, never as no events (review b3,
+                // R9). The guard above keeps it from happening on AOSP.
+                null
+            } ?: return null
+            val read = mutableListOf<UsageStates.Event>()
+            val event = UsageEvents.Event()
+            while (events.getNextEvent(event)) {
+                val kind = KINDS[event.eventType] ?: continue
+                read += UsageStates.Event(event.timeStamp, kind, event.packageName, event.className)
+            }
+            return read
+        }
+
+        /** The default keyboard's UID (decision 5: in use while the screen is on), if Android says which it is. */
+        internal fun keyboardOf(context: Context, uidOf: (String) -> Int?): Int? {
+            val component = try {
+                Settings.Secure.getString(context.contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+            } catch (e: SecurityException) {
+                null
+            } ?: return null
+            return uidOf(component.substringBefore('/'))
+        }
+
+        /** Whether [packageName] may post notifications: from Android 13 only once the user allowed them. */
+        internal fun mayNotify(context: Context, packageName: String): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            context.packageManager.checkPermission(Manifest.permission.POST_NOTIFICATIONS, packageName) == PackageManager.PERMISSION_GRANTED
     }
 }

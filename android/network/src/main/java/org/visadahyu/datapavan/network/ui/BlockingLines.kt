@@ -42,6 +42,8 @@ internal data class BlockingView(
     val appsAllowed: Map<String, Long> = emptyMap(),
     val entriesAllowed: Set<Pair<String, String>> = emptySet(),
     val pausedUntil: Long? = null,
+    /** The choices of internet per app (ADR 0067), read with the same tap and the same second. */
+    val internet: org.visadahyu.datapavan.network.internet.InternetView = org.visadahyu.datapavan.network.internet.InternetView(),
 )
 
 /** The undo, by an app's packages: the app for an hour, or the hosts of one tracker or company until blocked again. */
@@ -50,6 +52,8 @@ internal class BlockingActions(
     val onBlockAppAgain: (List<String>) -> Unit = {},
     val onAllowEntries: (List<String>, List<String>) -> Unit = { _, _ -> },
     val onBlockEntriesAgain: (List<String>, List<String>) -> Unit = { _, _ -> },
+    /** The choice of an app's internet, and its own hour (ADR 0067). */
+    val internet: InternetActions = InternetActions(),
 )
 
 /**

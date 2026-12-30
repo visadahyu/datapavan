@@ -170,8 +170,22 @@ class MainActivity : ComponentActivity() {
     /** Tracker blocking's settings and its global pause (W8, part 3a; ADR 0053), read again each second while shown. */
     private val blocking = mutableStateOf(org.visadahyu.datapavan.network.ui.BlockingSettingsView())
 
-    /** Reads blocking's settings, the pause's end (an ended one forgotten), and whether the user's tool carries the apps. */
+    /** The apps whose internet the user limited, with the names the phone gives them (ADR 0067, decision 5 (b)). */
+    private val internet = mutableStateOf(org.visadahyu.datapavan.network.internet.InternetView())
+    private val internetNames = mutableStateOf(emptyMap<String, String>())
+
+    /** Reads blocking's settings, the pause's end (an ended one forgotten), whether the user's tool carries the apps, and each app's internet. */
     private fun readBlocking() {
+        val limited = org.visadahyu.datapavan.network.internet.InternetView.read(this, System.currentTimeMillis(), tries = null)
+        internet.value = limited
+        internetNames.value = limited.choices.keys.mapNotNull { name ->
+            try {
+                @Suppress("DEPRECATION")
+                name to packageManager.getApplicationLabel(packageManager.getApplicationInfo(name, 0)).toString()
+            } catch (e: PackageManager.NameNotFoundException) {
+                null
+            }
+        }.toMap()
         val settings = org.visadahyu.datapavan.network.blocking.BlockingSettings.of(this)
         val chain = ChainSettings.of(this)
         blocking.value = org.visadahyu.datapavan.network.ui.BlockingSettingsView(
@@ -397,6 +411,9 @@ class MainActivity : ComponentActivity() {
                     onLogSwitchShown = { logSwitch.value = logSwitch.value.copy(asks = 0) },
                     blocking = blocking.value,
                     blockingActions = blockingActions,
+                    internet = internet.value,
+                    internetNames = internetNames.value,
+                    onInternetApp = { startActivity(NowActivity.intent(this, it)) },
                     profile = profile,
                     codeSet = org.visadahyu.datapavan.network.lock.AppLock.of(this).hasCode,
                     onLock = {

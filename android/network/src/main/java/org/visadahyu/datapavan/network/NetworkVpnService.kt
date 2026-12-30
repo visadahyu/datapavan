@@ -474,6 +474,12 @@ class NetworkVpnService : VpnService() {
             // What flows without a name do may change with the tunnels' routes too (ADR 0066, decision 5).
             ACTION_APPLY_TUNNELS -> if (active) applyTunnels().also { ownersTurn() }
             // A tap of the undo or the pause reads nothing again; a setting that changes what is covered reads all.
+            // A choice of an app's internet, or its hour (ADR 0067): the choices, then the UIDs known, which decide who is asked about.
+            ACTION_APPLY_INTERNET -> if (active) {
+                applyRoutes()
+                // An app taken back in for its choice waits for no quiet moment: until the tunnel has it, nothing stops it.
+                if (intent.getBooleanExtra(EXTRA_TAKES_BACK, false)) changeLeftOut(LeftOutTurn.NOW) else ownersTurn()
+            }
             ACTION_APPLY_BLOCKING -> if (active) {
                 val full = intent.getBooleanExtra(EXTRA_FULL, true)
                 // A rule that needs a flow's app may have come or gone.
@@ -792,10 +798,27 @@ class NetworkVpnService : VpnService() {
     }
 
     /**
+     * Hands the engine the choices of internet per app, whole (ADR 0067): each by the UID Android has for the app now, the strictest of those
+     * that share it, with what is left of an hour's allowance. Before the chain and the routes at every occasion, so that no way is given to an
+     * app before it is cut. Reads only the sealed settings; while they cannot be opened every app is held (`settingsHeld`). Main thread only.
+     */
+    private fun applyInternet() {
+        val settings = org.visadahyu.datapavan.network.internet.InternetSettings.of(this)
+        val now = System.currentTimeMillis()
+        val named = !org.visadahyu.datapavan.network.owner.Owners.near
+        Engine.nativeInternet(org.visadahyu.datapavan.network.internet.InternetByUid.text(settings.choices(), settings.allowed(now), now, named, ::uidOfApp, ::packagesOf))
+    }
+
+    /** The packages that share [uid] now. */
+    private fun packagesOf(uid: Int): List<String> = packageManager.getPackagesForUid(uid)?.toList().orEmpty()
+
+    /**
      * Hands the engine every app's route again from what the network part keeps, the tunnels' before the chain's: each
      * by its UID as Android has it now. Main thread only.
      */
     private fun applyRoutes() {
+        // Before every way: an app that is cut has none (ADR 0067).
+        applyInternet()
         applyTunnels()
         applyChain()
         applyProxies()
@@ -1535,6 +1558,7 @@ class NetworkVpnService : VpnService() {
                 tool = chain.on && (chain.allApps || chain.apps.isNotEmpty()),
                 tunnel = routedByTunnel,
                 blocking = org.visadahyu.datapavan.network.blocking.BlockingSettings.of(this).on,
+                cut = org.visadahyu.datapavan.network.internet.InternetSettings.of(this).choices().isNotEmpty(),
                 // Android answers it only while the tunnel is up: before, as it last was.
                 lockdown = vpnSettings()?.second ?: (TunnelState.known(this).second == true),
                 udp = tool != null && chain.carriesUdp(tool),
@@ -1770,7 +1794,9 @@ class NetworkVpnService : VpnService() {
         // first flow (routeOfApp), never sent on a default way before the network part says where (the maintainer,
         // 2026-11-20).
         val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
-        handKnownApps(if (state.routes.isNotEmpty() || chain.on) installedUids() else null, held = false)
+        // While an app's internet is cut too: one installed again has a new UID, which no choice names yet (ADR 0067, decision 2 (b)).
+        val cuts = org.visadahyu.datapavan.network.internet.InternetSettings.of(this).choices().isNotEmpty()
+        handKnownApps(if (state.routes.isNotEmpty() || chain.on || cuts) installedUids() else null, held = false)
     }
 
     /** How many apps' UIDs were last handed to the engine as known, or `none`, for the debug builds' dump. Main thread. */
@@ -2142,6 +2168,8 @@ class NetworkVpnService : VpnService() {
         // the chain, nativeChain says false, which applyChain does not read, and the first engine starts
         // with it. The screen shows the chain's settings and whether the tunnel runs, neither of which
         // this changes. A start that fails, at establish() or after, stops, which forgets the chain.
+        // The apps' internet before all of them (ADR 0067, decision 2 (f)): a cut app's first packet is refused.
+        applyInternet()
         applyChain()
         // The WireGuard configurations and their apps' routes likewise (W7, part 2): a tunnelled app's first packet
         // goes through its tunnel, or waits for it, and never directly. A photo of a QR code a crash left goes too.
@@ -4738,6 +4766,12 @@ class NetworkVpnService : VpnService() {
          * setting that changes what is covered.
          */
         const val ACTION_APPLY_BLOCKING = "org.visadahyu.datapavan.network.APPLY_BLOCKING"
+
+        /** From the network screens: a choice of an app's internet changed (ADR 0067). */
+        const val ACTION_APPLY_INTERNET = "org.visadahyu.datapavan.network.APPLY_INTERNET"
+
+        /** With it: whether an app left out is taken back in for its choice, for which the tunnel is set up again at once. */
+        const val EXTRA_TAKES_BACK = "takes_back"
         const val EXTRA_FULL = "full"
 
         /** How long the debug commands `blocking-set` and `blocking-browsers` wait for the handover. */

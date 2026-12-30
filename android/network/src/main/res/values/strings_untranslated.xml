@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    For the milestone Guard (ADR 0067), in English only until ADR 0030's next round translates it into the seven other languages; the words then move into
+    strings.xml. Until then the plain-language gate holds this file (scripts/check.sh), and lint's check for missing translations is lifted for it alone. A
+    release needs it gone (docs/RELEASE.md, "Strings").
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- An app's page: what of the internet it may use. The three choices, then two switches under the first two. -->
+    <string name="internet_title">Internet</string>
+    <string name="internet_allowed">Internet allowed</string>
+    <string name="internet_in_use">Internet only while you use it</string>
+    <string name="internet_never">No internet</string>
+    <string name="internet_no_mobile">Not on mobile data</string>
+    <string name="internet_no_wifi">Not on Wi-Fi</string>
+    <!-- A switch under "Internet only while you use it". -->
+    <string name="internet_while_shown">Also while it shows a notification, such as music, directions or a call</string>
+    <string name="internet_in_use_means">You use an app while it is on your screen, and for 30 seconds after you leave it, so that something you just sent can finish.</string>
+    <!-- %1$s: the packages that share one identity in Android. -->
+    <string name="internet_together">Android treats these as one app, so your choice is for all of them: %1$s.</string>
+    <string name="internet_keyboard">This is your keyboard. It is in use whenever the screen is on, so \"Internet only while you use it\" would change nothing.</string>
+    <string name="internet_needs_access">To choose \"Internet only while you use it\", first give Datapavan usage access: without it, Datapavan cannot tell which app is on your screen.</string>
+    <string name="internet_no_access_waits">Datapavan has no usage access now, so it cannot tell when you use this app. The app has no internet until you give the access again or choose something else.</string>
+    <string name="internet_tool">Other apps go through this app, so it needs its internet. Send them another way first.</string>
+    <string name="internet_left_out">You left this app out of the VPN, so Datapavan cannot stop it. If you choose something else here, Datapavan takes the app back into the VPN.</string>
+
+    <!-- An app's row in "Now", and the list of the apps with a choice: what the user chose. -->
+    <string name="internet_never_yours">No internet: your choice.</string>
+    <string name="internet_in_use_yours">Internet only while you use it: your choice.</string>
+    <string name="internet_in_use_no_mobile_yours">Internet only while you use it, and not on mobile data: your choice.</string>
+    <string name="internet_in_use_no_wifi_yours">Internet only while you use it, and not on Wi-Fi: your choice.</string>
+    <string name="internet_no_mobile_yours">No internet on mobile data: your choice.</string>
+    <string name="internet_no_wifi_yours">No internet on Wi-Fi: your choice.</string>
+    <plurals name="internet_tries">
+        <item quantity="one">It tried once since the screen came on.</item>
+        <item quantity="other">It tried %1$d times since the screen came on.</item>
+    </plurals>
+    <string name="internet_allow">Allow internet for an hour</string>
+    <string name="internet_again">Stop it now</string>
+    <!-- %1$s: a time. -->
+    <string name="internet_allowed_until">It has internet until %1$s.</string>
+
+    <!-- Beside a choice that is made: what it does not do. -->
+    <string name="internet_limits_title">What this does not stop</string>
+    <string name="internet_limit_vpn">It works only while Datapavan\'s VPN is on. Each time the VPN is set up again, apps can reach the internet for a moment.</string>
+    <string name="internet_limit_others">What another app or Android fetches for it still arrives: downloads that Android makes, messages that come through Google, and pages that it opens in your browser. So a message may show, and its text may come only when you open the app.</string>
+    <string name="internet_limit_unnamed">Android does not say for some connections which app they belong to. Datapavan refuses those while any app has a choice like this one. That can stop something in another app, such as one that switches a lamp.</string>
+    <string name="internet_limit_copies">A copy of this app in a work profile or a private space is not covered.</string>
+
+    <!-- In the list of apps to leave out of the VPN, under one whose internet the user limited. -->
+    <string name="internet_left_out_kept">You limited this app\'s internet. Outside the VPN, Datapavan could not. To leave it out, allow its internet first.</string>
+
+    <!-- Asked before Google Play services get no internet. -->
+    <string name="internet_play_title">No internet for Google Play services?</string>
+    <string name="internet_play_body">Most apps get their messages through it. Without internet, messages come late or not at all in most apps, and signing in with Google stops working.</string>
+
+    <!-- The network screen: the list of the apps with a choice. -->
+    <string name="internet_list_title">Apps whose internet you limited</string>
+    <string name="internet_list_none">No app. To limit one, open it in \"Now\" and choose under \"Internet\".</string>
+    <string name="internet_list_open">Show them</string>
+    <plurals name="internet_list_count">
+        <item quantity="one">%1$d app.</item>
+        <item quantity="other">%1$d apps.</item>
+    </plurals>
+    <plurals name="internet_list_unread">
+        <item quantity="one">Datapavan could not read one of your choices any more. Look at your list again.</item>
+        <item quantity="other">Datapavan could not read %1$d of your choices any more. Look at your list again.</item>
+    </plurals>
+</resources>

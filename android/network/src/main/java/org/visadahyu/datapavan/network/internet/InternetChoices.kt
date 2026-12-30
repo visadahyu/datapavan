@@ -111,3 +111,42 @@ object InternetHandover {
     /** How long one tap allows an app, as [Allowances] holds it. */
     const val HOUR_MS = 60 * 60 * 1000L
 }
+
+/** The choices by the UIDs that Android has for their packages now, for [InternetHandover]: a pure function over the phone's answers. */
+object InternetByUid {
+    /**
+     * [choices] and the ends of the hours in [allowed], by package, as the engine's text at [now]; [uidOf] the UID of a package installed, null for one
+     * that is not, and [packagesOf] all packages of a UID. A UID is allowed for an hour only while each of its packages with a choice is.
+     */
+    fun text(
+        choices: Map<String, InternetChoice>,
+        allowed: Map<String, Long>,
+        now: Long,
+        named: Boolean,
+        uidOf: (String) -> Int?,
+        packagesOf: (Int) -> List<String>,
+    ): String {
+        val uids = choices.keys.mapNotNullTo(sortedSetOf()) { uidOf(it) }
+        val left = HashMap<Int, Long>()
+        val cut = uids.associateWith { uid ->
+            val those = packagesOf(uid).ifEmpty { choices.keys.filter { uidOf(it) == uid } }
+            val chosen = those.filter { it in choices }
+            val ends = chosen.map { name -> allowed[name]?.let { Allowances.left(it, now, InternetHandover.HOUR_MS) } ?: 0 }
+            left[uid] = ends.minOrNull() ?: 0
+            InternetChoices.together(those.map { choices[it] ?: InternetChoice.ALLOWED })
+        }
+        return InternetHandover.text(cut, left, named)
+    }
+}
+
+/** What the engine refused, as [org.visadahyu.datapavan.network.Engine.nativeInternetTries] tells it: memory only, never kept. */
+object InternetTries {
+    /** By UID, lookups and connections together; the UID of what has no name is -1. A line that is not one is skipped. */
+    fun parse(text: String): Map<Int, Long> = text.lineSequence().mapNotNull { line ->
+        val parts = line.split('\t')
+        val uid = parts[0].toUIntOrNull()?.toInt() ?: return@mapNotNull null
+        val lookups = parts.getOrNull(1)?.toLongOrNull() ?: return@mapNotNull null
+        val connections = parts.getOrNull(2)?.toLongOrNull() ?: return@mapNotNull null
+        (uid to lookups + connections).takeIf { parts.size == 3 }
+    }.toMap()
+}
