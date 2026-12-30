@@ -3,6 +3,7 @@ title: "برنامه‌های جعلی Meta Muse و Ads Manager آیفون در 
 date: 2026-12-17
 categories: ["malware", "data"]
 params:
+  head: "برنامه‌های جعلی Meta Muse و Ads Manager در اپ استور"
   source: "Hussein Saleh"
   link: "https://husseinsaleh.com/2026/12/17/fake-meta-muse-ai-apps-steal-facebook-accounts/"
   source2: "Fox News"

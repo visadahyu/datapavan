@@ -3,6 +3,7 @@ title: "GreedyRat convierte cajas de TV Android baratas en proxies y en teléfon
 date: 2026-11-30
 categories: ["malware"]
 params:
+  head: "GreedyRat convierte cajas de TV Android baratas en proxies"
   source: "XLab, Qianxin"
   link: "https://blog.xlab.qianxin.com/greedyrat-turns-android-tv-boxes-into-a-money-printing-cloud-phone-farm-proxyjacking-empire/"
   source2: "Security Affairs"

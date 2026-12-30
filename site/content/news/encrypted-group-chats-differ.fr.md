@@ -3,6 +3,7 @@ title: "Signal, WhatsApp : dans un groupe, tous ne voient pas forcément la mê
 date: 2026-12-27
 categories: ["flaws"]
 params:
+  head: "Signal, WhatsApp : en groupe, chacun peut voir autre chose"
   source: "Conférence au 40C3 (media.ccc.de)"
   link: "https://media.ccc.de/v/40c3-2718-end-to-end-encryption-is-not-the-end-of-the-story-security-and-privacy-issues-in-signal-whatsapp-co"
   source2: "Gegenhuber et al. (USENIX Security 2026)"

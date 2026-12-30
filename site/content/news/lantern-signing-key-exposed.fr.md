@@ -3,6 +3,7 @@ title: "Lantern VPN : la clé de signature de son appli Android exposée"
 date: 2026-12-23
 categories: ["vpns", "flaws"]
 params:
+  head: "Lantern VPN : clé de signature de l’appli Android exposée"
   source: "Lantern (GitHub)"
   link: "https://github.com/getlantern/lantern/pull/9435"
   source2: "Privacy Affairs"

@@ -3,6 +3,7 @@ title: "iOS 27.3.1 修复一个可能已被用于针对 iPhone 定向攻击的�
 date: 2026-12-21
 categories: ["flaws"]
 params:
+  head: "iOS 27.3.1 修复可能已被利用的 iPhone 漏洞"
   source: "Apple"
   link: "https://support.apple.com/en-us/150281"
   source2: "The Hacker News"

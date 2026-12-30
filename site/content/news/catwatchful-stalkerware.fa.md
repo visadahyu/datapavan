@@ -3,6 +3,7 @@ title: "برنامه تعقیب پنهانی Catwatchful داده‌های گو�
 date: 2025-07-02
 categories: ["spyware", "flaws"]
 params:
+  head: "برنامه تعقیب Catwatchful داده ۲۶٬۰۰۰ قربانی را لو داد"
   source: "TechCrunch"
   link: "https://techcrunch.com/2025/07/02/data-breach-reveals-catwatchful-stalkerware-spying-on-thousands-android-phones/"
   source2: "Eric Daigle (the researcher)"

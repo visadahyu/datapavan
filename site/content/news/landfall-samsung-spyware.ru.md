@@ -3,6 +3,7 @@ title: "Шпионская программа LANDFALL атаковала тел
 date: 2025-11-07
 categories: ["spyware", "flaws"]
 params:
+  head: "LANDFALL: шпионская программа против Samsung Galaxy"
   source: "Unit 42, Palo Alto Networks"
   link: "https://unit42.paloaltonetworks.com/landfall-is-new-commercial-grade-android-spyware/"
   source2: "TechCrunch"

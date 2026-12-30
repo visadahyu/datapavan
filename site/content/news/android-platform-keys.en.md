@@ -3,6 +3,7 @@ title: "Phone makers' platform signing keys were found signing Android malware"
 date: 2022-12-01
 categories: ["malware", "flaws"]
 params:
+  head: "Android malware signed with phone makers' platform keys"
   source: "BleepingComputer (on Google's Android partner report)"
   link: "https://www.bleepingcomputer.com/news/security/samsung-lg-mediatek-certificates-compromised-to-sign-android-malware/"
   source2: "The Register"

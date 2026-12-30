@@ -3,6 +3,7 @@ title: "WhatsApp dejará de funcionar en enero en los iPhone con un iOS vulnerab
 date: 2026-12-16
 categories: ["flaws", "malware"]
 params:
+  head: "WhatsApp dejará de funcionar en iPhone con iOS vulnerable"
   source: "WhatsApp Help Center"
   link: "https://faq.whatsapp.com/239772381906374/?cms_platform=iphone&lang=en"
   source2: "BleepingComputer"

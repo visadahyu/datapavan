@@ -3,6 +3,7 @@ title: "Приложения Facebook, Instagram и Яндекса связыв�
 date: 2025-06-03
 categories: ["data"]
 params:
+  head: "Meta и Яндекс связывали посещения сайтов с пользователями"
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"
   source2: "Privacy International"

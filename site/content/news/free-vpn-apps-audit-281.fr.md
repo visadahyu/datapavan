@@ -3,6 +3,7 @@ title: "Applis VPN gratuites pour Android : des fuites dans 29 sur 281"
 date: 2026-12-28
 categories: ["vpns", "data"]
 params:
+  head: "Applis VPN gratuites Android : des fuites dans 29 sur 281"
   source: "Conférence au 40C3 (media.ccc.de)"
   link: "https://media.ccc.de/v/40c3-3688-can-you-trust-your-vpn-an-audit-of-281-android-vpn-apps"
   source2: "Wang et al. (NDSS 2026)"

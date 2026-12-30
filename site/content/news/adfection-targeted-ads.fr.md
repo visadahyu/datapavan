@@ -3,6 +3,7 @@ title: "Le Parlement européen débat des logiciels espions diffusés par des pu
 date: 2026-12-17
 categories: ["spyware", "data"]
 params:
+  head: "Logiciels espions par la pub : débat au Parlement européen"
   source: "European Parliament"
   link: "https://www.europarl.europa.eu/news/en/press-room/20261210IPR49324/ep-today"
   source2: "Citizen Lab"

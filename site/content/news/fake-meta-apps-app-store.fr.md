@@ -3,6 +3,7 @@ title: "Fausses applis iPhone Meta Muse et Ads Manager : des comptes Facebook vi
 date: 2026-12-17
 categories: ["malware", "data"]
 params:
+  head: "Fausses applis Meta Muse et Ads Manager sur l’App Store"
   source: "Hussein Saleh"
   link: "https://husseinsaleh.com/2026/12/17/fake-meta-muse-ai-apps-steal-facebook-accounts/"
   source2: "Fox News"

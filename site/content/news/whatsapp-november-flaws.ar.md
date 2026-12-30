@@ -3,6 +3,7 @@ title: "WhatsApp يصلح ثلاث ثغرات؛ وربما استُغلت إحد
 date: 2026-11-20
 categories: ["flaws"]
 params:
+  head: "WhatsApp يصلح ثلاث ثغرات، ربما استُغلت إحداها في الاحتيال"
   source: "WhatsApp"
   link: "https://www.whatsapp.com/security/advisories/2026"
   source2: "The Hacker News"

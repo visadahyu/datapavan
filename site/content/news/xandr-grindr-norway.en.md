@@ -3,6 +3,7 @@ title: "Norway's record fine hits Microsoft's Xandr over Grindr users' advertisi
 date: 2026-10-12
 categories: ["law", "data"]
 params:
+  head: "Norway's record fine: Microsoft's Xandr, over Grindr data"
   source: "Datatilsynet (Norwegian Data Protection Authority)"
   link: "https://datatilsynet.no/en/news/news-2026/microsoft-company-fined-nok-92-million-for-unlawfully-sharing-personal-data"
   source2: "Malwarebytes"

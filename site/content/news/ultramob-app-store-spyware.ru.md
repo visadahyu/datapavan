@@ -3,6 +3,7 @@ title: "UltraMob, шпионская программа под видом тел
 date: 2026-11-30
 categories: ["spyware", "malware"]
 params:
+  head: "UltraMob: шпионская программа полгода была в App Store"
   source: "Osservatorio Nessuno"
   link: "https://osservatorionessuno.org/blog/2026/11/ultramob-android-and-ios-spyware-framework/"
   source2: "The Hacker News"

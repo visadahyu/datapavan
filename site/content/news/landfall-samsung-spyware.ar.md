@@ -3,6 +3,7 @@ title: "برنامج التجسس LANDFALL استهدف هواتف Samsung Galax
 date: 2025-11-07
 categories: ["spyware", "flaws"]
 params:
+  head: "LANDFALL: برنامج تجسس استهدف هواتف Samsung Galaxy"
   source: "Unit 42, Palo Alto Networks"
   link: "https://unit42.paloaltonetworks.com/landfall-is-new-commercial-grade-android-spyware/"
   source2: "TechCrunch"

@@ -3,6 +3,7 @@ title: "Laboratorio de Datapavan: Pars VPN ejecutaba en el teléfono un proxy ab
 date: 2026-12-19
 categories: ["own-findings", "vpns", "flaws"]
 params:
+  head: "Pars VPN abría en el teléfono un proxy sin contraseña"
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/pars-vpn-open-proxy.md"
   source2: "Google Play"

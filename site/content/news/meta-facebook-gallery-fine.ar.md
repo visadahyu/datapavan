@@ -3,6 +3,7 @@ title: "إيطاليا تفرض على Meta غرامة قدرها ٨٠٥ ملا�
 date: 2026-11-14
 categories: ["law", "data"]
 params:
+  head: "إيطاليا تغرّم Meta ٨٠٥ ملايين يورو لوصول Facebook إلى الصور"
   source: "Garante Privacy"
   link: "https://garanteprivacy.it/home/docweb/-/docweb-display/docweb/10321080"
   source2: "Security Affairs"

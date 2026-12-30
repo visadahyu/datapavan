@@ -3,6 +3,7 @@ title: "GhostBroker：来自虚假投资网站的 Android 恶意软件，可不�
 date: 2026-12-17
 categories: ["malware", "flaws"]
 params:
+  head: "GhostBroker：可获取 root 权限的 Android 恶意软件"
   source: "ESET"
   link: "https://www.eset.com/blog/en/research/trading-trouble-ghostbroker-roots-android-devices-darkswordbroker-targets-ios/"
   source2: "The Hacker News"

@@ -3,6 +3,7 @@ title: "WhatsApp с января перестанет работать на iPho
 date: 2026-12-16
 categories: ["flaws", "malware"]
 params:
+  head: "WhatsApp с января не будет работать на iPhone с уязвимой iOS"
   source: "WhatsApp Help Center"
   link: "https://faq.whatsapp.com/239772381906374/?cms_platform=iphone&lang=en"
   source2: "BleepingComputer"

@@ -3,6 +3,7 @@ title: "Google تعطّل IPIDEA، وهي شبكة خوادم وكيلة قائ�
 date: 2026-01-29
 categories: ["malware", "data"]
 params:
+  head: "IPIDEA: Google تعطّل شبكة خوادم وكيلة في تطبيقات عادية"
   source: "Google Threat Intelligence Group"
   link: "https://cloud.google.com/blog/topics/threat-intelligence/disrupting-largest-residential-proxy-network"
   source2: "iTnews"

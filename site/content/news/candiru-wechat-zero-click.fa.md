@@ -3,6 +3,7 @@ title: "سیتیزن لب اکسپلویتی بدون نیاز به لمس بر�
 date: 2026-12-17
 categories: ["spyware", "flaws"]
 params:
+  head: "WeChat اندروید: اکسپلویت بدون لمس، رفع‌شده در نسخه ۸.۰.۸۰"
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/candirus-zero-click-exploit-against-android-wechat-users/"
   source2: "The Hacker News"

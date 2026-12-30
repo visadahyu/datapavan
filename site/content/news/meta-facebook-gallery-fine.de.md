@@ -3,6 +3,7 @@ title: "Italien verhängt gegen Meta 805 Millionen Euro wegen des Zugriffs der F
 date: 2026-11-14
 categories: ["law", "data"]
 params:
+  head: "Italien: 805 Mio. € Strafe für Meta wegen Zugriffs auf Fotos"
   source: "Garante Privacy"
   link: "https://garanteprivacy.it/home/docweb/-/docweb-display/docweb/10321080"
   source2: "Security Affairs"

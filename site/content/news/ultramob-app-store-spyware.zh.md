@@ -3,6 +3,7 @@ title: "UltraMob：伪装成手机客服支持的间谍软件，在苹果 App St
 date: 2026-11-30
 categories: ["spyware", "malware"]
 params:
+  head: "UltraMob：在 App Store 上存在六个月的间谍软件"
   source: "Osservatorio Nessuno"
   link: "https://osservatorionessuno.org/blog/2026/11/ultramob-android-and-ios-spyware-framework/"
   source2: "The Hacker News"

@@ -3,6 +3,7 @@ title: "Meta Muse gibt künftig Nutzerinteressen für Werbung an Facebook und In
 date: 2026-12-18
 categories: ["data"]
 params:
+  head: "Meta Muse gibt Interessen künftig für Werbung an Facebook"
   source: "Meta (Muse blog)"
   link: "https://muse.ai/blog/muse-interests-connector"
   source2: "Meta Help Center"

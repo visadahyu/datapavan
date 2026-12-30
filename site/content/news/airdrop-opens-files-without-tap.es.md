@@ -3,6 +3,7 @@ title: "iPhone: un fallo de AirDrop podía abrir archivos sin tocar nada"
 date: 2026-12-24
 categories: ["flaws"]
 params:
+  head: "iPhone: fallo de AirDrop podía abrir archivos sin tocar nada"
   source: "Calif"
   link: "https://calif.io/research/airdrop"
   source2: "Apple"

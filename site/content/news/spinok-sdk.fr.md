@@ -3,6 +3,7 @@ title: "Le SDK SpinOk, aux fonctions de logiciel espion, trouvé dans des applis
 date: 2023-05-29
 categories: ["data", "malware"]
 params:
+  head: "SDK SpinOk aux fonctions espion : 421 M de téléchargements"
   source: "Doctor Web"
   link: "https://news.drweb.com/show/?i=14705"
   source2: "Security Affairs"

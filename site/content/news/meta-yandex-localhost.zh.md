@@ -3,6 +3,7 @@ title: "Facebook、Instagram 和 Yandex 应用通过本地通道将网页浏览�
 date: 2025-06-03
 categories: ["data"]
 params:
+  head: "Meta 和 Yandex 应用曾将网页浏览与用户关联"
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"
   source2: "Privacy International"

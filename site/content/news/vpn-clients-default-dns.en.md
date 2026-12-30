@@ -3,6 +3,7 @@ title: "v2rayNG, NekoBox, FlClash and Clash Mi are set by default to use Alibaba
 date: 2026-12-19
 categories: ["own-findings", "vpns", "data"]
 params:
+  head: "v2rayNG, NekoBox, FlClash, Clash Mi: Alibaba in DNS defaults"
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/vpn-clients-default-dns.md"
   source2: "v2rayNG on GitHub"

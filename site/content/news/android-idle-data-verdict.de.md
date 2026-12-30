@@ -3,6 +3,7 @@ title: "Jury verurteilt Google zu 314,6 Millionen US-Dollar wegen Daten, die And
 date: 2025-07-01
 categories: ["law", "data"]
 params:
+  head: "Android im Ruhezustand: Google soll 314,6 Mio. $ zahlen"
   source: "Reuters, via The Star"
   link: "https://www.thestar.com.my/tech/tech-news/2025/07/02/google-hit-with-314-million-us-verdict-in-cellular-data-class-action"
   source2: "Bloomberg Law"

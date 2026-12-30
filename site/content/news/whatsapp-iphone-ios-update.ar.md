@@ -3,6 +3,7 @@ title: "WhatsApp سيتوقف من يناير على هواتف iPhone ذات إ
 date: 2026-12-16
 categories: ["flaws", "malware"]
 params:
+  head: "WhatsApp سيتوقف في يناير على iPhone بإصدار iOS معرّض للخطر"
   source: "WhatsApp Help Center"
   link: "https://faq.whatsapp.com/239772381906374/?cms_platform=iphone&lang=en"
   source2: "BleepingComputer"

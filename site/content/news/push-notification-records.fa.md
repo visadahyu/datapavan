@@ -3,6 +3,7 @@ title: "یک سناتور آمریکایی می‌گوید دولت‌ها سو�
 date: 2023-12-06
 categories: ["spyware", "data"]
 params:
+  head: "سناتور آمریکایی: دولت‌ها سوابق اعلان‌های پوش را خواسته‌اند"
   source: "Benton Institute (on Senator Wyden's letter)"
   link: "https://www.benton.org/headlines/letter-senator-ron-wyden-d-or-us-attorney-general-merrick-garland"
   source2: "UPI"

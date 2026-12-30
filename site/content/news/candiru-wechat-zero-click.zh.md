@@ -3,6 +3,7 @@ title: "公民实验室发现一个针对 Android 版 WeChat 的零点击漏洞�
 date: 2026-12-17
 categories: ["spyware", "flaws"]
 params:
+  head: "Android 版 WeChat 零点击漏洞利用，8.0.80 已修复"
   source: "Citizen Lab"
   link: "https://citizenlab.ca/research/candirus-zero-click-exploit-against-android-wechat-users/"
   source2: "The Hacker News"

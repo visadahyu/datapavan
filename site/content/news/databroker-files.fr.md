@@ -3,6 +3,7 @@ title: "L’échantillon gratuit d’un courtier en données contenait 3,6 mill
 date: 2024-07-16
 categories: ["data"]
 params:
+  head: "Courtier en données : 3,6 Md de localisations en Allemagne"
   source: "netzpolitik.org"
   link: "https://netzpolitik.org/2024/data-broker-files-how-data-brokers-sell-our-location-data-and-jeopardise-national-security/"
   source2: "The Record"

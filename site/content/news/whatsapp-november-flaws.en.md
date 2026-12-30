@@ -3,6 +3,7 @@ title: "WhatsApp fixes three flaws; one in the Android app may have been used wi
 date: 2026-11-20
 categories: ["flaws"]
 params:
+  head: "WhatsApp fixes three flaws, one perhaps used in scams"
   source: "WhatsApp"
   link: "https://www.whatsapp.com/security/advisories/2026"
   source2: "The Hacker News"

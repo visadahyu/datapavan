@@ -3,6 +3,7 @@ title: "Apps von Facebook, Instagram und Yandex verknüpften das Surfen im Web �
 date: 2025-06-03
 categories: ["data"]
 params:
+  head: "Meta- und Yandex-Apps verknüpften Surfverhalten mit Nutzern"
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"
   source2: "Privacy International"

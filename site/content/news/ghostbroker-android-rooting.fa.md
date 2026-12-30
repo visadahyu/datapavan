@@ -3,6 +3,7 @@ title: "GhostBroker، بدافزار اندرویدی یک سایت سرمایه
 date: 2026-12-17
 categories: ["malware", "flaws"]
 params:
+  head: "GhostBroker: بدافزار اندرویدی که می‌تواند گوشی را روت کند"
   source: "ESET"
   link: "https://www.eset.com/blog/en/research/trading-trouble-ghostbroker-roots-android-devices-darkswordbroker-targets-ios/"
   source2: "The Hacker News"

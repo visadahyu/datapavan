@@ -3,6 +3,7 @@ title: "Meta Muse will share your interests with Facebook and Instagram for ads"
 date: 2026-12-18
 categories: ["data"]
 params:
+  head: "Meta Muse to share your interests with Facebook for ads"
   source: "Meta (Muse blog)"
   link: "https://muse.ai/blog/muse-interests-connector"
   source2: "Meta Help Center"

@@ -3,6 +3,7 @@ title: "Stalkerware-App Catwatchful legt Daten von den Telefonen von 26.000 Opfe
 date: 2025-07-02
 categories: ["spyware", "flaws"]
 params:
+  head: "Stalkerware Catwatchful legt Daten von 26.000 Opfern offen"
   source: "TechCrunch"
   link: "https://techcrunch.com/2025/07/02/data-breach-reveals-catwatchful-stalkerware-spying-on-thousands-android-phones/"
   source2: "Eric Daigle (the researcher)"

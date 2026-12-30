@@ -3,6 +3,7 @@ title: "SIM-Bindung in Indien: Messenger müssen laut Regierung ab 1. Januar 202
 date: 2026-12-12
 categories: ["law"]
 params:
+  head: "Indien: SIM-Bindung für Messenger ab 1. Januar 2027"
   source: "Press Information Bureau, Government of India"
   link: "https://www.pib.gov.in/PressReleasePage.aspx?PRID=2348812"
   source2: "Internet Freedom Foundation"

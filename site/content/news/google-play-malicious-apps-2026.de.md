@@ -3,6 +3,7 @@ title: "Bei Google Play waren 215 schädliche Apps mit rund 10 Millionen Install
 date: 2026-12-17
 categories: ["malware"]
 params:
+  head: "Google Play hatte 215 schädliche Apps, berichtet Zscaler"
   source: "Zscaler ThreatLabz"
   link: "https://www.zscaler.com/blogs/security-research/threatlabz-2026-mobile-report-how-ai-reshaping-android-malware"
   source2: "Help Net Security"

@@ -3,6 +3,7 @@ title: "WhatsApp 就 Paragon 间谍软件警告约 90 人；在 Android 手机�
 date: 2025-01-31
 categories: ["spyware"]
 params:
+  head: "WhatsApp 就 Paragon 间谍软件警告约 90 人"
   source: "Citizen Lab"
   link: "https://citizenlab.ca/2025/03/a-first-look-at-paragons-proliferating-spyware-operations/"
   source2: "The Hacker News"

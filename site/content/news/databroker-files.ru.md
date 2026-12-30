@@ -3,6 +3,7 @@ title: "В бесплатном образце от брокера данных 
 date: 2024-07-16
 categories: ["data"]
 params:
+  head: "Брокер данных: 3,6 млрд геоточек телефонов в Германии"
   source: "netzpolitik.org"
   link: "https://netzpolitik.org/2024/data-broker-files-how-data-brokers-sell-our-location-data-and-jeopardise-national-security/"
   source2: "The Record"

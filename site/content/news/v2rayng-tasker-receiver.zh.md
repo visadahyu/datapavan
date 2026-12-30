@@ -3,6 +3,7 @@ title: "v2rayNG 的代码仍让手机上的任何应用都能停止或启动它�
 date: 2026-12-19
 categories: ["own-findings", "vpns", "flaws"]
 params:
+  head: "v2rayNG 的代码让手机上任何应用都能停止其 VPN"
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/v2rayng-tasker-receiver.md"
   source2: "GitHub 上的 v2rayNG"

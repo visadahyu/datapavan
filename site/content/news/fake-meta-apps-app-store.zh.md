@@ -3,6 +3,7 @@ title: "假冒 Meta Muse 和 Ads Manager 的 iPhone 应用瞄准 Facebook 账户
 date: 2026-12-17
 categories: ["malware", "data"]
 params:
+  head: "App Store 上的假冒 Meta Muse 和 Ads Manager 应用"
   source: "Hussein Saleh"
   link: "https://husseinsaleh.com/2026/12/17/fake-meta-muse-ai-apps-steal-facebook-accounts/"
   source2: "Fox News"

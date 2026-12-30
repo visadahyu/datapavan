@@ -3,6 +3,7 @@ title: "گوگل نقصی در کروم را که در حمله‌ها از آن
 date: 2026-11-09
 categories: ["flaws"]
 params:
+  head: "کروم ۱۵۷.۰.۸۱۰۳.۵۰ نقصی را رفع کرد که در حمله‌ها به کار رفته"
   source: "Google Chrome Releases"
   link: "https://chromereleases.googleblog.com/2026/11/stable-channel-update-for-desktop_018223192.html"
   source2: "SOCRadar"

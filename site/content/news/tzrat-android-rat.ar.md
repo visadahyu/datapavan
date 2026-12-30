@@ -3,6 +3,7 @@ title: "ESET تكتشف TZRat، برنامجًا ضارًا لنظام Android �
 date: 2026-12-01
 categories: ["malware"]
 params:
+  head: "TZRat: برنامج ضار لنظام Android ينتحل صفة Chrome"
   source: "ESET"
   link: "https://www.eset.com/blog/en/research/silent-takeover-new-android-malware-secretly-streams-screens/"
   source2: "The Hacker News"

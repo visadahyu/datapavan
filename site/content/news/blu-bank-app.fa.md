@@ -3,6 +3,7 @@ title: "آزمایشگاه داتاپاوان: برنامه بانکی بلو ه
 date: 2026-12-19
 categories: ["own-findings", "data"]
 params:
+  head: "برنامه بانکی بلو (Blu) هنگام باز شدن کلیپ‌بورد را خواند"
   source: "داتاپاوان"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md"
   source2: "کافه‌بازار"

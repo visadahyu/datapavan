@@ -3,6 +3,7 @@ title: "لجنة التجارة الفيدرالية الأمريكية تحظر
 date: 2024-01-09
 categories: ["law", "data"]
 params:
+  head: "FTC تحظر على X-Mode بيع بيانات الموقع الحساسة"
   source: "US Federal Trade Commission"
   link: "https://www.ftc.gov/news-events/news/press-releases/2024/01/ftc-order-prohibits-data-broker-x-mode-social-outlogic-selling-sensitive-location-data"
   source2: "BleepingComputer"

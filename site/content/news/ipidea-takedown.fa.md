@@ -3,6 +3,7 @@ title: "گوگل شبکه پروکسی IPIDEA را که بر پایه برنام
 date: 2026-01-29
 categories: ["malware", "data"]
 params:
+  head: "IPIDEA: گوگل شبکه پروکسی در برنامه‌های معمولی را مختل کرد"
   source: "Google Threat Intelligence Group"
   link: "https://cloud.google.com/blog/topics/threat-intelligence/disrupting-largest-residential-proxy-network"
   source2: "iTnews"

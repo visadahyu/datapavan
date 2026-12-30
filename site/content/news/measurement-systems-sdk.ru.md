@@ -3,6 +3,7 @@ title: "Google удалила приложения с собирающим да�
 date: 2022-04-06
 categories: ["data"]
 params:
+  head: "Measurement Systems: Google удалила приложения с этим SDK"
   source: "SiliconANGLE (on the AppCensus findings)"
   link: "https://siliconangle.com/2022/04/06/google-removes-android-apps-spyware-linked-us-security-agencies/"
   source2: "Bitdefender"

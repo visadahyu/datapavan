@@ -53,7 +53,9 @@ its amendment of 2026-12-21 is how the news is shown.
 - **An item** is one file per language, `content/news/<item>.<lang>.md`, the same name in each. Its front matter:
   `title`, `date` (the primary source's), `categories` (below), and under `params` the lead: `what` (what happened),
   `why` (why it matters to a person with a phone), `disputed` (the named party's public answer, the open doubt, or that
-  none was found), `source` and `link` (the primary source), `source2` and `link2`. Optional: `summary`, a sentence for
+  none was found), `source` and `link` (the primary source), `source2` and `link2`. A headline wider than 60 letters (30
+  Chinese characters), which search results cut, needs `head` under `params` too: the same in at most 60, for the page's
+  `<title>` alone, its subject's name first, and no surer than the headline ("may have been" stays). Optional: `summary`, a sentence for
   the list and the description where the first sentence of `what` will not do (`layouts/_partials/news-summary.html`),
   and `corrected`, the date of a correction, whose note goes at the foot of the body.
 - **The body,** below the front matter, in Markdown, makes an item longer than its lead, with these sections, each a

@@ -3,6 +3,7 @@ title: "Код v2rayNG по-прежнему позволяет любому п�
 date: 2026-12-19
 categories: ["own-findings", "vpns", "flaws"]
 params:
+  head: "Код v2rayNG позволяет любому приложению выключить его VPN"
   source: "Datapavan"
   link: "https://github.com/visadahyu/datapavan/blob/main/docs/findings/v2rayng-tasker-receiver.md"
   source2: "v2rayNG на GitHub"

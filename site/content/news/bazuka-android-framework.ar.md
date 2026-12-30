@@ -3,6 +3,7 @@ title: "ThreatFabric تكشف تفاصيل Bazuka، برنامج ضار لنظا
 date: 2026-11-18
 categories: ["malware"]
 params:
+  head: "Bazuka: برنامج ضار لـ Android يختبئ خلف صورة الشاشة الرئيسية"
   source: "ThreatFabric"
   link: "https://www.threatfabric.com/blogs/bazuka-the-fraud-framework-that-can-do-it-all"
   source2: "The Hacker News"

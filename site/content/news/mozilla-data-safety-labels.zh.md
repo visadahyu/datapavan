@@ -3,6 +3,7 @@ title: "Mozilla 发现大多数热门应用的 Google Play 安全标签虚假或
 date: 2023-02-23
 categories: ["data"]
 params:
+  head: "Mozilla：多数热门应用的 Google Play 安全标签虚假或具误导性"
   source: "Mozilla Foundation"
   link: "https://www.mozillafoundation.org/en/blog/mozilla-study-data-privacy-labels-for-most-top-apps-in-google-play-store-are-false-or-misleading/"
   source2: "Security Boulevard"

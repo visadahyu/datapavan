@@ -3,6 +3,7 @@ title: "Google removes apps carrying a data-collecting SDK estimated on 60 milli
 date: 2022-04-06
 categories: ["data"]
 params:
+  head: "Measurement Systems SDK: Google removes apps with it"
   source: "SiliconANGLE (on the AppCensus findings)"
   link: "https://siliconangle.com/2022/04/06/google-removes-android-apps-spyware-linked-us-security-agencies/"
   source2: "Bitdefender"

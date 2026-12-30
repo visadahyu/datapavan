@@ -3,6 +3,7 @@ title: "ThreatFabric описала Bazuka, вредоносную програ�
 date: 2026-11-18
 categories: ["malware"]
 params:
+  head: "Bazuka: Android-вредонос прячется за снимком главного экрана"
   source: "ThreatFabric"
   link: "https://www.threatfabric.com/blogs/bazuka-the-fraud-framework-that-can-do-it-all"
   source2: "The Hacker News"

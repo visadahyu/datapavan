@@ -3,6 +3,7 @@ title: "Уязвимость AirDrop на iPhone позволяла открыт
 date: 2026-12-24
 categories: ["flaws"]
 params:
+  head: "Уязвимость AirDrop на iPhone: файл мог открыться без касания"
   source: "Calif"
   link: "https://calif.io/research/airdrop"
   source2: "Apple"

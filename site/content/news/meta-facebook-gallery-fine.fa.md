@@ -3,6 +3,7 @@ title: "ایتالیا متا را به خاطر دسترسی برنامه ان�
 date: 2026-11-14
 categories: ["law", "data"]
 params:
+  head: "ایتالیا متا را ۸۰۵ میلیون یورو جریمه کرد: دسترسی به عکس‌ها"
   source: "Garante Privacy"
   link: "https://garanteprivacy.it/home/docweb/-/docweb-display/docweb/10321080"
   source2: "Security Affairs"

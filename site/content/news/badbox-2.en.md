@@ -3,6 +3,7 @@ title: "FBI warns of BADBOX 2.0: millions of home devices infected, some before 
 date: 2025-06-05
 categories: ["malware"]
 params:
+  head: "BADBOX 2.0: FBI warns of millions of infected home devices"
   source: "FBI Internet Crime Complaint Center"
   link: "https://www.ic3.gov/PSA/2025/PSA250605"
   source2: "Google"

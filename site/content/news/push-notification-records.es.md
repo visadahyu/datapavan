@@ -3,6 +3,7 @@ title: "Un senador estadounidense dice que hubo gobiernos que solicitaron regist
 date: 2023-12-06
 categories: ["spyware", "data"]
 params:
+  head: "Gobiernos pidieron registros de notificaciones push: senador"
   source: "Benton Institute (on Senator Wyden's letter)"
   link: "https://www.benton.org/headlines/letter-senator-ron-wyden-d-or-us-attorney-general-merrick-garland"
   source2: "UPI"

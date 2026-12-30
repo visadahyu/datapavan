@@ -3,6 +3,7 @@ title: "L’appli espion Catwatchful expose les données des téléphones de 26�
 date: 2025-07-02
 categories: ["spyware", "flaws"]
 params:
+  head: "Appli espion Catwatchful : fuite de données, 26 000 victimes"
   source: "TechCrunch"
   link: "https://techcrunch.com/2025/07/02/data-breach-reveals-catwatchful-stalkerware-spying-on-thousands-android-phones/"
   source2: "Eric Daigle (the researcher)"

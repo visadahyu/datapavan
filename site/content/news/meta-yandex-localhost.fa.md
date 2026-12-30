@@ -3,6 +3,7 @@ title: "برنامه‌های فیس‌بوک، اینستاگرام و یاند
 date: 2025-06-03
 categories: ["data"]
 params:
+  head: "برنامه‌های متا و یاندکس وب‌گردی را به کاربران پیوند زدند"
   source: "Local Mess researchers (IMDEA Networks, KU Leuven, Radboud University)"
   link: "https://localmess.github.io/"
   source2: "Privacy International"

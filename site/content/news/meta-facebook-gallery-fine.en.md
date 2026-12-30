@@ -3,6 +3,7 @@ title: "Italy fines Meta €805 million over the Facebook Android app's access t
 date: 2026-11-14
 categories: ["law", "data"]
 params:
+  head: "Italy fines Meta €805 million over Facebook photo access"
   source: "Garante Privacy"
   link: "https://garanteprivacy.it/home/docweb/-/docweb-display/docweb/10321080"
   source2: "Security Affairs"

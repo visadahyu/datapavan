@@ -3,6 +3,7 @@ title: "Mit Plattform-Signaturschlüsseln von Telefonherstellern signierte Andro
 date: 2022-12-01
 categories: ["malware", "flaws"]
 params:
+  head: "Android-Malware, signiert mit Schlüsseln von Herstellern"
   source: "BleepingComputer (on Google's Android partner report)"
   link: "https://www.bleepingcomputer.com/news/security/samsung-lg-mediatek-certificates-compromised-to-sign-android-malware/"
   source2: "The Register"
