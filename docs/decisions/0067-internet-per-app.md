@@ -111,7 +111,7 @@ kept as the apps left out are.
 
 ### 8. Size
 
-The arm64 library's bound is 2 MiB (2,097,152 bytes). Before the first unit it was 2,066,208 bytes, after it 2,081,960: 15,752 for the engine's cut, and 15,192 left. With all units and both reviews' mends the engine's part is @@GROWTH@@ bytes, after a pass that took out some 5 KB, and @@LEFT@@ are left. (This record's first text said 55,720 left, a size recorded two days earlier, before other work of
+The arm64 library's bound is 2 MiB (2,097,152 bytes). Before the first unit it was 2,066,208 bytes, after it 2,081,960: 15,752 for the engine's cut, and 15,192 left. With all units and both reviews' mends (30 December), after a pass that took out some 5 KB, the engine's part is 26,112 bytes, 1,536 more than the 24 KiB below, and some 4,200 are left under the bound: for the maintainer to accept, or to say what gives way. (This record's first text said 55,720 left, a size recorded two days earlier, before other work of
 0.3.0 came in.) The engine's part may take 24 KiB over all its units, measured at each; past that the maintainer decides what gives way.
 
 ## Checks
