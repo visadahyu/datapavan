@@ -819,11 +819,13 @@ class NetworkVpnService : VpnService() {
         val near = owners.near
         val phone = org.visadahyu.datapavan.network.internet.InternetHandover.Phone(!near, owners.losing, kind, beneath?.networkHandle ?: 0, settings.unnamedLet)
         val choices = settings.choices()
+        // Read once: an app installed again between two readings would stand in [internetUids] by a UID that the engine was not handed.
+        val uids = choices.keys.associateWith(::uidOfApp)
         // Before the engine has them, which asks by them.
-        inUseShown = org.visadahyu.datapavan.network.internet.InternetByUid.shown(choices, ::uidOfApp, ::packagesOf)
-        Engine.nativeInternet(org.visadahyu.datapavan.network.internet.InternetByUid.text(choices, settings.allowed(now), now, phone, ::uidOfApp, ::packagesOf))
+        inUseShown = org.visadahyu.datapavan.network.internet.InternetByUid.shown(choices, uids::get, ::packagesOf)
+        Engine.nativeInternet(org.visadahyu.datapavan.network.internet.InternetByUid.text(choices, settings.allowed(now), now, phone, uids::get, ::packagesOf))
         // After: until the engine has an app's choice by its UID now, no way is said for it ([routeOfApp]).
-        internetUids = choices.keys.mapNotNullTo(HashSet(), ::uidOfApp)
+        internetUids = uids.values.filterNotNullTo(HashSet())
         owners.letThrough = near || settings.unnamedLet || choices.isEmpty()
         // The access given back, or the choice changed: else the next question shows it ([inUseLeft]).
         if (inUseBlind && (choices.isEmpty() || org.visadahyu.datapavan.audit.hasUsageAccess(this))) accessMissing(false)
@@ -1856,8 +1858,11 @@ class NetworkVpnService : VpnService() {
         // 2026-11-20).
         val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
         // While an app's internet is cut too: one installed again has a new UID, which no choice names yet (ADR 0067, decision 2 (b)).
-        val cuts = org.visadahyu.datapavan.network.internet.InternetSettings.of(this).choices().isNotEmpty()
-        handKnownApps(if (state.routes.isNotEmpty() || chain.on || cuts) installedUids() else null, held = false)
+        val limited = org.visadahyu.datapavan.network.internet.InternetSettings.of(this).choices().keys
+        val known = if (state.routes.isEmpty() && !chain.on && limited.isEmpty()) null else {
+            org.visadahyu.datapavan.network.internet.InternetByUid.known(installedUids(), limited, internetUids, ::uidOfApp)
+        }
+        handKnownApps(known, held = false)
     }
 
     /** How many apps' UIDs were last handed to the engine as known, or `none`, for the debug builds' dump. Main thread. */

@@ -80,6 +80,17 @@ class InternetChoicesTest {
             InternetByUid.text(choices, emptyMap(), 1_000, Phone(), uids::get) { emptyList() })
     }
 
+    /** ADR 0067, 2 (b): installed again since the choices were read, an app is not named to the engine as known: it would be so with no cut. */
+    @Test
+    fun an_app_that_is_cut_is_known_by_the_uid_it_was_cut_under_alone() {
+        val installed = intArrayOf(10_100, 10_201, 10_300)
+        fun known(choices: Set<String>, handed: Set<Int>) = InternetByUid.known(installed, choices, handed, mapOf("a" to 10_100, "b" to 10_201)::get).toList()
+        assertEquals("b has a new UID", listOf(10_100, 10_300), known(setOf("a", "b", "gone"), setOf(10_100, 10_200)))
+        assertEquals("handed since", installed.toList(), known(setOf("a", "b"), setOf(10_100, 10_201)))
+        assertEquals("nothing handed yet", listOf(10_300), known(setOf("a", "b"), emptySet()))
+        assertEquals("no choice", installed.toList(), known(emptySet(), emptySet()))
+    }
+
     @Test
     fun an_hour_for_one_package_of_a_uid_does_not_free_another() {
         val choices = mapOf("a" to InternetChoice.NONE, "a2" to InternetChoice.NONE)
