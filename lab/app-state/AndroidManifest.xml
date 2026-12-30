@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The app-state spike (the milestone Guard; docs/spikes/2026-12-guard-app-state.md): is an app on screen at the moment it opens a
+    connection, as an ordinary app with usage access can ask Android? One source, built twice: .asker asks, .asked is asked about.
+    Platform APIs only, no network. A lab app: never shipped.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    package="org.visadahyu.lab.appstate">
+
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <queries>
+        <package android:name="org.visadahyu.lab.appstate.asked" />
+    </queries>
+
+    <application android:name="org.visadahyu.lab.appstate.App" android:label="App state (Datapavan lab)" android:hasCode="true">
+        <!-- What is asked about: a screen, a translucent one over it, a service it shows a notification for, one that others bind, a broadcast. -->
+        <activity android:name="org.visadahyu.lab.appstate.Screen" android:exported="true" android:launchMode="singleTask"
+            android:supportsPictureInPicture="true"
+            android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation" />
+        <activity android:name="org.visadahyu.lab.appstate.Over" android:exported="true" android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:taskAffinity="org.visadahyu.lab.appstate.over" />
+        <activity android:name="org.visadahyu.lab.appstate.Binder" android:exported="true" android:taskAffinity="org.visadahyu.lab.appstate.binder" />
+        <service android:name="org.visadahyu.lab.appstate.Shown" android:exported="true" android:foregroundServiceType="mediaPlayback" />
+        <service android:name="org.visadahyu.lab.appstate.Bound" android:exported="true" />
+        <receiver android:name="org.visadahyu.lab.appstate.Woken" android:exported="true" />
+    </application>
+    <!-- The asker: run by adb as an instrumentation of itself, so that it lives with no screen of its own; hidden-API checks stay on. -->
+    <instrumentation android:name="org.visadahyu.lab.appstate.Ask" android:targetPackage="org.visadahyu.lab.appstate" />
+</manifest>
