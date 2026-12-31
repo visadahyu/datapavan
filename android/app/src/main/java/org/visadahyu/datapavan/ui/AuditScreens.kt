@@ -501,10 +501,9 @@ private fun AuditApp(
         modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
         bottomBar = { if (topLevel) NavigationBar(tab) { tab = it } },
     ) { insets ->
-        val role = second
         when {
             // Before the audit is there: Android may have closed the app while the camera had the screen, and the photo comes back to this page.
-            role != null -> SecondPhonePage(role, insets, onLeave = { second = null })
+            second != null -> second?.let { SecondPhonePage(it, insets, onLeave = { second = null }, onWrong = onWrong) }
             audit == null -> Loading(insets)
             checked != null -> {
                 val close: () -> Unit = {

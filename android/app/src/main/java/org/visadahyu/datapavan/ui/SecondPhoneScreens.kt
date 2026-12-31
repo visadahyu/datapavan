@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -69,6 +70,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import org.visadahyu.datapavan.BuildConfig
 import org.visadahyu.datapavan.R
+import org.visadahyu.datapavan.safety.SayWrongLine
 import org.visadahyu.datapavan.verifier.CheckResult
 import org.visadahyu.datapavan.verifier.Checked
 import org.visadahyu.datapavan.verifier.CheckedFlow
@@ -97,11 +99,11 @@ internal fun SecondPhoneEntry(onOpen: (SecondRole) -> Unit) {
     }
 }
 
-/** The check from a second phone, on this side of it, until [onLeave]. */
+/** The check from a second phone, on this side of it, until [onLeave]. A result has the line that leads to [onWrong], as each page that shows what Datapavan found. */
 @Composable
-internal fun SecondPhonePage(role: SecondRole, insets: PaddingValues, onLeave: () -> Unit) {
+internal fun SecondPhonePage(role: SecondRole, insets: PaddingValues, onLeave: () -> Unit, onWrong: () -> Unit) {
     // Advanced never checks, whatever the state says that Android kept.
-    if (role == SecondRole.CHECKING && !BuildConfig.ADVANCED) CheckingPage(insets, onLeave) else CheckedPage(insets, onLeave)
+    if (role == SecondRole.CHECKING && !BuildConfig.ADVANCED) CheckingPage(insets, onLeave, onWrong) else CheckedPage(insets, onLeave)
 }
 
 /** A thread for what blocks on one page, which ends when it is idle. */
@@ -150,6 +152,7 @@ private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, in
     val typed = Question.typed(text)
     val camera = rememberCodeCamera(flow::picture, onNone = { noCamera = true })
     val answer = { if (typed is Question.Typed.Whole) flow.answer(typed.question) }
+    val keyboard = LocalSoftwareKeyboardController.current
     StepPage(R.string.second_type_title, "second-digits-page", insets, onLeave) {
         if (now.ended) item { Said(listOf(R.string.second_ended), "second-ended") }
         item { Text(stringResource(R.string.second_type_help, stringResource(R.string.second_photo)), style = MaterialTheme.typography.bodyLarge) }
@@ -157,7 +160,11 @@ private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, in
             OutlinedTextField(
                 value = text,
                 // Digits alone, of whichever script the keyboard writes; room for a few too many, so that a digit left out can be put in before the wrong one goes.
-                onValueChange = { text = it.filter(Char::isDigit).take(Question.DIGITS + SPARE) },
+                onValueChange = {
+                    text = it.filter(Char::isDigit).take(Question.DIGITS + SPARE)
+                    // Nothing is left to type, and the button stands beneath the keyboard.
+                    if (Question.typed(text) is Question.Typed.Whole) keyboard?.hide()
+                },
                 enabled = !now.reading,
                 textStyle = digitsStyle(MaterialTheme.typography.titleLarge),
                 label = { Text(stringResource(R.string.second_type_title)) },
@@ -269,7 +276,7 @@ internal class SecondPhoneModel : ViewModel() {
 
 /** The phone that checks, in Basic alone. */
 @Composable
-private fun CheckingPage(insets: PaddingValues, onLeave: () -> Unit) {
+private fun CheckingPage(insets: PaddingValues, onLeave: () -> Unit, onWrong: () -> Unit) {
     val context = LocalContext.current.applicationContext
     val activity = LocalActivity.current as ComponentActivity
     val model = remember(activity) { ViewModelProvider(activity)[SecondPhoneModel::class.java] }
@@ -290,7 +297,7 @@ private fun CheckingPage(insets: PaddingValues, onLeave: () -> Unit) {
         Checking.Step.ASK -> now.question?.let { QuestionPage(it, flow, insets, onLeave) }
         // One page for both, so that the camera's and the picker's answers find who waits for them.
         Checking.Step.READ -> ReadPage(now, flow, insets)
-        Checking.Step.RESULT -> now.result?.let { ResultPage(it, flow, insets, onLeave) }
+        Checking.Step.RESULT -> now.result?.let { ResultPage(it, flow, insets, onLeave, onWrong) }
     }
 }
 
@@ -358,7 +365,7 @@ private fun ReadPage(now: Checking, flow: CheckingFlow<ParcelFileDescriptor>, in
 }
 
 @Composable
-private fun ResultPage(result: CheckResult, flow: CheckingFlow<ParcelFileDescriptor>, insets: PaddingValues, onLeave: () -> Unit) {
+private fun ResultPage(result: CheckResult, flow: CheckingFlow<ParcelFileDescriptor>, insets: PaddingValues, onLeave: () -> Unit, onWrong: () -> Unit) {
     val items = remember(result) { SecondPhoneWords.result(result, LocalDate.now()) }
     StepPage(SecondPhoneWords.title(result), if (result is CheckResult.Facts) "second-result" else "second-not-made", insets, onLeave) {
         words(items)
@@ -368,6 +375,7 @@ private fun ResultPage(result: CheckResult, flow: CheckingFlow<ParcelFileDescrip
                 Other(R.string.second_done, "second-leave", onClick = onLeave)
             }
         }
+        item { SayWrongLine(onWrong) }
     }
 }
 

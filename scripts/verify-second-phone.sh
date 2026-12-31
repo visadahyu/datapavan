@@ -416,12 +416,15 @@ scroll_to_top
 screen_has "$title" || fail "the result is not called \"$title\""
 if facts_told; then
     scroll_to "Test answer: a release build refuses it" || fail "an emulator's answer is not marked as a test's"
-    scroll_to "The other phone's hardware says" || fail "the result does not say who says it"
+    scroll_to "The other phone.*hardware says" || fail "the result does not say who says it"
     scroll_to "Answered by .*Datapavan Advanced" || fail "the result does not name the edition that answered"
 else
     scroll_to "The hardware did not say how the system was started" || fail "the reason is another than Android 10's emulator gives"
 fi
 scroll_to "This check does not find apps that spy" || fail "the limits do not stand under the result"
+# The page over it takes its place: what comes back is the result again, from what was kept of the page.
+say_wrong_and_back || fail "the result has no line on a mistake of Datapavan's, or did not come back from its page"
+page "$result" 10 "back from the page on a mistake the result was gone"
 press second-leave
 within 10 has_id second-check-other || fail "the result does not lead back to the phone's page"
 no_photos() { [ -z "$(adb shell "run-as $BASIC ls cache/code-photos 2>/dev/null" </dev/null | tr -d '\r')" ]; }

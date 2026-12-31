@@ -33,6 +33,8 @@ class SayWrongPlacesTest {
     @Test
     fun everyPageHasTheLineOrAReason() {
         val reasons = mapOf(
+            // The check from a second phone: its result, which the test beneath this one holds.
+            "second != null" to null,
             "audit == null" to "it shows nothing yet",
             "checked != null" to "a check that the user makes, opened from an app's page, to which it leads back",
             "recordOpen && !BuildConfig.PLAY" to "how to have Android's record read, and nothing that was found",
@@ -52,6 +54,14 @@ class SayWrongPlacesTest {
         assertEquals("DATA_SOURCES, RECORD, OWN_COPY, PRIVACY, LICENCES, ABOUT", source("Settings.kt").substringAfter("enum class SettingsPage { ").substringBefore(" }"))
         assertEquals(1, Regex("onWrong = onWrong").findAll(pages.getValue("settingsPage != null")).count())
         assertTrue("OwnCopyScreen(own?.signing, audit.signatures[context.packageName], insets, held, onBack = back, onWrong = onWrong)" in pages.getValue("settingsPage != null"))
+    }
+
+    /** What another phone answered is told on one page, and what could not be made on the same: the last of it. */
+    @Test
+    fun theResultOfACheckHasItLast() {
+        val result = code(body("SecondPhoneScreens.kt", "private fun ResultPage("))
+        assertEquals("item { SayWrongLine(onWrong) }", result.last())
+        assertTrue("SecondPhonePage(it, insets, onLeave = { second = null }, onWrong = onWrong)" in pages.getValue("second != null"))
     }
 
     /** The four destinations, each with the line or why not. */
@@ -117,7 +127,7 @@ class SayWrongPlacesTest {
     @Test
     fun theLineStandsNowhereElse() {
         val places = sources.walk().filter { it.extension == "kt" }.flatMap { file -> Regex("SayWrongLine\\(").findAll(file.readText()).map { file.name } }.toList().sorted()
-        assertEquals(listOf("AuditScreens.kt", "Destinations.kt", "Destinations.kt", "InUseNow.kt", "OwnCopy.kt", "Plan.kt"), places)
+        assertEquals(listOf("AuditScreens.kt", "Destinations.kt", "Destinations.kt", "InUseNow.kt", "OwnCopy.kt", "Plan.kt", "SecondPhoneScreens.kt"), places)
     }
 
     /**
