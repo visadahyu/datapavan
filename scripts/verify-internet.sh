@@ -276,23 +276,19 @@ sleep 45
 kept_is ok || fail "B shows its notification and lost its internet: '$(kept)'"
 ok "with the switch, B goes on in the background while it shows its notification"
 
-# 5. Wi-Fi and mobile data.
-if ! wait_up 30 wifi; then
-    echo "  no mobile data beside Wi-Fi ($(networks)): turning it off and on"
-    adb shell svc data disable
-    sleep 2
-    adb shell svc data enable
-    wait_up 60 wifi || true
-fi
-if up MOBILE && up WIFI; then
-    page_of "$B"
-    tap_text "Internet allowed" || fail "B's page has no \"Internet allowed\""
-    tap_text "Not on Wi-Fi" || fail "B's page has no \"Not on Wi-Fi\""
-    within 10 holds "$B" "[a-z-]* wifi=false .*" || fail "\"Not on Wi-Fi\" did not reach the network part"
-    keep_b 200
-    within 10 cut_off || fail "B was let through on Wi-Fi: '$(kept)'"
-    lab_quiet 3 || fail "a connection of B reached the lab on Wi-Fi"
-    adb shell svc wifi disable
+# 5. Wi-Fi and mobile data. Mobile data need not stand beside Wi-Fi: Android 15's emulator lets it go at times, for minutes, though it is told to keep it (31 December 2026), and brings it up once
+# Wi-Fi is gone, which is what the step turns off.
+page_of "$B"
+tap_text "Internet allowed" || fail "B's page has no \"Internet allowed\""
+tap_text "Not on Wi-Fi" || fail "B's page has no \"Not on Wi-Fi\""
+within 10 holds "$B" "[a-z-]* wifi=false .*" || fail "\"Not on Wi-Fi\" did not reach the network part"
+up WIFI || fail "the emulator is not on Wi-Fi ($(networks))"
+keep_b 300
+within 10 cut_off || fail "B was let through on Wi-Fi: '$(kept)'"
+lab_quiet 3 || fail "a connection of B reached the lab on Wi-Fi"
+adb shell svc wifi disable
+mobile_up() { up MOBILE; }
+if within 60 mobile_up; then
     within 40 kept_is ok || fail "B did not get its internet on mobile data: '$(kept)' ($(networks))"
     adb shell svc wifi enable
     wifi_back() { up WIFI && cut_off; }
@@ -300,8 +296,12 @@ if up MOBILE && up WIFI; then
     lab_quiet 3 || fail "a connection of B reached the lab on Wi-Fi again"
     ok "\"Not on Wi-Fi\": refused on it, let through on mobile data, refused on it again"
 else
-    [ "${BLOCKING_REQUIRED:-}" != 1 ] || fail "the emulator has not both Wi-Fi and mobile data, with BLOCKING_REQUIRED=1 ($(networks))"
-    echo "NOT RUN: the choice by the kind of network, since the emulator has not both ($(networks))"
+    adb shell svc wifi enable
+    [ "${BLOCKING_REQUIRED:-}" != 1 ] || fail "the emulator has no mobile data with Wi-Fi off, with BLOCKING_REQUIRED=1 ($(networks))"
+    ok "\"Not on Wi-Fi\": refused on it"
+    echo "NOT RUN: that it goes on mobile data, since the emulator has none ($(networks))"
+    wifi_again() { up WIFI; }
+    within 60 wifi_again || fail "Wi-Fi did not come back ($(networks))"
 fi
 
 # 6. An app that was left out of the VPN and is limited (decision 6): it is taken back in at once, and refused; and its page, open all the while, no longer says that it is outside.
