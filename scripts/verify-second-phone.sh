@@ -498,6 +498,9 @@ if ! has_camera; then
     press second-go-on
     press second-to-reading
     page second-read 10 "the digits do not lead to the reading"
+    # Android 10's camera app asks for its permissions first, the place among them, in a process that outlives its crash and over a page that Back does not leave: the photo may
+    # still come, so Basic's file rightly waits (CI runs 53048323304 and 53057006671). With them given it crashes at once, as on the other versions.
+    for right in CAMERA RECORD_AUDIO {READ,WRITE}_EXTERNAL_STORAGE ACCESS_{COARSE,FINE}_LOCATION; do adb shell pm grant com.android.camera2 "android.permission.$right" </dev/null >/dev/null 2>&1 || true; done
     press second-read-photo
     sleep 5
     within 20 no_photos || fail "a camera app that crashed left Basic's file for its photo"
