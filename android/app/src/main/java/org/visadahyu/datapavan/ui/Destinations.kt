@@ -377,7 +377,7 @@ private fun sortName(sort: AppSort) = when (sort) {
  */
 @Composable
 internal fun PlainCard(app: AppFacts, trackers: AppTrackers?, trackerInfo: Map<Int, TrackerInfo>, usage: UsageState, onPlan: (() -> Unit)?) {
-    val context = LocalContext.current
+    val care = rememberCareStep(app, "card")
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer, contentColor = MaterialTheme.colorScheme.onPrimaryContainer),
@@ -392,8 +392,9 @@ internal fun PlainCard(app: AppFacts, trackers: AppTrackers?, trackerInfo: Map<I
             Text(stringResource(R.string.plain_do_title), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onPlan != null) OutlinedButton(onClick = onPlan) { Text(stringResource(R.string.plan_open)) }
-                OutlinedButton(onClick = { context.startActivity(appSettings(app.packageName)) }) { Text(stringResource(R.string.plain_app_settings)) }
+                CareButton(care, R.string.plain_app_settings)
             }
+            CareWords(care)
         }
     }
 }

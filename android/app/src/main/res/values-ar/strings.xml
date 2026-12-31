@@ -46,7 +46,7 @@
     <string name="special_battery_exempt">استخدام البطارية غير المحدّد بقيود</string>
     <string name="action_security_settings">فتح إعدادات الأمان</string>
     <string name="finding_vpn_remote_control_title">تطبيق VPN يمكنه التحكم في الهاتف</string>
-    <string name="finding_vpn_remote_control_body">لدى تطبيق VPN هذا أيضًا وصول يتيح له قراءة الشاشة أو الإشعارات أو التحكم في الهاتف، وحركة بياناتك تمر عبره أصلًا. إذا لم تكن تعرف سبب حاجته إلى ذلك، فألغِ هذا الوصول أو ألغِ تثبيت التطبيق.</string>
+    <string name="finding_vpn_remote_control_body">لدى تطبيق VPN هذا أيضًا وصول يتيح له قراءة الشاشة أو الإشعارات أو التحكم في الهاتف، وحركة بياناتك تمر عبره أصلًا.</string>
     <string name="finding_remote_control_title">يمكنه قراءة الشاشة أو التحكم في الهاتف</string>
     <string name="finding_remote_control_body">يمكن لهذا التطبيق قراءة ما على الشاشة أو في إشعاراتك، أو إدارة الجهاز. لا تُبقِ هذا الوصول إلا للتطبيقات التي تثق بها تمامًا.</string>
     <string name="finding_preinstalled_collector_title">أداة جمع بيانات مثبَّتة مسبقًا</string>

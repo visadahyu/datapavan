@@ -860,14 +860,16 @@ private fun AppDetail(entry: AppEntry, trackers: AppTrackers?, trackerInfo: Map<
                 val words = if (byPhone || kind == FindingKind.PHONE_ON_RECORD) phoneInstallWords(app) else null
                 // Whose record names an installer that did not run the install, or a store that nothing confirms.
                 val record = storeRecordWords(kind, app, Build.VERSION.SDK_INT)
+                val care = rememberCareStep(app, kind.name)
                 FindingCard(
                     kind, company = named,
                     action = if (byPhone) {
-                        stringResource(R.string.open_app_settings) to { context.startActivity(appSettings(app.packageName)) }
+                        stringResource(R.string.open_app_settings) to care::tapped
                     } else {
                         null
                     },
                     ownText = words?.let { phoneInstallText(it, labels) } ?: record?.let { storeRecordText(it, app, labels) },
+                    more = { CareWords(care) },
                 )
             }
             if (FindingKind.PREINSTALLED_COLLECTOR in findings) item { DisableGuide(app.packageName) }
@@ -893,7 +895,9 @@ private fun AppDetail(entry: AppEntry, trackers: AppTrackers?, trackerInfo: Map<
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(16.dp))
-                OutlinedButton(onClick = { context.startActivity(appSettings(app.packageName)) }) { Text(stringResource(R.string.open_app_settings)) }
+                val care = rememberCareStep(app, "access")
+                CareButton(care, R.string.open_app_settings)
+                CareWords(care)
             }
             item { lastUse() }
         }
@@ -1100,6 +1104,8 @@ internal fun bodyNote(kind: FindingKind): Int? = when (kind) {
     FindingKind.BOOTLOADER_UNLOCKED, FindingKind.BOOT_NOT_VERIFIED -> R.string.finding_boot_identity_note
     // Whom it installed is read from the installer on record, which is only a name.
     FindingKind.INSTALLED_APPS -> R.string.installer_record_note
+    // Before anything is changed: who put such an app on the phone can notice it (the plan says the same before its steps).
+    FindingKind.VPN_WITH_REMOTE_CONTROL, FindingKind.REMOTE_CONTROL -> R.string.plan_care_control
     else -> null
 }
 

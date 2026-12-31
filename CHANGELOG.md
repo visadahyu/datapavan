@@ -78,6 +78,10 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 
 ### Changed
 
+- **Words of care come before anything is changed on an app that can read the screen or control the phone,** in both editions. If someone else may have put
+  that app there, they can notice a change. Datapavan said so in the plan alone, after its advice. Now the words stand under the finding, above the plan's
+  advice, and before each button that opens Android's page of the app, where "Uninstall" is. The overview does not name such an app any more, since
+  whoever opens Datapavan sees it first, and a finding on VPN apps no longer says to uninstall one.
 - Advanced: "Now", the summary and the tile say that Datapavan saw no app send, and not that none did, where an app was left out of the
   VPN in the time they speak of, or the VPN came up only within it: Datapavan does not see what is sent then. Until now they said it
   of every app (ADR 0046).

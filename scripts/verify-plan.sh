@@ -95,7 +95,29 @@ start_audit || fail "the audit overview did not appear"
 wait_for_tracker_scan || fail "the tracker scan did not finish"
 scroll_to_top
 expect "Your plan"
-expect "First: $NAME can read the screen or act for you"
+# The overview, which whoever opens Datapavan sees first, does not name an app that holds such access.
+expect "First: Reads the screen or acts for you"
+if screen_has "First: $NAME"; then fail "the overview names the app that can read the screen"; fi
+
+# On the app's page Android's page of it, with "Uninstall", opens only after the words on what a change can set off.
+tap_id nav-apps || fail "no list of apps"
+tap "$NAME"
+expect "Can read the screen or control the phone"
+expect "If someone else may have installed this app to watch you"
+scroll_to_top
+tap "System settings"
+within 10 has_id care-words || fail "Android's page of the app opened without the words of care, or they did not come"
+[ "$(resumed_and_focused | sed -n 1p)" = "$DATAPAVAN/$DATAPAVAN.MainActivity" ] || fail "Android's page of the app stands in front before the yes"
+tap_id care-continue || fail "the words of care have no way on"
+settings_in_front() { case $(resumed_and_focused | sed -n 1p) in "" | none | "$DATAPAVAN/"*) return 1 ;; esac; }
+within 15 settings_in_front || fail "after the yes Android's page of the app did not open"
+back_to "$DATAPAVAN/$DATAPAVAN.MainActivity" || fail "back from Android's page of the app, its page in Datapavan did not return"
+if has_id care-words; then fail "the words of care still stand after the way back"; fi
+echo "ok: the words of care stand before Android's page of an app that can control the phone"
+start_audit || fail "the audit overview did not appear again"
+wait_for_tracker_scan || fail "the tracker scan did not finish again"
+scroll_to_top
+expect "Your plan"
 
 # Light: the fixture's control access is the only card; the care step comes first.
 tap "Open the plan"

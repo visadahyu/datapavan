@@ -46,7 +46,7 @@
     <string name="special_battery_exempt">电池使用无限制</string>
     <string name="action_security_settings">打开安全设置</string>
     <string name="finding_vpn_remote_control_title">可以控制手机的 VPN 应用</string>
-    <string name="finding_vpn_remote_control_body">此 VPN 应用还拥有一些权限，可以读取屏幕或通知，或控制手机，而您的流量本来就经过它。除非您知道它为什么需要这些权限，否则请撤销这些权限或卸载此应用。</string>
+    <string name="finding_vpn_remote_control_body">此 VPN 应用还拥有一些权限，可以读取屏幕或通知，或控制手机，而您的流量本来就经过它。</string>
     <string name="finding_remote_control_title">可以读取屏幕或控制手机</string>
     <string name="finding_remote_control_body">此应用可以读取屏幕上或通知中的内容，或管理设备。只有您完全信任的应用才应保留此权限。</string>
     <string name="finding_preinstalled_collector_title">预装的数据收集程序</string>
