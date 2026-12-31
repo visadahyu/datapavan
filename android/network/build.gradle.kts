@@ -57,14 +57,14 @@ dependencies {
     implementation(libs.androidx.startup.runtime)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
-    // ZXing's core library alone (Apache-2.0), for the QR code of a WireGuard configuration, read only in the
-    // isolated process of tunnel/qr/QrService.kt (W7, part 2; ADR 0035, question 10).
-    implementation(libs.zxing.core)
     // OkHttp 5 (Apache-2.0), pinned, with Okio (Apache-2.0): DoH and Oblivious DoH for direct apps' names over HTTP/2
     // on Android's own TLS, from sockets the network part protects and binds to the network beneath (W8, part 1; ADR
     // 0042). No User-Agent, no Accept-Encoding, no cookies, no cache (dns/Exchanger.kt).
     implementation(libs.okhttp)
     testImplementation(libs.junit)
+    // ZXing's core library (Apache-2.0) reads the QR code of a WireGuard configuration through :shared (qr/QrPixels.kt; W7, part 2; ADR
+    // 0035, question 10); the tests draw such codes with it.
+    testImplementation(libs.zxing.core)
     // The JVM tests of DoH and Oblivious DoH over OkHttp (W8's fix round, review R-M4): OkHttp's own test server,
     // with TLS and HTTP/2, the same version, in tests only.
     testImplementation(libs.okhttp.mockwebserver)

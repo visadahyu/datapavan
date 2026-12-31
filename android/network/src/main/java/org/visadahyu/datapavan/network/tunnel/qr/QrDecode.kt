@@ -1,16 +1,6 @@
 package org.visadahyu.datapavan.network.tunnel.qr
 
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.BinaryBitmap
-import com.google.zxing.ChecksumException
-import com.google.zxing.DecodeHintType
-import com.google.zxing.FormatException
-import com.google.zxing.LuminanceSource
-import com.google.zxing.NotFoundException
-import com.google.zxing.RGBLuminanceSource
-import com.google.zxing.common.GlobalHistogramBinarizer
-import com.google.zxing.common.HybridBinarizer
-import com.google.zxing.qrcode.QRCodeReader
+import org.visadahyu.datapavan.qr.QrPixels
 
 /**
  * Reads a WireGuard configuration's QR code from a picture's pixels with ZXing's core library (W7, part 2; ADR 0035,
@@ -19,14 +9,14 @@ import com.google.zxing.qrcode.QRCodeReader
  * pure here, for the JVM tests, which draw their pictures with ZXing's own encoder.
  */
 object QrDecode {
-    /** The longest side a picture is read at: a QR code that fills a third of a photo still has some ten pixels a module. */
-    const val TARGET = 2_048
+    /** The longest side a picture is read at ([QrPixels], which the check from a second phone reads its codes with too). */
+    const val TARGET = QrPixels.TARGET
 
     /** The most pixels read, after the picture is brought down to [TARGET]. */
-    const val MAX_PIXELS = TARGET * TARGET
+    const val MAX_PIXELS = QrPixels.MAX_PIXELS
 
     /** The largest picture taken at all, before it is brought down: 16,384 pixels a side, a phone camera's largest. */
-    const val MAX_SIDE = 16_384
+    const val MAX_SIDE = QrPixels.MAX_SIDE
 
     /**
      * The longest text returned, in bytes: a QR code's largest in byte mode (version 40, level L, 2,953 bytes), which
@@ -90,62 +80,17 @@ object QrDecode {
      * The power of two a picture of [width] by [height] is brought down by to fit [TARGET], or null when it is
      * larger than [MAX_SIDE] a side or empty: such a picture is not read at all.
      */
-    fun sampleSize(width: Int, height: Int): Int? {
-        if (width <= 0 || height <= 0 || width > MAX_SIDE || height > MAX_SIDE) return null
-        var size = 1
-        while (width / size > TARGET || height / size > TARGET) size *= 2
-        return size
-    }
+    fun sampleSize(width: Int, height: Int): Int? = QrPixels.sampleSize(width, height)
 
     /** Reads the QR code in [pixels], [width] by [height], as Android's `Bitmap.getPixels` gives them (ARGB). */
     fun decode(pixels: IntArray, width: Int, height: Int): Result {
-        if (width <= 0 || height <= 0 || width.toLong() * height > MAX_PIXELS || pixels.size < width * height) {
-            return Result.Failed(Failure.TOO_LARGE)
+        if (!QrPixels.fits(pixels, width, height)) return Result.Failed(Failure.TOO_LARGE)
+        val text = QrPixels.read(pixels, width, height)?.text ?: return Result.Failed(Failure.NO_CODE)
+        val bytes = text.toByteArray(Charsets.UTF_8)
+        if (bytes.size > MAX_TEXT) {
+            bytes.fill(0)
+            return Result.Failed(Failure.TOO_LONG)
         }
-        val source = RGBLuminanceSource(width, height, pixels)
-        // The usual way first, then for a code drawn light on dark (a screen in dark mode), then with the binarizer
-        // that copes better with an evenly lit, low-contrast photo. Last, a picture that is the code alone, as a
-        // screenshot or a saved image of one is, read as such, dark on light and the other way: ZXing's detector, which
-        // looks for the code in a photo, misread about one clean configuration's code in a hundred (27 of 3,000 drawn
-        // as WireGuard's app draws them, 2026-12-21; CI runs 45591465112 and 50533802716), and the code alone read
-        // every one.
-        val attempts = listOf<Pair<(LuminanceSource) -> BinaryBitmap, Map<DecodeHintType, Any>>>(
-            { it: LuminanceSource -> BinaryBitmap(HybridBinarizer(it)) } to HINTS,
-            { it: LuminanceSource -> BinaryBitmap(HybridBinarizer(it.invert())) } to HINTS,
-            { it: LuminanceSource -> BinaryBitmap(GlobalHistogramBinarizer(it)) } to HINTS,
-            { it: LuminanceSource -> BinaryBitmap(HybridBinarizer(it)) } to PURE,
-            { it: LuminanceSource -> BinaryBitmap(HybridBinarizer(it.invert())) } to PURE,
-        )
-        for ((attempt, hints) in attempts) {
-            val text = try {
-                QRCodeReader().decode(attempt(source), hints).text
-            } catch (e: NotFoundException) {
-                continue
-            } catch (e: ChecksumException) {
-                continue
-            } catch (e: FormatException) {
-                continue
-            }
-            val bytes = text.toByteArray(Charsets.UTF_8)
-            if (bytes.size > MAX_TEXT) {
-                bytes.fill(0)
-                return Result.Failed(Failure.TOO_LONG)
-            }
-            return Result.Text(bytes)
-        }
-        return Result.Failed(Failure.NO_CODE)
+        return Result.Text(bytes)
     }
-
-    private val HINTS = mapOf<DecodeHintType, Any>(
-        DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
-        DecodeHintType.TRY_HARDER to true,
-        DecodeHintType.CHARACTER_SET to "UTF-8",
-    )
-
-    /** For a picture that is the code alone, with its margin: read from its corners, with no search for the code. */
-    private val PURE = mapOf<DecodeHintType, Any>(
-        DecodeHintType.POSSIBLE_FORMATS to listOf(BarcodeFormat.QR_CODE),
-        DecodeHintType.PURE_BARCODE to true,
-        DecodeHintType.CHARACTER_SET to "UTF-8",
-    )
 }

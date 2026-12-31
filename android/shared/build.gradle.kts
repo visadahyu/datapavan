@@ -47,6 +47,9 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime)
     implementation(libs.androidx.compose.material3)
     implementation(libs.androidx.compose.ui)
+    // Reads and draws QR codes, in both editions (qr/): the check from a second phone (ADR 0071, decision 11), and Advanced's import of
+    // a WireGuard configuration (ADR 0035, question 10), which brought it. No dependencies of its own.
+    implementation(libs.zxing.core)
     testImplementation(libs.junit)
 }
 

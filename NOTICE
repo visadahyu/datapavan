@@ -62,11 +62,12 @@ Datapavan Advanced's setup checklist, the phone makers' battery settings (W9, pa
   taken, each step reworded, as data/battery/LICENSE says. The other rows are facts read on the makers' own help pages,
   each named in its row. The licence's text is https://creativecommons.org/licenses/by/4.0/legalcode.
 
-Datapavan Advanced's network part, the QR code of a WireGuard configuration (W7, part 2):
+QR codes, in both editions (docs/decisions/0071-the-verifier.md), and in Datapavan Advanced's network part the QR code of a
+WireGuard configuration (W7, part 2):
 
 - ZXing core 3.5.4 (com.google.zxing:core), the ZXing authors: Apache-2.0, whose text is LICENSE.
   Source: https://github.com/zxing/zxing and Maven Central. It reads a picture's QR code in an isolated
-  process of the network part's own (`:qr`). licences/jvm-components.tsv lists every Java and Kotlin library in
+  process, the network part in one of its own (`:qr`), and draws the codes of a check from a second phone. licences/jvm-components.tsv lists every Java and Kotlin library in
   the APKs, and the build holds it to each edition's classpath.
 
 "WireGuard" is a registered trademark of Jason A. Donenfeld.
