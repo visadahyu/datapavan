@@ -160,7 +160,7 @@ object Stores {
     // Debug builds' labs, which only `adb shell run-as` or the debug builds' dump put there.
     val ATTESTATION_LAB = Store("attestation-lab", Place.FILES, Owner.AUDIT, Fate.LAB)
 
-    /** The check from a second phone on emulators, which has no screen yet: the pictures of the codes, the result, and the switch that lets test answers count. */
+    /** The check from a second phone on emulators, none of which can photograph another: the pictures of the codes, the result, and the switch that lets test answers count. */
     val VERIFIER_LAB = Store("verifier-lab", Place.FILES, Owner.AUDIT, Fate.LAB)
     val NETWORK_LAB = Store("lab", Place.NO_BACKUP, Owner.NETWORK, Fate.LAB, advancedOnly = true)
     val DNS_LAB = Store("dnslab", Place.FILES, Owner.NETWORK, Fate.LAB, advancedOnly = true)
