@@ -5,6 +5,7 @@
 //! parsed here, so this crate must never contain `unsafe` code. The workspace lint
 //! configuration enforces that at compile time.
 
+pub mod answer;
 pub mod attestation;
 pub mod datapack;
 pub mod dex;
