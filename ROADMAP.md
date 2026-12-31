@@ -198,7 +198,7 @@ time, and every release costs an offline signing session and texts reviewed in e
 The milestones of 0.2.0, W1 to W9, with what each must show before it counts as done, are in
 [DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools).
 
-Where it stands on 2026-12-30: the four items before W1 are drafted (ADRs
+Where it stands on 2026-12-31: the four items before W1 are drafted (ADRs
 [0034](docs/decisions/0034-network-permissions.md), [0035](docs/decisions/0035-wireguard-upstream.md) and
 [0036](docs/decisions/0036-ip-to-organisation-dataset.md), accepted; the table of tools in `data/tools/`). W1, the
 network part's skeleton, and W2, the packet engine in the product, are in `main`: every app's traffic passes through
@@ -306,7 +306,7 @@ The items, in order:
 
 ### v0.3 "Guard", in Datapavan Advanced: blocking
 
-- 🔄 Internet per app: allowed, only while you use it, or not at all, and not on Wi-Fi or on mobile data ([ADR 0067](docs/decisions/0067-internet-per-app.md), accepted on 2026-12-30), for a release after 0.3.0. Tracker-domain blocking with per-app exceptions came with 0.2.1 (ADR 0053).
+- 🔄 Internet per app: allowed, only while you use it, or not at all, and not on Wi-Fi or on mobile data ([ADR 0067](docs/decisions/0067-internet-per-app.md), accepted on 2026-12-30), for a release after 0.3.0. The same choice for apps installed from now on is proposed ([ADR 0070](docs/decisions/0070-apps-installed-from-now-on.md)). Tracker-domain blocking with per-app exceptions came with 0.2.1 (ADR 0053).
 - Blocking of proxy-like behaviour flagged in v0.2.
 - "Notifications yes, hidden uploads no": per app, network access only while the app is on screen. Push notifications still arrive through the system's push service. Some messengers then fetch the message text themselves, so their notifications may arrive without text or late; the choice is per app.
 - Safe defaults, one-tap undo, and a "this app broke" path.

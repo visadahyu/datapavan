@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    An app of this project's own that nobody opens (lab/new-app/measure.sh): it stands ready for everything by which Android, or another app, may start an app that was only
+    installed, and writes each start into the log. Whether Android gives it one before it was ever opened is what is measured, for "Apps installed from now on"
+    (research for ADR 0067's next unit). It has the internet permission as such an app has, and sends nothing. Emulators only; never shipped.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="org.visadahyu.datapavan.newapp">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application android:name="org.visadahyu.datapavan.newapp.App" android:label="Datapavan new app" android:hasCode="true"
+        android:allowBackup="true" android:backupAgent="org.visadahyu.datapavan.newapp.Agent" android:killAfterRestore="false">
+        <activity android:name="org.visadahyu.datapavan.newapp.Main" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+        <receiver android:name="org.visadahyu.datapavan.newapp.Heard" android:exported="true" android:directBootAware="true">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <provider android:name="org.visadahyu.datapavan.newapp.Asked" android:authorities="org.visadahyu.datapavan.newapp.asked" android:exported="true" />
+        <service android:name="org.visadahyu.datapavan.newapp.Browsed" android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
