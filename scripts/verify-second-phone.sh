@@ -341,7 +341,10 @@ if [ "$count" -gt 1 ]; then
     sleep 3
     names=""
     looked=0
-    for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    # A look takes about two seconds, and with two codes that change twice a second each falls on the same one (CI run 53041072769): every other look
+    # comes half a second later.
+    for at in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        [ $((at % 2)) = 1 ] || sleep 0.5
         if fresh_dump; then
             name=$(adb shell cat "$DUMP" </dev/null | grep -om1 'Code [1-8] of [1-8]' | sed -n 1p) || name=""
             [ -n "$name" ] || continue
@@ -444,10 +447,12 @@ page second-read 10 "the digits do not lead to the reading again"
 no_photos() { [ -z "$(adb shell "run-as $BASIC ls cache/code-photos 2>/dev/null" </dev/null | tr -d '\r')" ]; }
 
 echo "== The phone's own camera"
-# A photo of whatever the emulator's camera shows, which is no code: said so, and the codes read before stay. Without a camera the app comes back with
-# nothing. In both cases no file is left.
-press second-read-photo
-if within 15 has_id com.android.camera2:id/shutter_button; then
+# A photo of whatever the emulator's camera shows, which is no code: said so, and the codes read before stay. An emulator without a camera is left out here:
+# its camera app crashes as it opens, and Android then ends the screen beneath it too ("force-crash", CI run 53041072769 on Android 12 and 14).
+has_camera() { grep -qE 'Number of camera devices: [1-9]' <<<"$(adb shell dumpsys media.camera </dev/null | tr -d '\r')"; }
+if has_camera; then
+    press second-read-photo
+    within 30 has_id com.android.camera2:id/shutter_button || fail "the camera did not open"
     ! no_photos || fail "no file of Basic's waits for the camera's photo"
     tap_dumped_id com.android.camera2:id/shutter_button
     within 15 has_id com.android.camera2:id/done_button || fail "the camera did not offer its photo"
@@ -456,15 +461,11 @@ if within 15 has_id com.android.camera2:id/shutter_button; then
     no_code() { [[ $(said_by second-said) == "No code of Datapavan's was found"* ]]; }
     within 60 no_code || fail "of a photo without a code the page says: $(said_by second-said)"
     echo "  a photo without a code was read"
+    [ -z "$some" ] || within 30 some_read || fail "the camera cost the code read before: $(said_by second-count) $(said_by second-said)"
+    within 10 no_photos || fail "the camera's photo is left in Basic's cache"
 else
-    echo "NOT RUN: a photo by the camera: this emulator has none (CI's run with -camera-back none); the way back without one is checked"
-    adb shell input keyevent KEYCODE_BACK </dev/null
-    sleep 2
-    front "$BASIC"
-    page second-read 30 "without a photo the reading was gone"
+    echo "NOT RUN: a photo by the camera: this emulator has none (CI's run with -camera-back none)"
 fi
-[ -z "$some" ] || within 30 some_read || fail "the camera cost the code read before: $(said_by second-count) $(said_by second-said)"
-within 10 no_photos || fail "the camera's photo is left in Basic's cache"
 
 echo "== The other codes make the result"
 dump "$BASIC" verifier-pick whole >/dev/null
@@ -491,6 +492,17 @@ page "$result" 10 "back from the page on a mistake the result was gone"
 press second-leave
 within 10 scroll_to_id_from_top second-check-other || fail "the result does not lead back to the phone's page"
 no_photos || fail "a photo is left in Basic's cache"
+if ! has_camera; then
+    # The app's screen may be ended with the camera's here: whatever becomes of the page, no file is left.
+    press second-check-other
+    press second-go-on
+    press second-to-reading
+    page second-read 10 "the digits do not lead to the reading"
+    press second-read-photo
+    sleep 5
+    within 20 no_photos || fail "a camera app that crashed left Basic's file for its photo"
+    echo "  no file is left by a camera app that crashes"
+fi
 
 echo "== A photo from before a start: gone under \"Keep nothing on this phone\", where no page comes back for it, and else left for its page"
 kept_before=$(adb shell run-as "$BASIC" cat no_backup/profile </dev/null 2>/dev/null | tr -d '\r')

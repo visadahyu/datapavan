@@ -222,6 +222,7 @@ Nothing from the audit is in it: no app, no finding, no use of the phone. A chan
 - **The digits on both phones** stand in two lines of three groups, in the same figures, whichever the keyboard writes: groups of Arabic figures would stand in the reverse order.
 - **On a phone that lies on its side** the page of the codes opens at the code: under the title its end was cut off (seen on the first look at the pages, 2027-01-01).
 - **A photo's file is deleted before its picture is read:** the open file goes to the reader, and no name of it is left.
+- **A camera app that crashes as it opens** takes the check with it: Android ends the crashed app's screen and the one beneath it, which is ours (seen on emulators of Android 12 and 14 without a camera). Nothing of ours can hold that. The photo's file is deleted, and the check begins anew.
 - **The answer's format** comes with the reason where it is another one, so that the page names the phone that needs the update (decision 4).
 - **A result has the line that leads to the page on Datapavan's mistakes,** as every page that judges (ADR 0039, gate 7).
 - **Size:** Basic's release APK grew by 135,480 bytes, to 5,910,360, and Advanced's by 75,876, to 18,268,902, with the words in English alone. No native library changed.
