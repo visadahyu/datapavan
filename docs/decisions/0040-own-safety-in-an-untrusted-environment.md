@@ -135,7 +135,8 @@ below.
   that a captured genuine chain from any phone answers it, with no leaked key and no second phone; or hand back
   certificate objects whose signature check lies. Doing the chain's arithmetic in the parsers' process on the
   raw bytes would not help: the hook in the app's process feeds that process too. On the phone, no check can
-  tell these from the truth; decision 6's check from a second phone, which pins what it saw, closes them.
+  tell these from the truth; decision 6's check from a second phone, which pins what it saw, shows them only after a
+  sound first check: at a first one both still pass (amended 2026-12-31 by [ADR 0071](0071-the-verifier.md)).
 - **A software answer.** A hook could also answer in software, with the app's challenge, under a chain it signs
   itself or under AOSP's software attestation root, whose private key AOSP publishes; called "No hardware check
   available" (low), that would be quieter than the unlocked bootloader it could hide, so the chain is judged at

@@ -319,10 +319,10 @@ The items, in order:
 
 ### The Verifier, the check from a second phone, in Datapavan Basic
 
-⏳ Planned, decided on 2026-11-12 ([ADR 0040](docs/decisions/0040-own-safety-in-an-untrusted-environment.md)), and a
+🔄 In progress, for a release after 0.3.0 ([ADR 0071](docs/decisions/0071-the-verifier.md), accepted on 2026-12-31); decided on 2026-11-12 ([ADR 0040](docs/decisions/0040-own-safety-in-an-untrusted-environment.md)), and a
 mode of Datapavan Basic since [ADR 0045](docs/decisions/0045-three-editions-of-one-app.md). It checks a phone's
-hardware attestation from a second phone by scanning QR codes both ways, as GrapheneOS's Auditor does. Only this
-mode uses the camera, so Datapavan Advanced never asks for it. A copy of Datapavan cannot prove its own environment from inside (ADR 0024);
+hardware attestation from a second phone by QR codes, as GrapheneOS's Auditor does: first by typed digits and
+photographed codes, then with a live camera, then with a memory that shows a change. Only this mode uses the camera, so Datapavan Advanced never asks for it. A copy of Datapavan cannot prove its own environment from inside (ADR 0024);
 this is the check from outside.
 
 ### The expert tool, for preinstalled apps

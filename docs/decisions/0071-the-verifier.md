@@ -1,0 +1,179 @@
+# 0071. The Verifier: a second phone checks what this phone's hardware says
+
+- Status: Accepted (by the maintainer on 2026-12-31: «بله، ساخته شود», "yes, build it", with these put to them: begun without a camera, the QR reader new to Basic, nothing kept on the checked phone without a yes, an unlocked phone not remembered, "reported lost" not
+  read but said to be there, and the profile without a memory, which somebody who checks often can guess). For a release after 0.3.0. Nothing of it is built yet but the parser's part of unit 1.
+- Date: 2026-12-31
+- Decided by: the maintainer, on a draft made with AI help and audited once by another reader before the build (no critical, 8 major and 9 minor findings, all taken in).
+- Builds on: ADRs [0040](0040-own-safety-in-an-untrusted-environment.md) (decision 6, the check from outside), [0045](0045-three-editions-of-one-app.md) (a mode of Basic; Advanced never asks for the camera), [0025](0025-guided-check-and-traffic-facts.md) (facts, no alarms),
+  [0047](0047-profile-for-phones-that-may-be-searched.md), [0056](0056-the-phones-identity-in-the-audit.md) (the model as the hardware confirms it), [0035](0035-wireguard-upstream.md) (the QR reader) and [0008](0008-gradle-dependency-verification.md).
+- Amends: ADR 0040, where it says that a check from a second phone "closes" an answer made with a leaked key or passed on from another phone. That is so only after a sound first check. ADR 0047, decision 3's table, two rows (decision 8).
+
+## Context
+
+A phone cannot vouch for itself: a changed system can change what Datapavan reads and shows on it. The phone's secure hardware can sign a statement about how the system was started, and another phone can check that statement.
+
+**What the field does.** GrapheneOS's [Auditor](https://attestation.app/about) does this with QR codes and remembers what it saw. It is the model for this record. It checks Pixels from the 6 on, and accepts answers from its own app alone. Google's
+[Android OS verification](https://support.google.com/pixelphone/answer/18654246?hl=en) lets a second device check a Pixel with Android 17 through a website; the phone has to reach Google, and its page speaks of no memory. [KeyAttestation](https://github.com/vvb2060/KeyAttestation) can read on one phone a file that another wrote.
+None that we found checks a phone of any maker, with no network, and remembers.
+
+**What the others have and this does not:** Google knows which systems are genuine, and Auditor knows the boot key of each model that it supports. Datapavan knows neither. For a recent Pixel both ask for more than this does.
+
+## Decision
+
+### 1. Two roles, and who starts them
+
+The **verifying phone** runs Basic. The **checked phone** runs Basic or Advanced. A check starts on the checked phone, unlocked and with the app open: "Let another phone check this one". There is no schedule, no server, no sharing and no export.
+
+### 2. The question: 24 digits
+
+The verifying phone shows 24 digits in six groups of four, and the same digits as a QR code. The checked phone reads the code from a photo that its camera app takes (ADR 0035's way), or the user types the digits, so the checked phone needs no camera permission.
+
+One digit names the format (decision 4), five the pair of phones, sixteen are random and used once, and two catch a slip of typing. A code holds for 30 minutes, so that nobody has to hurry. The digits go into what the hardware signs, so an older answer does not fit.
+
+### 3. The answer: a few QR codes
+
+Up to eight codes of medium density, each with its number, read in any order; "larger codes, more of them" for a damaged or dim screen. One very dense code would do in theory, but was the first to fail in a trial with drawn blur. The codes change by themselves twice a second, with buttons to stop and to step.
+They are dark on white whatever the theme, and never mirrored.
+
+An answer is of one of three kinds, and says which:
+
+- **For now only:** one fresh key, which the hardware vouches for, deleted at the end.
+- **First answer of a phone that wants to be recognised:** a lasting key as well (decision 5).
+- **Later answer:** a fresh key, tied to the lasting one.
+
+### 4. Two versions of the app
+
+The first digit is the highest format that the verifying phone knows. The checked phone answers in the highest that both know, and the answer names it. A format is everything needed to read an answer, the dictionary that shrinks the certificates included, and it does not change once released. Every version of the app
+reads and writes all formats released before it, until a record of its own ends one. Where the two have none in common, the screen says which phone needs the update.
+
+### 5. The lasting key, and only after a yes
+
+**The checked phone asks before the codes are shown:** "Only now", which is chosen already, or "Let that phone recognise this one next time". Only the second makes a lasting key, one for each pair of phones.
+
+- **Where the phone offers it (Android 12 and later), an attest key:** a key that can sign nothing but the hardware's statements about other keys. The verifying phone believes such a statement only where the hardware's own list gives the key that one purpose, and says that the key was made in the hardware. By Android's source, later answers then
+  need no new certificate from Google, so they should work where Google is blocked. That is measured on phones before it is promised.
+- **Elsewhere a signing key,** which signs the whole answer. The fresh key then has a certificate chain of Google's own each time. No certificate that a signing key signed is ever accepted.
+
+The secure chip is tried first, then the trusted environment.
+
+**When a known pair is asked for,** the checked phone says so before it answers: "A phone that checked this one on 12 March asks again", with "Go on" and "Answer as a new phone". The second answers as if there were no such key, and the verifying phone is not told that there is one.
+**The list** "Phones that can recognise this one" stands without dates or names, with "Forget" for each and for all: a list with dates would show whom its owner asked for help.
+
+### 6. What the verifying phone checks
+
+**In every answer:** the digits; each signature up to one of Google's roots; the certificates' dates, by the rule that the phone's own check follows (`AttestationChain`); Google's list of withdrawn keys, whose age is shown; secure hardware and not software; the hardware's own list for every value that is told; and that a genuine Datapavan asked for the key:
+Basic, Basic from Google Play or Advanced, each by the signing keys in `data/app-signers`. Who asked is the system's word, worth as much as the state of the system beside it. Debug builds and test roots are accepted in debug builds alone.
+
+**In a first answer with an attest key, the lasting key's statement and the fresh key's are held against each other.** The same in both: the security level, the lock state, the boot state, the boot key and boot hash, Android's version, the three patch levels, and the app. Each its own: the purpose (one attests, the other signs) and the challenge, made
+from the same digits and the key's role. Both must have been made in the hardware. Where anything differs, the check was not made.
+
+**In a later answer,** the fresh key's statement is held against what is remembered:
+
+- The lasting key, the security level and the app must be the same; else the phone did not answer as the one that is remembered.
+- The lock state, the boot state and the boot key are expected to be the same, and a difference is told first. Android's hardware ends the lasting key when one of them changes, so mostly a new key comes with it.
+- Android's version and the patch levels may be newer, which is remembered as the ordinary case. Older is told.
+- The boot hash changes with each update. It is told only where version and patch level stayed the same.
+- The lasting key's certificates are held against the newest list of withdrawn keys again, but not against their dates. **This gives up a protection of Google's:** remotely issued certificates live for weeks, so that a break is answered quickly. Without this, a phone that cannot reach Google could not be checked again. Auditor does the same.
+
+**A change between a remotely issued and a factory certificate is not told.** On a phone that has both, Android goes from one to the other by itself when it cannot reach Google.
+
+A stranger's certificates are hostile input: size limits first, then joining and unpacking in an isolated process, the structure in Rust, and Android's certificate code in an isolated process too.
+
+### 7. What is remembered, and where
+
+On the verifying phone, sealed under a Keystore key and never in a backup, after a yes there: the lasting key's public half, the serial numbers of its certificates, the values of decision 6, the model where the hardware confirmed it, the first and the last day, and a name if the user gives one ("Phone 1" otherwise). No list of all checks.
+
+After any change but an update the old values stay, until the user chooses "Remember this from now on". A phone with an unlocked bootloader is shown and not remembered: its system can say anything, and "no change" would mean nothing.
+
+Nothing is remembered on the checked phone but its key, since unlocking the bootloader wipes the phone and its memory with it (ADR 0040).
+
+### 8. Under "Keep nothing on this phone"
+
+Both roles are there. The checked phone answers "for now only", as every phone does until its owner chooses otherwise, and does not offer the other choice. The verifying phone remembers until its screen turns off. Turning the setting on, a wipe and the panic answer delete the memory and the lasting keys.
+
+The verifying phone's words never name the setting. The checked phone says before the codes: "With 'Keep nothing on this phone' that phone cannot recognise this one next time. Somebody who checks often, or asks you to let it, can guess that this is on."
+
+### 9. The words
+
+Three kinds of result: no change seen, something changed, the check could not be made. The last is never shown as either of the others. No "safe", "secure", "normal" or "passed", no green tick, no score.
+
+- **First check:** "There is nothing to compare with yet. The hardware says: … At the next check, Datapavan can say whether the key or the system's state has changed."
+- **For now only:** the same, with "Nothing is kept of this check, so the next one will be a first one too."
+- **No change:** "No change seen since 12 March. The same key answered. The bootloader is locked and the maker's system started, as at the last check."
+- **Not recognised:** "This phone did not answer as the one you remember. It answered for now only, was reset, had Datapavan's data deleted, or is another phone."
+- **Under each of these, always:** "This check is about the system itself. It does not see apps that spy, or a break-in that leaves the start of the system as it was."
+
+Each change names its ordinary causes, and none makes the owner the one who did it. Where the hardware confirms the model, it stands large, with "Is this the phone in your hand?" For a recent Pixel the first check names Auditor as the check that asks for more.
+
+Dates, digits, the boot key and "2 of 3" are set apart, so that they read in the right order in Persian and Arabic too. The digits can be typed in Latin, Persian or Arabic figures.
+
+### 10. Phones that cannot answer fully
+
+| Phone | What is said |
+|---|---|
+| Android 10 and 11 | The states, and that the model cannot be confirmed |
+| Remotely issued certificates alone (every phone launched with Android 16 or later), and none left | "This phone has to reach the internet before it can answer. Datapavan itself does not use it." For a lasting signing key this comes back each time they run out; with an attest key at the first check alone |
+| Factory certificates, or both kinds | Answers without a network |
+| No attestation, or one in software | "This phone's hardware did not answer, so this check can say nothing about it." |
+| Google's test root or Android's published one | "The answer was signed with a test key that anyone can use." |
+| Another maker's root | "The answer does not lead to Google's certificate. Some phones sold without Google's services are made so." |
+| Locked with a system's own key | The boot key, to compare with the one that its project publishes |
+
+### 11. Reading the codes
+
+ZXing's core, which Advanced has already (ADR 0035), in an isolated process; new to Basic, so ADR 0008 and the rule on dependencies in CONTRIBUTING.md apply. No other library.
+
+**First without the camera permission:** the phone's camera app takes a photo of each code for Datapavan, which deletes its file once it is read, or the user picks pictures. The page says that picked pictures, and any copy that the camera app keeps, stay in the gallery and perhaps in a cloud, with the phone's certificates in them.
+
+**Then a live camera in Basic,** by Android's own interface, asked for at "Scan" and given back afterwards where Android allows it (13 and later). No frame is kept. This is new code and not today's reader moved: frames go to the isolated process through shared memory, which has to last for a scan. From then on somebody who refuses the permission
+can only pick pictures, since [Android](https://developer.android.com/reference/android/provider/MediaStore) keeps the camera app from an app that declares the permission and does not hold it.
+
+## What it cannot do
+
+- **Tell which phone answered at a first check.** A phone could pass the question to another, sound one. This is an open problem for everybody ([Parno, 2008](https://www.usenix.org/legacy/event/hotsec08/tech/full_papers/parno/parno_html/index.html)). A first check while the phone is new, and the model, make it less likely.
+- **See a break-in that leaves the bootloader locked,** or any spying app.
+- **See an attestation key that leaked** and is not yet on Google's list, at a first check.
+- **Prove anything to somebody whose phone is checked:** only the verifying phone's owner knows whether that phone can be relied on.
+
+## Privacy
+
+**What the other phone gets,** said on the checked phone before the codes, and in PRIVACY.md:
+
+- the lock state, the boot state, the boot key and hash, Android's version and the patch levels; the maker and model, where confirmed; which edition of Datapavan answered, and its version; when the key was made; on newer hardware a hash of the system's modules;
+- the certificates. Remotely issued ones also say about how many the phone was given in the last 30 days, its patch level and boot state at that time, and **whether it was reported lost** ([Android](https://source.android.com/docs/security/features/keystore/attestation)). Datapavan does not read or show this part, and says that it is in there. Factory
+  certificates can name a serial number of the phone or of its batch, by which two verifying phones can tell that they saw the same one.
+
+Nothing from the audit is in it: no app, no finding, no use of the phone. A changed copy of the app can keep all that it was sent.
+
+**Two verifying phones cannot match a phone by its lasting keys, unless they share the five digits of their pair.** That is why the checked phone names the pair first.
+
+**What this does not prevent:** somebody who can force a person to open an app can force this too, and may ask for it again and again. The answer tells them no more than the list above. The help page says so, and that a refusal can be noticed.
+
+## Checks
+
+- **Forged answers, made by the tests with keys and roots of their own,** each refused for its own reason: another question's answer, or the same twice; a certificate added below the attested key; an attest key with another purpose, or one that was brought in and not made there; a fresh key signed by another; two statements that differ in any value of decision 6;
+  a value that only the system's list holds; software, test, published and unknown roots; a withdrawn key, at the first check and later; a certificate out of date; another app, or Datapavan with another signer; mixed, missing, cut and oversized codes; an unknown format.
+- **Each change alone is told, and nothing else.** From a remote to a factory certificate and back: nothing is told.
+- **Each check taken out must make a test fail,** as must "could not be made" shown as "no change", the setting's name in an answer or a result, a lasting key without a yes, and a test root in a release build. The parsers are fuzzed.
+- **Two emulators:** the whole way between two editions, two languages and two versions of the app, typed and by picture, and under the profile. Their hardware is software, so a release build must refuse them.
+- **Real phones, before each is claimed:** reading between real screens, a small, a cracked and a dim one among them; how long an old secure chip takes to make the keys; both kinds of lasting key; a later answer with no network after the certificates ran out; the model asked for in a key that an attest key signs; a reset; an update.
+- **A phone checked, unlocked and checked again.** Until that was done, the release notes say that it was not.
+
+## Units
+
+1. **The core,** nothing to see: the format, the parser's new fields, the check of a chain whose key was made elsewhere, the answer "for now only".
+2. **2a. One check, nothing kept:** digits typed or photographed, codes read from pictures, both editions, no camera permission. With the words in all languages, the TalkBack walk, the help page, PRIVACY.md and the test with people. The first useful thing.
+   **2b. The live camera** in Basic, with spoken aiming: "No code seen", "Move closer", "Hold still", "2 of 3".
+3. **The memory:** the lasting keys, the changes, the list, the rows in ADR 0047's table. Until it is out, the release notes do not say that Datapavan sees a change.
+4. **Boot keys that projects publish** (ADR 0040, decision 7), so that a system can be named.
+
+**Before 2a goes out** about five people try it, one who uses a screen reader among them, with this question: "Would this check tell you if somebody had put a spying app on this phone?" The right answer is no. Unless most say so, it does not ship. The same again before unit 3, with "No change seen".
+
+## Consequences
+
+- A person with two phones can ask one about the other, of any make, with no network of Datapavan's own, and later see whether the system's state changed.
+- **Accepted:** as it comes, nothing is remembered, so whoever wants to see a change has to say yes on both phones.
+- **Accepted:** people under "Keep nothing on this phone", who may need the comparison most, do not get it.
+- **Accepted:** the answer cannot be typed, so somebody who cannot see and checks alone still has to point one phone at the other. A touch of the two phones (NFC) is looked at if the test shows that this fails.
+- **Accepted:** the preset dictionary knows few makers' certificates, so some phones need more codes than others.
+- Basic gets a reader and a writer of QR codes, and in 2b the camera permission.
