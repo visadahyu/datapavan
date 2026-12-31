@@ -32,6 +32,8 @@ class SecondPhoneSourcesTest {
     fun theAppReachesItThroughAnAskedQuestion() {
         assertEquals(listOf("AnswerReading.kt", "SecondPhoneLink.kt"), naming("""\bSecondPhoneLink\("""))
         assertEquals(listOf("AnswerReading.kt"), naming("""\basked\.take\b"""))
+        // Its processes and lists are Android's: only a test gives it others.
+        assertEquals(1, Regex("""\bconstructor\(context: Context, asked: Asked\) : this\(""").findAll(sources.getValue("AnswerReading.kt")).count())
         // Made with the one clock that its own function gives.
         assertEquals(listOf("Asked.kt"), naming("""\bAsked\((Question|question)"""))
         assertEquals(1, Regex("""SystemClock::elapsedRealtime""").findAll(sources.getValue("Asked.kt")).count())

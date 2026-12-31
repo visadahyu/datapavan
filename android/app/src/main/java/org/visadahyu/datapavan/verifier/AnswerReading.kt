@@ -2,7 +2,12 @@ package org.visadahyu.datapavan.verifier
 
 import android.content.Context
 import android.os.ParcelFileDescriptor
-import android.os.RemoteException
+
+/** An isolated process of the check's readers, as [SecondPhoneLink] binds one. */
+internal interface ReaderProcess : AutoCloseable {
+    /** What [work] gives in the process; throws [ReaderStopped] for any failure of it, its silence included. Blocks: never on the main thread. */
+    fun <T> call(work: (ISecondPhone) -> T): T
+}
 
 /**
  * The verifying phone's way to another phone's answer, and the only one in the app: from the pictures of its codes, one at a time
@@ -10,21 +15,43 @@ import android.os.RemoteException
  * pictures and codes go to one isolated process, and the joined answer, unread, to another ([SecondPhoneService]). Both end with
  * [close] at the latest. Every call blocks: never on the main thread.
  */
-internal class AnswerReading(context: Context, private val asked: Asked) : AutoCloseable {
-    private val context = context.applicationContext
-    private var pictures = SecondPhoneLink(this.context, "pictures")
+internal class AnswerReading(
+    private val asked: Asked,
+    /** A process of the readers', by the name of its instance; only tests give others than Android's. */
+    private val process: (String) -> ReaderProcess,
+    /** This phone's own lists; reading them can fail. */
+    private val lists: () -> PhoneLists,
+    private val testAnswersCount: () -> Boolean,
+    /** This phone's date, in milliseconds. */
+    private val now: () -> Long,
+) : AutoCloseable {
+    constructor(context: Context, asked: Asked) : this(
+        asked, { SecondPhoneLink(context, it) }, { PhoneLists.read(context) }, { VerifierLab.testAnswersCount(context) }, System::currentTimeMillis,
+    )
 
-    /** Reads the code in [picture], which this closes. Where the reader stopped, the codes read before are gone with it: they are read again. */
-    @Synchronized
+    private var pictures = process(PICTURES)
+
+    /** Reads the code in [picture], which this closes. */
     fun add(picture: ParcelFileDescriptor): PictureRead = picture.use {
-        if (Pictures.isTooLong(picture)) return PictureRead.Failed(PictureFailure.TOO_LARGE)
-        try {
-            PictureRead.decode(pictures.call { it.addPicture(picture) })
-        } catch (_: RemoteException) {
-            pictures.close()
-            pictures = SecondPhoneLink(context, "pictures")
+        if (Pictures.isTooLong(picture)) PictureRead.Failed(PictureFailure.TOO_LARGE) else add { it.addPicture(picture) }
+    }
+
+    /**
+     * What became of the picture that [read] hands over. Where the reader stopped or was too slow its process is gone, and the codes read
+     * before with it ([PictureFailure.losesCodes]): the next picture begins anew, in another.
+     */
+    @Synchronized
+    internal fun add(read: (ISecondPhone) -> IntArray?): PictureRead {
+        val became = try {
+            PictureRead.decode(pictures.call(read))
+        } catch (_: ReaderStopped) {
             PictureRead.Failed(PictureFailure.STOPPED)
         }
+        if (became is PictureRead.Failed && became.why.losesCodes) {
+            pictures.close()
+            pictures = process(PICTURES)
+        }
+        return became
     }
 
     /** What the answer says, once [PictureRead.Code.isWhole]; before, that it cannot be read. */
@@ -36,25 +63,30 @@ internal class AnswerReading(context: Context, private val asked: Asked) : AutoC
 
     private fun check(question: Question, answer: ByteArray): CheckResult {
         val lists = try {
-            PhoneLists.read(context)
+            lists()
         } catch (_: Exception) {
             return CheckResult.NotMade(WhyNot.FAILED_HERE)
         }
-        val testAnswersCount = VerifierLab.testAnswersCount(context)
-        val record = SecondPhoneLink(context, "check").use { link ->
-            link.call {
+        val test = testAnswersCount()
+        val record = process(CHECK).use { reader ->
+            reader.call {
                 it.check(
-                    answer, question.digits, lists.attestation.roots, lists.attestation.revoked, lists.attestation.source, lists.apps, lists.signers,
-                    System.currentTimeMillis(), testAnswersCount,
+                    answer, question.digits, lists.attestation.roots, lists.attestation.revoked, lists.attestation.source, lists.apps, lists.signers, now(), test,
                 )
             }
         }
         // Whatever is no result is a reader that did not do its work.
-        return ResultRecord.decode(record, testAnswersCount) ?: CheckResult.NotMade(WhyNot.READER_STOPPED)
+        return ResultRecord.decode(record, test) ?: CheckResult.NotMade(WhyNot.READER_STOPPED)
     }
 
     @Synchronized
     override fun close() = pictures.close()
+
+    companion object {
+        /** The instances' names: the one that reads pictures never checks, and the one that checks has seen no picture. */
+        internal const val PICTURES = "pictures"
+        internal const val CHECK = "check"
+    }
 }
 
 /** The checked phone's way to a question that it was shown: from a picture of its code, read in an isolated process of its own. */
@@ -70,7 +102,7 @@ internal object QuestionReading {
         val failure = IntArray(1) { -1 }
         val digits = try {
             SecondPhoneLink(context, "question").use { link -> link.call { it.readQuestion(picture, failure) } }
-        } catch (_: RemoteException) {
+        } catch (_: ReaderStopped) {
             return Read.Failed(PictureFailure.STOPPED)
         }
         decode(digits, failure)

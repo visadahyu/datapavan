@@ -61,6 +61,92 @@ class SecondPhoneTest {
         assertEquals(CheckResult.NotMade(WhyNot.ANSWERED_ALREADY), result(lists(pem)))
     }
 
+    /** The readers' processes as the app sees them: [reads] for the pictures in turn, null for one that ends the process; then [answer]; then [record]. */
+    private inner class Processes(private val reads: List<PictureRead?>, private val answer: ByteArray?, private val record: () -> ByteArray?) {
+        val began = mutableListOf<String>()
+        val ended = mutableListOf<String>()
+        private var next = 0
+
+        fun reading(asked: Asked, testAnswersCount: Boolean = false, lists: () -> PhoneLists = { PhoneLists(AttestationChain.Files(ByteArray(1), ByteArray(2), null), ByteArray(3), ByteArray(4)) }) =
+            AnswerReading(asked, ::process, lists, { testAnswersCount }, { 7 })
+
+        fun AnswerReading.addAll() = reads.map { add { reader -> reader.addPicture(null) } }
+
+        private fun process(instance: String) = object : ReaderProcess {
+            private val name = "$instance ${began.size}".also(began::add)
+            private val reader = object : ISecondPhone.Default() {
+                override fun addPicture(picture: android.os.ParcelFileDescriptor?): IntArray {
+                    assertEquals(AnswerReading.PICTURES, instance)
+                    return PictureRead.encode(reads[next++] ?: throw ReaderStopped("ended"))
+                }
+
+                override fun answer(): ByteArray? = this@Processes.answer.also { assertEquals(AnswerReading.PICTURES, instance) }
+
+                override fun check(
+                    answer: ByteArray?, digits: String?, roots: ByteArray?, withdrawn: ByteArray?, source: ByteArray?, apps: ByteArray?, signers: ByteArray?, now: Long, testAnswersCount: Boolean,
+                ): ByteArray? {
+                    assertEquals(AnswerReading.CHECK, instance)
+                    assertEquals(listOf(1, 2, null, 3, 4), listOf(roots, withdrawn, source, apps, signers).map { it?.size })
+                    assertEquals(MadeStatements.QUESTION.digits to 7L, digits to now)
+                    return record()
+                }
+            }
+
+            override fun <T> call(work: (ISecondPhone) -> T): T = work(reader)
+            override fun close() {
+                ended += name
+            }
+        }
+    }
+
+    private fun asked() = Asked(MadeStatements.QUESTION) { 0 }
+
+    @Test
+    fun `pictures and the check are read in two processes, and both end`() {
+        val read = PictureRead.Code(AnswerCodes.Read.NEW, 1, 1)
+        val processes = Processes(listOf(read), byteArrayOf(1)) { ResultRecord.encode(facts) }
+        processes.reading(asked()).use { reading ->
+            assertEquals(listOf(read), with(processes) { reading.addAll() })
+            assertEquals(facts, reading.result())
+            assertEquals(listOf("check 1"), processes.ended)
+            assertEquals(CheckResult.NotMade(WhyNot.ANSWERED_ALREADY), reading.result())
+        }
+        assertEquals(listOf("pictures 0", "check 1"), processes.began)
+        assertEquals(listOf("check 1", "pictures 0"), processes.ended)
+    }
+
+    @Test
+    fun `a picture that ends its reader costs the codes and not the way`() {
+        val read = PictureRead.Code(AnswerCodes.Read.NEW, 1, 2)
+        val slow = PictureRead.Failed(PictureFailure.TOO_SLOW)
+        val processes = Processes(listOf(read, null, slow, PictureRead.Failed(PictureFailure.NO_CODE), read), null) { null }
+        val reading = processes.reading(asked())
+        assertEquals(listOf(read, PictureRead.Failed(PictureFailure.STOPPED), slow, PictureRead.Failed(PictureFailure.NO_CODE), read), with(processes) { reading.addAll() })
+        // A picture without a code ends nothing.
+        assertEquals(listOf("pictures 0", "pictures 1", "pictures 2"), processes.began)
+        assertEquals(listOf("pictures 0", "pictures 1"), processes.ended)
+        assertEquals(listOf(PictureFailure.TOO_SLOW, PictureFailure.STOPPED), PictureFailure.entries.filter { it.losesCodes })
+    }
+
+    @Test
+    fun `what is no result leaves the question open and never looks like one`() {
+        val asked = asked()
+        fun result(answer: ByteArray? = byteArrayOf(1), test: Boolean = false, lists: (() -> PhoneLists)? = null, record: () -> ByteArray?): WhyNot {
+            val processes = Processes(emptyList(), answer, record)
+            val reading = if (lists == null) processes.reading(asked, test) else processes.reading(asked, test, lists)
+            return (reading.result() as CheckResult.NotMade).why
+        }
+        val unasked = { throw AssertionError("no check was to be made") }
+        assertEquals("not every code was read", WhyNot.UNREADABLE, result(answer = null, record = unasked))
+        assertEquals("longer than the codes hold", WhyNot.UNREADABLE, result(answer = ByteArray(AnswerCodes.LONGEST + 1), record = unasked))
+        assertEquals(WhyNot.FAILED_HERE, result(lists = { throw IOException("data pack") }, record = unasked))
+        assertEquals("the process ended", WhyNot.READER_STOPPED, result { throw ReaderStopped("ended") })
+        assertEquals("the process sent nothing", WhyNot.READER_STOPPED, result { null })
+        assertEquals("the process sent something else", WhyNot.READER_STOPPED, result { ByteArray(10) })
+        assertEquals("a test phone, which nobody asked for", WhyNot.READER_STOPPED, result { ResultRecord.encode(facts.copy(test = true)) })
+        assertEquals(facts, Processes(emptyList(), byteArrayOf(1)) { ResultRecord.encode(facts) }.reading(asked).result())
+    }
+
     @Test
     fun `a code of anything else is not ours, and is not counted`() {
         val gathering = AnswerCodes.Gathering()

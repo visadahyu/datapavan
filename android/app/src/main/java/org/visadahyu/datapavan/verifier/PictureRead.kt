@@ -53,4 +53,8 @@ enum class PictureFailure {
 
     /** The reader's process stopped or did not answer. */
     STOPPED,
+    ;
+
+    /** Whether the reader's process ended with this picture, and with it the codes that were read before: they are to be read again. */
+    val losesCodes: Boolean get() = this == TOO_SLOW || this == STOPPED
 }

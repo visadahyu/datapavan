@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.os.IBinder
-import android.os.RemoteException
+import java.io.IOException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
@@ -13,12 +13,15 @@ import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
+/** The isolated process that reads another phone's codes or answer ended, could not be started, or did not answer. */
+internal class ReaderStopped(message: String?) : IOException(message)
+
 /**
  * One isolated process of [SecondPhoneService], by the name of its [instance], bound at the first [call] and let go by [close], which
- * ends it. A process that dies is not bound again: what it held is lost with it, and the caller begins anew. Every call blocks, so
- * never on the main thread, and has an end: a process that a stranger's bytes took over could keep it for ever.
+ * ends it. A process that dies is not bound again: what it held is lost with it, and the caller begins anew. Every call has an end,
+ * since a process that a stranger's bytes took over could keep it for ever.
  */
-internal class SecondPhoneLink(context: Context, private val instance: String) : AutoCloseable {
+internal class SecondPhoneLink(context: Context, private val instance: String) : ReaderProcess {
     private val context = context.applicationContext
     private val bound = CompletableFuture<ISecondPhone>()
     private val caller = Executors.newSingleThreadExecutor { Thread(it, "second-phone-$instance").apply { isDaemon = true } }
@@ -32,23 +35,22 @@ internal class SecondPhoneLink(context: Context, private val instance: String) :
         override fun onServiceDisconnected(name: ComponentName) = Unit
 
         override fun onBindingDied(name: ComponentName) {
-            bound.completeExceptionally(RemoteException("the reader's process ended"))
+            bound.completeExceptionally(ReaderStopped("the reader's process ended"))
         }
 
         override fun onNullBinding(name: ComponentName) {
-            bound.completeExceptionally(RemoteException("the reader gave no binder"))
+            bound.completeExceptionally(ReaderStopped("the reader gave no binder"))
         }
     }
 
-    /** What [work] gives in the process. Any failure of the process, its silence included, is a RemoteException. */
-    fun <T> call(work: (ISecondPhone) -> T): T {
+    override fun <T> call(work: (ISecondPhone) -> T): T {
         val answer = CompletableFuture<T>()
         synchronized(this) {
             if (!begun) {
                 begun = true
                 val service = Intent(context, SecondPhoneService::class.java)
                 if (!context.bindIsolatedService(service, Context.BIND_AUTO_CREATE, instance, { it.run() }, connection)) {
-                    bound.completeExceptionally(RemoteException("the reader's service could not be bound"))
+                    bound.completeExceptionally(ReaderStopped("the reader's service could not be bound"))
                 }
             }
             try {
@@ -60,15 +62,15 @@ internal class SecondPhoneLink(context: Context, private val instance: String) :
                     }
                 }
             } catch (_: RejectedExecutionException) {
-                throw RemoteException("let go")
+                throw ReaderStopped("let go")
             }
         }
         return try {
             answer.get(START_MS + SecondPhoneService.TIME_LIMIT_MS + MARGIN_MS, TimeUnit.MILLISECONDS)
         } catch (error: ExecutionException) {
-            throw RemoteException(error.cause?.toString())
+            throw ReaderStopped(error.cause?.toString())
         } catch (_: TimeoutException) {
-            throw RemoteException("the reader's process did not answer")
+            throw ReaderStopped("the reader's process did not answer")
         }
     }
 
@@ -82,7 +84,7 @@ internal class SecondPhoneLink(context: Context, private val instance: String) :
             }
         }
         begun = true
-        bound.completeExceptionally(RemoteException("let go"))
+        bound.completeExceptionally(ReaderStopped("let go"))
         Unit
     }
 
