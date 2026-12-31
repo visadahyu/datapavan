@@ -50,25 +50,22 @@ Read again when a screen or a page is added or changed:
 - **Dragging (2.5.7).** Nothing in either edition or on the site needs a drag.
 - **Signing in (3.3.8).** Neither edition has an account or a sign-in. There is nothing to remember but
   Datapavan Advanced's own code, if you set one; "Forgot the code" offers only to delete what it protects.
-- **Errors in a form (3.3.1 to 3.3.3, 4.1.3).** The text fields are the app search, the 24 digits of a check from a
-  second phone and, in Datapavan Advanced, a WireGuard configuration's name, your own resolver and Advanced's own
-  code. Digits that do not fit together put their field in the error state, with what to do under it and said to
-  screen readers, and the button after it stays off until they fit; a photo of their code can take their place. A
-  wrong code is said in words, to screen readers too. When Datapavan's test of your resolver fails, both its fields
-  are in Material's error state, which screen readers announce, and the reason is said in words. A configuration's
-  name that holds nothing but spaces puts its field in the error state, with the reason under it and said to screen
+- **Errors in a form (3.3.1 to 3.3.3, 4.1.3).** The text fields are the app search and, in Datapavan Advanced, a
+  WireGuard configuration's name, your own resolver and Advanced's own code. A wrong code is said in words, to screen
+  readers too. When Datapavan's test of your resolver fails, both its fields are in
+  Material's error state, which screen readers announce, and the reason is said in words. A configuration's name
+  that holds nothing but spaces puts its field in the error state, with the reason under it and said to screen
   readers, and Save stays off until it has one. A configuration file that cannot be read is refused with its line and
   setting in plain words.
 - **Titles (2.4.2).** Every screen's title is a heading, so that a screen reader can jump to it, and every screen is
   named for screen readers, which say its name when it opens: the network part's windows by their titles, the audit's
   screens shown in place of another as named panes.
-- **Moving and changing content (2.2.2).** The codes that a phone shows to be checked by another change twice a
-  second; a button holds one, another goes to the next, and they stand still from the start for whoever turned
-  animations off or uses a screen reader. "Now" updates its counts every second; its button stops them and starts them
-  again, and a screen reader hears that they stopped. On the network screen, a WireGuard configuration's last
+- **Moving and changing content (2.2.2).** "Now" updates its counts every second; its button stops them and starts
+  them again, and a screen reader hears that they stopped. On the network screen, a WireGuard configuration's last
   handshake is said as "within the last 3 minutes" while its session is current (WireGuard renews it every 2 minutes
-  while traffic flows and rejects it after 3), and after that as the time it happened: it never counts by the second.
-  The site's drawing opens only as it is scrolled into view, and not at all for readers who ask for less motion.
+  while traffic flows and rejects it after 3), and after that as the time it happened: it never counts by the
+  second. The site's drawing opens
+  only as it is scrolled into view, and not at all for readers who ask for less motion.
 - **Forced colours and Android's contrast setting.** The site keeps its text, borders and drawing visible with forced
   colours (Windows' high contrast). Android 14 and later lets users ask apps for medium or high contrast; Datapavan's
   own colours already pass WCAG AA in both themes, and do not change with that setting yet: a known gap, below.
