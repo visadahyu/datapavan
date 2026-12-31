@@ -53,7 +53,7 @@ class AnswerCheckTest {
 
     private val sound = CheckResult.Facts(
         edition = AnswerEdition.BASIC, chip = false, deviceLocked = true, verifiedBoot = 0, bootKey = "aa".repeat(32), bootHash = "bb".repeat(32), osVersion = 160_000,
-        osPatchLevel = 202_612, vendorPatchLevel = 202_612, bootPatchLevel = 202_612, model = CheckResult.Model("Google", "Pixel 9 Pro"),
+        osPatchLevel = 202_612, vendorPatchLevel = 202_611, bootPatchLevel = 202_610, model = CheckResult.Model("Google", "Pixel 9 Pro"),
         withdrawnKeysOf = LocalDate.of(2026, 12, 30), test = false,
     )
 

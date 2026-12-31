@@ -106,7 +106,7 @@ internal data class Statement(
         fun rootOfTrust(locked: Boolean, boot: Int, key: Int = 0xaa) =
             Der.sequence(Der.octets(ByteArray(32) { key.toByte() }), Der.boolean(locked), Der.enumerated(boot), Der.octets(ByteArray(32) { 0xbb.toByte() }))
 
-        /** A locked phone that started its maker's system: Android 16, a Pixel 9 Pro. */
+        /** A locked phone that started its maker's system: Android 16, a Pixel 9 Pro. Each patch level is of a month of its own, so that none passes for another. */
         val HARDWARE: Map<Int, ByteArray> = mapOf(
             PURPOSE to Der.set(Der.integer(2)),
             2 to Der.integer(3),
@@ -120,8 +120,8 @@ internal data class Statement(
             712 to Der.octets("caiman".toByteArray()),
             MANUFACTURER to Der.octets("Google".toByteArray()),
             MODEL to Der.octets("Pixel 9 Pro".toByteArray()),
-            VENDOR_PATCH_LEVEL to Der.integer(20_261_205),
-            BOOT_PATCH_LEVEL to Der.integer(20_261_201),
+            VENDOR_PATCH_LEVEL to Der.integer(20_261_105),
+            BOOT_PATCH_LEVEL to Der.integer(20_261_001),
         )
 
         /** What Keystore says of the app that asked: [packages] of one user ID, signed by [signers]. */
