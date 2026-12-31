@@ -39,6 +39,18 @@ class SecondPhoneSourcesTest {
         assertEquals(1, Regex("""SystemClock::elapsedRealtime""").findAll(sources.getValue("Asked.kt")).count())
     }
 
+    /** What outlives a page is in the state that Android keeps for it, never in a file; and the pages leave what is kept to the two flows. */
+    @Test
+    fun thePagesWriteNoFile() {
+        val pages = listOf("CheckedFlow.kt", "CheckingFlow.kt", "SecondPhoneScreens.kt", "SecondPhoneWords.kt")
+        val writes = Regex("""\b(File|FileOutputStream|openFileOutput|getSharedPreferences|AppPreferences|Stores|writeText|writeBytes)\b""")
+        for (page in pages) assertEquals(page, null, writes.find(sources.getValue(page))?.value)
+        // The one file is the camera's photo, whose name alone is kept (SecondPhonePictures.kt).
+        assertEquals(listOf("CheckedFlow.kt", "CheckingFlow.kt", "SecondPhoneScreens.kt"), naming("""\bsaved\(\)"""))
+        assertEquals(1, Regex("""rememberSaveable\b.*mutableState""").findAll(sources.getValue("SecondPhonePictures.kt")).count())
+        assertEquals(0, Regex("""rememberSaveable\b.*mutableState""").findAll(sources.getValue("SecondPhoneScreens.kt")).count())
+    }
+
     /** A process that a stranger's answer took over must not read the audit's next APK. */
     @Test
     fun theAuditsParsersAreNotUsed() {

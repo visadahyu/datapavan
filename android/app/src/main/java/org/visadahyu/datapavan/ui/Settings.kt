@@ -144,7 +144,9 @@ enum class SettingsPage { DATA_SOURCES, RECORD, OWN_COPY, PRIVACY, LICENCES, ABO
 
 /** Settings (ADR 0027, point 3): appearance, language, and the pages about the app itself. */
 @Composable
-internal fun SettingsScreen(theme: ThemeMode, insets: PaddingValues, onTheme: (ThemeMode) -> Unit, onPage: (SettingsPage) -> Unit, onBack: () -> Unit) {
+internal fun SettingsScreen(
+    theme: ThemeMode, insets: PaddingValues, onTheme: (ThemeMode) -> Unit, onPage: (SettingsPage) -> Unit, onSecond: (SecondRole) -> Unit, onBack: () -> Unit,
+) {
     val context = LocalContext.current
     val language = Languages.current(context)
     LazyColumn(
@@ -173,15 +175,29 @@ internal fun SettingsScreen(theme: ThemeMode, insets: PaddingValues, onTheme: (T
         item { HorizontalDivider() }
         item { ProfileSettings() }
         item { HorizontalDivider() }
+        // Datapavan Advanced can be checked by a second phone and does not check (ADR 0071); second_ask leads here by the two names.
+        if (BuildConfig.ADVANCED) {
+            item {
+                SectionTitle(R.string.section_device)
+                SettingsRow(R.string.second_be_checked, "second-be-checked") { onSecond(SecondRole.CHECKED) }
+            }
+            item { HorizontalDivider() }
+        }
         // Android's record of last use: not in Basic for Google Play, whose copy cannot have the permission (ADR 0060, decision 4).
         items(SettingsPage.entries.filter { it != SettingsPage.RECORD || !BuildConfig.PLAY }) { page ->
-            Text(
-                stringResource(pageName(page)),
-                style = MaterialTheme.typography.bodyLarge,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { onPage(page) }.testTag("settings-page-${page.name.lowercase()}").padding(vertical = 12.dp),
-            )
+            SettingsRow(pageName(page), "settings-page-${page.name.lowercase()}") { onPage(page) }
         }
     }
+}
+
+/** A row that leads to a page. */
+@Composable
+private fun SettingsRow(@StringRes name: Int, tag: String, onClick: () -> Unit) {
+    Text(
+        stringResource(name),
+        style = MaterialTheme.typography.bodyLarge,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick).testTag(tag).padding(vertical = 12.dp),
+    )
 }
 
 @Composable

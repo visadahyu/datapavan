@@ -107,6 +107,7 @@ internal fun Destinations(
     onReview: () -> Unit,
     onIdentity: () -> Unit,
     onNumber: () -> Unit,
+    onSecond: (SecondRole) -> Unit,
     onData: () -> Unit,
     onAbout: () -> Unit,
     onSettings: () -> Unit,
@@ -156,7 +157,7 @@ internal fun Destinations(
                 // Android lists to an app only the apps of its own profile.
                 item { Note(stringResource(R.string.other_profiles)) }
             }
-            Destination.PHONE -> phone(audit, onIdentity, onNumber, onWrong)
+            Destination.PHONE -> phone(audit, onIdentity, onNumber, onSecond, onWrong)
             Destination.NETWORK -> {
                 // Advanced: the network part, which shows where each app connects, above Android's counts.
                 if (BuildConfig.ADVANCED) item { NetworkEntry() }
@@ -253,7 +254,9 @@ private fun Shortcut(@StringRes title: Int, line: String, onClick: () -> Unit) {
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.phone(audit: AuditResult, onIdentity: () -> Unit, onNumber: () -> Unit, onWrong: () -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.phone(
+    audit: AuditResult, onIdentity: () -> Unit, onNumber: () -> Unit, onSecond: (SecondRole) -> Unit, onWrong: () -> Unit,
+) {
     if (audit.deviceFindings.isEmpty()) item { Text(stringResource(R.string.device_all_clear), style = MaterialTheme.typography.bodyMedium) }
     items(audit.deviceFindings) { kind ->
         val context = LocalContext.current
@@ -283,6 +286,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.phone(audit: AuditRes
     item {
         TextButton(onClick = onIdentity, modifier = Modifier.testTag("identity-open")) { Text(stringResource(R.string.identity_open)) }
     }
+    // What another phone can ask this one's hardware, and this one another's (ADR 0071). Advanced, which can only be asked, has it in its settings.
+    if (!BuildConfig.ADVANCED) item { SecondPhoneEntry(onSecond) }
     // The page on SMS codes, the SIM's PIN and what an operator can do (ADR 0050, decision 3).
     item {
         TextButton(onClick = onNumber, modifier = Modifier.testTag("number-open")) { Text(stringResource(R.string.number_open)) }

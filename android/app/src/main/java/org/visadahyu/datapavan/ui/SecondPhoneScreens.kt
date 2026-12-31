@@ -1,0 +1,446 @@
+package org.visadahyu.datapavan.ui
+
+import android.animation.ValueAnimator
+import android.content.Context
+import android.os.ParcelFileDescriptor
+import android.view.accessibility.AccessibilityManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import org.visadahyu.datapavan.BuildConfig
+import org.visadahyu.datapavan.R
+import org.visadahyu.datapavan.verifier.CheckResult
+import org.visadahyu.datapavan.verifier.Checked
+import org.visadahyu.datapavan.verifier.CheckedFlow
+import org.visadahyu.datapavan.verifier.Checking
+import org.visadahyu.datapavan.verifier.CheckingFlow
+import org.visadahyu.datapavan.verifier.DrawnCodes
+import org.visadahyu.datapavan.verifier.Question
+import org.visadahyu.datapavan.verifier.QuestionReading
+import org.visadahyu.datapavan.verifier.answeringOnThisPhone
+import org.visadahyu.datapavan.verifier.checkingOnThisPhone
+import java.time.LocalDate
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
+
+/** Which of the two phones this one is in a check from a second phone (ADR 0071): Basic is either, Advanced is only ever checked. */
+internal enum class SecondRole { CHECKING, CHECKED }
+
+/** The two ways in, on the phone's page in Basic, under the hardware check. */
+@Composable
+internal fun SecondPhoneEntry(onOpen: (SecondRole) -> Unit) {
+    Column(Modifier.testTag("second-entry")) {
+        Text(stringResource(R.string.second_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+        TextButton(onClick = { onOpen(SecondRole.CHECKING) }, modifier = Modifier.testTag("second-check-other")) { Text(stringResource(R.string.second_check_other)) }
+        TextButton(onClick = { onOpen(SecondRole.CHECKED) }, modifier = Modifier.testTag("second-be-checked")) { Text(stringResource(R.string.second_be_checked)) }
+    }
+}
+
+/** The check from a second phone, on this side of it, until [onLeave]. */
+@Composable
+internal fun SecondPhonePage(role: SecondRole, insets: PaddingValues, onLeave: () -> Unit) {
+    // Advanced never checks, whatever the state says that Android kept.
+    if (role == SecondRole.CHECKING && !BuildConfig.ADVANCED) CheckingPage(insets, onLeave) else CheckedPage(insets, onLeave)
+}
+
+/** A thread for what blocks on one page, which ends when it is idle. */
+private fun pageWorker() = ThreadPoolExecutor(0, 1, 30, TimeUnit.SECONDS, LinkedBlockingQueue()) { Thread(it, "second-phone-page").apply { isDaemon = true } }
+
+/** Whether nothing on the screen is to move by itself: the user has turned animations off, or a screen reader has the touches. */
+private fun standsStill(context: Context): Boolean =
+    !ValueAnimator.areAnimatorsEnabled() || context.getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled
+
+/** The phone that is checked. Its answer is in this page's memory alone: a rotation ends it as leaving does, and the page then says so ([CheckedFlow.saved]). */
+@Composable
+private fun CheckedPage(insets: PaddingValues, onLeave: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val flow = rememberSaveable(saver = Saver<CheckedFlow<ParcelFileDescriptor>, String>({ it.saved() }, { checkedFlow(context, it) })) { checkedFlow(context, null) }
+    DisposableEffect(flow) { onDispose { flow.end() } }
+    val now by flow.state.collectAsState()
+    BackHandler(onBack = onLeave)
+    when (now.step) {
+        Checked.Step.BEFORE -> StepPage(R.string.second_be_checked, "second-before", insets, onLeave) {
+            words(SecondPhoneWords.beforeAnswering(BuildConfig.ADVANCED))
+            item { Buttons { Main(R.string.second_go_on, "second-go-on", onClick = flow::goOn); Other(R.string.second_stop, "second-stop", onClick = onLeave) } }
+        }
+        Checked.Step.DIGITS -> DigitsPage(now, flow, insets, onLeave)
+        Checked.Step.MAKING -> StepPage(R.string.second_showing_title, "second-making", insets, onLeave) { item { Busy(R.string.second_making) } }
+        Checked.Step.CODES -> CodesPage(now, flow, insets, onLeave)
+        Checked.Step.NO_ANSWER -> StepPage(R.string.second_no_answer_title, "second-no-answer", insets, onLeave) {
+            now.why?.let { why -> item { Words(SecondItem.Line(SecondPhoneWords.noAnswer(why))) } }
+            item { Buttons { Main(R.string.second_try_again, "second-try-again", onClick = flow::again); Other(R.string.second_stop, "second-stop", onClick = onLeave) } }
+        }
+        Checked.Step.AFTER -> StepPage(R.string.second_title, "second-after", insets, onLeave) {
+            item { Words(SecondItem.Line(R.string.second_after)) }
+            item { Buttons { Main(R.string.second_done, "second-leave", onClick = onLeave) } }
+        }
+    }
+}
+
+private fun checkedFlow(context: Context, saved: String?) = CheckedFlow<ParcelFileDescriptor>(
+    { QuestionReading.read(context, it) }, { answeringOnThisPhone(context).forNowOnly(it) }, pageWorker(), { standsStill(context) }, saved,
+)
+
+/** The digits, typed or photographed. What is typed is not kept either. */
+@Composable
+private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, insets: PaddingValues, onLeave: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    var noCamera by remember { mutableStateOf(false) }
+    val typed = Question.typed(text)
+    val camera = rememberCodeCamera(flow::picture, onNone = { noCamera = true })
+    val answer = { if (typed is Question.Typed.Whole) flow.answer(typed.question) }
+    StepPage(R.string.second_type_title, "second-digits-page", insets, onLeave) {
+        if (now.ended) item { Said(listOf(R.string.second_ended), "second-ended") }
+        item { Text(stringResource(R.string.second_type_help, stringResource(R.string.second_photo)), style = MaterialTheme.typography.bodyLarge) }
+        item {
+            OutlinedTextField(
+                value = text,
+                // Digits alone, of whichever script the keyboard writes; room for a few too many, so that a digit left out can be put in before the wrong one goes.
+                onValueChange = { text = it.filter(Char::isDigit).take(Question.DIGITS + SPARE) },
+                enabled = !now.reading,
+                textStyle = digitsStyle(MaterialTheme.typography.titleLarge),
+                label = { Text(stringResource(R.string.second_type_title)) },
+                supportingText = {
+                    val wrong = typed == Question.Typed.Wrong
+                    Text(
+                        if (wrong) stringResource(R.string.second_digits_wrong) else stringResource(R.string.second_digits, (typed as? Question.Typed.Short)?.digits ?: Question.DIGITS),
+                        modifier = (if (wrong) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier).testTag("second-digits-said"),
+                    )
+                },
+                isError = typed == Question.Typed.Wrong,
+                visualTransformation = GroupedDigits,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { answer() }),
+                modifier = Modifier.fillMaxWidth().testTag("second-digits"),
+            )
+        }
+        if (now.reading) item { Busy(R.string.second_reading) }
+        item { Said(listOfNotNull(R.string.second_no_camera.takeIf { noCamera }, now.said?.let(SecondPhoneWords::questionPicture)), "second-said") }
+        item {
+            Buttons {
+                Main(R.string.second_go_on, "second-answer", enabled = typed is Question.Typed.Whole && !now.reading, onClick = answer)
+                Other(R.string.second_photo, "second-photo", enabled = !now.reading, onClick = camera)
+                Other(R.string.second_stop, "second-stop", onClick = onLeave)
+            }
+        }
+    }
+}
+
+/** How many digits too many the field takes. */
+private const val SPARE = 4
+
+/** The answer's codes. The code stands first, so that it is whole on the screen when the page opens. */
+@Composable
+private fun CodesPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, insets: PaddingValues, onLeave: () -> Unit) {
+    val codes = now.codes ?: return
+    val owner = LocalLifecycleOwner.current
+    val several = codes.count > 1
+    LaunchedEffect(codes.held, several) {
+        if (!codes.held && several) {
+            owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    delay(CHANGE_MS)
+                    flow.codes { later() }
+                }
+            }
+        }
+    }
+    val larger = codes.size == DrawnCodes.Size.LARGE
+    StepPage(R.string.second_showing_title, "second-codes", insets, onLeave) {
+        item {
+            val name = stringResource(R.string.second_code_of, codes.at + 1, codes.count)
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                CodePicture(codes.code, name, "second-code")
+                // Said of the picture already.
+                Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics {})
+            }
+        }
+        if (several) item {
+            Buttons {
+                Main(if (codes.held) R.string.second_resume else R.string.second_pause, "second-hold") { flow.codes { hold(!codes.held) } }
+                Other(R.string.second_next, "second-next") { flow.codes { next() } }
+            }
+        }
+        item { Words(SecondItem.Line(if (several) R.string.second_showing else R.string.second_showing_one)) }
+        if (codes.hasLarger) item {
+            Column {
+                if (!larger) Text(stringResource(R.string.second_larger_help), style = MaterialTheme.typography.bodyMedium)
+                Buttons {
+                    Other(if (larger) R.string.second_smaller else R.string.second_larger, "second-size") {
+                        flow.codes { resized(if (larger) DrawnCodes.Size.MEDIUM else DrawnCodes.Size.LARGE) }
+                    }
+                }
+            }
+        }
+        item {
+            Column {
+                Text(stringResource(R.string.second_done_help), style = MaterialTheme.typography.bodyMedium)
+                Buttons { Main(R.string.second_done, "second-done", onClick = flow::done) }
+            }
+        }
+    }
+}
+
+/** Twice a second (ADR 0071, decision 3). */
+private const val CHANGE_MS = 500L
+
+/**
+ * Holds the page of the phone that checks across its screen's being drawn anew, with the reader's process and a picture that is being read. Where Android
+ * ends the whole app, or this screen of it, the page comes back from the state that it saved ([CheckingFlow.saved]).
+ */
+internal class SecondPhoneModel : ViewModel() {
+    var checking: CheckingFlow<ParcelFileDescriptor>? = null
+        private set
+
+    fun begin(flow: CheckingFlow<ParcelFileDescriptor>): CheckingFlow<ParcelFileDescriptor> {
+        end()
+        checking = flow
+        return flow
+    }
+
+    fun end() {
+        checking?.end()
+        checking = null
+    }
+
+    public override fun onCleared() = end()
+}
+
+/** The phone that checks, in Basic alone. */
+@Composable
+private fun CheckingPage(insets: PaddingValues, onLeave: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val activity = LocalActivity.current as ComponentActivity
+    val model = remember(activity) { ViewModelProvider(activity)[SecondPhoneModel::class.java] }
+    val flow = rememberSaveable(
+        saver = Saver<CheckingFlow<ParcelFileDescriptor>, ArrayList<Any?>>(
+            { it.saved() },
+            { saved -> model.checking ?: model.begin(checkingOnThisPhone(context, pageWorker())).apply { restore(saved) } },
+        ),
+    ) { model.begin(checkingOnThisPhone(context, pageWorker())) }
+    WhenLeftForGood(flow) { if (model.checking === flow) model.end() }
+    val now by flow.state.collectAsState()
+    BackHandler { if (now.step == Checking.Step.READ) flow.toQuestion() else onLeave() }
+    when (now.step) {
+        Checking.Step.START -> StepPage(R.string.second_check_other, "second-start", insets, onLeave) {
+            words(SecondPhoneWords.beforeAsking())
+            item { Buttons { Main(R.string.second_go_on, "second-go-on", onClick = flow::newQuestion); Other(R.string.second_stop, "second-stop", onClick = onLeave) } }
+        }
+        Checking.Step.ASK -> now.question?.let { QuestionPage(it, flow, insets, onLeave) }
+        // One page for both, so that the camera's and the picker's answers find who waits for them.
+        Checking.Step.READ -> ReadPage(now, flow, insets)
+        Checking.Step.RESULT -> now.result?.let { ResultPage(it, flow, insets, onLeave) }
+    }
+}
+
+@Composable
+private fun QuestionPage(question: Question, flow: CheckingFlow<ParcelFileDescriptor>, insets: PaddingValues, onLeave: () -> Unit) {
+    val code = remember(question) { DrawnCodes.of(question) }
+    StepPage(R.string.second_ask_title, "second-ask", insets, onLeave) {
+        item {
+            TextAsIs(
+                question.grouped,
+                style = digitsStyle(MaterialTheme.typography.headlineMedium),
+                modifier = Modifier.testTag("second-question").clearAndSetSemantics { text = AnnotatedString(spokenDigits(question.digits)) },
+            )
+        }
+        item {
+            Text(
+                stringResource(R.string.second_ask, stringResource(R.string.second_be_checked), stringResource(R.string.section_device)),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+        item { CodePicture(code, stringResource(R.string.second_ask_code), "second-question-code") }
+        item { Words(SecondItem.Line(R.string.second_ask_time)) }
+        item { Words(SecondItem.Line(R.string.second_ask_none)) }
+        item {
+            Buttons {
+                Main(R.string.second_read_title, "second-to-reading", onClick = flow::toReading)
+                Other(R.string.second_new_code, "second-new-code", onClick = flow::newQuestion)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReadPage(now: Checking, flow: CheckingFlow<ParcelFileDescriptor>, insets: PaddingValues) {
+    var noCamera by remember { mutableStateOf(false) }
+    val camera = rememberCodeCamera({ flow.pictures(listOf(it)) }, onNone = { noCamera = true })
+    val picker = rememberCodePicker(flow::pictures)
+    val idle = now.work == null
+    StepPage(R.string.second_read_title, "second-read", insets, flow::toQuestion) {
+        item {
+            Text(
+                stringResource(R.string.second_read_how, stringResource(R.string.second_pause), stringResource(R.string.second_next)),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
+        // One place that a screen reader hears change: how many were read, and what the last picture came to.
+        item {
+            Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                if (now.count > 0) {
+                    Text(stringResource(R.string.second_read_count, now.have, now.count), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("second-count"))
+                }
+                Said(listOfNotNull(R.string.second_no_camera.takeIf { noCamera }) + SecondPhoneWords.read(now.reads), "second-said", live = false)
+            }
+        }
+        if (!idle) item { Busy(if (now.work == Checking.Work.CHECKING) R.string.second_checking else R.string.second_reading) }
+        item {
+            Buttons {
+                Main(R.string.second_read_photo, "second-read-photo", enabled = idle, onClick = camera)
+                Other(R.string.second_read_pick, "second-read-pick", enabled = idle, onClick = picker)
+                if (now.count > 0) Other(R.string.second_read_restart, "second-restart", onClick = flow::restart)
+            }
+        }
+        item { Text(stringResource(R.string.second_read_gallery), style = MaterialTheme.typography.bodyMedium) }
+    }
+}
+
+@Composable
+private fun ResultPage(result: CheckResult, flow: CheckingFlow<ParcelFileDescriptor>, insets: PaddingValues, onLeave: () -> Unit) {
+    val items = remember(result) { SecondPhoneWords.result(result, LocalDate.now()) }
+    StepPage(SecondPhoneWords.title(result), if (result is CheckResult.Facts) "second-result" else "second-not-made", insets, onLeave) {
+        words(items)
+        item {
+            Buttons {
+                if (result is CheckResult.NotMade) Main(R.string.second_new_code, "second-new-code", onClick = flow::newQuestion)
+                Other(R.string.second_done, "second-leave", onClick = onLeave)
+            }
+        }
+    }
+}
+
+/** One step of either phone: a page of its own for a screen reader, which begins at its top. */
+@Composable
+private fun StepPage(@StringRes title: Int, tag: String, insets: PaddingValues, onBack: () -> Unit, content: LazyListScope.() -> Unit) = key(tag) {
+    Pane(stringResource(title)) {
+        LazyColumn(
+            state = rememberLazyListState(),
+            modifier = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding().testTag(tag),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item {
+                TextButton(onClick = onBack, modifier = Modifier.testTag("second-back")) { Text(stringResource(R.string.back)) }
+                Text(stringResource(title), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
+            }
+            content()
+        }
+    }
+}
+
+private fun LazyListScope.words(all: List<SecondItem>) = items(all) { Words(it) }
+
+@Composable
+private fun Words(item: SecondItem) {
+    val body = MaterialTheme.typography.bodyLarge
+    when (item) {
+        is SecondItem.Heading -> Text(stringResource(item.words), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
+        is SecondItem.Line -> Text(
+            if (item.value == null) stringResource(item.words) else stringResource(item.words, isolateLtr(item.value)),
+            style = body,
+            color = if (item.alarm) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        )
+        is SecondItem.Listed -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The mark of a list's line, which a screen reader leaves out.
+            Text("•", style = body, modifier = Modifier.clearAndSetSemantics {})
+            Text(stringResource(item.words), style = body)
+        }
+        is SecondItem.Model -> TextAsIs(item.name, style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Ltr), modifier = Modifier.testTag("second-model"))
+        is SecondItem.Key -> SelectionContainer { Text(stringResource(item.words, isolateLtr(item.key)), style = MaterialTheme.typography.bodyMedium) }
+        // Never in a release build, whose answers are none of a test phone's; so in no language's strings.
+        SecondItem.Test -> TextAsIs("Test answer: a release build refuses it.", style = body, modifier = Modifier.testTag("second-test"))
+    }
+}
+
+/** Digits to be compared one by one: of one width, and from left to right in every language. */
+private fun digitsStyle(style: TextStyle) = style.copy(fontFamily = FontFamily.Monospace, textDirection = TextDirection.Ltr)
+
+/** What went wrong, or changed, in words; said by a screen reader as it comes, unless what stands around it is ([live] false). */
+@Composable
+private fun Said(words: List<Int>, tag: String, live: Boolean = true) {
+    Column(if (live) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (one in words) Text(stringResource(one), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag(tag))
+    }
+}
+
+@Composable
+private fun Busy(@StringRes words: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+        CircularProgressIndicator(Modifier.size(24.dp).clearAndSetSemantics {})
+        Text(stringResource(words), style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+/** Buttons one below the other, each as wide as the page and as high as its words, so that large text cuts none. */
+@Composable
+private fun Buttons(buttons: @Composable () -> Unit) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+
+@Composable
+private fun Main(@StringRes words: Int, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
+    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { Text(stringResource(words)) }
+
+@Composable
+private fun Other(@StringRes words: Int, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
+    OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { Text(stringResource(words)) }

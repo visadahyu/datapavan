@@ -397,6 +397,8 @@ private fun AuditApp(
     var reviewing by rememberSaveable { mutableStateOf(false) }
     var identityOpen by rememberSaveable { mutableStateOf(false) }
     var numberOpen by rememberSaveable { mutableStateOf(false) }
+    // The check from a second phone: which of the two this one is.
+    var second by rememberSaveable { mutableStateOf<SecondRole?>(null) }
     // The page on Android's record, opened from an app's page, to which it leads back.
     var recordOpen by rememberSaveable { mutableStateOf(false) }
     // The page "If Datapavan is wrong", over whichever page its line was tapped on, whose place and state wait beneath it: back from it, a session of
@@ -429,6 +431,7 @@ private fun AuditApp(
         reviewing = false
         identityOpen = false
         numberOpen = false
+        second = null
         journaling = false
         recordOpen = false
         // What waited beneath it is left, as any page that a shortcut leaves.
@@ -459,6 +462,7 @@ private fun AuditApp(
             "review" -> reviewing = true
             "identity" -> identityOpen = true
             "number" -> numberOpen = true
+            "second" -> second = SecondRole.entries.firstOrNull { it.name.equals(argument, ignoreCase = true) }
             "journal" -> journaling = true
             "wrong" -> wrongOpen = true
             "record" -> recordOpen = true
@@ -468,7 +472,7 @@ private fun AuditApp(
     }
     val entry = audit?.apps?.firstOrNull { it.first.packageName == selected }
     val checked = audit?.apps?.firstOrNull { it.first.packageName == checking }?.first
-    val topLevel = audit != null && checked == null && entry == null && !recordOpen && !reviewing && !identityOpen && !numberOpen && !planning && !journaling &&
+    val topLevel = audit != null && checked == null && entry == null && !recordOpen && !reviewing && !identityOpen && !numberOpen && second == null && !planning && !journaling &&
         !settingsOpen && settingsPage == null
 
     // The page "If Datapavan is wrong" takes the place of the whole screen, the navigation bar too, and not of a page within its Scaffold. A Scaffold
@@ -497,7 +501,10 @@ private fun AuditApp(
         modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true },
         bottomBar = { if (topLevel) NavigationBar(tab) { tab = it } },
     ) { insets ->
+        val role = second
         when {
+            // Before the audit is there: Android may have closed the app while the camera had the screen, and the photo comes back to this page.
+            role != null -> SecondPhonePage(role, insets, onLeave = { second = null })
             audit == null -> Loading(insets)
             checked != null -> {
                 val close: () -> Unit = {
@@ -623,13 +630,13 @@ private fun AuditApp(
             settingsOpen -> {
                 BackHandler { settingsOpen = false }
                 Pane(stringResource(R.string.settings_title)) {
-                    SettingsScreen(theme, insets, onTheme, onPage = { settingsPage = it }, onBack = { settingsOpen = false })
+                    SettingsScreen(theme, insets, onTheme, onPage = { settingsPage = it }, onSecond = { second = it }, onBack = { settingsOpen = false })
                 }
             }
             else -> Destinations(
                 tab, audit, scanProgress, usage, insets,
                 onTab = { tab = it }, onOpen = { selected = it }, onReview = { reviewing = true }, onIdentity = { identityOpen = true },
-                onNumber = { numberOpen = true },
+                onNumber = { numberOpen = true }, onSecond = { second = it },
                 onData = { settingsPage = SettingsPage.DATA_SOURCES }, onAbout = { settingsPage = SettingsPage.ABOUT },
                 onSettings = { settingsOpen = true }, onWrong = onWrong,
                 network = { UsageOverview(usage, days, audit.apps.map { it.first }, onDays = { days = it }, onOpen = { selected = it }) },

@@ -207,3 +207,13 @@ Nothing from the audit is in it: no app, no finding, no use of the phone. A chan
   their own hand; the one on reaching the internet, which is not enough where Google is blocked, and which said of Advanced that it does not use it; and the two on a test key and on another maker's root, which gave the harmless cause alone. The name of the button and on which phone a sentence stands were set right with them.
 - **"This phone" is always the one that shows the text.** What could not be made says one of four things of the other phone: nothing at all, that it stays open, a serious warning, or something about the app that answered and not the phone.
 - **Words of care** stand before the start of both roles and above every result that is or may be a serious sign, a system with a key of its own among them. They say "someone else", and never that the phone's owner did it.
+
+**Unit 2a, its pages** (2026-12-31). Seen on no phone and no emulator yet: `scripts/verify-second-phone.sh` walks them once in each role.
+
+- **Where they are:** in Basic two buttons on the phone's page, under the hardware check, one for each role; in Advanced a row in the settings, under "This phone", for the one role it has.
+- **What outlives a page.** On the checking phone the digits with the moment they were shown, the codes already read and a result: across a rotation in memory, and where Android ends the app, as behind a camera app, in the state that Android itself keeps for a screen, never in a file. The app holds the codes unread, and
+  gives them back to a reader's process of their own; the photo that comes back with the page is read after them. The 30 minutes go on meanwhile, and after a restart of the phone the digits hold no more.
+- **On the checked phone nothing does but the step:** a rotation ends the answer too, and the page says so and asks for the digits again. No page is locked to one direction to prevent it (docs/ACCESSIBILITY.md).
+- **The codes** stand still from the start for a person who has turned animations off or uses a screen reader, and stepping to the next holds it. The screen stays on while a code shows.
+- **A photo's file is deleted before its picture is read:** the open file goes to the reader, and no name of it is left.
+- **The answer's format** comes with the reason where it is another one, so that the page names the phone that needs the update (decision 4).
