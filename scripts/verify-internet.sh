@@ -288,8 +288,9 @@ within 10 cut_off || fail "B was let through on Wi-Fi: '$(kept)'"
 lab_quiet 3 || fail "a connection of B reached the lab on Wi-Fi"
 adb shell svc wifi disable
 mobile_up() { up MOBILE; }
-# The emulator's modem at times does not come by itself (run 52930117356, Android 15: none 60 s after Wi-Fi was gone). It is then told to register again, as mobile_again does, but with no
-# airplane mode and no new start, which would take the network part's state.
+# The emulator's modem at times does not come by itself (runs 52930117356 and 52951399778, Android 15: none after 60 s, nor 90 s after it was told to register again). So it is told to
+# register, and then the radios are restarted with airplane mode, as mobile_again does before the network part starts. The network part loses its networks for a moment by that, not the user's
+# choice of internet, which is what this step asks about. Wi-Fi stays off through it, as it was turned off.
 modem_told() {
     echo "  no mobile data yet ($(networks)): registering the emulator's modem again"
     adb emu gsm voice home >/dev/null 2>&1 || true
@@ -298,7 +299,17 @@ modem_told() {
     sleep 2
     adb shell svc data enable
 }
-if within 60 mobile_up || { modem_told; within 90 mobile_up; }; then
+radios_again() {
+    echo "  still no mobile data ($(networks)): restarting the radios with airplane mode"
+    adb shell cmd connectivity airplane-mode enable
+    sleep 5
+    adb shell cmd connectivity airplane-mode disable
+    sleep 2
+    adb shell svc wifi disable
+    adb emu gsm data home >/dev/null 2>&1 || true
+    adb shell svc data enable
+}
+if within 60 mobile_up || { modem_told; within 40 mobile_up; } || { radios_again; within 90 mobile_up; }; then
     within 40 kept_is ok || fail "B did not get its internet on mobile data: '$(kept)' ($(networks))"
     adb shell svc wifi enable
     wifi_back() { up WIFI && cut_off; }
