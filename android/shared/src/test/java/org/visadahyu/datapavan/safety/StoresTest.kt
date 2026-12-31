@@ -41,6 +41,7 @@ class StoresTest {
     private val commentSites = mapOf(
         "AttestationLab.kt" to setOf("ATTESTATION_LAB"),
         "Collectors.kt" to setOf("ATTESTATION_KEY_PREFIX"),
+        "AndroidFreshKeys.kt" to setOf("ANSWER_KEY_PREFIX"),
         "Capture.kt" to setOf("QR_CAPTURE"),
         "DnsSettings.kt" to setOf("DNS_LAB"),
         "Wrap.kt" to setOf("TUNNELS_KEY_A", "TUNNELS_KEY_B"),
@@ -53,6 +54,9 @@ class StoresTest {
         "ConnectionLog.kt" to setOf("LOG_DB", "LOG_PREFS"),
         "LogModel.kt" to setOf("LOG_MODEL_PREFS", "LOG_MODEL_DB"),
     )
+
+    /** The registry's names that are not a store but the start of its keys' aliases, one alias for each key. */
+    private val prefixes = setOf("ATTESTATION_KEY_PREFIX", "ANSWER_KEY_PREFIX")
 
     private fun sources(): List<File> = roots.flatMap { root ->
         root.walkTopDown().filter { it.isFile && it.extension == "kt" && "/test/" !in it.path && "/testDebug/" !in it.path }.toList()
@@ -83,7 +87,7 @@ class StoresTest {
                 val allowed = commentSites[file.name].orEmpty()
                 when {
                     names.isEmpty() -> problems += "${file.path}:${index + 1} names no store of Stores.kt: ${line.trim()}"
-                    names.any { it !in entries && it != "ATTESTATION_KEY_PREFIX" } -> problems += "${file.path}:${index + 1} names ${names - entries} which Stores.kt lacks"
+                    names.any { it !in entries && it !in prefixes } -> problems += "${file.path}:${index + 1} names ${names - entries} which Stores.kt lacks"
                     inCode.isEmpty() && inComment.any { it !in allowed } ->
                         problems += "${file.path}:${index + 1} names ${inComment - allowed} by a comment at a site StoresTest does not list"
                 }
