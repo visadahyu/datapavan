@@ -22,7 +22,7 @@ None that we found checks a phone of any maker, with no network, and remembers.
 
 ### 1. Two roles, and who starts them
 
-The **verifying phone** runs Basic. The **checked phone** runs Basic or Advanced. A check starts on the checked phone, unlocked and with the app open: "Let another phone check this one". There is no schedule, no server, no sharing and no export.
+The **verifying phone** runs Basic. The **checked phone** runs Basic or Advanced. A check starts on the checked phone, unlocked and with the app open: "Have this phone checked". There is no schedule, no server, no sharing and no export.
 
 ### 2. The question: 24 digits
 
@@ -101,9 +101,9 @@ Three kinds of result: no change seen, something changed, the check could not be
 - **For now only:** the same, with "Nothing is kept of this check, so the next one will be a first one too."
 - **No change:** "No change seen since 12 March. The same key answered. The bootloader is locked and the maker's system started, as at the last check."
 - **Not recognised:** "This phone did not answer as the one you remember. It answered for now only, was reset, had Datapavan's data deleted, or is another phone."
-- **Under each of these, always:** "This check is about the system itself. It does not see apps that spy, or a break-in that leaves the start of the system as it was."
+- **Under each of these, always:** "This check does not find apps that spy. It looks only at the system itself and at how it was started. It also does not see a break-in that changes nothing there."
 
-Each change names its ordinary causes, and none makes the owner the one who did it. Where the hardware confirms the model, it stands large, with "Is this the phone in your hand?" For a recent Pixel the first check names Auditor as the check that asks for more.
+Each change names its ordinary causes, and none makes the owner the one who did it. Where the hardware confirms the model, it stands large, with "Is this the model of the phone you are checking?", what to compare it with, and that the same model proves nothing. For a recent Pixel the first check names Auditor as the closer check.
 
 Dates, digits, the boot key and "2 of 3" are set apart, so that they read in the right order in Persian and Arabic too. The digits can be typed in Latin, Persian or Arabic figures.
 
@@ -112,11 +112,11 @@ Dates, digits, the boot key and "2 of 3" are set apart, so that they read in the
 | Phone | What is said |
 |---|---|
 | Android 10 and 11 | The states, and that the model cannot be confirmed |
-| Remotely issued certificates alone (every phone launched with Android 16 or later), and none left | "This phone has to reach the internet before it can answer. Datapavan itself does not use it." For a lasting signing key this comes back each time they run out; with an attest key at the first check alone |
+| Remotely issued certificates alone (every phone launched with Android 16 or later), and none left | "This phone has to reach Google over the internet before it can answer. Datapavan does not connect for this: Android fetches the keys by itself." And what to do where the network blocks Google. For a lasting signing key this comes back each time they run out; with an attest key at the first check alone |
 | Factory certificates, or both kinds | Answers without a network |
-| No attestation, or one in software | "This phone's hardware did not answer, so this check can say nothing about it." |
-| Google's test root or Android's published one | "The answer was signed with a test key that anyone can use." |
-| Another maker's root | "The answer does not lead to Google's certificate. Some phones sold without Google's services are made so." |
+| No attestation, or one in software under Google's root | On the checking phone: "The other phone's hardware did not answer, so this check can say nothing about it." |
+| Google's test root or Android's published one, under which software answers too | "The answer was signed with a test key that anyone can use. So it proves nothing." With the phones that answer so by themselves, and that on any other it is a serious warning |
+| Another maker's root | "The answer does not lead to Google's certificate, as the list on this phone has it. Some phones sold without Google's services are made so." With the list's date, and that on a phone sold with Google Play it is a serious warning if it stays so after an update |
 | Locked with a system's own key | The boot key, to compare with the one that its project publishes |
 
 ### 11. Reading the codes
@@ -200,3 +200,10 @@ Nothing from the audit is in it: no app, no finding, no use of the phone. A chan
 - **Photos** go through the phone's camera app into a file of the app's own, deleted once read, as ADR 0035 has it. The app's start deletes those older than a question holds, not younger ones: Android may end the app while the camera has the screen. It deletes a key that a killed process left at once.
 - **Size:** Basic's release APK grew by 66,076 bytes, to 5,774,880, for ZXing, the readers and the sweep; Advanced, which had ZXing, has 18,193,026. No native library changed.
 - **A debug build refuses what a release build refuses** until the lab puts a file into its folder; only then do test roots and test builds count.
+
+**Unit 2a, its words** (2026-12-31), in English until ADR 0030's next round.
+
+- **Five sentences of this record were changed after one reading of all the words,** before anybody was asked: the one that stands under every result, since nobody can translate or keep in mind "leaves the start of the system as it was"; the question under the model, which sent the reader to the phone in
+  their own hand; the one on reaching the internet, which is not enough where Google is blocked, and which said of Advanced that it does not use it; and the two on a test key and on another maker's root, which gave the harmless cause alone. The name of the button and on which phone a sentence stands were set right with them.
+- **"This phone" is always the one that shows the text.** What could not be made says one of four things of the other phone: nothing at all, that it stays open, a serious warning, or something about the app that answered and not the phone.
+- **Words of care** stand before the start of both roles and above every result that is or may be a serious sign, a system with a key of its own among them. They say "someone else", and never that the phone's owner did it.

@@ -30,7 +30,7 @@ import org.visadahyu.datapavan.shared.R
 import org.visadahyu.datapavan.ui.isolateLtr
 
 /** The build of Datapavan, as [versionsLine] names it: in English in every language, for the project's makers read it. */
-enum class Edition(internal val words: String) {
+enum class Edition(val words: String) {
     BASIC("Datapavan Basic"),
     PLAY("Datapavan Basic for Google Play"),
     ADVANCED("Datapavan Advanced"),

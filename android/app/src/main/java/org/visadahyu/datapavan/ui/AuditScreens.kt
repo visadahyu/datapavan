@@ -658,7 +658,7 @@ private fun AuditApp(
  * the accessibility unit's part 2); the screens' own titles are headings for moving within them.
  */
 @Composable
-private fun Pane(title: String, content: @Composable () -> Unit) {
+internal fun Pane(title: String, content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize().semantics { paneTitle = title }) { content() }
 }
 
@@ -730,7 +730,6 @@ internal fun integrityLines(device: DeviceFacts, today: LocalDate): List<Pair<In
         return emptyList()
     }
     val confirmed = hardware && integrity.trust == AttestationTrust.GOOGLE_ROOT
-    val yearMonth = { level: Int -> String.format(Locale.ROOT, "%04d-%02d", level / 100, level % 100) }
     val lines = mutableListOf<Pair<Int, String?>>()
     if (confirmed && integrity.deviceLocked == true && integrity.verifiedBoot == 0) {
         lines += R.string.device_integrity_ok to null
@@ -746,23 +745,29 @@ internal fun integrityLines(device: DeviceFacts, today: LocalDate): List<Pair<In
     integrity.verifiedBootKey?.takeIf { confirmed && integrity.verifiedBoot == 1 }
         ?.let { lines += R.string.device_boot_key to it }
     if (confirmed) lines += identityLines(device, integrity)
-    // Every value above was confirmed against the revocation list as of its date, under them all: a key revoked
-    // since then would pass. A list of unknown date cannot be called fresh. The phone's date is set by its
-    // system, so a clock set back could make an old list look fresh; a system whose patch level Google's key
-    // confirms cannot run long before that month, so the list's age is counted at the least from the first day
-    // of the month before it, since makers ship a month's patch up to a few weeks early (ADR 0040).
-    if (confirmed && lines.isNotEmpty()) {
-        val date = integrity.revocationListDate
-        val patched = integrity.osPatchLevel?.takeIf { it % 100 in 1..12 }
-            ?.let { LocalDate.of(it / 100, it % 100, 1).minusMonths(1) }
-        val now = if (patched != null && patched.isAfter(today)) patched else today
-        lines += when {
-            date == null -> R.string.device_revocation_list_undated to null
-            ChronoUnit.DAYS.between(date, now) > REVOCATION_LIST_DAYS -> R.string.device_revocation_list_old to date.toString()
-            else -> R.string.device_revocation_list to date.toString()
-        }
-    }
+    // Every value above was confirmed against the revocation list as of its date, so its line stands under them all.
+    if (confirmed && lines.isNotEmpty()) lines += revocationListLine(integrity.revocationListDate, integrity.osPatchLevel, today)
     return lines
+}
+
+/** A patch level (`YYYYMM`) as it is shown, such as 2026-12. */
+internal fun yearMonth(level: Int): String = String.format(Locale.ROOT, "%04d-%02d", level / 100, level % 100)
+
+/**
+ * The line on the revocation list of [date] that a hardware's answer was held against, on [today]: a key revoked since then
+ * would pass, and a list of unknown date cannot be called fresh. This phone's date is set by its system, so a clock set back
+ * could make an old list look fresh; a system whose patch level Google's key confirms ([osPatchLevel], this phone's or that of a
+ * phone it checks) cannot run long before that month, so the list's age is counted at the least from the first day of the month
+ * before it, since makers ship a month's patch up to a few weeks early (ADR 0040).
+ */
+internal fun revocationListLine(date: LocalDate?, osPatchLevel: Int?, today: LocalDate): Pair<Int, String?> {
+    val patched = osPatchLevel?.takeIf { it % 100 in 1..12 }?.let { LocalDate.of(it / 100, it % 100, 1).minusMonths(1) }
+    val now = if (patched != null && patched.isAfter(today)) patched else today
+    return when {
+        date == null -> R.string.device_revocation_list_undated to null
+        ChronoUnit.DAYS.between(date, now) > REVOCATION_LIST_DAYS -> R.string.device_revocation_list_old to date.toString()
+        else -> R.string.device_revocation_list to date.toString()
+    }
 }
 
 /**
@@ -1077,13 +1082,12 @@ internal sealed interface DeviceAction {
  * Empty for the other kinds. Held to each body's placeholders by a test, in every language.
  */
 internal fun deviceArguments(kind: FindingKind, device: DeviceFacts): List<String> {
-    val yearMonth = { level: Int -> String.format(Locale.ROOT, "%04d-%02d", level / 100, level % 100) }
     val build = { build: PartitionBuild? -> build?.let { shownValue("${it.id}/${it.incremental}") }.orEmpty() }
     return when (kind) {
         FindingKind.MODEL_NOT_AS_ATTESTED -> (device.model as? ModelCheck.Confirmed).let { model ->
             listOf(device.systemManufacturer, device.systemModel, model?.manufacturer.orEmpty(), model?.model.orEmpty()).map(::shownValue)
         }
-        FindingKind.PATCH_NOT_AS_ATTESTED -> listOf(device.securityPatch, device.integrity?.osPatchLevel).map { it?.let(yearMonth).orEmpty() }
+        FindingKind.PATCH_NOT_AS_ATTESTED -> listOf(device.securityPatch, device.integrity?.osPatchLevel).map { it?.let(::yearMonth).orEmpty() }
         FindingKind.SYSTEM_NOT_FROM_VENDOR_BUILD -> listOf(build(device.systemBuild), build(device.vendorBuild))
         // Android's version by its API level, from 13 on.
         FindingKind.DEBUGGING_UNTOLD -> listOf(shownValue((device.sdk - 20).toString()))
