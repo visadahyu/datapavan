@@ -44,6 +44,17 @@ class QuestionTest {
         assertEquals(known, Question.read(written('\u06f0').take(12) + known.drop(12))?.digits)
     }
 
+    /** Digits in a Persian or Arabic text are set apart by signs that nobody sees (decision 9), and come along when they are copied. */
+    @Test
+    fun signsOfDirectionBesideTheDigitsArePassedOver() {
+        for (sign in listOf('\u200e', '\u200f', '\u061c') + ('\u202a'..'\u202e') + ('\u2066'..'\u2069')) {
+            assertEquals("%04x".format(sign.code), known, Question.read("$sign${known.take(4)}$sign ${known.drop(4)}$sign")?.digits)
+        }
+        assertNull(Question.read("\u2066\u2069"))
+        // Another sign that nobody sees is none of these.
+        assertNull(Question.read("\u200b$known"))
+    }
+
     @Test
     fun everySlipOfOneDigitAndEveryTwoNeighboursChangedAreCaught() {
         for (at in known.indices) {

@@ -52,7 +52,8 @@ class Question private constructor(
 
         /**
          * The question in [text], typed or read from a code, or null where it is none. Spaces and hyphens may stand anywhere,
-         * and the digits may be Latin, Persian or Arabic ones, since each keyboard has its own.
+         * and the digits may be Latin, Persian or Arabic ones, since each keyboard has its own. So may the signs that set a text's
+         * direction, which nobody sees and which come along where digits are copied from a Persian or Arabic sentence.
          */
         fun read(text: String): Question? {
             val digits = StringBuilder(DIGITS)
@@ -62,6 +63,7 @@ class Question private constructor(
                     in '\u06f0'..'\u06f9' -> sign - '\u06f0'
                     in '\u0660'..'\u0669' -> sign - '\u0660'
                     ' ', '-', '\u00a0', '\u202f', '\n', '\t' -> continue
+                    '\u200e', '\u200f', '\u061c', in '\u202a'..'\u202e', in '\u2066'..'\u2069' -> continue
                     else -> return null
                 }
                 if (digits.length == DIGITS) return null
