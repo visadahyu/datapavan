@@ -162,12 +162,36 @@ class InternetSettingsTest {
         profile = true
         kept.moveThere()
         assertEquals(0, memory.strings[InternetSettings.THERE].orEmpty().size)
-        kept.welcome(found(app("b", 10_300), there = listOf(app("old", 10_100))), opened = emptySet())
-        assertEquals(setOf("org.example.old", "org.example.b"), kept.there()?.keys)
-        assertEquals(0, memory.strings[InternetSettings.THERE].orEmpty().size)
+        kept.welcome(found(app("b", 10_300), app("c", 10_301), there = listOf(app("old", 10_100))), opened = setOf("org.example.c"))
+        assertEquals(setOf("org.example.old", "org.example.b", "org.example.c"), kept.there()?.keys)
+        assertEquals(mapOf("org.example.b" to NewApps.Why.LIMITED, "org.example.c" to NewApps.Why.OPENED), kept.newcomers())
+        assertEquals("nor which of them was opened", listOf(0, 0), listOf(InternetSettings.THERE, InternetSettings.NEWCOMERS).map { memory.strings[it].orEmpty().size })
         profile = false
         kept.moveThere()
-        assertEquals(2, memory.strings[InternetSettings.THERE].orEmpty().size)
+        assertEquals(listOf(3, 2), listOf(InternetSettings.THERE, InternetSettings.NEWCOMERS).map { memory.strings[it].orEmpty().size })
         InternetSettings.forgetThere()
+    }
+
+    /** A wipe while the tunnel runs: the setting goes on in the copy, the list does not, and once it is taken anew the next app that is installed is new, as before the wipe. */
+    @Test
+    fun after_a_wipe_the_next_app_is_new_once_the_list_was_taken_anew() {
+        val copy = InternetSettings(memory, self = "org.example.self") { true }
+        copy.forNew = Use.NEVER
+        InternetSettings.forgetThere()
+        assertEquals(null, copy.there())
+        val old = app("old", 10_100)
+        copy.welcome(NewApps.find(copy.there(), listOf(old)), opened = emptySet())
+        copy.welcome(NewApps.find(copy.there(), listOf(old, app("new", 10_300))), opened = emptySet())
+        assertEquals(mapOf("org.example.new" to InternetChoice.NONE), copy.choices())
+        InternetSettings.forgetThere()
+    }
+
+    /** An hour that an app was allowed before it was removed is not that of another installation of its name. */
+    @Test
+    fun an_hour_from_before_does_not_hold_for_a_new_installation() {
+        settings.forNew = Use.NEVER
+        settings.allow(listOf("org.example.a"), 1_000)
+        settings.welcome(found(app("a", 10_300)), opened = emptySet())
+        assertEquals(emptyMap<String, Long>(), settings.allowed(1_000))
     }
 }

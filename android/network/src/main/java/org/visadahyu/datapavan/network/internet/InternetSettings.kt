@@ -17,7 +17,7 @@ import org.visadahyu.datapavan.safety.Stores
 class InternetSettings internal constructor(
     private val store: BlockingSettings.Store,
     private val self: String = "",
-    /** Whether the list of the apps that are there stays out of the store: under ADR 0047's profile, and in the copy that runs on after a wipe. */
+    /** Whether the list of the apps that are there, and of the new ones, stays out of the store: under ADR 0047's profile, and in the copy that runs on after a wipe. */
     private val memoryOnly: () -> Boolean = { false },
 ) {
     /** Each app's choice, by package; an app that is not here is allowed. */
@@ -74,10 +74,19 @@ class InternetSettings internal constructor(
     }
 
     /** The profile was turned on or off ([memoryOnly] says which): the list goes to where it is kept now, and is on the disk no more under it. */
-    internal fun moveThere() = keepThere(if (memoryOnly()) NewApps.read(store.strings(THERE)) ?: inMemory else inMemory ?: NewApps.read(store.strings(THERE)))
+    internal fun moveThere() {
+        val memory = memoryOnly()
+        val there = NewApps.read(store.strings(THERE))
+        val new = newcomersOf(store.strings(NEWCOMERS))
+        keepThere(if (memory) there ?: inMemory else inMemory ?: there)
+        keepNewcomers(if (memory) new + newInMemory else newInMemory + new)
+        if (!memory) newInMemory = emptyMap()
+    }
 
     /** The new apps that the user has not looked at yet, and why each stands there. */
-    internal fun newcomers(): Map<String, NewApps.Why> = store.strings(NEWCOMERS).mapNotNull { line ->
+    internal fun newcomers(): Map<String, NewApps.Why> = if (memoryOnly()) newInMemory else newcomersOf(store.strings(NEWCOMERS))
+
+    private fun newcomersOf(lines: Set<String>): Map<String, NewApps.Why> = lines.mapNotNull { line ->
         val parts = line.split('\t')
         NewApps.Why.entries.firstOrNull { it.word == parts.getOrNull(1) }?.let { parts[0] to it }
     }.toMap()
@@ -93,6 +102,8 @@ class InternetSettings internal constructor(
             val limited = new.filter { it.name !in opened }
             val names = limited.mapTo(HashSet()) { it.name }
             store.putStrings(CHOICES, store.strings(CHOICES).filterTo(HashSet()) { it.substringBefore('\t') !in names } + limited.map { InternetChoices.line(it.name, NewApps.start(forNew, before[it.name])) })
+            // An hour that an app of this name was allowed before it was removed is not the new one's.
+            again(names)
             keepNewcomers(newcomers() + new.associate { it.name to if (it.name in opened) NewApps.Why.OPENED else NewApps.Why.LIMITED })
         }
         // An app that is gone is no newcomer any more.
@@ -110,7 +121,12 @@ class InternetSettings internal constructor(
     /** "Allow internet for all of these": the new ones that were limited, and only they. */
     fun allowNew() = choose(newcomers().filterValues { it == NewApps.Why.LIMITED }.keys, InternetChoice.ALLOWED)
 
-    private fun keepNewcomers(apps: Map<String, NewApps.Why>) = store.putStrings(NEWCOMERS, apps.entries.mapTo(HashSet()) { "${it.key}\t${it.value.word}" })
+    private fun keepNewcomers(apps: Map<String, NewApps.Why>) {
+        val memory = memoryOnly()
+        if (memory) newInMemory = apps
+        val lines = if (memory) emptySet() else apps.entries.mapTo(HashSet()) { "${it.key}\t${it.value.word}" }
+        if (store.strings(NEWCOMERS) != lines) store.putStrings(NEWCOMERS, lines)
+    }
 
     /** "Allow for an hour", from [now], for all of [packages]. */
     fun allow(packages: Collection<String>, now: Long) {
@@ -145,18 +161,22 @@ class InternetSettings internal constructor(
         private const val ALLOWED = "internet_allowed"
         private const val UNNAMED = "internet_unnamed"
         private const val FOR_NEW = "internet_new"
-        private const val NEWCOMERS = "internet_newcomers"
 
-        /** The list of the apps that are there: never in the copy that [Frozen] takes at a wipe. */
+        /** The list of the apps that are there, and the new ones not looked at: never in the copy that [Frozen] takes at a wipe. */
         internal const val THERE = "internet_there"
+        internal const val NEWCOMERS = "internet_newcomers"
 
-        /** The same list where it may not be on the disk, in this process alone. */
+        /** The same two where they may not be on the disk, in this process alone. */
         @Volatile
         private var inMemory: Map<String, Long>? = null
 
-        /** A wipe takes the list in memory too: the next reading keeps it anew. */
+        @Volatile
+        private var newInMemory: Map<String, NewApps.Why> = emptyMap()
+
+        /** A wipe takes what is in memory too; the running tunnel then takes the list anew at once ([org.visadahyu.datapavan.network.NetworkVpnService.newAppsAnew]). */
         internal fun forgetThere() {
             inMemory = null
+            newInMemory = emptyMap()
         }
 
         /** The choices: after a wipe while the tunnel runs, as they were until it stops, as blocking's. */

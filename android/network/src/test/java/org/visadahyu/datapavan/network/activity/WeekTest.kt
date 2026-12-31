@@ -261,7 +261,7 @@ class WeekTest {
         val rows = File("src/main/java/org/visadahyu/datapavan/network/activity/Week.kt").readText()
         val words = Regex("R\\.(?:string|plurals)\\.([a-z0-9_]+)").findAll(screen + rows).map { it.groupValues[1] }.toSet()
         assertEquals(emptyList<String>(), words.filter { Regex("sensor|microphone|camera|recor").containsMatchIn(it) })
-        val said = File("src/main/res/values/strings_untranslated.xml").readText().lines().filter { "name=\"week_" in it }
+        val said = File("src/main/res/values/strings.xml").readText().lines().filter { "name=\"week_" in it }
         assertTrue(said.size > 40)
         assertEquals(emptyList<String>(), said.filter { Regex("(?i)microphone|camera|record").containsMatchIn(it) })
         assertEquals("every list is sorted by its names", 3, Regex("WeekRows\\.sorted\\(").findAll(screen).count())

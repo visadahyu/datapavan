@@ -287,7 +287,7 @@ object NetworkProcess {
         // written back, and the chosen apps are not held meanwhile (review N4).
         LoggedApps.of(context).setProfile(on)
         // So does the list of the apps that were there, by which a new one is known (ADR 0070, decision 9).
-        org.visadahyu.datapavan.network.internet.InternetSettings.of(context).moveThere()
+        NetworkVpnService.newAppsAnew(context)
         // The sensor log likewise: what it held before the profile was turned on goes at once (ADR 0060, decision 5).
         SensorWatch.current?.follow(on)
         // And the hours and returns that wait for the log (ADR 0061, decision 4): none of before the switch is written after it.
@@ -389,6 +389,7 @@ object NetworkProcess {
             }
             LoggedApps.of(context).wipe()
             org.visadahyu.datapavan.network.internet.InternetSettings.forgetThere()
+            NetworkVpnService.newAppsAnew(context)
             // The frozen copies keep the running tunnel's proxy choices, blocking and the names' setting; the disk's go.
             BlockingSettings.wipeDisk(context)
             // The scan's copy in memory too (W9, part 3); the frozen one keeps the running tunnel's grades.

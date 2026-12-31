@@ -112,15 +112,15 @@ object InternetHandover {
     )
 
     /**
-     * Android's UID "nobody", which no app has and no process runs under: handed as cut while new apps are limited and none is yet, so that the engine asks whose a connection is before it dials, and
-     * refuses what has no name, from the moment the setting is on and not from the first installation (ADR 0070, decision 5).
+     * Android's UID "nobody", which no app has and no process runs under: handed as cut while new apps are limited, beside those that are, so that the engine asks whose a connection is before it dials,
+     * and refuses what has no name, from the moment the setting is on, on every kind of network and in every app's hour (ADR 0070, decision 5).
      */
     const val NOBODY = 9_999
 
     /** [choices] by UID; [left] the time left of an allowance by UID, at most [HOUR_MS]. */
     fun text(choices: Map<Int, InternetChoice>, left: Map<Int, Long>, phone: Phone): String = buildList {
         val chosen = choices.filterValues { it.cuts }.toSortedMap()
-        val cut = if (chosen.isEmpty() && phone.new && phone.named) sortedMapOf(NOBODY to InternetChoice.NONE) else chosen
+        val cut = if (phone.new && phone.named) (chosen + (NOBODY to InternetChoice.NONE)).toSortedMap() else chosen
         add("unnamed ${if (cut.isNotEmpty() && phone.named && !phone.unnamedLet) 1 else 0}")
         add("paced ${if (phone.paced) 1 else 0}")
         add("network ${phone.kind} ${phone.handle}")

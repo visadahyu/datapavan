@@ -123,8 +123,8 @@ internal object Frozen {
     internal fun hold(disk: (Stores.Store) -> SharedPreferences) {
         leftOut = MemoryPreferences(disk(Stores.LEFT_OUT).all)
         throughProxy = MemoryPreferences(disk(Stores.NETWORK_PROXY).all)
-        // Without the names of the apps that were there (ADR 0070): what is new is told anew from the next reading on, and the copy stays small enough to be carried.
-        blocking = MemoryPreferences(disk(Stores.BLOCKING).all - org.visadahyu.datapavan.network.internet.InternetSettings.THERE)
+        // Without the names of the apps that were there, and of the new ones (ADR 0070): the running tunnel takes that list anew, in memory, and the copy stays small enough to be carried.
+        blocking = MemoryPreferences(disk(Stores.BLOCKING).all - setOf(org.visadahyu.datapavan.network.internet.InternetSettings.THERE, org.visadahyu.datapavan.network.internet.InternetSettings.NEWCOMERS))
         dns = MemoryPreferences(disk(Stores.DNS).all)
         chain = MemoryPreferences(disk(Stores.CHAIN).all)
         shown.value = true

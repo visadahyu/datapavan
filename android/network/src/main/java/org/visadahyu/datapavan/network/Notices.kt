@@ -168,6 +168,10 @@ internal object Notices {
     /** Whether Android shows Advanced's notifications: the user's leave from Android 13 on, their switch in its settings before. */
     fun reach(context: Context): Boolean = context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
 
+    /** Whether the notice of a new app comes: Android shows Advanced's notifications, and the user did not turn off its channel, which is there once it was first shown. */
+    fun newAppsReach(context: Context): Boolean =
+        reach(context) && context.getSystemService(NotificationManager::class.java)?.getNotificationChannel(NEW_APPS_CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+
     /** Whether [kind] shows now, for the debug builds' dump and for what a run before left ([OwnFilter]). */
     fun shown(context: Context, kind: Kind): Boolean =
         context.getSystemService(NotificationManager::class.java)?.activeNotifications?.any { it.id == kind.id } == true

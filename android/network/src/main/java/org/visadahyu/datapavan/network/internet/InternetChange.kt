@@ -16,7 +16,11 @@ internal object InternetChange {
         val leftOut = LeftOut.of(context)
         val back = leftOut.apps.intersect(settings.choices().keys)
         if (back.isNotEmpty()) leftOut.apps = leftOut.apps - back
-        if (!NetworkVpnService.running.value) return
+        if (!NetworkVpnService.running.value) {
+            // What is installed from this moment on is new, though the VPN is off (ADR 0070, decision 3 (a)).
+            org.visadahyu.datapavan.network.NetworkProcess.later { NewAppsPhone.begin(context.applicationContext) }
+            return
+        }
         try {
             context.startService(Intent(context, NetworkVpnService::class.java).setAction(NetworkVpnService.ACTION_APPLY_INTERNET).putExtra(NetworkVpnService.EXTRA_TAKES_BACK, back.isNotEmpty()))
         } catch (e: IllegalStateException) {

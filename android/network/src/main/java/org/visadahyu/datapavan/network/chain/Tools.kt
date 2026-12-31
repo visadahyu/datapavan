@@ -203,23 +203,23 @@ object Tools {
     }
 
     /**
-     * Whether the installed [packageName] is one of the tools of [uids]: a row of the table, whose copy is judged by its key, the debug builds' test tool, or the tool the user chose. Blocking, but for a
-     * package that no row names, which costs nothing.
+     * Which of the installed [names] are tools, as [uids] has them: a row of the table, whose copy is judged by its key, the debug builds' test tool, or the tool the user chose. The table is read once for
+     * all, and the keys only where a row names one of them.
      */
-    fun isTool(context: Context, packageName: String): Boolean {
-        if (ChainSettings.of(context).lastTool?.packageName == packageName) return true
+    fun among(context: Context, names: Collection<String>): Set<String> {
+        if (names.isEmpty()) return emptySet()
         val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
-        val test = testTools(testRows(context), debuggable)
-        if (packageName in test) return true
+        val sure = testTools(testRows(context), debuggable) + listOfNotNull(ChainSettings.of(context).lastTool?.packageName)
         val rows = try {
-            table(context).filter { it.packageName == packageName }
+            table(context).filter { it.packageName in names }
         } catch (e: java.io.IOException) {
             emptyList()
         } catch (e: RuntimeException) {
             emptyList()
         }
-        if (rows.isEmpty()) return false
-        return uids(rows, null, ToolKeys.judge(context) ?: { null }) { uidOf(context.packageManager, it) }.isNotEmpty()
+        val judge: (String) -> SignatureVerdict? = if (rows.isEmpty()) { _ -> null } else ToolKeys.judge(context) ?: { null }
+        val genuine = rows.map { it.packageName }.distinct().filter { name -> uids(rows.filter { it.packageName == name }, null, judge) { uidOf(context.packageManager, it) }.isNotEmpty() }
+        return names.filterTo(HashSet()) { it in sure || it in genuine }
     }
 
     @Suppress("DEPRECATION")

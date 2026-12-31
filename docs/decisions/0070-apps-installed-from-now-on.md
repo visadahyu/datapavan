@@ -3,7 +3,7 @@
 - Status: Accepted (by the maintainer on 2026-12-31: «بله، می پذیرم», "yes, I accept", with what it costs put to them: the first opening goes under "only while you use it", a list of names and times is kept, a direct connection of an app not known yet waits some
   milliseconds, and what has no name is refused). For a release after 0.3.0.
 - Date: 2026-12-31
-- Decided by: drafted with AI help under the maintainer's word of 2026-12-30 to go on with the roadmap's next parts; audited once before the build (20 findings, one critical, all taken in).
+- Decided by: drafted with AI help under the maintainer's word of 2026-12-30 to go on with the roadmap's next parts; audited once before the build (20 findings, one critical, all taken in) and reviewed once after it (18 findings, none critical, all mended).
 - Builds on: ADR [0067](0067-internet-per-app.md), whose decision 1 (a) left this for later, [0046](0046-live-activity.md), [0047](0047-profile-for-phones-that-may-be-searched.md), [0066](0066-android-10s-lost-descriptors.md).
 
 ## Context
@@ -30,27 +30,27 @@ As if it had been made on the app's page: it stands in the list and on its row, 
 
 ### 3. What is new
 
-(a) **A package that asks for the internet permission** in its manifest and is not among those kept, or is there with another first install time. Kept are name and time. An update keeps the time, and so does a removal that keeps the app's data (measured); an archived app counts as there. An older app whose update asks for the internet for the first time was not among those kept, and is new. Where the setting is on and no list
-is kept, the list is taken at that moment and nothing is new.
+(a) **A package that asks for the internet permission** in its manifest and is not among those kept, or is there with another first install time. Kept are name and time. An update keeps the time, and so does a removal that keeps the app's data (measured); an archived app counts as there, by its name, and comes back as the app it was. An older app whose update asks for the internet for the first time was not among those kept, and is new. Where the setting is on and no list
+is kept, the list is taken at that moment and nothing is new: as it is turned on, with the VPN off too, and at a wipe while the VPN runs. Where more than a third of the apps have another time at once, it is Android that wrote its records anew: the list is taken anew too.
 
 (b) **Installed again:** a choice kept from before holds, unless the setting is stricter. One that was allowed and is installed again is new.
 
-(c) **Never new:** Datapavan's own editions, UIDs under 10000, a package that shares its UID with an older app, a circumvention tool known by its signing key, Google Play services, and an app that the user left out of the VPN.
+(c) **Never new:** Datapavan's own editions, UIDs under 10000, a package that shares its UID with an older app, what came with the phone or with an update of Android (Google Play services among it, on a phone that has them), a circumvention tool known by its signing key, and an app that the user left out of the VPN.
 
 (d) **Came while the VPN was off:** if usage access says that it was opened since, it is not limited, and stands at the top of the list with the choice; else it is new.
 
 ### 4. From its first packet
 
 At its start, and as Android says that an app came, went or changed, the network part reads the installed apps once, on one thread, before anything is handed to the engine: it finds the new ones, keeps their choice and then their entry (a process that dies between the two finds them new again), hands over the choices, and names to the engine the UIDs it knows **without the new ones that have not tried yet.** The engine asks about a UID it was not told of before
-its first flow goes (ADR 0067, decision 2 (b)), so such an app is asked about, by which its first try is known; and an app that comes between the reading and Android's word of it is refused until the next. The engine needs no change for it.
+its first flow goes (ADR 0067, decision 2 (b)), so such an app is asked about, by which its first try is known; and an app that comes between the reading and Android's word of it is refused, and read at once for its try. A part of Android itself, which no package has, goes as ADR 0067 has it. The engine needs no change for it.
 
 ### 5. What has no name
 
-Turning the setting on says what ADR 0067, decision 2 (e), costs, and asks there whether traffic that Android names no app for is let through. That holds from then on, and not from the first installation, which would change the whole phone at a moment that nobody chose: while no app is limited yet, the engine is handed Android's UID "nobody", which no app has, as the one that is.
+Turning the setting on says what ADR 0067, decision 2 (e), costs, and asks there whether traffic that Android names no app for is let through. That holds from then on, and not from the first installation, which would change the whole phone at a moment that nobody chose: beside the apps that are limited, the engine is handed Android's UID "nobody", which no app has, as one that is.
 
 ### 6. One notice, under "No internet" alone
 
-At a new app's first try. It names no app, says how many there are, and opens the network screen, where the new apps stand near the top until the user has looked at them; one at a time, and over the screen, since whoever opens such an app looks at it at that moment. Under "only while you use it" there is none: whoever opens the app gives it its internet by that.
+At a new app's first try. It names no app, says how many there are, and opens the network screen, where the new apps stand near the top until the user has looked at them; one at a time, once for each new app that tried and not again at a change of network, and over the screen, since whoever opens such an app looks at it at that moment. Under "only while you use it" there is none: whoever opens the app gives it its internet by that.
 
 ### 7. An app with no screen
 
@@ -62,7 +62,7 @@ The setting counts as a rule that needs a flow's app (ADR 0066). Past the stop o
 
 ### 9. Under "Keep nothing on this phone"
 
-The list of names and times is held in memory alone. So what came while Datapavan was off is not new there, which the setting says. No notice.
+The list of names and times, and which of the new apps were not looked at yet, are held in memory alone. So what came while Datapavan was off is not new there, which the setting says. No notice.
 
 ## Consequences
 
@@ -73,5 +73,5 @@ The list of names and times is held in memory alone. So what came while Datapava
 
 ## Checks
 
-The fixture installed while the setting is on and opened after Android's word of it was handled, and in another run before; the same with decision 4 taken out must fail; removed and installed again with the VPN off, under another signature; a datagram from a socket closed at once, and a ping, before any choice; a tool with a known key
-still connects; two apps at once; a process that dies between the installation and the hand-over; Android 10 past its first stage; archived and brought back on Android 15.
+`scripts/verify-new-apps.sh`, on emulators: the fixture installed while the setting is on and opened after Android's word of it was handled, and before; the same with decision 4 taken out must fail; removed, and installed again with the VPN off. **Not seen yet:** another signature; a ping, and a datagram from a socket closed at once, before any
+choice; a tool with a known key; two apps at once; a process that dies between the installation and the hand-over; Android 10 past its first stage; archived and brought back on Android 15; how long the reading takes on a phone with 400 apps; whether the first install times stay over an update from Android 12 to 13.

@@ -178,8 +178,8 @@ internal fun InternetQuiet(context: Context, internet: InternetView, rows: Set<I
 
 /** What becomes of what Android names no app for while an app is limited, and the switch that lets it through. */
 @Composable
-internal fun InternetUnnamed(let: Boolean, onChange: (Boolean) -> Unit) {
-    Text(stringResource(if (let) R.string.internet_unnamed_means_let else R.string.internet_unnamed_means), style = MaterialTheme.typography.bodySmall)
+internal fun InternetUnnamed(let: Boolean, onChange: (Boolean) -> Unit, means: Int = R.string.internet_unnamed_means, meansLet: Int = R.string.internet_unnamed_means_let) {
+    Text(stringResource(if (let) meansLet else means), style = MaterialTheme.typography.bodySmall)
     Under(R.string.internet_unnamed_let, let, "internet-unnamed", start = 0, onChange)
 }
 

@@ -174,6 +174,7 @@ class MainActivity : ComponentActivity() {
     private val internet = mutableStateOf(org.visadahyu.datapavan.network.internet.InternetView())
     private val internetNames = mutableStateOf(emptyMap<String, String>())
     private val newWithNoScreen = mutableStateOf(emptySet<String>())
+    private var newRead = emptySet<String>()
 
     /** A tap on the new apps (ADR 0070), kept, handed to the running tunnel and read again. */
     private fun changeInternet(change: (org.visadahyu.datapavan.network.internet.InternetSettings) -> Unit) {
@@ -191,7 +192,11 @@ class MainActivity : ComponentActivity() {
     private fun readBlocking() {
         val limited = org.visadahyu.datapavan.network.internet.InternetView.read(this, System.currentTimeMillis(), tries = null)
         internet.value = limited
-        newWithNoScreen.value = limited.newcomers.keys.filterTo(HashSet()) { org.visadahyu.datapavan.network.internet.NewAppsPhone.noScreen(packageManager, it) }
+        // Asked of Android only as the new ones change: this is read again each second.
+        if (limited.newcomers.keys != newRead) {
+            newRead = limited.newcomers.keys
+            newWithNoScreen.value = newRead.filterTo(HashSet()) { org.visadahyu.datapavan.network.internet.NewAppsPhone.noScreen(packageManager, it) }
+        }
         internetNames.value = (limited.choices.keys + limited.newcomers.keys).mapNotNull { name ->
             try {
                 @Suppress("DEPRECATION")
@@ -431,7 +436,7 @@ class MainActivity : ComponentActivity() {
                     onInternetUnnamed = { let -> changeInternet { it.unnamedLet = let } },
                     newApps = newAppsActions,
                     newWithNoScreen = newWithNoScreen.value,
-                    noticesReach = Notices.reach(this),
+                    noticesReach = Notices.newAppsReach(this),
                     profile = profile,
                     codeSet = org.visadahyu.datapavan.network.lock.AppLock.of(this).hasCode,
                     onLock = {

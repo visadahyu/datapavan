@@ -50,11 +50,12 @@ internal fun NewAppsSection(internet: InternetView, profile: Boolean, notices: B
         if (!internet.usageAccess) Text(stringResource(if (internet.forNew == Use.IN_USE) R.string.internet_no_access_waits else R.string.internet_needs_access), style = MaterialTheme.typography.bodySmall)
         if (internet.forNew == Use.ALWAYS) return@Column
         if (!internet.holds) Text(stringResource(R.string.internet_past), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-        if (internet.forNew == Use.NEVER && (profile || !notices)) Text(stringResource(R.string.new_apps_no_notice), style = MaterialTheme.typography.bodyMedium)
+        if (internet.forNew == Use.NEVER) Text(stringResource(if (profile || !notices) R.string.new_apps_no_notice else R.string.new_apps_notice_comes), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.new_apps_not), style = MaterialTheme.typography.bodySmall)
+        if (internet.namesTogether) Text(stringResource(R.string.new_apps_names), style = MaterialTheme.typography.bodySmall)
         Text(stringResource(if (profile) R.string.new_apps_keeps_profile else R.string.new_apps_keeps), style = MaterialTheme.typography.bodySmall)
         // With an app limited it stands in the list under this one.
-        if (internet.choices.isEmpty()) InternetUnnamed(internet.unnamedLet, onUnnamed)
+        if (internet.choices.isEmpty()) InternetUnnamed(internet.unnamedLet, onUnnamed, R.string.new_apps_unnamed_means, R.string.new_apps_unnamed_means_let)
     }
 }
 
