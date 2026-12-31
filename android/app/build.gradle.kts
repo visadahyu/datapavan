@@ -789,6 +789,10 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
     @get:Input
     abstract val libraries: MapProperty<String, String>
 
+    /** Files of the project's own that the APK must carry unchanged, which nothing else would miss: each by its path in the APK and its SHA-256. */
+    @get:Input
+    abstract val carried: MapProperty<String, String>
+
     @get:Input
     abstract val forbidden: ListProperty<String>
 
@@ -918,6 +922,12 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
                     }
                 }
                 lines += "OK $apk holds no other native library"
+                carried.get().forEach { (path, sha256) ->
+                    val entry = zip.getEntry(path) ?: throw GradleException("${element.outputFile}: $path is missing")
+                    val sum = MessageDigest.getInstance("SHA-256").digest(zip.getInputStream(entry).use { it.readBytes() }).joinToString("") { "%02x".format(it) }
+                    if (sum != sha256) throw GradleException("${element.outputFile}: $path is not the repository's: $sum")
+                    lines += "OK $apk carries $path"
+                }
                 val dexes = zip.entries().asSequence().filter { it.name.matches(Regex("classes\\d*\\.dex")) }
                     .map { entry -> zip.getInputStream(entry).use { it.readBytes() } }.toList()
                 val code = dexes.joinToString("") { String(it, Charsets.ISO_8859_1) }
@@ -1225,6 +1235,11 @@ androidComponents {
             abis.set(shippedAbis)
             libraries.set(requiredLibraries)
             forbidden.set(forbiddenLibraries)
+            // The dictionary of the Verifier's answers (shared/.../verifier/AnswerPacking.kt), without which no answer is made or read.
+            carried.set(
+                providers.fileContents(rootProject.layout.projectDirectory.file("shared/src/main/resources/verifier/answer-1.dictionary")).asBytes
+                    .map { bytes -> mapOf("verifier/answer-1.dictionary" to MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }) },
+            )
             dependencyLibraries.set(dependencyNativeLibraries)
             jniCallbackSource?.let { callbackSource.set(it) }
             callbackClass.set(jniCallbackClass)

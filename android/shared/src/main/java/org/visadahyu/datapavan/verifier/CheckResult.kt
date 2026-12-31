@@ -95,6 +95,6 @@ enum class WhyNot {
     /** The hardware does not say how the system was started, whatever the system says of it. */
     STATE_NOT_TOLD,
 
-    /** This phone could not read its own list of roots, withdrawn keys or signers. */
+    /** This phone could not read its own list of roots, withdrawn keys or signers, or its copy of the app is damaged. */
     FAILED_HERE,
 }

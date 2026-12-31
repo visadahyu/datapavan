@@ -44,6 +44,7 @@ class AnswerCheck(
     private val now: () -> Date,
     /** Whether answers of test builds and under test roots count: debug builds alone ([VerifierLab]). */
     private val testAnswersCount: Boolean = VerifierLab.TEST_ANSWERS_COUNT,
+    private val unpack: (ByteArray) -> AnswerPacking.Unpacked = AnswerPacking::unpack,
 ) {
     /** What [answer], the codes' parts joined, says to [question]. */
     fun check(question: Question, answer: ByteArray): CheckResult {
@@ -54,6 +55,8 @@ class AnswerCheck(
         }
         return try {
             check(question, answer, roots, official)
+        } catch (_: AnswerPacking.NoDictionary) {
+            CheckResult.NotMade(WhyNot.FAILED_HERE)
         } catch (_: Exception) {
             // Whatever the readers make of a stranger's bytes, it is not a result.
             CheckResult.NotMade(WhyNot.UNREADABLE)
@@ -61,7 +64,7 @@ class AnswerCheck(
     }
 
     private fun check(question: Question, answer: ByteArray, roots: AttestationChain, official: AppSigners): CheckResult {
-        val bytes = when (val unpacked = AnswerPacking.unpack(answer)) {
+        val bytes = when (val unpacked = unpack(answer)) {
             is AnswerPacking.Unpacked.Inside -> unpacked.bytes
             AnswerPacking.Unpacked.OtherFormat -> return CheckResult.NotMade(WhyNot.OTHER_FORMAT)
             AnswerPacking.Unpacked.Unreadable -> return CheckResult.NotMade(WhyNot.UNREADABLE)

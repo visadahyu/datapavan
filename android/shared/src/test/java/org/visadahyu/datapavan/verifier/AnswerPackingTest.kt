@@ -2,6 +2,7 @@ package org.visadahyu.datapavan.verifier
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.datapack.AttestationRoots
@@ -54,12 +55,20 @@ class AnswerPackingTest {
         ).reduce(ByteArray::plus)
         assertArrayEquals(made, dictionary)
         assertEquals(12_963, dictionary.size)
-        assertEquals(
-            "9047fda3cc6ebee805316e0f9a216de0713cad795105ec8c29d0219540a46c0f",
-            MessageDigest.getInstance("SHA-256").digest(dictionary).joinToString("") { "%02x".format(it) },
-        )
+        val sum = "9047fda3cc6ebee805316e0f9a216de0713cad795105ec8c29d0219540a46c0f"
+        assertEquals(sum, MessageDigest.getInstance("SHA-256").digest(dictionary).joinToString("") { "%02x".format(it) })
+        assertEquals(sum, AnswerPacking.DICTIONARY_SHA256)
         // What DEFLATE can look back to.
         assertTrue(dictionary.size <= 32 * 1024)
+    }
+
+    /** The other phone is never blamed for a file that this copy lacks: no file, one that is not base64, and one that is another. */
+    @Test
+    fun aMissingOrDamagedDictionaryIsAFaultOfThisCopy() {
+        assertArrayEquals(dictionary, AnswerPacking.dictionary("/verifier/answer-1.dictionary"))
+        for (file in listOf("/verifier/answer-0.dictionary", "/verifier/not-base64.dictionary", "/verifier/another.dictionary")) {
+            assertThrows(file, AnswerPacking.NoDictionary::class.java) { AnswerPacking.dictionary(file) }
+        }
     }
 
     @Test

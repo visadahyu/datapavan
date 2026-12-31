@@ -35,7 +35,8 @@ class AnswerCheckTest {
         parse: (ByteArray) -> AttestationFields? = MadeStatements::parse,
         now: Date = MadeCertificates.TODAY,
         testAnswersCount: Boolean = false,
-    ) = AnswerCheck(chains, signers, EngineStandIn::readAnswer, parse, { now }, testAnswersCount)
+        unpack: (ByteArray) -> AnswerPacking.Unpacked = AnswerPacking::unpack,
+    ) = AnswerCheck(chains, signers, EngineStandIn::readAnswer, parse, { now }, testAnswersCount, unpack)
 
     /** An answer with [certificates], as a phone would send it whatever they are. */
     private fun answer(certificates: List<X509Certificate>, edition: AnswerEdition = AnswerEdition.BASIC): ByteArray =
@@ -268,6 +269,7 @@ class AnswerCheckTest {
     fun `a phone that cannot read its own lists says so`() {
         assertEquals(WhyNot.FAILED_HERE, why(answer("basic"), checker(chains = { throw IOException("data pack") })))
         assertEquals(WhyNot.FAILED_HERE, why(answer("basic"), checker(signers = { throw IOException("data pack") })))
+        assertEquals(WhyNot.FAILED_HERE, why(answer("basic"), checker(unpack = { throw AnswerPacking.NoDictionary() })))
     }
 
     /** What debug builds take besides, so that emulators can show a check: test roots, software and test builds. All else is refused there too. */
