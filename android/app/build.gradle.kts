@@ -820,9 +820,9 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
      * Names neither the APK's native libraries nor its code may hold: for a release APK the A40 real-apps lab's trace
      * (`nativeLabTrace`), which only the lab's debug build has (android/network/build.gradle.kts, -Pdatapavan.labTrace),
      * option B's prototype (`nativeStandInsB`, the dump's word `standins-b`, and a name of its engine's part, which a
-     * library built with that part alone holds; -Pdatapavan.standInsB), and the words of BH2's spike of the sensor log
-     * and of BH3's of Android's record of use, which only debug builds carry (network/src/debug); and in Basic for Google
-     * Play the calls that read that record (ADR 0060, decision 4).
+     * library built with that part alone holds; -Pdatapavan.standInsB), the Verifier's switch (src/debug/.../VerifierLab.kt),
+     * and the words of BH2's spike of the sensor log and of BH3's of Android's record of use, which only debug builds carry
+     * (network/src/debug); and in Basic for Google Play the calls that read that record (ADR 0060, decision 4).
      */
     @get:Input
     abstract val absentNames: ListProperty<String>
@@ -1241,7 +1241,9 @@ androidComponents {
             // by which it asks Android whether Advanced holds it.
             val spikes = listOf("sensor-session", "sensor-row", "sensor-use", "sensor-ahead", "sensor-made-day", "sensor-started", "sensor-ops-read")
             val recordCalls = listOf("getPackagesForOps", "getOpsForPackage")
-            absentNames.set(if (variant.buildType == "debug") emptyList() else labs + testSubmitKey + spikes + if (play) recordCalls else emptyList())
+            // The Verifier's switch, which takes the answers of test builds and test roots (src/debug/.../VerifierLab.kt; ADR 0071, decision 6).
+            val verifierLab = "DatapavanVerifierLab"
+            absentNames.set(if (variant.buildType == "debug") emptyList() else labs + testSubmitKey + verifierLab + spikes + if (play) recordCalls else emptyList())
             neverNames.set(
                 listOf("getHistoricalOps", "startInstrumentation").associateWith { "Android's history of use (ADR 0060)" } +
                     listOf("getLine1Number", "getSubscriberId", "getSimSerialNumber", "getIccId").associateWith { "a number of the user's SIM (ADR 0050)" },
@@ -1254,7 +1256,7 @@ androidComponents {
             presentNames.set(
                 when (variant.buildType) {
                     "release" -> recordCalls.filter { !play }
-                    "debug" -> listOf(testSubmitKey) + if (advanced) spikes else emptyList()
+                    "debug" -> listOf(testSubmitKey, verifierLab) + if (advanced) spikes else emptyList()
                     else -> emptyList()
                 },
             )
