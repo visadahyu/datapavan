@@ -2012,4 +2012,34 @@
         <item quantity="other">%1$d autres applis ont envoyé quelque chose, mais seulement pendant qu\'elles étaient sur votre écran, ou quand Datapavan ne pouvait pas savoir si elles y étaient.</item>
     </plurals>
     <string name="week_tools">Ces applis transportent le trafic d\'autres applis, rien de plus n\'est donc dit à leur sujet : %1$s.</string>
+
+    <!-- The texts on apps installed from now on, translated on 2026-12-31 (ADR 0030); the comments on each stand in values/strings.xml. -->
+    <string name="new_apps_title">Applis installées à partir de maintenant</string>
+    <string name="new_apps_what">Choisissez ce qu\'une nouvelle appli peut faire tant que vous ne l\'avez pas regardée. Rien ne change pour les applis déjà présentes sur le téléphone.</string>
+    <string name="new_apps_in_use_means">Une nouvelle appli a Internet quand vous l\'utilisez, dès la première fois que vous l\'ouvrez. Avant cela, et en arrière-plan, elle n\'a pas Internet.</string>
+    <string name="new_apps_never_means">Une nouvelle appli n\'a pas Internet tant que vous ne l\'y autorisez pas.</string>
+    <string name="new_apps_notice_comes">Une notification vous prévient quand une nouvelle appli essaie de se connecter, sans donner son nom.</string>
+    <string name="new_apps_no_notice">Aucune notification ne vous prévient quand une nouvelle appli essaie de se connecter. Après avoir installé une appli, regardez en haut de cette page.</string>
+    <string name="new_apps_not">Ce réglage ne limite ni les applis préinstallées sur le téléphone, ni un outil de contournement que Datapavan connaît, ni une appli que vous avez laissée hors du VPN. Il ne s\'applique que tant que le VPN de Datapavan est activé.</string>
+    <string name="new_apps_names">Sur ce téléphone, Android recherche les noms pour toutes les applis ensemble, et ne dit pas pour quelle appli. Les noms des serveurs qu\'une nouvelle appli demande peuvent donc encore sortir.</string>
+    <string name="new_apps_unnamed_means">Pour certaines connexions, Android n\'indique pas à quelle appli elles appartiennent. Tant que votre choix limite les nouvelles applis, Datapavan refuse ces connexions, car elles pourraient être celles d\'une nouvelle appli. Si quelque chose cesse de fonctionner, laissez-les passer : une nouvelle appli pourrait alors aussi envoyer des données de cette façon.</string>
+    <string name="new_apps_unnamed_means_let">Pour certaines connexions, Android n\'indique pas à quelle appli elles appartiennent. Vous les avez laissées passer, une nouvelle appli peut donc aussi envoyer des données de cette façon. Si vous désactivez ce réglage, Datapavan les refuse.</string>
+    <string name="new_apps_keeps">Pour savoir quelle appli est nouvelle, Datapavan conserve sur ce téléphone une liste de vos applis, et le moment où chacune a été installée.</string>
+    <string name="new_apps_keeps_profile">Pour savoir quelle appli est nouvelle, Datapavan garde en mémoire une liste de vos applis. Avec « Ne rien garder sur ce téléphone » activé, il n\'écrit aucune liste. Une appli que vous installez pendant que Datapavan est désactivé n\'est donc pas nouvelle pour lui.</string>
+    <plurals name="new_apps_limited">
+        <item quantity="one">Votre choix pour les nouvelles applis s\'est appliqué à %1$d nouvelle appli :</item>
+        <item quantity="many">Votre choix pour les nouvelles applis s\'est appliqué à %1$d nouvelles applis :</item>
+        <item quantity="other">Votre choix pour les nouvelles applis s\'est appliqué à %1$d nouvelles applis :</item>
+    </plurals>
+    <string name="new_apps_no_screen">Cette appli n\'a pas d\'écran que vous puissiez ouvrir, elle n\'a donc pas Internet.</string>
+    <string name="new_apps_allow">Autoriser Internet pour toutes ces applis</string>
+    <string name="new_apps_keep">Les laisser telles quelles</string>
+    <string name="new_apps_opened">Ces applis sont nouvelles pour Datapavan, et ont été ouvertes avant que Datapavan les voie. Il ne les a pas limitées. Appuyez sur l\'une d\'elles pour choisir :</string>
+    <string name="new_apps_channel">Nouvelles applis sans Internet</string>
+    <string name="new_apps_notice_title">Une nouvelle appli n\'a pas Internet</string>
+    <plurals name="new_apps_notice_text">
+        <item quantity="one">%1$d nouvelle appli a essayé d\'atteindre Internet. Votre choix pour les nouvelles applis l\'en a empêchée. Appuyez pour la voir.</item>
+        <item quantity="many">%1$d nouvelles applis ont essayé d\'atteindre Internet. Votre choix pour les nouvelles applis les en a empêchées. Appuyez pour les voir.</item>
+        <item quantity="other">%1$d nouvelles applis ont essayé d\'atteindre Internet. Votre choix pour les nouvelles applis les en a empêchées. Appuyez pour les voir.</item>
+    </plurals>
 </resources>

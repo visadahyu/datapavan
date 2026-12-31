@@ -1883,4 +1883,30 @@
         <item quantity="other">另有 %1$d 个应用发送过内容，但只是在它们显示在您的屏幕上时，或在 Datapavan 无法得知它们是否在屏幕上时。</item>
     </plurals>
     <string name="week_tools">这些应用承载其他应用的流量，因此不再对它们作更多说明：%1$s。</string>
+
+    <!-- The texts on apps installed from now on, translated on 2026-12-31 (ADR 0030); the comments on each stand in values/strings.xml. -->
+    <string name="new_apps_title">今后安装的应用</string>
+    <string name="new_apps_what">请选择在您查看某个新应用之前，它可以做什么。手机上已有的应用不会有任何变化。</string>
+    <string name="new_apps_in_use_means">从您第一次打开新应用起，它在您使用它时可以联网。在此之前，以及在后台时，它无法联网。</string>
+    <string name="new_apps_never_means">在您允许之前，新应用无法联网。</string>
+    <string name="new_apps_notice_comes">当新应用尝试联网时，会有通知告诉您，但不含应用名称。</string>
+    <string name="new_apps_no_notice">当新应用尝试联网时，不会有通知告诉您。安装应用后，请查看此页面的顶部。</string>
+    <string name="new_apps_not">此设置不会限制手机自带的应用、Datapavan 认识的绕过网络限制工具，或您已排除在 VPN 之外的应用。只有在 Datapavan 的 VPN 开启时，此设置才起作用。</string>
+    <string name="new_apps_names">在这部手机上，Android 会为所有应用一并查询名称，并且不说明是为哪个应用查询的。因此，新应用所请求的服务器的名称仍可能发出。</string>
+    <string name="new_apps_unnamed_means">对于某些连接，Android 不会说明它们属于哪个应用。在您的选择限制新应用期间，Datapavan 会拒绝这些连接，因为它们可能属于某个新应用。如果有功能停止了工作，请让它们通过：这样，新应用也就可以通过这种途径发送数据。</string>
+    <string name="new_apps_unnamed_means_let">对于某些连接，Android 不会说明它们属于哪个应用。您已让它们通过，因此新应用也可以通过这种途径发送数据。如果您关闭此项，Datapavan 会拒绝这些连接。</string>
+    <string name="new_apps_keeps">为了知道哪个应用是新的，Datapavan 会在这部手机上保留一份您的应用列表，以及每个应用的安装时间。</string>
+    <string name="new_apps_keeps_profile">为了知道哪个应用是新的，Datapavan 会在内存中保存一份您的应用列表。“不在这部手机上保留任何内容”开启时，它不会写入任何列表。因此，您在 Datapavan 关闭期间安装的应用，对它来说不是新的。</string>
+    <plurals name="new_apps_limited">
+        <item quantity="other">您为新应用所做的选择已用于 %1$d 个新应用：</item>
+    </plurals>
+    <string name="new_apps_no_screen">此应用没有您可以打开的界面，因此无法联网。</string>
+    <string name="new_apps_allow">允许这些应用全部联网</string>
+    <string name="new_apps_keep">保持现状</string>
+    <string name="new_apps_opened">这些应用对 Datapavan 来说是新的，并且在它看到它们之前就已被打开。Datapavan 没有限制它们。点按其中一个即可选择：</string>
+    <string name="new_apps_channel">无法联网的新应用</string>
+    <string name="new_apps_notice_title">有新应用无法联网</string>
+    <plurals name="new_apps_notice_text">
+        <item quantity="other">%1$d 个新应用尝试访问互联网。您为新应用所做的选择阻止了它们。点按即可查看。</item>
+    </plurals>
 </resources>

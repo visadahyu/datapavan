@@ -1947,4 +1947,32 @@
         <item quantity="other">%1$d weitere Apps haben etwas gesendet, aber nur, während sie auf Ihrem Bildschirm waren oder wenn Datapavan nicht erkennen konnte, ob sie es waren.</item>
     </plurals>
     <string name="week_tools">Diese Apps übertragen den Datenverkehr anderer Apps, daher wird über sie nicht mehr gesagt: %1$s.</string>
+
+    <!-- The texts on apps installed from now on, translated on 2026-12-31 (ADR 0030); the comments on each stand in values/strings.xml. -->
+    <string name="new_apps_title">Ab jetzt installierte Apps</string>
+    <string name="new_apps_what">Wählen Sie, was eine neue App darf, solange Sie sie noch nicht angesehen haben. Für Apps, die schon auf dem Telefon sind, ändert sich nichts.</string>
+    <string name="new_apps_in_use_means">Eine neue App hat Internet, während Sie sie benutzen, und zwar ab dem ersten Öffnen. Davor und im Hintergrund hat sie kein Internet.</string>
+    <string name="new_apps_never_means">Eine neue App hat kein Internet, bis Sie es ihr erlauben.</string>
+    <string name="new_apps_notice_comes">Wenn eine neue App versucht, das Internet zu erreichen, sagt Ihnen das eine Benachrichtigung, die den Namen der App nicht nennt.</string>
+    <string name="new_apps_no_notice">Keine Benachrichtigung sagt Ihnen, wenn eine neue App versucht, das Internet zu erreichen. Sehen Sie nach der Installation einer App oben auf dieser Seite nach.</string>
+    <string name="new_apps_not">Diese Einstellung schränkt Folgendes nicht ein: Apps, die mit dem Telefon geliefert wurden, ein Umgehungs-Tool, das Datapavan kennt, oder eine App, die Sie vom VPN ausgeschlossen haben. Die Einstellung gilt nur, solange das VPN von Datapavan an ist.</string>
+    <string name="new_apps_names">Auf diesem Telefon schlägt Android Namen für alle Apps zusammen nach und sagt nicht, für welche App. Daher können die Namen der Server, nach denen eine neue App fragt, trotzdem nach außen gehen.</string>
+    <string name="new_apps_unnamed_means">Android sagt bei manchen Verbindungen nicht, zu welcher App sie gehören. Solange Ihre Auswahl neue Apps einschränkt, lehnt Datapavan diese Verbindungen ab, denn sie könnten zu einer neuen App gehören. Wenn etwas nicht mehr funktioniert, lassen Sie sie durch: Dann könnte auch eine neue App auf diesem Weg senden.</string>
+    <string name="new_apps_unnamed_means_let">Android sagt bei manchen Verbindungen nicht, zu welcher App sie gehören. Sie lassen diese Verbindungen durch, daher kann auch eine neue App auf diesem Weg senden. Wenn Sie das ausschalten, lehnt Datapavan diese Verbindungen ab.</string>
+    <string name="new_apps_keeps">Um zu wissen, welche App neu ist, behält Datapavan auf diesem Telefon eine Liste Ihrer Apps mit dem Zeitpunkt, zu dem jede installiert wurde.</string>
+    <string name="new_apps_keeps_profile">Um zu wissen, welche App neu ist, hat Datapavan eine Liste Ihrer Apps im Arbeitsspeicher. Ist „Nichts auf diesem Telefon behalten“ an, schreibt es keine Liste. Daher ist eine App, die Sie installieren, während Datapavan aus ist, für Datapavan nicht neu.</string>
+    <plurals name="new_apps_limited">
+        <item quantity="one">Ihre Auswahl für neue Apps wurde auf %1$d neue App angewendet:</item>
+        <item quantity="other">Ihre Auswahl für neue Apps wurde auf %1$d neue Apps angewendet:</item>
+    </plurals>
+    <string name="new_apps_no_screen">Diese App hat keinen Bildschirm, den Sie öffnen können, daher hat sie kein Internet.</string>
+    <string name="new_apps_allow">Internet für alle diese Apps erlauben</string>
+    <string name="new_apps_keep">Alle so lassen, wie sie sind</string>
+    <string name="new_apps_opened">Diese Apps sind neu für Datapavan und wurden geöffnet, bevor Datapavan sie gesehen hat. Es hat sie nicht eingeschränkt. Tippen Sie auf eine, um zu wählen:</string>
+    <string name="new_apps_channel">Neue Apps ohne Internet</string>
+    <string name="new_apps_notice_title">Eine neue App hat kein Internet</string>
+    <plurals name="new_apps_notice_text">
+        <item quantity="one">%1$d neue App hat versucht, das Internet zu erreichen. Ihre Auswahl für neue Apps hat das verhindert. Tippen Sie, um sie zu sehen.</item>
+        <item quantity="other">%1$d neue Apps haben versucht, das Internet zu erreichen. Ihre Auswahl für neue Apps hat das verhindert. Tippen Sie, um sie zu sehen.</item>
+    </plurals>
 </resources>

@@ -2594,6 +2594,43 @@
     </plurals>
     <string name="week_tools">These apps carry other apps\' traffic, so nothing more is said of them: %1$s.</string>
 
+    <!-- Apps installed from now on (ADR 0070): a setting of the network screen, above the list of the limited apps. Its three choices are internet_allowed, internet_in_use and internet_never. -->
+    <string name="new_apps_title">Apps installed from now on</string>
+    <string name="new_apps_what">Choose what a new app may do before you have looked at it. Nothing changes for the apps that are on the phone already.</string>
+    <!-- Each under its choice, once it is made. -->
+    <string name="new_apps_in_use_means">A new app has internet while you use it, from the first time you open it. Before that, and in the background, it has none.</string>
+    <string name="new_apps_never_means">A new app has no internet until you allow it.</string>
+    <!-- Under new_apps_never_means, one of the two: the second where no notification can come. -->
+    <string name="new_apps_notice_comes">A notification tells you when a new app tries, without its name.</string>
+    <string name="new_apps_no_notice">No notification tells you when a new app tries. After you install an app, look at the top of this page.</string>
+    <string name="new_apps_not">This does not limit apps that came with the phone, a circumvention tool that Datapavan knows, or an app that you left out of the VPN. It holds only while Datapavan\'s VPN is on.</string>
+    <!-- On a phone where that is so: as internet_limit_names, of a new app. -->
+    <string name="new_apps_names">Android looks up names for all apps together on this phone, and does not say for which app. So the names of the servers that a new app asks for can still go out.</string>
+    <!-- Over the switch internet_unnamed_let, while no app is limited yet: as internet_unnamed_means and internet_unnamed_means_let. -->
+    <string name="new_apps_unnamed_means">Android does not say for some connections which app they belong to. While your choice for new apps limits them, Datapavan refuses those connections, since they could be a new app\'s. If something stops working, let them through: then a new app could send that way too.</string>
+    <string name="new_apps_unnamed_means_let">Android does not say for some connections which app they belong to. You let them through, so a new app can send that way too. If you turn this off, Datapavan refuses them.</string>
+    <string name="new_apps_keeps">To know which app is new, Datapavan keeps a list of your apps on this phone, and when each was installed.</string>
+    <!-- "Keep nothing on this phone" is profile_switch. -->
+    <string name="new_apps_keeps_profile">To know which app is new, Datapavan holds a list of your apps in memory. With Keep nothing on this phone on, it writes no list. So an app that you install while Datapavan is off is not new to it.</string>
+    <!-- Near the top of the network screen, over the names of the new apps. -->
+    <plurals name="new_apps_limited">
+        <item quantity="one">%1$d new app got your choice for new apps:</item>
+        <item quantity="other">%1$d new apps got your choice for new apps:</item>
+    </plurals>
+    <!-- Under a new app whose choice is "Internet only while you use it". -->
+    <string name="new_apps_no_screen">This app has no screen that you can open, so it has no internet.</string>
+    <!-- Buttons, for all of the apps above them. -->
+    <string name="new_apps_allow">Allow internet for all of these</string>
+    <string name="new_apps_keep">Leave them as they are</string>
+    <string name="new_apps_opened">These are new to Datapavan, and were opened before it saw them. It did not limit them. Tap one to choose:</string>
+    <!-- The notification: its channel, its title, and its text. It names no app. -->
+    <string name="new_apps_channel">New apps without internet</string>
+    <string name="new_apps_notice_title">A new app has no internet</string>
+    <plurals name="new_apps_notice_text">
+        <item quantity="one">%1$d new app tried to reach the internet. Your choice for new apps stopped it. Tap to see it.</item>
+        <item quantity="other">%1$d new apps tried to reach the internet. Your choice for new apps stopped them. Tap to see them.</item>
+    </plurals>
+
     <!-- Android's own labels (ADR 0054): AOSP's text at the release most phones run, each copied in every language
          from AOSP's own translation, never translated, for where the phone gives none. scripts/android-labels.py holds
          them to AOSP; an _apiN string is the text from Android's API level N on. -->

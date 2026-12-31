@@ -2010,4 +2010,34 @@
         <item quantity="other">%1$d apps más enviaron algo, pero solo mientras estaban en tu pantalla, o cuando Datapavan no podía saber si lo estaban.</item>
     </plurals>
     <string name="week_tools">Estas apps transportan el tráfico de otras apps, así que no se dice nada más de ellas: %1$s.</string>
+
+    <!-- The texts on apps installed from now on, translated on 2026-12-31 (ADR 0030); the comments on each stand in values/strings.xml. -->
+    <string name="new_apps_title">Apps instaladas a partir de ahora</string>
+    <string name="new_apps_what">Elige qué puede hacer una app nueva mientras no la hayas mirado. Nada cambia para las apps que ya están en el teléfono.</string>
+    <string name="new_apps_in_use_means">Una app nueva tiene internet mientras la usas, desde la primera vez que la abres. Antes de eso, y en segundo plano, no tiene internet.</string>
+    <string name="new_apps_never_means">Una app nueva no tiene internet hasta que se lo permitas.</string>
+    <string name="new_apps_notice_comes">Una notificación te avisa cuando una app nueva intenta conectarse, sin decir su nombre.</string>
+    <string name="new_apps_no_notice">Ninguna notificación te avisa cuando una app nueva intenta conectarse. Después de instalar una app, mira la parte de arriba de esta página.</string>
+    <string name="new_apps_not">Este ajuste no limita las apps que venían con el teléfono, ni una herramienta para eludir bloqueos que Datapavan conozca, ni una app que dejaste fuera de la VPN. Este ajuste solo se aplica mientras la VPN de Datapavan está activada.</string>
+    <string name="new_apps_names">En este teléfono, Android busca los nombres para todas las apps juntas, y no dice para qué app. Por eso, los nombres de los servidores que pide una app nueva aún pueden salir.</string>
+    <string name="new_apps_unnamed_means">Android no dice a qué app pertenecen algunas conexiones. Mientras tu elección limite las apps nuevas, Datapavan rechaza esas conexiones, porque podrían ser de una app nueva. Si algo deja de funcionar, déjalas pasar: entonces una app nueva también podría enviar datos por esa vía.</string>
+    <string name="new_apps_unnamed_means_let">Android no dice a qué app pertenecen algunas conexiones. Tú las dejaste pasar, así que una app nueva también puede enviar datos por esa vía. Si desactivas esto, Datapavan las rechaza.</string>
+    <string name="new_apps_keeps">Para saber qué app es nueva, Datapavan guarda en este teléfono una lista de tus apps y de cuándo se instaló cada una.</string>
+    <string name="new_apps_keeps_profile">Para saber qué app es nueva, Datapavan tiene en memoria una lista de tus apps. Con «No guardar nada en este teléfono» activado, no escribe ninguna lista. Por eso, una app que instales mientras Datapavan está desactivado no es nueva para Datapavan.</string>
+    <plurals name="new_apps_limited">
+        <item quantity="one">Tu elección para apps nuevas se aplicó a %1$d app nueva:</item>
+        <item quantity="many">Tu elección para apps nuevas se aplicó a %1$d apps nuevas:</item>
+        <item quantity="other">Tu elección para apps nuevas se aplicó a %1$d apps nuevas:</item>
+    </plurals>
+    <string name="new_apps_no_screen">Esta app no tiene ninguna pantalla que puedas abrir, así que no tiene internet.</string>
+    <string name="new_apps_allow">Permitir internet a todas estas</string>
+    <string name="new_apps_keep">Dejarlas como están</string>
+    <string name="new_apps_opened">Estas apps son nuevas para Datapavan, y se abrieron antes de que Datapavan las viera. No las limitó. Toca una para elegir:</string>
+    <string name="new_apps_channel">Apps nuevas sin internet</string>
+    <string name="new_apps_notice_title">Una app nueva no tiene internet</string>
+    <plurals name="new_apps_notice_text">
+        <item quantity="one">%1$d app nueva intentó llegar a internet. Tu elección para apps nuevas lo impidió. Toca para verla.</item>
+        <item quantity="many">%1$d apps nuevas intentaron llegar a internet. Tu elección para apps nuevas lo impidió. Toca para verlas.</item>
+        <item quantity="other">%1$d apps nuevas intentaron llegar a internet. Tu elección para apps nuevas lo impidió. Toca para verlas.</item>
+    </plurals>
 </resources>
