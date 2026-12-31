@@ -46,6 +46,12 @@ internal fun causes(internet: AppInternet, all: InternetView, trackers: Boolean,
 }
 
 /**
+ * Whether a name that the app looks up can get no answer since the user's own way for names fails: only where they allow no other ([strict]), and for an app that goes directly, since the
+ * tool and a WireGuard configuration look names up themselves. For every app where Private DNS has a [provider], whose own address Android asks Datapavan for.
+ */
+internal fun namesHeld(strict: Boolean, way: AppWay, provider: Boolean): Boolean = strict && (way == AppWay.Direct || provider)
+
+/**
  * "This app does not work" on an app's page: what the user set that may be the cause, the likeliest first, each with its own undo; and where nothing is, how to tell whether it
  * is Datapavan at all. An app left out of the VPN is none of Datapavan's, nor is any while the VPN is off.
  */

@@ -117,6 +117,8 @@ internal fun HistoryScreen(
     companies: Companies?,
     onDay: (Int) -> Unit,
     onClose: () -> Unit,
+    /** What the way back is called: "Now" by its name, where it leads there. */
+    back: Int = R.string.history_back,
     /** The WireGuard configurations' names by tunnel number (W7, part 2). */
     tunnelNames: Map<Long, String> = emptyMap(),
     onLogSwitch: () -> Unit = {},
@@ -152,7 +154,7 @@ internal fun HistoryScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onClose) { Text(stringResource(R.string.history_back)) }
+                TextButton(onClick = onClose) { Text(stringResource(back)) }
                 Text(
                     stringResource(R.string.history_title, label(view.app, view.app.uid)),
                     style = MaterialTheme.typography.headlineSmall,

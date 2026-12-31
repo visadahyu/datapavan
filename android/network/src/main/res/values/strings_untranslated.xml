@@ -41,6 +41,8 @@
     <string name="internet_off">Datapavan\'s VPN is off, so your choice does not hold now.</string>
     <!-- In the row, on the page and in the list, on an Android 10 that Datapavan stopped asking (owners_stopped). -->
     <string name="internet_past">This does not hold now, so Datapavan limits no app\'s internet. Datapavan no longer asks Android which app a connection belongs to. It holds again once you restart the phone.</string>
+    <!-- The same places, for an app that was left out of the VPN: until the VPN has it again, often less than a second. -->
+    <string name="internet_not_yet">Your choice does not hold yet. Datapavan is still taking this app back into the VPN.</string>
     <string name="internet_allow">Allow internet for an hour</string>
     <string name="internet_again">End the hour now</string>
     <!-- %1$s: a time. -->
@@ -209,14 +211,14 @@
     <string name="week_new_none">No day of this week is marked. That says nothing about an app.</string>
     <!-- %1$s: an app's name. %2$s: a date. -->
     <string name="week_new_day">%1$s, %2$s</string>
-    <!-- Over a list of apps, each with the date of its installation. -->
-    <string name="week_new_installed">These apps were installed in these seven days. They sent data while they were not on your screen, or while Datapavan could not tell whether they were:</string>
+    <!-- "week_new_noticed" stands under it, and then the apps, each with the date of its installation. -->
+    <string name="week_new_installed">These apps were installed in these seven days. They sent data while they were not on your screen, or while Datapavan could not tell whether they were.</string>
     <string name="week_no_state_only">Datapavan could not tell whether you were using it when it sent.</string>
     <string name="week_new_noticed">If somebody else put an app on this phone, they may notice when you limit, block or remove it. If that could be so, first talk to a service that supports people facing abuse, or to someone you trust. Use a phone or computer that this person cannot reach.</string>
 
     <!-- "On your screen": an app that shows a notification, such as music or a call, can be in use without it. -->
     <string name="week_unused">Apps that sent while not on your screen</string>
-    <string name="week_unused_order">The apps stand in the order of the alphabet, which says nothing about them. Tap an app to see more of it.</string>
+    <string name="week_unused_order">The apps stand in the order of the alphabet. Tap an app to see more of it.</string>
     <string name="week_unused_none">In the hours in which Datapavan could see, it saw no app send data while the app was not on your screen.</string>
     <string name="week_unused_apart">In the hours in which Datapavan could see, it saw no app send data while the app was not on your screen. This does not cover the apps named below.</string>
     <string name="week_unused_unknown">In these days there was no full hour in which Datapavan could see what apps sent and which app was on your screen.</string>

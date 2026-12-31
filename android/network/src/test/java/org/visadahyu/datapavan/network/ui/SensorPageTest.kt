@@ -476,6 +476,9 @@ class SensorPageTest {
             assertEquals("no button above them", 3, parts.indexOfFirst { it is Part.Button })
             val presses = parts.filterIsInstance<Part.Button>().map { it.press }
             assertEquals(listOf(Press.BACK, Press.PRIVACY, Press.WHAT_TO_DO), presses.take(3))
+            // Opened from the page of the last seven days, it leads back there and not to "Now".
+            assertEquals(listOf(R.string.history_back, org.visadahyu.datapavan.shared.R.string.say_wrong_back), listOf(false, true).map(::backWords))
+            assertEquals(backWords(true), sensorPage(view, asked, open = false, back = backWords(true)).filterIsInstance<Part.Button>().first().say.words)
             val android = parts.indexOfFirst { it is Part.Button && it.press == Press.PRIVACY }
             val list = english(parts[android - 1]).single()
             if (sdk >= 31) assertTrue(list.startsWith("Android's own list of the past 24 hours may name the app. Datapavan cannot.") && "system apps" in list && "silence" in list)

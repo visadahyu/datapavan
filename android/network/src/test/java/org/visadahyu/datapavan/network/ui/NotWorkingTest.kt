@@ -24,6 +24,15 @@ class NotWorkingTest {
         assertEquals(emptyList<Cause>(), causes(free, InternetView(), trackers = false, AppWay.Direct, namesHeld = false))
     }
 
+    /** The words of the settings say that they are of "apps that go directly": the tool and a WireGuard configuration look names up themselves. */
+    @Test
+    fun names_are_held_for_an_app_that_goes_directly() {
+        val ways = listOf(AppWay.Direct, AppWay.Tool, AppWay.Tunnel("home"), AppWay.Tunnel(null))
+        assertEquals(listOf(true, false, false, false), ways.map { namesHeld(strict = true, it, provider = false) })
+        assertEquals("the provider's own address is asked for by a name", ways.map { true }, ways.map { namesHeld(strict = true, it, provider = true) })
+        assertEquals(ways.map { false }, ways.map { namesHeld(strict = false, it, provider = true) })
+    }
+
     /** An Android 10 that is no longer asked, and the VPN off: neither the app's limit nor what has no name is refused. */
     @Test
     fun a_limit_that_does_not_hold_is_no_cause() {

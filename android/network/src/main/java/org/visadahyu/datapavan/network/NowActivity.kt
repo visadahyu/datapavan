@@ -28,8 +28,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.visadahyu.datapavan.audit.Owners
@@ -429,6 +431,7 @@ class NowActivity : ComponentActivity() {
                 // Back from Android's page for Datapavan, where the local-network grant may have been given (S2).
                 if (nowPrefs.getBoolean(ASKED_LOCAL, false)) settleProxyAgain()
                 launch { followPackages() }
+                launch { followLeftOut() }
                 // What changed while the view was off the screen, once the first rows are drawn: nothing on the first start.
                 var renew = names.isNotEmpty() || history.value != null
                 // A history shown when the view left the screen is read again as it comes back.
@@ -935,6 +938,17 @@ class NowActivity : ComponentActivity() {
         lifecycleScope.launch { blocking.value = withContext(worker) { readBlocking() } }
     }
 
+    /**
+     * The running tunnel took another list of apps left out: whether the app shown is outside, and what holds of its internet, are read again (ADR 0067, decision 6). At once for an app's
+     * page that comes back to the screen; "Now" itself reads them each second.
+     */
+    private suspend fun followLeftOut() = NetworkVpnService.leftOutNow.map { it?.apps }.distinctUntilChanged().drop(if (history.value == null) 1 else 0).collect {
+        val app = history.value?.app
+        val (blocked, out) = withContext(worker) { readBlocking() to (app != null && LeftOut.holds(this@NowActivity, app.uid, app.packages)) }
+        blocking.value = blocked
+        history.value = history.value?.let { if (it.app.uid == app?.uid) it.copy(leftOut = out) else it }
+    }
+
     /** A choice of an app's internet, or its hour: kept, handed to the running service, and read again (ADR 0067). */
     private fun changeInternet(change: (org.visadahyu.datapavan.network.internet.InternetSettings) -> Unit) {
         org.visadahyu.datapavan.network.internet.InternetChange.change(this, change)
@@ -1053,6 +1067,7 @@ class NowActivity : ComponentActivity() {
                 // A proxy of the app in "Now" draws its switch for the choice (unit C; audit-C 25).
                 val seen = snapshot.value?.apps.orEmpty().any { it.uid == uid && it.destinations.any { place -> place.proxy != null } }
                 val chosen = readChoices()
+                val way = wayOf(named.packages)
                 Triple(
                     HistoryView(
                         named, log.retentionDays, log.lockNow(), secure, days, 0, null, reading = false, tool = tool,
@@ -1063,8 +1078,11 @@ class NowActivity : ComponentActivity() {
                         ),
                         proxiesSeen = seen,
                         leftOut = LeftOut.holds(this@NowActivity, uid, named.packages),
-                        way = wayOf(named.packages),
-                        namesHeld = org.visadahyu.datapavan.network.dns.DnsSettings.of(this@NowActivity).let { it.strict || it.onlyOdoh || it.only },
+                        way = way,
+                        namesHeld = org.visadahyu.datapavan.network.ui.namesHeld(
+                            org.visadahyu.datapavan.network.dns.DnsSettings.of(this@NowActivity).let { it.strict || it.onlyOdoh || it.only }, way,
+                            provider = NetworkVpnService.privateDns.value is PrivateDns.Strict,
+                        ),
                         past = if (Split.hasStates(uid)) pastReader.before() else null,
                         asks = org.visadahyu.datapavan.network.ask.MakerLetter.offered(
                             uid, named.packages, packageName, carrier = tool || chosen.isTool(uid) || browses(named.packages), profile = Profile.on(this@NowActivity),

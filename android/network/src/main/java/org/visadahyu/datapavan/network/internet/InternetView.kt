@@ -37,6 +37,8 @@ internal data class InternetView(
     val unnamedLet: Boolean = false,
     /** Whether the choices hold: not once Android 10 is no longer asked whose a connection is (ADR 0067, decision 2 (g)). */
     val holds: Boolean = true,
+    /** The apps that the running tunnel still leaves out: one that was limited since is taken back in, and until then nothing stops it (decision 6). */
+    val outside: Set<String> = emptySet(),
     /** Whether Android looks names up for all apps together, so that those of a limited app can go out: Android 10, and Private DNS with a provider. */
     val namesTogether: Boolean = false,
     /** The apps with a choice that are installed, one for each UID, as the screens name them. */
@@ -73,6 +75,7 @@ internal data class InternetView(
         usageAccess = usageAccess,
         running = tries != null,
         holds = holds,
+        outside = packages.any { it in outside },
         namesTogether = namesTogether,
         unnamedLet = unnamedLet,
     )
@@ -109,6 +112,7 @@ internal data class InternetView(
                 unread = settings.unread(),
                 unnamedLet = settings.unnamedLet,
                 holds = Owners.stage != OwnerStages.Stage.STOPPED,
+                outside = NetworkVpnService.leftOutNow.value?.apps.orEmpty(),
                 namesTogether = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || NetworkVpnService.privateDns.value is PrivateDns.Strict,
                 // Only where the engine counts for them: the network screen, which reads this each second, names its list itself.
                 limited = if (tries == null) emptyList() else choices.keys.mapNotNullTo(sortedSetOf()) { uidOf(context, it) }.map(names::of),

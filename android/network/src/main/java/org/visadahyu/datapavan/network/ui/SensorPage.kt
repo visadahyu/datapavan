@@ -121,7 +121,7 @@ internal sealed interface Part {
  * several things at once, and someone else may have put an app on this phone. Then Android's own list, which may name the app;
  * what this page can tell and cannot; what one can do; and only then the uses.
  */
-internal fun sensorPage(view: SensorsView, asked: SensorsAsked, open: Boolean): List<Part> = buildList {
+internal fun sensorPage(view: SensorsView, asked: SensorsAsked, open: Boolean, back: Int = R.string.history_back): List<Part> = buildList {
     val microphone = asked.kind == SensorKind.MICROPHONE
     fun line(words: Int, vararg with: Told) = add(Part.Line(Say(words, *with)))
     val android = Told.Number(androidVersion(view.sdk))
@@ -131,7 +131,7 @@ internal fun sensorPage(view: SensorsView, asked: SensorsAsked, open: Boolean): 
     // Whether it is in use now stands right under them, where it is looked for (the maintainer, 2026-12-27): "Now"'s own line, which
     // names nobody. Not on the page of one app, where it would read as that app's, nor on a day kept.
     if (asked.only == null && asked.day == null && view.running == true) view.now?.let { inUseNow(it, asked.kind) }?.let { add(Part.Line(it)) }
-    add(Part.Button(Press.BACK, Say(R.string.history_back)))
+    add(Part.Button(Press.BACK, Say(back)))
     // Names that were learned stay on their uses once the record is not read any more: then too the page does not say that Datapavan cannot tell.
     val named = view.record || SensorUses.named(view.now?.takeIf { asked.day == null }, view.day?.records.orEmpty().takeIf { asked.day != null }, asked.kind)
     if (view.sdk >= Build.VERSION_CODES.S) line(if (named) R.string.sensor_recorded_android_list else R.string.sensor_android_list) else line(R.string.sensor_android_no_list, android)
@@ -303,9 +303,9 @@ internal fun settled(view: SensorsView, asked: SensorsAsked): Boolean = if (aske
 
 /** The page [asked] for, over "Now" as an app's history is. */
 @Composable
-internal fun SensorPage(view: SensorsView, asked: SensorsAsked) {
+internal fun SensorPage(view: SensorsView, asked: SensorsAsked, back: Int = R.string.history_back) {
     var open by rememberSaveable { mutableStateOf(false) }
-    val parts = remember(view, asked, open) { sensorPage(view, asked, open) }
+    val parts = remember(view, asked, open, back) { sensorPage(view, asked, open, back) }
     val title = stringOf(Say(if (asked.kind == SensorKind.MICROPHONE) R.string.sensors_microphone else R.string.sensors_cameras), view)
     // The days' buttons stand under and above uses of any number, so each leads to the day it asks for, not to wherever the last one ended.
     val list = rememberLazyListState()

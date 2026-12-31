@@ -132,6 +132,13 @@ class WeekTest {
         assertEquals("a log that was just set to 30 days", R.string.week_unused_unknown, over(Days(hours = { 0 }).send(today - 1, 10, state = State.NONE)))
     }
 
+    /** What a notification means is said where an app, or a browser, sent while one could show, and not over every list. */
+    @Test
+    fun theNotificationIsExplainedWhereItMatters() {
+        val shown = Days().send(today - 1, 10, state = State.NOTIFICATION)
+        assertEquals(listOf(false, true, true), listOf(week(Days().send(today - 1, 10)), week(shown), week(shown, browsers = setOf(app))).map(WeekRows::notified))
+    }
+
     /** Each kind has its own words, in the order of the ten numbers. */
     @Test
     fun theKindsHaveTheirWords() {

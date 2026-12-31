@@ -63,7 +63,7 @@ internal enum class InternetOffer {
 /**
  * One app's internet, for its row in "Now" and its page (ADR 0067, decision 5): the [choice] kept, until when it is allowed for an hour, what
  * was refused so far ([tries], null where nothing counts it), and whether usage access is there for "only while you use it". And what of it does not hold here: nothing
- * while the VPN is off ([running]), and once Android 10 is no longer asked ([holds]); the names it looks up ([namesTogether]); what Android names no app for, where the user lets it through ([unnamedLet]).
+ * while the VPN is off ([running]), once Android 10 is no longer asked ([holds]), and until the tunnel has an app that was left out of it ([outside]); the names it looks up ([namesTogether]); what Android names no app for, where the user lets it through ([unnamedLet]).
  */
 internal data class AppInternet(
     val choice: InternetChoice,
@@ -73,6 +73,7 @@ internal data class AppInternet(
     val usageAccess: Boolean = true,
     val running: Boolean = true,
     val holds: Boolean = true,
+    val outside: Boolean = false,
     val namesTogether: Boolean = false,
     val unnamedLet: Boolean = false,
 )
@@ -116,7 +117,7 @@ internal fun InternetRow(context: Context, internet: AppInternet, packages: List
     InternetHour(context, internet, packages, actions)
 }
 
-/** Where it is not as the choice says: the VPN is off, it does not hold on this phone any more, or it waits for usage access, but not in its hour. */
+/** Where it is not as the choice says: the VPN is off, it does not hold on this phone any more, the app is still outside the VPN, or it waits for usage access, but not in its hour. */
 @Composable
 private fun InternetOtherwise(internet: AppInternet) {
     val words = internetOtherwise(internet) ?: return
@@ -127,18 +128,19 @@ internal fun internetOtherwise(internet: AppInternet): Int? = when {
     !internet.choice.cuts -> null
     !internet.running -> R.string.internet_off
     !internet.holds -> R.string.internet_past
+    internet.outside -> R.string.internet_not_yet
     internet.allowedUntil != null -> null
     !internet.usageAccess && internet.choice.plain().use == Use.IN_USE -> R.string.internet_no_access_waits
     else -> null
 }
 
-/** What the choice does not stop, on this phone and with these settings (ADR 0067, decision 6); [behind], where the app goes through a tool or a WireGuard configuration. */
+/** What the choice does not stop, on this phone and with these settings (ADR 0067, decision 6), what surely goes out before what may; [behind], where the app goes through a tool or a WireGuard configuration. */
 internal fun internetLimits(internet: AppInternet, behind: Boolean): List<Int> = with(internet.choice.plain()) {
     listOfNotNull(
         R.string.internet_limit_vpn,
+        R.string.internet_limit_names.takeIf { internet.namesTogether },
         R.string.internet_limit_others,
         R.string.internet_limit_carried,
-        R.string.internet_limit_names.takeIf { internet.namesTogether },
         if (internet.unnamedLet) R.string.internet_limit_unnamed_let else R.string.internet_limit_unnamed,
         R.string.internet_limit_network.takeIf { behind && (offWifi || offMobile) },
         R.string.internet_limit_copies,

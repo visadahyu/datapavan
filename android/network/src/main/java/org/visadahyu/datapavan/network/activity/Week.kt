@@ -186,6 +186,9 @@ internal object WeekRows {
         else -> R.string.week_unused_none
     }
 
+    /** Whether an app of the page sent while its notification could show: what that means is said only then. */
+    fun notified(week: Week): Boolean = (week.apps + week.browsers).any { it.notification != null }
+
     /** In the order of the alphabet, and of nothing else. */
     fun <T> sorted(of: Collection<T>, uid: (T) -> Int, name: (Int) -> String): List<T> =
         of.sortedWith(compareBy<T, String>(java.text.Collator.getInstance()) { name(uid(it)) }.thenBy { uid(it) })

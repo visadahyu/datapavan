@@ -106,7 +106,7 @@ private fun LazyListScope.week(view: WeekView.Read, names: Map<Int?, AppNames.Na
             Text(stringResource(WeekRows.over(week)), style = MaterialTheme.typography.bodyMedium)
             if (week.apps.isNotEmpty() || week.browsers.isNotEmpty()) {
                 Text(stringResource(R.string.past_means), style = MaterialTheme.typography.bodyMedium)
-                Text(stringResource(R.string.week_notification_means), style = MaterialTheme.typography.bodyMedium)
+                if (WeekRows.notified(week)) Text(stringResource(R.string.week_notification_means), style = MaterialTheme.typography.bodyMedium)
             }
         }
     }
@@ -176,9 +176,9 @@ private fun New(week: Week, names: Map<Int?, AppNames.Named>, actions: WeekActio
         TextButton(onClick = { actions.onDay(mark.uid, mark.day) }) { Text(stringResource(R.string.week_new_day, label(names[mark.uid], mark.uid), dateText(mark.day))) }
     }
     if (week.installed.isEmpty()) return@Column
-    // Before the way to what can be done about them.
-    Text(stringResource(R.string.week_new_noticed), style = MaterialTheme.typography.bodyMedium)
     Text(stringResource(R.string.week_new_installed), style = MaterialTheme.typography.bodyMedium)
+    // Of these apps, so under what they are, and before the way to what can be done about them.
+    Text(stringResource(R.string.week_new_noticed), style = MaterialTheme.typography.bodyMedium)
     val of = week.installed.associate { it.uid to label(names[it.uid], it.uid) }
     for (app in WeekRows.sorted(week.installed, { it.uid }, of::getValue)) {
         TextButton(onClick = { actions.onDay(app.uid, app.last) }) { Text(stringResource(R.string.week_new_day, of.getValue(app.uid), dateText(app.day))) }

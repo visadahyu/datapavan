@@ -284,13 +284,13 @@ internal fun NowScreen(
         if (history != null) {
             BackHandler(onBack = onCloseHistory)
             HistoryScreen(
-                history, view.groups[history.app.uid], view.trackers, view.companies, onDay, onCloseHistory, view.tunnelNames, onLogSwitch,
+                history, view.groups[history.app.uid], view.trackers, view.companies, onDay, onCloseHistory, backWords(view.week != null || view.sensors.asked != null), view.tunnelNames, onLogSwitch,
                 view.blocking, blockingActions, view.proxies, view.choices, onChoice, onToolChoice, view.sensors, onOnly, onNetwork, onAsk,
             )
         } else if (view.sensors.asked != null) {
             // Before the week, from whose apps' pages it opens too: Back leads there again.
             BackHandler { view.sensors.actions.onPress(Press.BACK) }
-            SensorPage(view.sensors, view.sensors.asked)
+            SensorPage(view.sensors, view.sensors.asked, backWords(view.week != null))
         } else if (view.week != null) {
             BackHandler(onBack = view.weekActions.onClose)
             val place = WeekPlace(weekList, weekWhole.toSet()) { all -> weekWhole = if (all in weekWhole) weekWhole.filter { it != all }.toIntArray() else weekWhole + all }
@@ -325,6 +325,9 @@ internal fun NowScreen(
         )
     }
 }
+
+/** What the way back from a page is called: "Back" where another page is [under] it, and else "Now" by its name. */
+internal fun backWords(under: Boolean): Int = if (under) org.visadahyu.datapavan.shared.R.string.say_wrong_back else R.string.history_back
 
 @Composable
 private fun NowList(
