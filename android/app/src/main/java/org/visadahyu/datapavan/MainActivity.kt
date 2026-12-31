@@ -35,6 +35,7 @@ import org.visadahyu.datapavan.ui.LocalAndroidLabels
 import org.visadahyu.datapavan.ui.ThemeMode
 import org.visadahyu.datapavan.ui.applyNightMode
 import org.visadahyu.datapavan.ui.isDark
+import org.visadahyu.datapavan.verifier.VerifierDump
 
 class MainActivity : ComponentActivity() {
     /** The screen a launcher shortcut asked for, until the app has opened it (ui/Shortcuts.kt). */
@@ -112,12 +113,17 @@ class MainActivity : ComponentActivity() {
     /**
      * Debug builds only, for scripts/verify-labels.sh and the coordinator's reading of a maker's names (ADR 0054):
      * `adb shell dumpsys activity org.visadahyu.datapavan/.MainActivity labels-read` and `labels-find`, in
-     * [LabelsLab], which release builds do not carry. Every other dump is Android's own.
+     * [LabelsLab]; and for scripts/verify-second-phone.sh the check from a second phone, which has no screen yet (ADR 0071),
+     * `verifier-ask` and the others, in [VerifierDump]. Release builds carry neither. Every other dump is Android's own.
      */
     override fun dump(prefix: String, fd: FileDescriptor?, writer: PrintWriter, args: Array<out String>?) {
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (debuggable && args?.firstOrNull()?.startsWith("labels-") == true) {
             LabelsLab.dump(this, args.toList(), writer)
+            return
+        }
+        if (debuggable && args?.firstOrNull()?.startsWith("verifier-") == true) {
+            VerifierDump.dump(this, args.toList(), writer)
             return
         }
         super.dump(prefix, fd, writer, args)

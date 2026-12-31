@@ -13,6 +13,7 @@ import org.visadahyu.datapavan.safety.SensitiveCopy
 import org.visadahyu.datapavan.safety.Stores
 import org.visadahyu.datapavan.safety.SystemBroadcasts
 import org.visadahyu.datapavan.safety.Wipe
+import org.visadahyu.datapavan.verifier.SecondPhoneStart
 
 /**
  * What the audit keeps in memory alone while ADR 0047's profile is on (W9, part 1, decision 2): the plan's journal,
@@ -158,6 +159,7 @@ object AuditProcess {
             }
         }
         apply(app)
+        SecondPhoneStart.begin(app)
     }
 
     /**
