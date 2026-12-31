@@ -35,6 +35,9 @@ internal data class InternetView(
     val unread: Int = 0,
     /** Whether the user lets through what Android names no app for ([InternetSettings.unnamedLet]). */
     val unnamedLet: Boolean = false,
+    /** What apps installed from now on start with, and the new ones that the user has not looked at yet (ADR 0070). */
+    val forNew: InternetChoice.Use = InternetChoice.Use.ALWAYS,
+    val newcomers: Map<String, NewApps.Why> = emptyMap(),
     /** Whether the choices hold: not once Android 10 is no longer asked whose a connection is (ADR 0067, decision 2 (g)). */
     val holds: Boolean = true,
     /** The apps that the running tunnel still leaves out: one that was limited since is taken back in, and until then nothing stops it (decision 6). */
@@ -44,6 +47,9 @@ internal data class InternetView(
     /** The apps with a choice that are installed, one for each UID, as the screens name them. */
     val limited: List<AppNames.Named> = emptyList(),
 ) {
+    /** Whether anything is limited, or a new app would be: then what has no name is refused ([InternetSettings.limits]). */
+    val limits: Boolean get() = choices.isNotEmpty() || forNew != InternetChoice.Use.ALWAYS
+
     /** Whether a choice waits for usage access, which was taken away since: its app has no internet meanwhile (decision 3 (d)). */
     val waits: Boolean get() = !usageAccess && choices.values.any { it.plain().use == InternetChoice.Use.IN_USE }
 
@@ -111,6 +117,8 @@ internal data class InternetView(
                 self = context.packageName,
                 unread = settings.unread(),
                 unnamedLet = settings.unnamedLet,
+                forNew = settings.forNew,
+                newcomers = settings.newcomers(),
                 holds = Owners.stage != OwnerStages.Stage.STOPPED,
                 outside = NetworkVpnService.leftOutNow.value?.apps.orEmpty(),
                 namesTogether = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || NetworkVpnService.privateDns.value is PrivateDns.Strict,

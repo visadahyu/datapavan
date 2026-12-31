@@ -40,7 +40,7 @@ internal fun causes(internet: AppInternet, all: InternetView, trackers: Boolean,
     val holds = internet.running && internet.holds
     if (holds && internet.choice.cuts && internet.allowedUntil == null) add(Cause.INTERNET)
     if (trackers) add(Cause.TRACKERS)
-    if (holds && all.choices.isNotEmpty() && !all.unnamedLet) add(Cause.UNNAMED)
+    if (holds && all.limits && !all.unnamedLet) add(Cause.UNNAMED)
     if (way != AppWay.Direct) add(Cause.WAY)
     if (namesHeld) add(Cause.NAMES)
 }

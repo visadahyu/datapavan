@@ -202,6 +202,26 @@ object Tools {
         return Found(tools, carriers(table, chosen, verdict, test, uidOf), chosen, portsOf(table, tools.values.toSet()))
     }
 
+    /**
+     * Whether the installed [packageName] is one of the tools of [uids]: a row of the table, whose copy is judged by its key, the debug builds' test tool, or the tool the user chose. Blocking, but for a
+     * package that no row names, which costs nothing.
+     */
+    fun isTool(context: Context, packageName: String): Boolean {
+        if (ChainSettings.of(context).lastTool?.packageName == packageName) return true
+        val debuggable = context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
+        val test = testTools(testRows(context), debuggable)
+        if (packageName in test) return true
+        val rows = try {
+            table(context).filter { it.packageName == packageName }
+        } catch (e: java.io.IOException) {
+            emptyList()
+        } catch (e: RuntimeException) {
+            emptyList()
+        }
+        if (rows.isEmpty()) return false
+        return uids(rows, null, ToolKeys.judge(context) ?: { null }) { uidOf(context.packageManager, it) }.isNotEmpty()
+    }
+
     @Suppress("DEPRECATION")
     private fun uidOf(packages: PackageManager, packageName: String): Int? = try {
         packages.getApplicationInfo(packageName, 0).uid

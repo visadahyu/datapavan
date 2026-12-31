@@ -173,12 +173,26 @@ class MainActivity : ComponentActivity() {
     /** The apps whose internet the user limited, with the names the phone gives them (ADR 0067, decision 5 (b)). */
     private val internet = mutableStateOf(org.visadahyu.datapavan.network.internet.InternetView())
     private val internetNames = mutableStateOf(emptyMap<String, String>())
+    private val newWithNoScreen = mutableStateOf(emptySet<String>())
+
+    /** A tap on the new apps (ADR 0070), kept, handed to the running tunnel and read again. */
+    private fun changeInternet(change: (org.visadahyu.datapavan.network.internet.InternetSettings) -> Unit) {
+        org.visadahyu.datapavan.network.internet.InternetChange.change(this, change)
+        readBlocking()
+    }
+
+    private val newAppsActions = org.visadahyu.datapavan.network.ui.NewAppsActions(
+        onChoose = { use -> changeInternet { it.forNew = use } },
+        onAllow = { changeInternet { it.allowNew() } },
+        onKeep = { changeInternet { it.looked(it.newcomers().keys) } },
+    )
 
     /** Reads blocking's settings, the pause's end (an ended one forgotten), whether the user's tool carries the apps, and each app's internet. */
     private fun readBlocking() {
         val limited = org.visadahyu.datapavan.network.internet.InternetView.read(this, System.currentTimeMillis(), tries = null)
         internet.value = limited
-        internetNames.value = limited.choices.keys.mapNotNull { name ->
+        newWithNoScreen.value = limited.newcomers.keys.filterTo(HashSet()) { org.visadahyu.datapavan.network.internet.NewAppsPhone.noScreen(packageManager, it) }
+        internetNames.value = (limited.choices.keys + limited.newcomers.keys).mapNotNull { name ->
             try {
                 @Suppress("DEPRECATION")
                 name to packageManager.getApplicationLabel(packageManager.getApplicationInfo(name, 0)).toString()
@@ -414,10 +428,10 @@ class MainActivity : ComponentActivity() {
                     internet = internet.value,
                     internetNames = internetNames.value,
                     onInternetApp = { startActivity(NowActivity.intent(this, it)) },
-                    onInternetUnnamed = { let ->
-                        org.visadahyu.datapavan.network.internet.InternetChange.change(this) { it.unnamedLet = let }
-                        readBlocking()
-                    },
+                    onInternetUnnamed = { let -> changeInternet { it.unnamedLet = let } },
+                    newApps = newAppsActions,
+                    newWithNoScreen = newWithNoScreen.value,
+                    noticesReach = Notices.reach(this),
                     profile = profile,
                     codeSet = org.visadahyu.datapavan.network.lock.AppLock.of(this).hasCode,
                     onLock = {

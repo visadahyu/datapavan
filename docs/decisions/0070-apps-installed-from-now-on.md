@@ -30,7 +30,7 @@ As if it had been made on the app's page: it stands in the list and on its row, 
 
 ### 3. What is new
 
-(a) **A package that asks for the internet permission** in its manifest and is not among those kept, or is there with another first install time. Kept are name and time. An update keeps the time, and so does a removal that keeps the app's data (measured); an archived app counts as there. Where the setting is on and no list
+(a) **A package that asks for the internet permission** in its manifest and is not among those kept, or is there with another first install time. Kept are name and time. An update keeps the time, and so does a removal that keeps the app's data (measured); an archived app counts as there. An older app whose update asks for the internet for the first time was not among those kept, and is new. Where the setting is on and no list
 is kept, the list is taken at that moment and nothing is new.
 
 (b) **Installed again:** a choice kept from before holds, unless the setting is stricter. One that was allowed and is installed again is new.
@@ -41,16 +41,16 @@ is kept, the list is taken at that moment and nothing is new.
 
 ### 4. From its first packet
 
-At every hand-over to the engine the network part reads the installed apps once, on one thread: it finds the new ones, keeps their entry and their choice in one change, hands over the choices, and names to the engine the UIDs it knows **without the new ones that have not tried yet.** The engine asks about a UID it was not told of before
-its first flow goes (ADR 0067, decision 2 (b)), so such an app is asked about, and an app that comes between the reading and Android's word of it is refused until the next hand-over. The engine needs no change for it.
+At its start, and as Android says that an app came, went or changed, the network part reads the installed apps once, on one thread, before anything is handed to the engine: it finds the new ones, keeps their choice and then their entry (a process that dies between the two finds them new again), hands over the choices, and names to the engine the UIDs it knows **without the new ones that have not tried yet.** The engine asks about a UID it was not told of before
+its first flow goes (ADR 0067, decision 2 (b)), so such an app is asked about, by which its first try is known; and an app that comes between the reading and Android's word of it is refused until the next. The engine needs no change for it.
 
 ### 5. What has no name
 
-Turning the setting on says what ADR 0067, decision 2 (e), costs, and asks there whether traffic that Android names no app for is let through. That holds from then on, and not from the first installation, which would change the whole phone at a moment that nobody chose.
+Turning the setting on says what ADR 0067, decision 2 (e), costs, and asks there whether traffic that Android names no app for is let through. That holds from then on, and not from the first installation, which would change the whole phone at a moment that nobody chose: while no app is limited yet, the engine is handed Android's UID "nobody", which no app has, as the one that is.
 
 ### 6. One notice, under "No internet" alone
 
-At a new app's first try. It names no app, says how many there are, and opens the list; one at a time. Under "only while you use it" there is none: whoever opens the app gives it its internet by that.
+At a new app's first try. It names no app, says how many there are, and opens the network screen, where the new apps stand near the top until the user has looked at them; one at a time, and over the screen, since whoever opens such an app looks at it at that moment. Under "only while you use it" there is none: whoever opens the app gives it its internet by that.
 
 ### 7. An app with no screen
 

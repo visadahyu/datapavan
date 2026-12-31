@@ -14,8 +14,9 @@ class InternetSettingsTest {
         val booleans = mutableMapOf<String, Boolean>()
         override fun boolean(key: String) = booleans[key] == true
         override fun putBoolean(key: String, value: Boolean) { booleans[key] = value }
-        override fun long(key: String) = 0L
-        override fun putLong(key: String, value: Long) = Unit
+        val longs = mutableMapOf<String, Long>()
+        override fun long(key: String) = longs[key] ?: 0L
+        override fun putLong(key: String, value: Long) { longs[key] = value }
         override fun strings(key: String) = strings[key].orEmpty()
         override fun putStrings(key: String, value: Set<String>) { strings[key] = value }
         override fun clear() {
@@ -94,5 +95,79 @@ class InternetSettingsTest {
         assertEquals("one is limited still", true, settings.unnamedLet)
         settings.choose(listOf("org.example.b"), InternetChoice.ALLOWED)
         assertEquals("not for the next app that is limited", false, settings.unnamedLet)
+    }
+
+    private fun app(name: String, uid: Int, since: Long = 1) = NewApps.Installed("org.example.$name", uid, since)
+    private fun found(vararg new: NewApps.Installed, there: List<NewApps.Installed> = emptyList()) = NewApps.Found(new.toList(), (there + new).associate { it.name to it.since })
+
+    /** ADR 0070: a new app has the setting as a choice of its own, stands among the new ones until it was looked at, and one that was opened with the VPN off is only told of. */
+    @Test
+    fun a_new_app_gets_the_choice_for_new_ones_and_stands_there_until_it_is_looked_at() {
+        settings.forNew = Use.IN_USE
+        settings.welcome(found(app("new", 10_300), app("used", 10_301), there = listOf(app("old", 10_100))), opened = setOf("org.example.used"))
+        assertEquals(mapOf("org.example.new" to InternetChoice(Use.IN_USE)), settings.choices())
+        assertEquals(mapOf("org.example.new" to NewApps.Why.LIMITED, "org.example.used" to NewApps.Why.OPENED), settings.newcomers())
+        assertEquals(mapOf("org.example.old" to 1L, "org.example.new" to 1L, "org.example.used" to 1L), settings.there())
+        settings.looked(listOf("org.example.used"))
+        assertEquals(setOf("org.example.new"), settings.newcomers().keys)
+        settings.choose(listOf("org.example.new"), InternetChoice.ALLOWED)
+        assertEquals("a choice of the user's own is a look at it", emptySet<String>(), settings.newcomers().keys)
+    }
+
+    /** "Allow internet for all" is for those that the setting limited: not for an app that the user limited themself, and it does not turn the setting off. */
+    @Test
+    fun internet_for_all_new_ones_takes_no_choice_of_the_users_own() {
+        settings.choose(listOf("org.example.mine"), InternetChoice.NONE)
+        settings.forNew = Use.NEVER
+        settings.welcome(found(app("a", 10_300), app("b", 10_301)), opened = emptySet())
+        settings.allowNew()
+        assertEquals(mapOf("org.example.mine" to InternetChoice.NONE), settings.choices())
+        assertEquals(emptyMap<String, NewApps.Why>(), settings.newcomers())
+        assertEquals(Use.NEVER, settings.forNew)
+    }
+
+    /** What has no name is refused from the moment the setting is on, so the user's word that it goes through stays while the setting does, with no app limited yet; turned off, the names of the apps go. */
+    @Test
+    fun the_setting_limits_from_the_moment_it_is_on() {
+        assertEquals(false, settings.limits)
+        settings.forNew = Use.NEVER
+        settings.unnamedLet = true
+        assertEquals(true, settings.limits)
+        settings.choose(listOf("org.example.a"), InternetChoice.ALLOWED)
+        assertEquals(true, settings.unnamedLet)
+        settings.welcome(found(there = listOf(app("old", 10_100))), opened = emptySet())
+        settings.forNew = Use.ALWAYS
+        assertEquals(listOf(false, false, null), listOf(settings.limits, settings.unnamedLet, settings.there()))
+        assertEquals(emptySet<String>(), memory.strings[InternetSettings.THERE].orEmpty())
+    }
+
+    /** An app that is gone is no newcomer any more; its choice stays for the day it is installed again. */
+    @Test
+    fun an_app_that_was_removed_is_no_newcomer() {
+        settings.forNew = Use.NEVER
+        settings.welcome(found(app("a", 10_300)), opened = emptySet())
+        settings.welcome(found(there = listOf(app("old", 10_100))), opened = emptySet())
+        assertEquals(emptyMap<String, NewApps.Why>(), settings.newcomers())
+        assertEquals(setOf("org.example.a"), settings.choices().keys)
+    }
+
+    /** ADR 0070, decision 9: under the profile the list is in memory alone, and goes there from the disk as the profile is turned on; and back. */
+    @Test
+    fun under_the_profile_the_list_of_apps_is_never_on_the_disk() {
+        var profile = false
+        val kept = InternetSettings(memory, self = "org.example.self") { profile }
+        kept.forNew = Use.NEVER
+        kept.welcome(found(there = listOf(app("old", 10_100))), opened = emptySet())
+        assertEquals(1, memory.strings[InternetSettings.THERE].orEmpty().size)
+        profile = true
+        kept.moveThere()
+        assertEquals(0, memory.strings[InternetSettings.THERE].orEmpty().size)
+        kept.welcome(found(app("b", 10_300), there = listOf(app("old", 10_100))), opened = emptySet())
+        assertEquals(setOf("org.example.old", "org.example.b"), kept.there()?.keys)
+        assertEquals(0, memory.strings[InternetSettings.THERE].orEmpty().size)
+        profile = false
+        kept.moveThere()
+        assertEquals(2, memory.strings[InternetSettings.THERE].orEmpty().size)
+        InternetSettings.forgetThere()
     }
 }

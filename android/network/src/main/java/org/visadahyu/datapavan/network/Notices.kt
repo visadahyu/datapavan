@@ -83,6 +83,12 @@ internal object Notices {
          * names no app and no choice; the network screen, which it opens, says which. Until the access is back or the tunnel stops.
          */
         ACCESS(7_210, R.string.internet_access_title, R.string.internet_access_text),
+
+        /**
+         * New apps tried to reach the internet, and by the user's setting have none (ADR 0070, decision 6): how many, and none by its name. It opens the network screen, where they stand first; until the
+         * user has looked at them or the tunnel stops. Its words are always given with it.
+         */
+        NEW_APPS(7_211, R.string.new_apps_notice_title, R.string.new_apps_notice_title),
     }
 
     private const val CHANNEL = "network-unlock"
@@ -96,6 +102,9 @@ internal object Notices {
 
     /** What a notification ends by itself, and by one tap on it: after [afterMs], and the button's [label] and [intent] of the service. */
     class Ends(val afterMs: Long, val label: Int, val intent: Intent)
+
+    /** New apps that were refused (ADR 0070): over the screen, since whoever opens such an app looks at it at that moment. */
+    private const val NEW_APPS_CHANNEL = "network-new-apps"
 
     /** Android 10's lost descriptors (ADR 0066), apart from the others too. */
     private const val OWNERS_CHANNEL = "network-android-10"
@@ -118,6 +127,7 @@ internal object Notices {
         val (channel, name, importance) = when (kind) {
             Kind.DNS_FALLBACK -> Triple(DNS_CHANNEL, R.string.dns_fallback_channel, NotificationManager.IMPORTANCE_LOW)
             Kind.DNS_NO_ANSWER, Kind.DNS_PAUSED -> Triple(NAMES_CHANNEL, R.string.dns_names_channel, NotificationManager.IMPORTANCE_LOW)
+            Kind.NEW_APPS -> Triple(NEW_APPS_CHANNEL, R.string.new_apps_channel, NotificationManager.IMPORTANCE_HIGH)
             Kind.OWNERS -> Triple(OWNERS_CHANNEL, R.string.owners_channel, NotificationManager.IMPORTANCE_DEFAULT)
             else -> Triple(CHANNEL, R.string.unlock_channel, NotificationManager.IMPORTANCE_DEFAULT)
         }

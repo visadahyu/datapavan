@@ -93,6 +93,10 @@ internal fun NetworkScreen(
     internetNames: Map<String, String> = emptyMap(),
     onInternetApp: (String) -> Unit = {},
     onInternetUnnamed: (Boolean) -> Unit = {},
+    /** Apps installed from now on (ADR 0070): the taps, the new ones with no screen of their own, and whether Android shows Advanced's notifications. */
+    newApps: NewAppsActions = NewAppsActions(),
+    newWithNoScreen: Set<String> = emptySet(),
+    noticesReach: Boolean = true,
     /** ADR 0047's switch (W9, part 1): the retention's choice hidden while it is on, "Delete everything now" shown. */
     profile: Boolean = false,
     /** Whether Advanced's own code is set, for "Lock now". */
@@ -198,6 +202,8 @@ internal fun NetworkScreen(
                     modifier = Modifier.testTag("setup-attention-count"),
                 )
             }
+            // Where the notice of a new app leads (ADR 0070, decision 6).
+            if (!settingsClosed) Newcomers(internet, internetNames, newWithNoScreen, onInternetApp, newApps)
             // Strict Private DNS is said once, in the names' section below (W8's fix round, review R-m5).
             if (running && privateDns != null && privateDns != PrivateDns.Plain && privateDns !is PrivateDns.Strict) {
                 PrivateDnsNote(privateDns)
@@ -282,6 +288,7 @@ internal fun NetworkScreen(
                     onListLeft = onLeftOutListLeft,
                     limitedApps = internet.choices.keys,
                 )
+                NewAppsSection(internet, profile, noticesReach, newApps, onInternetUnnamed)
                 InternetListSection(internet, internetNames, onInternetApp, onInternetUnnamed)
             }
             LogSettings(

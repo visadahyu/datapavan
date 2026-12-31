@@ -817,7 +817,9 @@ class NetworkVpnService : VpnService() {
         internetKind = kind
         // From shortly before Android 10's stop on, what has no name goes through: past it no flow has one (decision 2 (g)).
         val near = owners.near
-        val phone = org.visadahyu.datapavan.network.internet.InternetHandover.Phone(!near, owners.losing, kind, beneath?.networkHandle ?: 0, settings.unnamedLet)
+        // The new apps first, whose choice is among those handed (ADR 0070).
+        readNewApps(settings)
+        val phone = org.visadahyu.datapavan.network.internet.InternetHandover.Phone(!near, owners.losing, kind, beneath?.networkHandle ?: 0, settings.unnamedLet, new = newApps != null)
         val choices = settings.choices()
         // Read once: an app installed again between two readings would stand in [internetUids] by a UID that the engine was not handed.
         val uids = choices.keys.associateWith(::uidOfApp)
@@ -826,9 +828,64 @@ class NetworkVpnService : VpnService() {
         Engine.nativeInternet(org.visadahyu.datapavan.network.internet.InternetByUid.text(choices, settings.allowed(now), now, phone, uids::get, ::packagesOf))
         // After: until the engine has an app's choice by its UID now, no way is said for it ([routeOfApp]).
         internetUids = uids.values.filterNotNullTo(HashSet())
-        owners.letThrough = near || settings.unnamedLet || choices.isEmpty()
+        owners.letThrough = near || settings.unnamedLet || !settings.limits
         // The access given back, or the choice changed: else the next question shows it ([inUseLeft]).
         if (inUseBlind && (choices.isEmpty() || org.visadahyu.datapavan.audit.hasUsageAccess(this))) accessMissing(false)
+        if (newTried.isNotEmpty()) noticeNewApps(settings)
+    }
+
+    /** What was last read of the apps while those installed from now on are limited (ADR 0070, decision 4); null while they are not. Written on the main thread, read by the engine's. */
+    @Volatile
+    private var newApps: org.visadahyu.datapavan.network.internet.NewApps.Reading? = null
+
+    /** Whether an app came, went or changed since [newApps]. Main thread only, as the next two. */
+    private var appsChanged = true
+
+    /** Whether the apps were read in this run: what came before the first reading came while the VPN was off. */
+    private var appsRead = false
+
+    /** The new apps, by UID, that tried to reach the internet in this run. */
+    private val newTried = HashSet<Int>()
+
+    /**
+     * Reads the apps where one came, went or changed while a setting for new ones stands, gives each new one its choice, and keeps the list of those that are there (ADR 0070, decisions 3 and 4):
+     * before the choices are read and handed, on the main thread alone, so that no two look at once.
+     */
+    private fun readNewApps(settings: org.visadahyu.datapavan.network.internet.InternetSettings) {
+        if (settingsHeld || settings.forNew == org.visadahyu.datapavan.network.internet.InternetChoice.Use.ALWAYS) {
+            newApps = null
+            return
+        }
+        if (newApps != null && !appsChanged) return
+        appsChanged = false
+        val read = org.visadahyu.datapavan.network.internet.NewAppsPhone.read(packageManager)
+        val all = org.visadahyu.datapavan.network.internet.NewApps.find(settings.there(), read.asking, never = emptySet())
+        // Asked about the few that are new alone, since a tool is known by its key.
+        val never = if (all.new.isEmpty()) emptySet() else org.visadahyu.datapavan.network.internet.NewAppsPhone.never(this, all.new)
+        val found = all.copy(new = all.new.filter { it.name !in never })
+        val now = System.currentTimeMillis()
+        // Of the first reading alone: an app opened in the moment between its installation and this is new all the same.
+        val opened = if (appsRead) emptySet() else found.new.filter { org.visadahyu.datapavan.network.internet.NewAppsPhone.opened(this, it, now) }.mapTo(HashSet()) { it.name }
+        appsRead = true
+        settings.welcome(found, opened)
+        val limited = settings.newcomers().filterValues { it == org.visadahyu.datapavan.network.internet.NewApps.Why.LIMITED }.keys
+        newApps = org.visadahyu.datapavan.network.internet.NewApps.Reading(read.uids, limited.mapNotNullTo(HashSet(), ::uidOfApp) - newTried)
+    }
+
+    /** The new app [uid] tried to reach the internet for the first time in this run. Main thread only. */
+    private fun newAppTried(uid: Int) {
+        if (!active || !newTried.add(uid)) return
+        noticeNewApps(org.visadahyu.datapavan.network.internet.InternetSettings.of(this))
+    }
+
+    /**
+     * Says, under "No internet" alone (ADR 0070, decision 6), how many new apps tried and were refused, until the user has looked at them; naming none, and nothing where nothing may be shown outside
+     * the app (ADR 0047).
+     */
+    private fun noticeNewApps(settings: org.visadahyu.datapavan.network.internet.InternetSettings) {
+        val silent = settings.forNew != org.visadahyu.datapavan.network.internet.InternetChoice.Use.NEVER || Frozen.on || org.visadahyu.datapavan.safety.Profile.on(this)
+        val tried = if (silent) 0 else settings.newcomers().filterValues { it == org.visadahyu.datapavan.network.internet.NewApps.Why.LIMITED }.keys.count { uidOfApp(it) in newTried }
+        Notices.show(this, Notices.Kind.NEW_APPS, tried > 0, words = resources.getQuantityString(R.plurals.new_apps_notice_text, tried, tried))
     }
 
     /** The UIDs of the apps with a choice that the engine was last handed ([routeOfApp]). Written on the main thread, read by the engine's. */
@@ -1443,6 +1500,7 @@ class NetworkVpnService : VpnService() {
                 }
                 if (!active) return
                 // An app's numbers go with the app.
+                appsChanged = true
                 if (intent.action == Intent.ACTION_PACKAGE_REMOVED) org.visadahyu.datapavan.network.activity.BaselineStore.of(this@NetworkVpnService).settle()
                 applyRoutes()
                 // A tool installed anew has another UID.
@@ -1619,7 +1677,7 @@ class NetworkVpnService : VpnService() {
                 tool = chain.on && (chain.allApps || chain.apps.isNotEmpty()),
                 tunnel = routedByTunnel,
                 blocking = org.visadahyu.datapavan.network.blocking.BlockingSettings.of(this).on,
-                cut = org.visadahyu.datapavan.network.internet.InternetSettings.of(this).choices().isNotEmpty(),
+                cut = org.visadahyu.datapavan.network.internet.InternetSettings.of(this).limits,
                 // Android answers it only while the tunnel is up: before, as it last was.
                 lockdown = vpnSettings()?.second ?: (TunnelState.known(this).second == true),
                 udp = tool != null && chain.carriesUdp(tool),
@@ -1859,8 +1917,10 @@ class NetworkVpnService : VpnService() {
         val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
         // While an app's internet is cut too: one installed again has a new UID, which no choice names yet (ADR 0067, decision 2 (b)).
         val limited = org.visadahyu.datapavan.network.internet.InternetSettings.of(this).choices().keys
-        val known = if (state.routes.isEmpty() && !chain.on && limited.isEmpty()) null else {
-            org.visadahyu.datapavan.network.internet.InternetByUid.known(installedUids(), limited, internetUids, ::uidOfApp)
+        // And while new apps are limited: those last read, without the new ones that have not tried yet, so that whoever came since is asked about too (ADR 0070, decision 4).
+        val new = newApps
+        val known = if (state.routes.isEmpty() && !chain.on && limited.isEmpty() && new == null) null else {
+            org.visadahyu.datapavan.network.internet.InternetByUid.known(new?.known() ?: installedUids(), limited, internetUids, ::uidOfApp)
         }
         handKnownApps(known, held = false)
     }
@@ -1900,6 +1960,11 @@ class NetworkVpnService : VpnService() {
         if (held) return "tool"
         val app = org.visadahyu.datapavan.network.proxy.ProxyChoice.appOf(uid)
         val packages = packageManager.getPackagesForUid(app)?.sorted().orEmpty()
+        newApps?.let { read ->
+            // Installed since the apps were last read: refused until Android's word of it has them read again (ADR 0070, decision 4).
+            if (app !in read.uids) return ""
+            if (read.firstTry(app)) main.post { newAppTried(app) }
+        }
         // An app whose internet is cut, installed again since: refused, as where nothing can be said, until the choices are handed by its new UID,
         // which its install brings about (ADR 0067, decision 2 (b)). Once they are, the engine refuses it by them, its SDK Runtime with it, and only
         // while they do.
@@ -2943,6 +3008,11 @@ class NetworkVpnService : VpnService() {
         quiet = null
         leftOutTurn = LeftOutTurn.NONE
         leftOutState.value = null
+        newApps = null
+        appsChanged = true
+        appsRead = false
+        newTried.clear()
+        Notices.show(this, Notices.Kind.NEW_APPS, false)
         heldState.value = false
         org.visadahyu.datapavan.network.proxy.ProxyContext.clear()
         // The next run reads the tools again before it hands any app or tool the user chose (the proxy record's units C
@@ -3636,6 +3706,9 @@ class NetworkVpnService : VpnService() {
             writer.println("internet $name ${choice.use.word} wifi=${!choice.offWifi} mobile=${!choice.offMobile} shown=${choice.whileShown}")
         }
         internet.allowed(now).toSortedMap().forEach { (name, until) -> writer.println("internet-allowed $name $until") }
+        // Apps installed from now on (ADR 0070): what they start with, how many are kept as there, who is not looked at yet, and who has not tried.
+        writer.println("internet-new ${internet.forNew.word} there ${internet.there()?.size ?: "none"} waits ${newApps?.waits()?.sorted()?.joinToString(",")?.ifEmpty { "none" } ?: "off"}")
+        internet.newcomers().toSortedMap().forEach { (name, why) -> writer.println("internet-newcomer $name ${why.word}") }
         org.visadahyu.datapavan.network.internet.InternetTries.parse(Engine.nativeInternetTries()).toSortedMap()
             .forEach { (uid, tries) -> writer.println("internet-tries $uid $tries") }
     }

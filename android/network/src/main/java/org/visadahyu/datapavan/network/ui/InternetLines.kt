@@ -155,7 +155,7 @@ internal fun internetLimits(internet: AppInternet, behind: Boolean): List<Int> =
 internal fun InternetQuiet(context: Context, internet: InternetView, rows: Set<Int?>, only: String?, actions: InternetActions, onApp: (Int?) -> Unit) {
     val quiet = internet.quiet(rows, only)
     // Of no app, so not where the user sees one alone.
-    val unnamed = only == null && internet.choices.isNotEmpty() && (internet.unnamedTries > 0 || internet.unnamedLet)
+    val unnamed = only == null && internet.limits && (internet.unnamedTries > 0 || internet.unnamedLet)
     if (quiet.isEmpty() && !unnamed) return
     Column(Modifier.testTag("internet-quiet"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (quiet.isNotEmpty()) Text(stringResource(R.string.internet_quiet_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
@@ -316,7 +316,7 @@ internal fun InternetListSection(internet: InternetView, names: Map<String, Stri
 }
 
 @Composable
-private fun Choice(words: Int, selected: Boolean, tag: String, enabled: Boolean = true, onSelect: () -> Unit) {
+internal fun Choice(words: Int, selected: Boolean, tag: String, enabled: Boolean = true, onSelect: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect).padding(vertical = 4.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,

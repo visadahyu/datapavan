@@ -113,8 +113,9 @@ checks_of() {
         # Tracker blocking and its undo (W8, part 3a, ADR 0053): the project's blocking fixture against the blocking lab
         # on this computer (scripts/blocklab.py, Python's standard library alone), skipped, and saying so, where it cannot
         # start, unless BLOCKING_REQUIRED=1, as on CI, where a table with no code-dependent grade fails too. Then internet per
-        # app (ADR 0067) with the same fixture and lab, which says that nothing of a cut app reached it.
-        blocking) echo verify-blocking.sh verify-internet.sh verify-maker-letter.sh ;;
+        # app (ADR 0067) with the same fixture and lab, which says that nothing of a cut app reached it; and
+        # apps installed from now on (ADR 0070), each refused from its first packet.
+        blocking) echo verify-blocking.sh verify-internet.sh verify-new-apps.sh verify-maker-letter.sh ;;
         # ADR 0047's profile for phones that may be searched, its wipes, the PanicKit responder against the project's own
         # fixture (scripts/panic-fixture) and Advanced's own lock (W9, part 1), in both editions; it sets and removes
         # a PIN, so it has an emulator of its own. Then N5 (ADR 0047, decision 7): Android's always-on start after a

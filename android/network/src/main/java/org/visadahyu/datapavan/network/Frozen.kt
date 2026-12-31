@@ -123,7 +123,8 @@ internal object Frozen {
     internal fun hold(disk: (Stores.Store) -> SharedPreferences) {
         leftOut = MemoryPreferences(disk(Stores.LEFT_OUT).all)
         throughProxy = MemoryPreferences(disk(Stores.NETWORK_PROXY).all)
-        blocking = MemoryPreferences(disk(Stores.BLOCKING).all)
+        // Without the names of the apps that were there (ADR 0070): what is new is told anew from the next reading on, and the copy stays small enough to be carried.
+        blocking = MemoryPreferences(disk(Stores.BLOCKING).all - org.visadahyu.datapavan.network.internet.InternetSettings.THERE)
         dns = MemoryPreferences(disk(Stores.DNS).all)
         chain = MemoryPreferences(disk(Stores.CHAIN).all)
         shown.value = true

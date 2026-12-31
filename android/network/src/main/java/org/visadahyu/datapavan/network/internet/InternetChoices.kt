@@ -105,13 +105,22 @@ object InternetHandover {
     /**
      * What the engine must know of the phone: whether Android is still asked whose a connection is ([named]), whether each question costs it a
      * descriptor ([paced]), and the network beneath, its [kind] (0 none known, 1 Wi-Fi, 2 Ethernet, 3 mobile data, 4 other) and its [handle]; and whether the
-     * user lets through what Android names no app for ([unnamedLet]).
+     * user lets through what Android names no app for ([unnamedLet]); and whether apps installed from now on are limited ([new], ADR 0070).
      */
-    data class Phone(val named: Boolean = true, val paced: Boolean = false, val kind: Int = 0, val handle: Long = 0, val unnamedLet: Boolean = false)
+    data class Phone(
+        val named: Boolean = true, val paced: Boolean = false, val kind: Int = 0, val handle: Long = 0, val unnamedLet: Boolean = false, val new: Boolean = false,
+    )
+
+    /**
+     * Android's UID "nobody", which no app has and no process runs under: handed as cut while new apps are limited and none is yet, so that the engine asks whose a connection is before it dials, and
+     * refuses what has no name, from the moment the setting is on and not from the first installation (ADR 0070, decision 5).
+     */
+    const val NOBODY = 9_999
 
     /** [choices] by UID; [left] the time left of an allowance by UID, at most [HOUR_MS]. */
     fun text(choices: Map<Int, InternetChoice>, left: Map<Int, Long>, phone: Phone): String = buildList {
-        val cut = choices.filterValues { it.cuts }.toSortedMap()
+        val chosen = choices.filterValues { it.cuts }.toSortedMap()
+        val cut = if (chosen.isEmpty() && phone.new && phone.named) sortedMapOf(NOBODY to InternetChoice.NONE) else chosen
         add("unnamed ${if (cut.isNotEmpty() && phone.named && !phone.unnamedLet) 1 else 0}")
         add("paced ${if (phone.paced) 1 else 0}")
         add("network ${phone.kind} ${phone.handle}")

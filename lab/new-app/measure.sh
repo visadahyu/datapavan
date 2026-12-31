@@ -21,7 +21,7 @@ told() {
     starts=$(adb logcat -b events -d </dev/null 2>/dev/null | grep am_proc_start | grep -F "$PKG" | sed 's/.*am_proc_start: *//' | tr '\r\n' '  ')
     said=$(adb logcat -d -s DatapavanNewApp:I </dev/null 2>/dev/null | grep -F 'DatapavanNewApp:' | sed 's/.*DatapavanNewApp: *//' | tr '\r\n' ' ,')
     echo "STEP $1 | started: ${starts:-no} | said: ${said:-nothing} | $(state)"
-    # By whom: Android's own line of the start, which names the caller from Android 12 on.
+    # Android's own line of the start: for what it was. It does not name who asked (seen on 10, 12, 14 and 15).
     adb logcat -b system -d </dev/null 2>/dev/null | tr -d '\r' | grep -F "Start proc" | grep -F "$PKG" | sed 's/^.*Start proc/  Start proc/' | head -3
 }
 step() { # name, seconds, command...
