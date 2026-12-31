@@ -9,6 +9,7 @@ import org.visadahyu.datapavan.verifier.AnswerCodes.Read
 import org.visadahyu.datapavan.verifier.Checking.Step
 import org.visadahyu.datapavan.verifier.Checking.Work
 import java.time.LocalDate
+import kotlin.concurrent.thread
 
 /** The page of the phone that checks: every state it can be in, and what outlives it. */
 class CheckingFlowTest {
@@ -22,15 +23,21 @@ class CheckingFlowTest {
     private val events = mutableListOf<String>()
     private var readers = 0
 
+    /** Runs as an answer was checked and before the page shows what came of it. */
+    private var onChecked: () -> Unit = {}
+
     /** A reader's process of an answer of three codes, whose pictures are their numbers, or the name of a failure. */
     private inner class Reader(private val asked: Asked) : CodesReader<String> {
         private val number = readers++
         private val held = sortedSetOf<Int>()
+        private var stopsAgain = false
 
         override fun add(picture: String): PictureRead {
             events += "read $picture"
-            PictureFailure.entries.firstOrNull { it.name == picture }?.let {
+            val failure = picture.substringBefore(" ")
+            PictureFailure.entries.firstOrNull { it.name == failure }?.let {
                 if (it.losesCodes) held.clear()
+                stopsAgain = picture.endsWith("twice")
                 return PictureRead.Failed(it)
             }
             Read.entries.firstOrNull { it.name == picture }?.let {
@@ -46,12 +53,13 @@ class CheckingFlowTest {
 
         override fun keep(kept: ByteArray): PictureRead {
             events += "keep ${kept.toList()}"
+            if (stopsAgain) return PictureRead.Failed(PictureFailure.STOPPED)
             return kept.map { code(it.toInt()) }.last()
         }
 
         override fun result(): CheckResult {
             events += "check"
-            return asked.take { said }
+            return asked.take { said }.also { onChecked() }
         }
 
         override fun close() {
@@ -63,7 +71,7 @@ class CheckingFlowTest {
     private var next = 0
 
     private fun flow() = CheckingFlow<String>(
-        { Asked(questions[next++], { clock }) }, { question, since, answered -> Asked(question, { clock }, since, answered) }, { Reader(it) },
+        { Asked(questions[next++], { clock }) }, { question, since -> Asked(question, { clock }, since) }, { Reader(it) },
         { ResultRecord.decode(it, testAnswersCount = false) }, worker,
     )
 
@@ -125,24 +133,36 @@ class CheckingFlowTest {
     }
 
     @Test
-    fun `what a picture came to is said, and costs the codes only where the reader ended`() {
-        for (failure in PictureFailure.entries) {
+    fun `what a picture came to is said, and costs the codes only where two readers ended of it`() {
+        for (failure in PictureFailure.entries) for (twice in listOf("", " twice")) {
             val flow = reading()
-            flow.read("0", failure.name)
+            events.clear()
+            flow.read("0", failure.name + twice, "1")
             worker.run()
-            val have = if (failure.losesCodes) 0 else 1
-            assertEquals("$failure", have to (if (failure.losesCodes) 0 else 3), flow.now.have to flow.now.count)
-            assertEquals(PictureRead.Failed(failure), flow.now.reads.last())
+            val lost = failure.losesCodes && twice.isNotEmpty()
+            assertEquals("$failure$twice", listOf("read 0", "read $failure$twice") + (if (failure.losesCodes) listOf("keep [0]") else emptyList()) + "read 1", events)
+            assertEquals("$failure$twice", (if (lost) 1 else 2) to 3, flow.now.have to flow.now.count)
+            assertEquals("$failure$twice", listOf(PictureRead.Code(Read.NEW, 1, 3), PictureRead.Failed(failure)), flow.now.reads.take(2))
+            assertEquals("$failure$twice", lost, flow.now.lost)
             assertEquals(null, flow.now.work)
             // What Android keeps for the page says the same as the page.
-            assertEquals("$failure", have, (flow.saved()[4] as ByteArray).size)
+            assertEquals("$failure$twice", if (lost) 1 else 2, (flow.saved()[3] as ByteArray).size)
+            flow.read("2")
+            assertEquals("said once", false, flow.now.lost)
+            worker.run()
             next = 0
         }
+        // Nothing was read before, so nothing is lost.
+        val first = reading()
+        first.read("STOPPED")
+        worker.run()
+        assertEquals(Checking(Step.READ, questions[0], reads = listOf(PictureRead.Failed(PictureFailure.STOPPED))), first.now)
+        next = 0
         val flow = reading()
         flow.read("0", Read.DO_NOT_FIT.name)
         worker.run()
         assertEquals(0 to 0, flow.now.have to flow.now.count)
-        assertEquals(0, (flow.saved()[4] as ByteArray).size)
+        assertEquals(0, (flow.saved()[3] as ByteArray).size)
         // A picture that cannot be opened is none, and the next is read.
         flow.pictures(listOf(Picture<String> { null }, Picture { throw SecurityException("gone") }, Picture { "1" }))
         worker.run()
@@ -191,8 +211,8 @@ class CheckingFlowTest {
         worker.run()
         assertEquals(Checking(Step.START), flow.now)
         assertEquals("no picture is read, and the reader's process ends", listOf("drop 0", "drop 1", "drop 2", "close 0"), events)
-        assertEquals(listOf("START", null, null, null), flow.saved().take(4))
-        assertEquals(0, (flow.saved()[4] as ByteArray).size)
+        assertEquals(listOf("START", null, null), flow.saved().take(3))
+        assertEquals(0, (flow.saved()[3] as ByteArray).size)
     }
 
     /** ADR 0071, unit 2a: the question and the codes already read outlive the page's being drawn anew and Android's closing the app. */
@@ -204,7 +224,7 @@ class CheckingFlowTest {
         val before = first.now
         val back = again(first)
         assertEquals("the digits at once", questions[0] to Step.READ, back.now.question to back.now.step)
-        assertEquals("closed again before they were read again", listOf<Byte>(0, 2), (back.saved()[4] as ByteArray).toList())
+        assertEquals("closed again before they were read again", listOf<Byte>(0, 2), (back.saved()[3] as ByteArray).toList())
         worker.run()
         assertEquals(before.have to before.count, back.now.have to back.now.count)
         assertEquals("keep [0, 2]", events.last())
@@ -229,7 +249,7 @@ class CheckingFlowTest {
     }
 
     @Test
-    fun `the thirty minutes and the one answer outlive the page too`() {
+    fun `the thirty minutes outlive the page too`() {
         val first = reading()
         first.read("0", "1")
         worker.run()
@@ -239,14 +259,55 @@ class CheckingFlowTest {
         late.read("2")
         worker.run()
         assertEquals(CheckResult.NotMade(WhyNot.TOO_LATE), late.now.result)
-        // One that had its answer has none left, whatever the page says: a state between the check and its result.
-        clock = 5_000
-        val answered = first.saved().also { it[3] = true }
-        val again = flow().apply { restore(answered) }
+    }
+
+    /** Nobody shows digits that no longer hold, or photographs codes for them (the review of 2026-12-31, 6). */
+    @Test
+    fun `digits whose time is over are taken from the page, which says so`() {
+        val late = Checking(Step.RESULT, result = CheckResult.NotMade(WhyNot.TOO_LATE))
+        for (step in listOf(Step.ASK, Step.READ)) {
+            clock = 5_000
+            val flow = flow().apply { newQuestion() }
+            if (step == Step.READ) flow.toReading()
+            clock += Asked.HOLDS_MILLIS
+            flow.look()
+            assertEquals(step, flow.now.step)
+            if (step == Step.READ) {
+                // What is under way is not taken from under it: the check says it itself.
+                flow.read("0")
+                clock += 1
+                flow.look()
+                assertEquals(Work.READING, flow.now.work)
+                worker.run()
+            } else {
+                clock += 1
+            }
+            flow.look()
+            assertEquals(late, flow.now)
+            worker.run()
+            assertTrue("the reader's process ends", events.last().startsWith("close"))
+            assertEquals(late, again(flow).now)
+            next = 0
+        }
+        val flow = flow()
+        flow.look()
+        assertEquals("before there are digits", Checking(Step.START), flow.now)
+    }
+
+    /** Android asks for the page's state on the main thread, just then too: the result was not shown yet, so the page that comes back has to bring it (the review of 2026-12-31, 1). */
+    @Test
+    fun `a page that ended as its answer was checked still brings the result`() {
+        val saved = mutableListOf<ArrayList<Any?>>()
+        said = facts.copy(deviceLocked = false)
+        val first = reading()
+        onChecked = { thread { saved += first.saved() }.join(5_000) }
+        first.read("0", "1", "2")
         worker.run()
-        again.read("2")
+        onChecked = {}
+        assertEquals("READ", saved.single().first())
+        val back = flow().apply { restore(saved.single()) }
         worker.run()
-        assertEquals(CheckResult.NotMade(WhyNot.ANSWERED_ALREADY), again.now.result)
+        assertEquals(said, back.now.result)
     }
 
     @Test
@@ -254,7 +315,7 @@ class CheckingFlowTest {
         val first = reading()
         first.read("0", "1")
         worker.run()
-        val saved = first.saved().also { it[4] = byteArrayOf(0, 1, 2) }
+        val saved = first.saved().also { it[3] = byteArrayOf(0, 1, 2) }
         val back = flow().apply { restore(saved) }
         worker.run()
         assertEquals(facts, back.now.result)
@@ -283,14 +344,14 @@ class CheckingFlowTest {
         val saved = reading().saved()
         for (odd in listOf(
             emptyList(), listOf<Any?>(null), listOf("READ"), listOf("NOWHERE") + saved.drop(1), listOf("READ", "1234") + saved.drop(2), listOf("READ", 7) + saved.drop(2),
-            saved.take(2), saved.take(3), saved.take(2) + "now" + saved.drop(3), listOf("RESULT", null, null, null, null, null), listOf("RESULT", null, null, null, null, ByteArray(9)),
+            saved.take(2), saved.take(2) + "now" + saved.drop(3), listOf("RESULT", null, null, null, null), listOf("RESULT", null, null, null, ByteArray(9)),
         )) {
             val flow = flow().apply { restore(odd) }
             worker.run()
             assertEquals("$odd", Checking(Step.START), flow.now)
         }
         // Without the codes the digits are still there.
-        val flow = flow().apply { restore(saved.take(4)) }
+        val flow = flow().apply { restore(saved.take(3)) }
         assertEquals(Checking(Step.READ, questions[0]), flow.now)
     }
 
@@ -304,6 +365,6 @@ class CheckingFlowTest {
         assertNotEquals(questions[0], questions[1])
         worker.run()
         assertTrue("close 0" in events)
-        assertArrayEquals(ByteArray(0), flow.saved()[4] as ByteArray)
+        assertArrayEquals(ByteArray(0), flow.saved()[3] as ByteArray)
     }
 }

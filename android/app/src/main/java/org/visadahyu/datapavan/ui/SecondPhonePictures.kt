@@ -29,7 +29,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.text
@@ -52,10 +54,11 @@ import org.visadahyu.datapavan.verifier.Pictures
 
 /**
  * A square code to be photographed: dark on light whatever the theme, never mirrored, whole on the screen in both directions, each of its modules the same
- * number of whole pixels wide, and the screen stays on while it shows (ADR 0071, decision 3). A screen reader says [name] of it.
+ * number of whole pixels wide, and the screen stays on while it shows (ADR 0071, decision 3). A screen reader says [name] of it, and says it again by itself
+ * where another takes its place by a tap ([told]).
  */
 @Composable
-internal fun CodePicture(code: QrModules, name: String, tag: String) {
+internal fun CodePicture(code: QrModules, name: String, tag: String, told: Boolean = false) {
     val picture = remember(code) {
         val (pixels, side) = code.pixels(1)
         Bitmap.createBitmap(pixels, side, side, Bitmap.Config.ARGB_8888).asImageBitmap()
@@ -67,6 +70,7 @@ internal fun CodePicture(code: QrModules, name: String, tag: String) {
             Modifier.widthIn(max = min(window.width, window.height * SHARE_OF_HEIGHT)).fillMaxWidth().aspectRatio(1f).keepScreenOn().testTag(tag).semantics {
                 text = inAppLanguage(name, language)
                 role = Role.Image
+                if (told) liveRegion = LiveRegionMode.Polite
             },
         ) {
             val scale = (size.minDimension / picture.width).toInt().coerceAtLeast(1)
@@ -82,20 +86,26 @@ internal fun CodePicture(code: QrModules, name: String, tag: String) {
 /** Of the window's height, so that a phone that lies on its side shows the code whole too. */
 private const val SHARE_OF_HEIGHT = 0.8f
 
-/** The digits as they are typed, in groups of four like those they are compared with; the field itself holds digits alone. */
+/** Digits in groups of four, three groups to a line: of one shape on both phones, so that they can be compared line by line. One sign stands between two groups. */
+internal fun inLines(digits: String): String = digits.chunked(GROUP).withIndex().joinToString("") { (at, group) -> (if (at == 0) "" else if (at % 3 == 0) "\n" else " ") + group }
+
+private const val GROUP = 4
+
+/**
+ * The digits as they are typed, as the phone shows those they are compared with ([inLines]); the field itself holds digits alone. In the same figures as
+ * there too, whichever the keyboard writes: groups of Arabic ones would stand in the reverse order, even in a text from left to right.
+ */
 internal object GroupedDigits : VisualTransformation {
     override fun filter(text: AnnotatedString): TransformedText {
         val digits = text.length
         return TransformedText(
-            AnnotatedString(text.text.chunked(GROUP).joinToString(" ")),
+            AnnotatedString(inLines(text.text.map { '0' + Character.digit(it, 10) }.joinToString(""))),
             object : OffsetMapping {
                 override fun originalToTransformed(offset: Int) = if (offset == 0) 0 else offset + (offset - 1) / GROUP
                 override fun transformedToOriginal(offset: Int) = (offset / (GROUP + 1) * GROUP + minOf(offset % (GROUP + 1), GROUP)).coerceAtMost(digits)
             },
         )
     }
-
-    private const val GROUP = 4
 }
 
 /** What a screen reader says of [digits]: each of them, with a pause after four. Together they would be a number. */
@@ -129,8 +139,10 @@ internal fun rememberCodeCamera(onPhoto: (Picture<ParcelFileDescriptor>) -> Unit
         val file = waiting?.let { photos.file(context, it) } ?: return@rememberLauncherForActivityResult
         waiting = null
         photos.revoke(context, photos.uri(context, file))
-        val photo = PhotoFiles.finish(file, taken = result.resultCode == Activity.RESULT_OK) { ParcelFileDescriptor.open(it, ParcelFileDescriptor.MODE_READ_ONLY) }
-        if (photo != null) onPhoto(Picture(photo::close) { photo })
+        val taken = result.resultCode == Activity.RESULT_OK
+        val photo = PhotoFiles.finish(file, taken) { ParcelFileDescriptor.open(it, ParcelFileDescriptor.MODE_READ_ONLY) }
+        // A camera that says it took one and left nothing: said as a picture that cannot be read.
+        if (photo != null) onPhoto(Picture(photo::close) { photo }) else if (taken) onPhoto(Picture { null })
     }
     DisposableEffect(Unit) {
         photos.deleteLeftovers(context, keep = waiting)
@@ -140,7 +152,9 @@ internal fun rememberCodeCamera(onPhoto: (Picture<ParcelFileDescriptor>) -> Unit
         waiting?.let { photos.file(context, it) }?.let { file -> PhotoFiles.abandon(file) { photos.revoke(context, photos.uri(context, file)) } }
         waiting = null
     }
-    return {
+    return open@{
+        // A second tap before the camera came: one photo at a time, or the first one's file would be left.
+        if (waiting != null) return@open
         val file = photos.newFile(context)
         val uri = photos.uri(context, file)
         val intent = photos.intent(context, uri)
@@ -155,9 +169,9 @@ internal fun rememberCodeCamera(onPhoto: (Picture<ParcelFileDescriptor>) -> Unit
     }
 }
 
-/** Android's own picker, for pictures of codes that are on the phone already: what this returns opens it. They stay where they are. */
+/** Android's own picker, for pictures of codes that are on the phone already: what this returns opens it, or calls [onNone] where the phone has none. They stay where they are. */
 @Composable
-internal fun rememberCodePicker(onPictures: (List<Picture<ParcelFileDescriptor>>) -> Unit): () -> Unit {
+internal fun rememberCodePicker(onPictures: (List<Picture<ParcelFileDescriptor>>) -> Unit, onNone: () -> Unit): () -> Unit {
     val context = LocalContext.current.applicationContext
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(Pictures.MOST)) { picked ->
         // Android's screen for documents, where there is no picker, hands over as many as the user marks.
@@ -168,6 +182,7 @@ internal fun rememberCodePicker(onPictures: (List<Picture<ParcelFileDescriptor>>
             picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         } catch (_: ActivityNotFoundException) {
             // Neither of the two on this phone: the camera is the way.
+            onNone()
         }
     }
 }

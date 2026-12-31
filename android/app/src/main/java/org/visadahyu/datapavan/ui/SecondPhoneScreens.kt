@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardActions
@@ -47,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -130,7 +132,7 @@ private fun CheckedPage(insets: PaddingValues, onLeave: () -> Unit) {
     BackHandler(onBack = onLeave)
     when (now.step) {
         Checked.Step.BEFORE -> StepPage(R.string.second_be_checked, "second-before", insets, onLeave) {
-            words(SecondPhoneWords.beforeAnswering(BuildConfig.ADVANCED))
+            words(SecondPhoneWords.beforeAnswering())
             item { Buttons { Main(R.string.second_go_on, "second-go-on", onClick = flow::goOn); Other(R.string.second_stop, "second-stop", onClick = onLeave) } }
         }
         Checked.Step.DIGITS -> DigitsPage(now, flow, model.typed, insets, onLeave)
@@ -162,7 +164,7 @@ private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, ty
     val keyboard = LocalSoftwareKeyboardController.current
     StepPage(R.string.second_type_title, "second-digits-page", insets, onLeave) {
         if (now.ended) item { Said(listOf(R.string.second_ended), "second-ended") }
-        item { Text(stringResource(R.string.second_type_help, stringResource(R.string.second_photo)), style = MaterialTheme.typography.bodyLarge) }
+        item { Text(stringResource(R.string.second_type_help, stringResource(R.string.second_check_other), stringResource(R.string.second_photo)), style = MaterialTheme.typography.bodyLarge) }
         item {
             OutlinedTextField(
                 value = text,
@@ -204,7 +206,7 @@ private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, ty
 /** How many digits too many the field takes. */
 private const val SPARE = 4
 
-/** The answer's codes. The code stands first, so that it is whole on the screen when the page opens. */
+/** The answer's codes. The code stands first, so that it is whole on the screen when the page opens, and on a phone that lies on its side it stands at the top. */
 @Composable
 private fun CodesPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, insets: PaddingValues, onLeave: () -> Unit) {
     val codes = now.codes ?: return
@@ -221,22 +223,41 @@ private fun CodesPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, ins
         }
     }
     val larger = codes.size == DrawnCodes.Size.LARGE
-    StepPage(R.string.second_showing_title, "second-codes", insets, onLeave) {
+    // Many turn a phone to show a code, and there the title above it would push its end off the screen.
+    val list = rememberLazyListState()
+    val window = LocalWindowInfo.current.containerDpSize
+    LaunchedEffect(window) { list.scrollToItem(if (window.width > window.height) CODE_ITEM else 0) }
+    StepPage(R.string.second_showing_title, "second-codes", insets, onLeave, list) {
         item {
             val name = stringResource(R.string.second_code_of, codes.at + 1, codes.count)
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                CodePicture(codes.code, name, "second-code")
+                CodePicture(codes.code, name, "second-code", told = codes.held)
                 // Said of the picture already.
                 Text(name, style = MaterialTheme.typography.titleMedium, modifier = Modifier.clearAndSetSemantics {})
             }
         }
         if (several) item {
+            // Each keeps its place; the filled one is the next to be tapped.
             Buttons {
-                Main(if (codes.held) R.string.second_resume else R.string.second_pause, "second-hold") { flow.codes { hold(!codes.held) } }
-                Other(R.string.second_next, "second-next") { flow.codes { next() } }
+                if (codes.held) {
+                    Other(R.string.second_resume, "second-hold") { flow.codes { hold(false) } }
+                    Main(R.string.second_next, "second-next") { flow.codes { next() } }
+                } else {
+                    Main(R.string.second_pause, "second-hold") { flow.codes { hold(true) } }
+                    Other(R.string.second_next, "second-next") { flow.codes { next() } }
+                }
             }
         }
-        item { Words(SecondItem.Line(if (several) R.string.second_showing else R.string.second_showing_one)) }
+        item {
+            Text(
+                when {
+                    !several -> stringResource(R.string.second_showing_one)
+                    codes.held -> stringResource(R.string.second_showing_held, stringResource(R.string.second_next))
+                    else -> stringResource(R.string.second_showing)
+                },
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
         if (codes.hasLarger) item {
             Column {
                 if (!larger) Text(stringResource(R.string.second_larger_help), style = MaterialTheme.typography.bodyMedium)
@@ -255,6 +276,9 @@ private fun CodesPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, ins
         }
     }
 }
+
+/** The code's place in its page: after the title. */
+private const val CODE_ITEM = 1
 
 /** Twice a second (ADR 0071, decision 3). */
 private const val CHANGE_MS = 500L
@@ -311,6 +335,15 @@ private fun CheckingPage(insets: PaddingValues, onLeave: () -> Unit, onWrong: ()
     WhenLeftForGood(flow) { if (model.checking === flow) model.end() }
     val now by flow.state.collectAsState()
     BackHandler { if (now.step == Checking.Step.READ) flow.toQuestion() else onLeave() }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(flow) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                flow.look()
+                delay(LOOK_MS)
+            }
+        }
+    }
     when (now.step) {
         Checking.Step.START -> StepPage(R.string.second_check_other, "second-start", insets, onLeave) {
             words(SecondPhoneWords.beforeAsking())
@@ -323,15 +356,21 @@ private fun CheckingPage(insets: PaddingValues, onLeave: () -> Unit, onWrong: ()
     }
 }
 
+/** How often the page looks whether its digits still hold: often enough beside their half hour. */
+private const val LOOK_MS = 10_000L
+
 @Composable
 private fun QuestionPage(question: Question, flow: CheckingFlow<ParcelFileDescriptor>, insets: PaddingValues, onLeave: () -> Unit) {
     val code = remember(question) { DrawnCodes.of(question) }
     StepPage(R.string.second_ask_title, "second-ask", insets, onLeave) {
         item {
             TextAsIs(
-                question.grouped,
+                inLines(question.digits),
                 style = digitsStyle(MaterialTheme.typography.headlineMedium),
-                modifier = Modifier.testTag("second-question").clearAndSetSemantics { text = AnnotatedString(spokenDigits(question.digits)) },
+                modifier = Modifier.testTag("second-question").clearAndSetSemantics {
+                    text = AnnotatedString(spokenDigits(question.digits))
+                    liveRegion = LiveRegionMode.Polite
+                },
             )
         }
         item {
@@ -356,7 +395,8 @@ private fun QuestionPage(question: Question, flow: CheckingFlow<ParcelFileDescri
 private fun ReadPage(now: Checking, flow: CheckingFlow<ParcelFileDescriptor>, insets: PaddingValues) {
     var noCamera by remember { mutableStateOf(false) }
     val camera = rememberCodeCamera({ flow.pictures(listOf(it)) }, onNone = { noCamera = true })
-    val picker = rememberCodePicker(flow::pictures)
+    var noPicker by remember { mutableStateOf(false) }
+    val picker = rememberCodePicker(flow::pictures, onNone = { noPicker = true })
     val idle = now.work == null
     StepPage(R.string.second_read_title, "second-read", insets, flow::toQuestion) {
         item {
@@ -371,7 +411,10 @@ private fun ReadPage(now: Checking, flow: CheckingFlow<ParcelFileDescriptor>, in
                 if (now.count > 0) {
                     Text(stringResource(R.string.second_read_count, now.have, now.count), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("second-count"))
                 }
-                Said(listOfNotNull(R.string.second_no_camera.takeIf { noCamera }) + SecondPhoneWords.read(now.reads), "second-said", live = false)
+                Said(
+                    listOfNotNull(R.string.second_no_camera.takeIf { noCamera }, R.string.second_no_picker.takeIf { noPicker }) + SecondPhoneWords.read(now.reads, now.lost),
+                    "second-said", live = false,
+                )
             }
         }
         if (!idle) item { Busy(if (now.work == Checking.Work.CHECKING) R.string.second_checking else R.string.second_reading) }
@@ -403,10 +446,12 @@ private fun ResultPage(result: CheckResult, flow: CheckingFlow<ParcelFileDescrip
 
 /** One step of either phone: a page of its own for a screen reader, which begins at its top. */
 @Composable
-private fun StepPage(@StringRes title: Int, tag: String, insets: PaddingValues, onBack: () -> Unit, content: LazyListScope.() -> Unit) = key(tag) {
+private fun StepPage(
+    @StringRes title: Int, tag: String, insets: PaddingValues, onBack: () -> Unit, list: LazyListState? = null, content: LazyListScope.() -> Unit,
+) = key(tag) {
     Pane(stringResource(title)) {
         LazyColumn(
-            state = rememberLazyListState(),
+            state = list ?: rememberLazyListState(),
             modifier = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding().testTag(tag),
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),

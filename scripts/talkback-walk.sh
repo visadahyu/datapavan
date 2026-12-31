@@ -19,7 +19,7 @@
 # subtitle TalkBack says (W9 part 2's S-tier verdict). WALK_ONLY=new walks only the pages since 0.2.2 (walk_new), and
 # WALK_ONLY=network the network screen alone, WALK_ONLY=rest the code, "Keep nothing on this phone", the panic app, the apps chosen one by one,
 # the import of a WireGuard configuration and the questions in windows of their own (walk_rest, which wants the project's own panic app on the emulator:
-# scripts/panic-fixture/build.sh, the fixture named a); WALK_PAGES="number settings:privacy" walks those of the audit's pages. Without it every screen is walked, the first two last.
+# scripts/panic-fixture/build.sh, the fixture named a), WALK_ONLY=second the check from a second phone (walk_second, which wants Basic's debug build there); WALK_PAGES="number settings:privacy" walks those of the audit's pages. Without it every screen is walked, the first two last.
 #
 # Needs ANDROID_SERIAL set to an emulator with TalkBack, Advanced's debug APK and build/speech-log/speech-log.apk
 # (scripts/speech-log/build.sh). Every setting it changes is put back at the end.
@@ -27,7 +27,9 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${1:-$ROOT/build/talkback}"
-PKG=org.visadahyu.datapavan.advanced
+ADVANCED=org.visadahyu.datapavan.advanced
+BASIC=org.visadahyu.datapavan
+PKG=$ADVANCED
 NETWORK=org.visadahyu.datapavan.network.MainActivity
 SETUP=org.visadahyu.datapavan.network.setup.SetupActivity
 GUIDE=org.visadahyu.datapavan.network.GuideActivity
@@ -390,13 +392,55 @@ walk_network() { begin; start_activity "$NETWORK"; WALK_MAX=${WALK_MAX:-240} wal
 # Persian ones were read too early.
 walk_page() {
     local name=${1%%:*}
-    [ "$name" != settings ] || name=settings-${1#*:}
+    case $name in settings | second) name=$name-${1#*:} ;; esac
     adb shell am force-stop "$PKG"
     begin
     if [ "$1" = plan ]; then start_w -a org.visadahyu.datapavan.action.OPEN_PLAN -f 0x1000c000 -n "$PKG/$AUDIT" >/dev/null
     else start_activity "$AUDIT" --es screen_for_tests "$1"; fi
     audited
     walk "$name"
+}
+# The check from a second phone (ADR 0071), both editions in the place of two phones: every page of the checked one in Advanced, a step to the next code,
+# which has to be heard without looking for it, and of the checking one in Basic up to its result, whose codes the debug builds' dump hands over.
+# Basic's debug build of this tree has to be on the emulator already, as for scripts/verify-second-phone.sh.
+second_dump() { adb shell dumpsys activity "$1/$AUDIT" "${@:2}" </dev/null | tr -d '\r' | sed 's/^ *//'; }
+second_front() { start_w -n "$1/$AUDIT" --activity-single-top --activity-clear-top >/dev/null; sleep 3; }
+walk_second() {
+    local digits count at lab=files/verifier-lab
+    adb shell run-as "$BASIC" true </dev/null >/dev/null 2>&1 || fail "the debug build of $BASIC is not on the emulator"
+    profile_off "$BASIC"
+    adb shell cmd locale set-app-locales "$BASIC" --locales "$locale"
+    walk_page second:checked
+    begin; click second-go-on; walk second-digits
+    # Digits that fit together, as another phone could show them.
+    type_in second-digits 112345012345678901234520
+    begin; click second-answer; sleep 20; walk second-codes
+    begin; click second-next; sleep 3; WALK_MAX=2 walk second-next-code
+    begin; click second-done; walk second-after
+    PKG=$BASIC
+    walk_page second:checking
+    begin; click second-go-on; walk second-ask
+    digits=$(tr -d '\r' <"$OUT/$locale-second-ask.txt" | grep -oE '([0-9] ){3}[0-9](, ([0-9] ){3}[0-9]){5}' | head -1 | tr -cd 0-9)
+    [ "${#digits}" = 24 ] || fail "TalkBack did not say the 24 digits in $locale: $digits"
+    begin; click second-to-reading; walk second-read
+    for at in "$ADVANCED" "$BASIC"; do adb shell "run-as $at sh -c 'rm -rf $lab; mkdir -p $lab'" </dev/null; done
+    adb shell "run-as $BASIC touch $lab/test-answers-count" </dev/null
+    second_front "$ADVANCED"
+    second_dump "$ADVANCED" verifier-answer "$digits" >/dev/null
+    answered() { second_dump "$ADVANCED" verifier-said | grep -qx done; }
+    within 120 answered || fail "Advanced did not answer the page's digits in $locale"
+    count=$(second_dump "$ADVANCED" verifier-said | sed -n 's/^answer codes=\([0-9]*\) .*/\1/p')
+    for at in $(seq 1 "${count:-0}"); do
+        adb exec-out run-as "$ADVANCED" cat "$lab/answer-$at.png" </dev/null >"$OUT/code.png"
+        adb push "$OUT/code.png" /data/local/tmp/walk-code.png >/dev/null
+        adb shell "cat /data/local/tmp/walk-code.png | run-as $BASIC sh -c 'cat > $lab/whole-$at.png'; rm -f /data/local/tmp/walk-code.png" </dev/null
+    done
+    rm -f "$OUT/code.png"
+    second_front "$BASIC"
+    begin; second_dump "$BASIC" verifier-pick whole >/dev/null; sleep 25; walk second-result
+    for at in "$ADVANCED" "$BASIC"; do adb shell "run-as $at rm -rf $lab" </dev/null; done
+    adb shell cmd locale set-app-locales "$BASIC" --locales en >/dev/null 2>&1 || true
+    PKG=$ADVANCED
 }
 talkback_on
 for locale in ${WALK_LOCALES:-en fa ar}; do
@@ -413,6 +457,9 @@ for locale in ${WALK_LOCALES:-en fa ar}; do
         continue
     elif [ "${WALK_ONLY:-}" = rest ]; then
         walk_rest
+        continue
+    elif [ "${WALK_ONLY:-}" = second ]; then
+        walk_second
         continue
     elif [ -n "${WALK_PAGES:-}" ]; then
         for page in $WALK_PAGES; do walk_page "$page"; done
@@ -442,6 +489,7 @@ for locale in ${WALK_LOCALES:-en fa ar}; do
     walk_new
     walk_setup
     walk_rest
+    walk_second
 done
 
 # What a reader of the record looks for first.

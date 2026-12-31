@@ -13,15 +13,17 @@ internal class Asked(
     private val clock: () -> Long,
     /** When it was first shown, by [clock]. */
     val since: Long,
-    isAnswered: Boolean,
 ) {
     /** Shown from now on. */
-    constructor(question: Question, clock: () -> Long) : this(question, clock, clock(), isAnswered = false)
+    constructor(question: Question, clock: () -> Long) : this(question, clock, clock())
 
-    /** Whether it had its answer. */
-    @get:Synchronized
-    var isAnswered = isAnswered
-        private set
+    /** Whether it had its answer. Read under the lock that [take] holds for as long as a check takes, so by nobody else. */
+    private var isAnswered = false
+
+    /** Whether its time is not over. Waits for no check. */
+    val holds: Boolean
+        // Shown after now, by a clock that never goes back: the phone was started anew since, and nobody knows how long ago it was.
+        get() = clock() - since in 0..HOLDS_MILLIS
 
     /**
      * What [check] finds in the answer that was read, and why it is not even asked where the question holds no more. A check that
@@ -30,8 +32,7 @@ internal class Asked(
     @Synchronized
     fun take(check: (Question) -> CheckResult): CheckResult = when {
         isAnswered -> CheckResult.NotMade(WhyNot.ANSWERED_ALREADY)
-        // Shown after now, by a clock that never goes back: the phone was started anew since, and nobody knows how long ago it was.
-        clock() - since !in 0..HOLDS_MILLIS -> CheckResult.NotMade(WhyNot.TOO_LATE)
+        !holds -> CheckResult.NotMade(WhyNot.TOO_LATE)
         // An answer that could not be read, or was another's, does not use the question up: the right one may follow.
         else -> try {
             check(question).also { isAnswered = it is CheckResult.Facts }
@@ -49,7 +50,7 @@ internal class Asked(
         /** A new question for the pair [pair], or for a new one. */
         fun ask(pair: String? = null): Asked = Asked(Question.ask(pair), CLOCK)
 
-        /** The [question] of a page that is drawn anew: it holds no longer for it, and for no second answer. */
-        fun again(question: Question, since: Long, isAnswered: Boolean): Asked = Asked(question, CLOCK, since, isAnswered)
+        /** The [question] of a page that is drawn anew, whose answer it has not shown yet: it holds no longer for it. */
+        fun again(question: Question, since: Long): Asked = Asked(question, CLOCK, since)
     }
 }

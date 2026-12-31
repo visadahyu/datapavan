@@ -41,10 +41,10 @@ internal sealed interface SecondItem {
  */
 internal object SecondPhoneWords {
     /** The first page of the phone that is checked: what it is, what the other phone gets, and that it can still be left. */
-    fun beforeAnswering(advanced: Boolean): List<SecondItem> = buildList {
+    fun beforeAnswering(): List<SecondItem> = buildList {
         add(SecondItem.Line(R.string.second_safety_here))
         add(SecondItem.Line(R.string.second_intro))
-        if (advanced) add(SecondItem.Line(R.string.second_needs_basic))
+        add(SecondItem.Line(R.string.second_needs_basic))
         add(SecondItem.Line(R.string.second_limits))
         add(SecondItem.Heading(R.string.second_learns_title))
         for (words in LEARNS) add(SecondItem.Listed(words))
@@ -99,10 +99,10 @@ internal object SecondPhoneWords {
         }
     }
 
-    /** What to say of several pictures picked at once: each thing once, in their order, and not that one was known where another was new. */
-    fun read(reads: List<PictureRead>): List<Int> {
+    /** What to say of several pictures picked at once: each thing once, in their order, and not that one was known where another was new; and last, where codes from before are [lost]. */
+    fun read(reads: List<PictureRead>, lost: Boolean = false): List<Int> {
         val isNew = reads.any { it is PictureRead.Code && it.read == AnswerCodes.Read.NEW }
-        return reads.mapNotNull(::read).distinct().filterNot { isNew && it == R.string.second_read_known }
+        return reads.mapNotNull(::read).distinct().filterNot { isNew && it == R.string.second_read_known } + listOfNotNull(R.string.second_read_lost.takeIf { lost })
     }
 
     /** The title of a result's page. */
@@ -123,7 +123,6 @@ internal object SecondPhoneWords {
         val serious = !facts.deviceLocked || facts.verifiedBoot != MAKERS_SYSTEM
         if (serious) add(SecondItem.Line(R.string.second_safety))
         if (facts.test) add(SecondItem.Test)
-        add(SecondItem.Line(R.string.second_first))
         val model = facts.model
         if (model == null) {
             add(SecondItem.Line(R.string.second_model_none))
@@ -137,8 +136,11 @@ internal object SecondPhoneWords {
         facts.osPatchLevel?.let { add(SecondItem.Line(R.string.device_patch, yearMonth(it))) }
         facts.vendorPatchLevel?.let { add(SecondItem.Line(R.string.device_vendor_patch, yearMonth(it))) }
         facts.bootPatchLevel?.let { add(SecondItem.Line(R.string.second_boot_patch, yearMonth(it))) }
+        // The hardware says neither: the edition is the word of the other phone's system, and the list is this phone's own.
+        add(SecondItem.Heading(R.string.second_about_title))
         add(SecondItem.Line(R.string.second_answered_by, edition(facts.edition).words))
         revocationListLine(facts.withdrawnKeysOf, facts.osPatchLevel, today).let { (words, date) -> add(SecondItem.Line(words, date)) }
+        add(SecondItem.Line(R.string.second_first))
         if (model != null && isPixel(model)) add(SecondItem.Line(R.string.second_pixel))
         add(SecondItem.Line(R.string.second_limits))
         add(SecondItem.Line(if (serious) R.string.second_next_warning else R.string.second_next_locked))
@@ -158,14 +160,13 @@ internal object SecondPhoneWords {
     private const val OWN_KEY = 1
 
     private fun notMade(result: CheckResult.NotMade): List<SecondItem> = buildList {
-        if (result.why in SERIOUS) add(SecondItem.Line(R.string.second_safety))
+        // Above a serious warning, and above whatever a changed system can cause too.
+        val after = after(result.why)
+        if (after != R.string.second_not_made_means) add(SecondItem.Line(R.string.second_safety))
         add(why(result))
-        add(SecondItem.Line(after(result.why)))
+        add(SecondItem.Line(after))
         add(SecondItem.Line(R.string.second_limits))
     }
-
-    /** The reasons whose words speak of a serious warning. */
-    private val SERIOUS = setOf(WhyNot.FORGED, WhyNot.OTHER_ROOT, WhyNot.TEST_KEY, WhyNot.ANOTHER_APP, WhyNot.ANOTHER_SIGNER)
 
     /** The reason, in one text. */
     fun why(result: CheckResult.NotMade): SecondItem.Line {

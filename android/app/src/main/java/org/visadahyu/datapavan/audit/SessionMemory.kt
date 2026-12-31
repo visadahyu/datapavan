@@ -13,6 +13,7 @@ import org.visadahyu.datapavan.safety.SensitiveCopy
 import org.visadahyu.datapavan.safety.Stores
 import org.visadahyu.datapavan.safety.SystemBroadcasts
 import org.visadahyu.datapavan.safety.Wipe
+import org.visadahyu.datapavan.verifier.Pictures
 import org.visadahyu.datapavan.verifier.SecondPhoneStart
 
 /**
@@ -174,6 +175,8 @@ object AuditProcess {
             JournalStore.deleteFile(context)
             ReviewStore(context).forgetDisk()
             TrackerScanner.deleteCache(context)
+            // No page comes back to a photo of a code that the camera took for a process before this one: what Android kept for it is another session's.
+            Pictures.photos.deleteLeftovers(context)
         } else {
             SessionMemory.clear()
         }

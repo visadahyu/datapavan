@@ -26,7 +26,7 @@
     <string name="second_intro">A phone cannot prove by itself that nobody changed it: a changed system can change what Datapavan shows on it. A second phone can ask this phone\'s secure hardware how the system was started, and show the answer on its own screen. Use a second phone that you trust: the result is worth no more than the phone that shows it.</string>
     <!-- The same, on the phone that checks. -->
     <string name="second_intro_other">A phone cannot prove by itself that nobody changed it: a changed system can change what Datapavan shows on it. This phone can ask the other phone\'s secure hardware how the system was started, and show the answer here. Use this phone for it only if you trust it: the result is worth no more than the phone that shows it.</string>
-    <!-- In Datapavan Advanced alone, which can be checked and does not check. -->
+    <!-- In both editions: Datapavan Advanced can be checked and does not check. -->
     <string name="second_needs_basic">The checking is done by Datapavan Basic, on the other phone.</string>
     <!-- On the first page of each role, and under every result. Five people are asked after reading it whether the check would tell them of a spying app: the answer is no. -->
     <string name="second_limits">This check does not find apps that spy. It looks only at the system itself and at how it was started. It also does not see a break-in that changes nothing there.</string>
@@ -49,8 +49,8 @@
 
     <!-- The digits that the phone that checks shows, in six groups of four. They may be typed in Latin, Persian or Arabic figures. -->
     <string name="second_type_title">Type the 24 digits</string>
-    <!-- %1$s: the button second_photo. -->
-    <string name="second_type_help">Spaces do not matter. Or tap \"%1$s\": the camera app opens, and Datapavan reads the photo and deletes it.</string>
+    <!-- %1$s: the button second_check_other, on the other phone; %2$s: the button second_photo. -->
+    <string name="second_type_help">The other phone shows them, under \"%1$s\" in its Datapavan Basic. Spaces do not matter. Or tap \"%2$s\": the camera app opens, and Datapavan reads the photo and deletes it.</string>
     <string name="second_photo">Photograph the code</string>
     <!-- Under the field, and changed with each digit. -->
     <string name="second_digits">Digits: %1$d of 24</string>
@@ -62,6 +62,8 @@
     <!-- The answer, as one to eight square codes, one at a time, changing twice a second until one is held. -->
     <string name="second_showing_title">This phone is being checked</string>
     <string name="second_showing">The other phone has to photograph each of these codes, in any order. They change by themselves. Hold one, let it be photographed, then go to the next.</string>
+    <!-- In its place while one is held: from the start for a person who has turned animations off or uses a screen reader. %1$s: the button second_next. -->
+    <string name="second_showing_held">The other phone has to photograph each of these codes, in any order. This one stands still. Let it be photographed, then tap \"%1$s\".</string>
     <string name="second_showing_one">The other phone has to photograph this code.</string>
     <!-- Under the code, and what a screen reader says of the picture. -->
     <string name="second_code_of">Code %1$d of %2$d</string>
@@ -89,10 +91,12 @@
     <!-- Pictures, on both phones: of the digits' code on the one that is checked, of the answer's codes on the one that checks. -->
     <string name="second_reading">Reading the picture…</string>
     <string name="second_no_camera">This phone has no camera app that can take the photo for Datapavan.</string>
+    <!-- After a tap on second_read_pick. -->
+    <string name="second_no_picker">This phone has no app that can choose pictures for Datapavan.</string>
     <string name="second_picture_unreadable">This is not a picture Datapavan can read.</string>
     <string name="second_picture_large">This picture is too large to read.</string>
     <string name="second_read_none">No code of Datapavan\'s was found in this picture. Fill the picture with the code, and hold the phone still.</string>
-    <string name="second_read_not_ours">This code is not from Datapavan. Photograph the one that Datapavan shows on the other phone.</string>
+    <string name="second_read_not_ours">This is not a code that this page needs. Photograph the one that Datapavan shows on the other phone.</string>
     <!-- On the phone that is checked. -->
     <string name="second_photo_stopped">Reading this picture stopped. Try again, or type the digits.</string>
 
@@ -109,7 +113,7 @@
     <!-- The phone that checks reads the codes. The title is also the button that leads here from the digits. -->
     <string name="second_read_title">Read the codes</string>
     <!-- %1$s and %2$s: the buttons second_pause and second_next, on the other phone. -->
-    <string name="second_read_how">On the other phone, tap \"%1$s\". Photograph the code. Then tap \"%2$s\" there, until all are read.</string>
+    <string name="second_read_how">If the codes on the other phone change by themselves, tap \"%1$s\" there. Photograph the code. Then tap \"%2$s\" there, until all are read.</string>
     <string name="second_read_photo">Photograph a code</string>
     <!-- A button: opens Android's own picker of pictures. -->
     <string name="second_read_pick">Choose pictures</string>
@@ -119,7 +123,9 @@
     <!-- "Start reading again": the button second_read_restart. -->
     <string name="second_read_other">This code does not go with the ones read before. If the other phone now shows larger codes or a new answer, start reading again.</string>
     <string name="second_read_again">The codes did not fit together: one was misread. Read them again.</string>
-    <string name="second_read_stopped">Reading this picture stopped. The codes read before are lost with it: read them all again.</string>
+    <string name="second_read_stopped">Reading this picture stopped. Take another one of the same code.</string>
+    <!-- After it, where the codes read before could not be kept. -->
+    <string name="second_read_lost">The codes read before are lost: read them all again.</string>
     <string name="second_read_restart">Start reading again</string>
     <string name="second_checking">Checking the answer…</string>
 
@@ -141,6 +147,8 @@
     <string name="second_android">Android version: %1$s</string>
     <!-- %1$s: a year and month, such as 2026-12, as in device_patch and device_vendor_patch, which stand above it. -->
     <string name="second_boot_patch">Security patch of the boot image: %1$s</string>
+    <!-- A heading under what the hardware says, over what is not the hardware's word: the next, the list of withdrawn keys that this phone used, second_first and second_pixel. -->
+    <string name="second_about_title">About this check</string>
     <!-- %1$s: Datapavan Basic, Datapavan Basic for Google Play or Datapavan Advanced. -->
     <string name="second_answered_by">Answered by %1$s</string>
     <!-- Under the answer of a Pixel. Auditor is an app, GrapheneOS its maker. -->

@@ -39,7 +39,7 @@ internal class AnswerReading(
 
     /**
      * What became of the picture that [read] hands over. Where the reader stopped or was too slow its process is gone, and the codes read
-     * before with it ([PictureFailure.losesCodes]): the next picture begins anew, in another.
+     * before with it ([PictureFailure.losesCodes]): the next picture, or the codes that the page kept, go to another.
      */
     @Synchronized
     internal fun add(read: (ISecondPhone) -> IntArray?): PictureRead {

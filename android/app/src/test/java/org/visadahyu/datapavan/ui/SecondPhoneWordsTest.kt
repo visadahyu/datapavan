@@ -131,6 +131,7 @@ class SecondPhoneWordsTest {
         assertEquals(listOf(R.string.second_read_none, R.string.second_read_known), SecondPhoneWords.read(listOf(none, code(AnswerCodes.Read.KNOWN), none, code(AnswerCodes.Read.KNOWN))))
         assertEquals(listOf(R.string.second_read_none), SecondPhoneWords.read(listOf(code(AnswerCodes.Read.KNOWN), none, code(AnswerCodes.Read.NEW))))
         assertEquals(emptyList<Int>(), SecondPhoneWords.read(listOf(code(AnswerCodes.Read.NEW), code(AnswerCodes.Read.KNOWN))))
+        assertEquals(listOf(R.string.second_read_stopped, R.string.second_read_lost), SecondPhoneWords.read(listOf(PictureRead.Failed(PictureFailure.STOPPED)), lost = true))
     }
 
     /** What could not be made is never shown as a result, nor a result as what could not be made. */
@@ -145,22 +146,20 @@ class SecondPhoneWordsTest {
 
     @Test
     fun `the limits stand on the first page of each role and under every result`() {
-        val pages = listOf(SecondPhoneWords.beforeAnswering(true), SecondPhoneWords.beforeAnswering(false), SecondPhoneWords.beforeAsking()) + (states + notMade).map(::result)
+        val pages = listOf(SecondPhoneWords.beforeAnswering(), SecondPhoneWords.beforeAsking()) + (states + notMade).map(::result)
         for (page in pages) assertEquals(1, words(page).count { it == R.string.second_limits })
     }
 
     @Test
     fun `the words of care stand first on both phones, and above what is or may be a serious sign`() {
-        for (advanced in listOf(true, false)) {
-            val page = words(SecondPhoneWords.beforeAnswering(advanced))
-            assertEquals(R.string.second_safety_here, page.first())
-            assertEquals("whoever is pressed reads last that nothing was shown yet", R.string.second_consent, page.last())
-            assertEquals(advanced, R.string.second_needs_basic in page)
-        }
+        val answering = words(SecondPhoneWords.beforeAnswering())
+        assertEquals(R.string.second_safety_here, answering.first())
+        assertEquals("whoever is pressed reads last that nothing was shown yet", R.string.second_consent, answering.last())
+        assertTrue("a second phone with Advanced alone has no way to check", R.string.second_needs_basic in answering)
         assertEquals(R.string.second_safety, words(SecondPhoneWords.beforeAsking()).first())
         for (result in states + notMade) {
             val page = words(result(result))
-            val serious = page.drop(1).any { "serious warning" in text(it) }
+            val serious = page.drop(1).any { "serious warning" in text(it) || "A changed system can cause this" in text(it) }
             assertEquals("$result", serious, page.first() == R.string.second_safety)
             assertEquals("$result", if (serious) 1 else 0, page.count { it == R.string.second_safety })
         }
@@ -208,6 +207,18 @@ class SecondPhoneWordsTest {
         assertEquals(none.indexOf(SecondItem.Heading(R.string.second_says)) - 1, none.indexOf(SecondItem.Line(R.string.second_model_none)))
     }
 
+    /** The edition is the word of the other phone's system, and the list this phone's own (the review of 2026-12-31, 5). */
+    @Test
+    fun `what the hardware does not say stands under a heading of its own`() {
+        val own = setOf(R.string.second_answered_by, R.string.device_revocation_list, R.string.device_revocation_list_old, R.string.device_revocation_list_undated, R.string.second_pixel, R.string.second_first)
+        for (state in states) {
+            val page = result(state)
+            val about = page.indexOf(SecondItem.Heading(R.string.second_about_title))
+            assertTrue(page.indexOf(SecondItem.Heading(R.string.second_says)) in 0 until about)
+            for ((at, item) in page.withIndex()) if (item is SecondItem.Line && item.words in own) assertTrue("$item", at > about)
+        }
+    }
+
     /** Under a key that leaked, the model can be any words: they stand large, so they neither turn the text around nor fill the page. */
     @Test
     fun `a model that is made up stays on its line`() {
@@ -240,7 +251,7 @@ class SecondPhoneWordsTest {
 
     @Test
     fun `every text has the values that it asks for`() {
-        val pages = listOf(SecondPhoneWords.beforeAnswering(true), SecondPhoneWords.beforeAsking()) + (states + notMade).map(::result)
+        val pages = listOf(SecondPhoneWords.beforeAnswering(), SecondPhoneWords.beforeAsking()) + (states + notMade).map(::result)
         for (item in pages.flatten().distinct()) {
             val (words, values) = when (item) {
                 is SecondItem.Heading -> item.words to 0

@@ -1,9 +1,12 @@
 package org.visadahyu.datapavan.verifier
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
+import kotlin.concurrent.thread
 
 class AskedTest {
     private var clock = 5_000L
@@ -48,11 +51,11 @@ class AskedTest {
         assertEquals(CheckResult.NotMade(WhyNot.TOO_LATE), asked.take { facts })
     }
 
-    /** A page that is drawn anew asks the same question: it gains no time by it, and no second answer. */
+    /** A page that is drawn anew asks the same question, whose answer it has not shown: it gains no time by it. */
     @Test
     fun aQuestionThatIsAskedAgainIsTheSame() {
         val since = asked.since
-        fun again() = Asked(question, { clock }, since, asked.isAnswered)
+        fun again() = Asked(question, { clock }, since)
         clock += Asked.HOLDS_MILLIS
         assertSame(facts, again().take { facts })
         clock += 1
@@ -62,6 +65,23 @@ class AskedTest {
         assertEquals(CheckResult.NotMade(WhyNot.TOO_LATE), again().take { facts })
         clock = since
         assertSame(facts, asked.take { facts })
-        assertEquals(CheckResult.NotMade(WhyNot.ANSWERED_ALREADY), again().take { facts })
+        assertEquals(CheckResult.NotMade(WhyNot.ANSWERED_ALREADY), asked.take { facts })
+    }
+
+    /** Asked on the main thread, also while an answer is checked: it waits for no check. */
+    @Test
+    fun whetherAQuestionHoldsIsToldDuringItsCheck() {
+        val told = mutableListOf<Boolean>()
+        asked.take {
+            thread { told += asked.holds }.join(5_000)
+            facts
+        }
+        assertEquals(listOf(true), told)
+        clock += Asked.HOLDS_MILLIS
+        assertTrue(asked.holds)
+        clock += 1
+        assertFalse(asked.holds)
+        clock = asked.since - 1
+        assertFalse("the phone was started anew since", asked.holds)
     }
 }

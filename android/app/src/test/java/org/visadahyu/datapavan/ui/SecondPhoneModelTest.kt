@@ -1,0 +1,82 @@
+package org.visadahyu.datapavan.ui
+
+import android.os.ParcelFileDescriptor
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
+import org.junit.Test
+import org.visadahyu.datapavan.audit.IntegrityFailure
+import org.visadahyu.datapavan.verifier.Answered
+import org.visadahyu.datapavan.verifier.Asked
+import org.visadahyu.datapavan.verifier.CheckResult
+import org.visadahyu.datapavan.verifier.Checked
+import org.visadahyu.datapavan.verifier.CheckedFlow
+import org.visadahyu.datapavan.verifier.Checking
+import org.visadahyu.datapavan.verifier.CheckingFlow
+import org.visadahyu.datapavan.verifier.CodesReader
+import org.visadahyu.datapavan.verifier.PictureFailure
+import org.visadahyu.datapavan.verifier.PictureRead
+import org.visadahyu.datapavan.verifier.Question
+import org.visadahyu.datapavan.verifier.QuestionReading
+import org.visadahyu.datapavan.verifier.WhyNot
+
+/** What outlives a rotation is held here, one page's at a time: another page, the same one begun anew, and the end of the screen each end what was held. */
+class SecondPhoneModelTest {
+    private val closed = mutableListOf<Question>()
+
+    private fun checking() = CheckingFlow<ParcelFileDescriptor>(
+        { Asked(Question.ask()) { 0 } }, { question, since -> Asked(question, { 0 }, since) },
+        { asked ->
+            object : CodesReader<ParcelFileDescriptor> {
+                override fun add(picture: ParcelFileDescriptor) = PictureRead.Failed(PictureFailure.NO_CODE)
+                override fun kept() = ByteArray(0)
+                override fun keep(kept: ByteArray) = PictureRead.Failed(PictureFailure.NO_CODE)
+                override fun result() = CheckResult.NotMade(WhyNot.UNREADABLE)
+                override fun close() {
+                    closed += asked.question
+                }
+            }
+        },
+        { null }, Runnable::run,
+    ).apply { newQuestion() }
+
+    private fun checked() = CheckedFlow<ParcelFileDescriptor>(
+        { QuestionReading.Read.Failed(PictureFailure.NO_CODE) }, { Answered.NotMade(IntegrityFailure.FAILED) }, Runnable::run,
+    ).apply { goOn() }
+
+    @Test
+    fun `what is begun ends what was held before it, and the typed digits go with it`() {
+        val model = SecondPhoneModel()
+        val first = model.begin(checking())
+        assertSame(first, model.checking)
+        val digits = first.state.value.question
+        val second = model.begin(checking())
+        assertSame(second, model.checking)
+        assertEquals("the first one's reader is let go, and its digits are gone", listOf(digits) to Checking(Checking.Step.START), closed to first.state.value)
+        val answering = model.begin(checked())
+        assertNull(model.checking)
+        assertEquals(2 to Checking(Checking.Step.START), closed.size to second.state.value)
+        model.typed.value = "1234"
+        assertSame(answering, model.checked)
+        assertEquals(Checked(Checked.Step.DIGITS), answering.state.value)
+        model.begin(checked())
+        assertEquals("" to Checked(Checked.Step.BEFORE), model.typed.value to answering.state.value)
+    }
+
+    @Test
+    fun `nothing outlives the screen`() {
+        for (end in listOf(SecondPhoneModel::end, SecondPhoneModel::onCleared)) {
+            closed.clear()
+            val model = SecondPhoneModel()
+            val asking = model.begin(checking())
+            end(model)
+            assertNull(model.checking)
+            assertEquals(1 to Checking(Checking.Step.START), closed.size to asking.state.value)
+            val answering = model.begin(checked())
+            model.typed.value = "1234"
+            end(model)
+            assertNull(model.checked)
+            assertEquals("" to Checked(Checked.Step.BEFORE), model.typed.value to answering.state.value)
+        }
+    }
+}

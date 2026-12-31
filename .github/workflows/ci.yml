@@ -482,7 +482,8 @@ jobs:
   #   stranger while the tool is stopped, no byte of the chain's sessions reaching it and the search not taking its
   #   port (W9's threat model's fixes, C1, scripts/verify-tool-port.sh); then Android 17's local-network rule kept
   #   through the VPN per app (M1, scripts/verify-local-network.sh), which says NOT RUN and passes on this job's API 35
-  #   image: the lab's dp-api37-16k runs it;
+  #   image: the lab's dp-api37-16k runs it; then the check from a second phone, both editions in the place of two phones
+  #   (ADR 0071, scripts/verify-second-phone.sh), here since this shard is the shortest;
   # - profile: ADR 0047's profile for phones that may be searched, its wipes, the PanicKit responder against the
   #   project's own fixture and Advanced's own lock (W9, part 1, scripts/verify-profile.sh), in both editions, and
   #   the hold of every app at Android's always-on start after a wipe (N5, scripts/verify-held-start.sh), Basic in

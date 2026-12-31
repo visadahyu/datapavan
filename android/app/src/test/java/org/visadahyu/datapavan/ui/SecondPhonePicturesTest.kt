@@ -11,8 +11,8 @@ import java.io.File
 /** How the digits of a question are typed, shown and said. */
 class SecondPhonePicturesTest {
     @Test
-    fun `digits stand in groups of four while they are typed, and the cursor finds its place both ways`() {
-        for ((typed, shown) in listOf("" to "", "1" to "1", "1234" to "1234", "12345" to "1234 5", "123456789" to "1234 5678 9", "\u06f1\u06f2\u06f3\u06f4\u06f5" to "\u06f1\u06f2\u06f3\u06f4 \u06f5")) {
+    fun `digits stand in groups of four, three to a line, while they are typed, and the cursor finds its place both ways`() {
+        for ((typed, shown) in listOf("" to "", "1" to "1", "1234" to "1234", "12345" to "1234 5", "123456789" to "1234 5678 9", "1234567890123" to "1234 5678 9012\n3", "1234567890123456789012345678" to "1234 5678 9012\n3456 7890 1234\n5678", "\u06f1\u06f2\u06f3\u06f4\u06f5" to "1234 5", "\u0661\u0662\u0663\u0664\u0665" to "1234 5")) {
             val transformed = GroupedDigits.filter(AnnotatedString(typed))
             assertEquals(shown, transformed.text.text)
             for (at in 0..typed.length) {

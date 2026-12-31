@@ -30,6 +30,8 @@ internal data class Checking(
     val count: Int = 0,
     /** What the last pictures came to, one after another. */
     val reads: List<PictureRead> = emptyList(),
+    /** Whether codes that were read before are gone: the reader's process ended, and another could not take them. */
+    val lost: Boolean = false,
     val work: Work? = null,
     val result: CheckResult? = null,
 ) {
@@ -45,8 +47,8 @@ internal data class Checking(
 internal class CheckingFlow<P>(
     /** A new question, from now on ([Asked.ask]). */
     private val ask: () -> Asked,
-    /** One that was shown before, by when it was and whether it had its answer ([Asked.again]). */
-    private val again: (Question, Long, Boolean) -> Asked,
+    /** One that was shown before, by when it was ([Asked.again]). */
+    private val again: (Question, Long) -> Asked,
     private val reader: (Asked) -> CodesReader<P>,
     /** A result from its record, or null where it is none ([ResultRecord.decode]). */
     private val result: (ByteArray) -> CheckResult?,
@@ -82,7 +84,16 @@ internal class CheckingFlow<P>(
     /** Back to the digits, which are still the same, as are the codes read. */
     @Synchronized
     fun toQuestion() {
-        if (shown.value.step == Checking.Step.READ) shown.value = shown.value.copy(step = Checking.Step.ASK, reads = emptyList())
+        if (shown.value.step == Checking.Step.READ) shown.value = shown.value.copy(step = Checking.Step.ASK, reads = emptyList(), lost = false)
+    }
+
+    /** Whether the digits still hold, looked at now and then while the page is in front: where their time is over, the page says it before anybody works for nothing. */
+    @Synchronized
+    fun look() {
+        val now = shown.value
+        if (now.step !in setOf(Checking.Step.ASK, Checking.Step.READ) || now.work != null || asked?.holds != false) return
+        letGo()
+        shown.value = Checking(Checking.Step.RESULT, result = CheckResult.NotMade(WhyNot.TOO_LATE))
     }
 
     /** Forgets the codes that were read, for the same digits: the other phone shows others now. */
@@ -99,7 +110,7 @@ internal class CheckingFlow<P>(
     fun pictures(pictures: List<Picture<P>>) {
         val codes = codes
         if (codes == null || shown.value.step != Checking.Step.READ || shown.value.work != null) return pictures.forEach { it.drop() }
-        shown.value = shown.value.copy(reads = emptyList(), work = Checking.Work.READING)
+        shown.value = shown.value.copy(reads = emptyList(), lost = false, work = Checking.Work.READING)
         work(codes, pictures.map { picture -> Given(picture.drop) { picture.open()?.let(codes::add) ?: PictureRead.Failed(PictureFailure.NOT_A_PICTURE) } })
     }
 
@@ -124,25 +135,33 @@ internal class CheckingFlow<P>(
                 } catch (_: Exception) {
                     PictureRead.Failed(PictureFailure.NOT_A_PICTURE)
                 }
-                // Asked for before the page may change: another process answers it, and it may take its time.
-                val now = when (became) {
-                    is PictureRead.Code -> codes.kept()
-                    is PictureRead.Failed -> if (became.why.losesCodes) NONE else null
-                }
+                // All of it asked for before the page may change: another process answers, and it may take its time.
+                val stopped = became is PictureRead.Failed && became.why.losesCodes
+                val had = if (stopped) heldNow() else NONE
+                // The process that ended had these codes. They are given to the next one, but not a second time where taking them is what ended it.
+                val held = if (!stopped) became as? PictureRead.Code else if (before || had.isEmpty()) null else keptBy(codes, had)
+                val now = if (held != null) codes.kept() else if (stopped) NONE else null
                 change(turn) {
                     if (now != null) kept = now
-                    val read = it.copy(reads = it.reads + became)
-                    when {
-                        became is PictureRead.Code -> read.copy(have = became.have, count = became.count)
-                        now != null -> read.copy(have = 0, count = 0)
-                        else -> read
-                    }
+                    // What came from before the page is no picture, of which nothing is said.
+                    val read = it.copy(reads = if (before && stopped) it.reads else it.reads + became, lost = it.lost || stopped && held == null && had.isNotEmpty())
+                    if (now == null) read else read.copy(have = held?.have ?: 0, count = held?.count ?: 0)
                 }
-                whole = became is PictureRead.Code && became.isWhole
+                whole = held != null && held.isWhole
             }
             change(turn) { it.copy(work = if (whole) Checking.Work.CHECKING else if (before) it.work else null) }
             if (whole) check(codes, turn)
         }
+    }
+
+    @Synchronized
+    private fun heldNow() = kept
+
+    /** What the process that [codes] has now makes of the codes that the one before it had [held], or null where it ends of them too. */
+    private fun keptBy(codes: CodesReader<P>, held: ByteArray): PictureRead.Code? = try {
+        codes.keep(held) as? PictureRead.Code
+    } catch (_: Exception) {
+        null
     }
 
     private fun check(codes: CodesReader<P>, turn: Int) {
@@ -166,11 +185,15 @@ internal class CheckingFlow<P>(
         shown.value = Checking(Checking.Step.START)
     }
 
-    /** What [restore] takes, in values that Android can hold for the page: the step, the digits, when they were shown, whether they had their answer, the codes unread, the result's record. */
+    /**
+     * What [restore] takes, in values that Android can hold for the page: the step, the digits, when they were shown, the codes unread, the result's record.
+     * It is asked for on the main thread, also while an answer is checked, and waits for nothing. An answer that is checked just then was not shown yet: the
+     * page that comes back checks it again.
+     */
     @Synchronized
     fun saved(): ArrayList<Any?> {
         val now = shown.value
-        return arrayListOf(now.step.name, now.question?.digits, asked?.since, asked?.isAnswered, kept, now.result?.let(ResultRecord::encode))
+        return arrayListOf(now.step.name, now.question?.digits, asked?.since, kept, now.result?.let(ResultRecord::encode))
     }
 
     /** The page as [saved] left it. Whatever is no such thing leaves it at its first page. */
@@ -179,16 +202,16 @@ internal class CheckingFlow<P>(
         when (saved.getOrNull(0)) {
             Checking.Step.ASK.name, Checking.Step.READ.name -> {
                 val question = (saved.getOrNull(1) as? String)?.let(Question::read) ?: return
-                begin(again(question, saved.getOrNull(2) as? Long ?: return, saved.getOrNull(3) as? Boolean ?: return))
+                begin(again(question, saved.getOrNull(2) as? Long ?: return))
                 shown.value = Checking(Checking.Step.valueOf(saved[0] as String), question)
-                val before = saved.getOrNull(4) as? ByteArray
+                val before = saved.getOrNull(3) as? ByteArray
                 val codes = codes
                 if (codes == null || before == null || before.isEmpty()) return
                 // Held from now on, not only once they were read again: Android may close the page a second time meanwhile.
                 kept = before
                 work(codes, listOf(Given({}) { codes.keep(before) }), before = true)
             }
-            Checking.Step.RESULT.name -> (saved.getOrNull(5) as? ByteArray)?.let(result)?.let { shown.value = Checking(Checking.Step.RESULT, result = it) }
+            Checking.Step.RESULT.name -> (saved.getOrNull(4) as? ByteArray)?.let(result)?.let { shown.value = Checking(Checking.Step.RESULT, result = it) }
         }
     }
 

@@ -108,8 +108,10 @@ checks_of() {
         # Docker cannot start the lab, unless PROXYLAB_REQUIRED=1, as on CI. Then the tool's port held by another app
         # (W9, the threat model's fixes, C1): the project's port stranger receives no byte of the chain's sessions. Then
         # Android 17's local-network rule kept through the VPN per app (M1), NOT RUN below Android 17, so on CI's image:
-        # the lab's dp-api37-16k runs it.
-        proxies) echo verify-proxies.sh verify-tool-port.sh verify-local-network.sh ;;
+        # the lab's dp-api37-16k runs it. Then, of another subject and here since this shard is the shortest (9 to 11 minutes in run
+        # 52951399778), the check from a second phone (ADR 0071): both editions installed anew by their smoke tests, in the place of
+        # two phones, the answer from end to end and the pages of both roles.
+        proxies) echo verify-proxies.sh verify-tool-port.sh verify-local-network.sh smoke.sh smoke-network.sh verify-second-phone.sh ;;
         # Tracker blocking and its undo (W8, part 3a, ADR 0053): the project's blocking fixture against the blocking lab
         # on this computer (scripts/blocklab.py, Python's standard library alone), skipped, and saying so, where it cannot
         # start, unless BLOCKING_REQUIRED=1, as on CI, where a table with no code-dependent grade fails too. Then internet per

@@ -208,13 +208,19 @@ Nothing from the audit is in it: no app, no finding, no use of the phone. A chan
 - **"This phone" is always the one that shows the text.** What could not be made says one of four things of the other phone: nothing at all, that it stays open, a serious warning, or something about the app that answered and not the phone.
 - **Words of care** stand before the start of both roles and above every result that is or may be a serious sign, a system with a key of its own among them. They say "someone else", and never that the phone's owner did it.
 
-**Unit 2a, its pages** (2026-12-31). Seen on no phone and no emulator yet: `scripts/verify-second-phone.sh` walks them once in each role.
+**Unit 2a, its pages** (2026-12-31). `scripts/verify-second-phone.sh` walks them once in each role, on emulators; no phone has shown them yet.
 
 - **Where they are:** in Basic two buttons on the phone's page, under the hardware check, one for each role; in Advanced a row in the settings, under "This phone", for the one role it has.
 - **What outlives a page.** On the checking phone the digits with the moment they were shown, the codes already read and a result: across a rotation in memory, and where Android ends the app, as behind a camera app, in the state that Android itself keeps for a screen, never in a file. The app holds the codes unread, and
   gives them back to a reader's process of their own; the photo that comes back with the page is read after them. The 30 minutes go on meanwhile, and after a restart of the phone the digits hold no more.
 - **On the checked phone the answer and the typed digits outlive a rotation, in memory alone:** people turn a phone to show a code, and the other one would have to start reading again. Nothing of them is in what Android keeps for a screen: where Android ends the app or its screen, the answer is gone, and the page says so and asks for the digits again.
-- **The codes** stand still from the start for a person who has turned animations off or uses a screen reader, and stepping to the next holds it. The screen stays on while a code shows.
+- **The codes** stand still from the start for a person who has turned animations off or uses a screen reader, and stepping to the next holds it. The screen stays on while a code shows. The sentence under a code says which of the two it is, and the filled button is the next to be tapped.
+- **A result's order:** the model with its question, then what the hardware says, then "About this check" over what it does not say: the edition that answered, the day of the list of withdrawn keys, and that nothing is kept, so that there is nothing to compare with. Decision 9 has that last sentence first: it says the least, and stood above a warning.
+- **Digits whose half hour is over** are taken from the page, which says so, before anybody photographs codes for them.
+- **A reader's process that ends with a picture** costs that picture alone: the app gives the codes from before to the next process. Where that one ends of them too, they are lost, and the page says it.
+- **Under "Keep nothing on this phone"** (ADR 0047) no page comes back once Android has ended the app, as nothing of a session does: the check begins anew, and a photo that the camera took meanwhile is deleted at the start.
+- **The digits on both phones** stand in two lines of three groups, in the same figures, whichever the keyboard writes: groups of Arabic figures would stand in the reverse order.
+- **On a phone that lies on its side** the page of the codes opens at the code: under the title its end was cut off (seen on the first look at the pages, 2027-01-01).
 - **A photo's file is deleted before its picture is read:** the open file goes to the reader, and no name of it is left.
 - **The answer's format** comes with the reason where it is another one, so that the page names the phone that needs the update (decision 4).
 - **A result has the line that leads to the page on Datapavan's mistakes,** as every page that judges (ADR 0039, gate 7).

@@ -19,10 +19,12 @@
 #    picker opened. Basic's process is killed there, as Android does for memory: back from the picker the digits and the code read are still
 #    there. The other codes make the result, with the limits under it, which a rotation leaves. The codes come from the lab's folder, handed
 #    over as the picker hands them, since no emulator photographs another, and Android gives no picture of a protected screen.
-# 10. No process of the readers' outlives its check, and neither app crashed.
+# 10. The phone's own camera, where the emulator has one: its photo is read and deleted. A photo from before a start goes under "Keep nothing on this
+#    phone", and stays without it for the page that may come back.
+# 11. No process of the readers' outlives its check, and neither app crashed.
 #
 # Only for emulators. It puts no app there: both editions' debug builds of this tree have to be on it already, Basic's as smoke.sh leaves
-# it. In no shard yet (scripts/emulator-shard.sh): it joins one after its first green run on GitHub.
+# it and Advanced's as smoke-network.sh does (the proxies shard, scripts/emulator-shard.sh).
 #
 #   scripts/verify-second-phone.sh
 set -euo pipefail
@@ -234,19 +236,20 @@ page() {
 }
 # The button tagged $1, scrolled to and tapped.
 press() { tap_whole_id "$1" || fail "no button $1 on the page"; }
-# The page in front begins with a text that starts with $1, the words of care: nothing stands above them but the page's title and its way back.
+# The page tagged $1 begins with a text that starts with $2, the words of care: nothing stands above them but the page's title and its way back.
 begins_with() {
     local first
     dump_screen || return 1
+    # Within the page's own tag: a page that is whole on the screen does not scroll.
     first=$(adb shell cat "$DUMP" </dev/null | python3 -I -c '
 import sys, xml.etree.ElementTree as ET
 for node in ET.fromstring(sys.stdin.read()).iter("node"):
-    if node.get("scrollable") == "true":
+    if node.get("resource-id") == sys.argv[1]:
         texts = [inner.get("text") for inner in node.iter("node") if inner.get("text")]
         print(([text for at, text in enumerate(texts) if at == 0 or text != texts[at - 1]] + ["", "", ""])[2])
         break
-')
-    [[ $first == "$1"* ]]
+' "$1")
+    [[ $first == "$2"* ]] || { SAID="the third text of $1 is: $first"; return 1; }
 }
 turned() {
     adb shell settings put system accelerometer_rotation 0 </dev/null
@@ -272,7 +275,7 @@ scroll_to_id_from_top second-be-checked || fail "Advanced's settings have no way
 press second-be-checked
 page second-before 10 "the way in opened nothing"
 secure "$ADVANCED"
-begins_with "Start here if someone else" || fail "the words of care do not stand first on the phone that is checked"
+begins_with second-before "Start here if someone else" || fail "the words of care do not stand first on the phone that is checked"
 scroll_to "What the other phone will learn" || fail "the page does not say what the other phone will learn"
 press second-go-on
 page second-digits-page 10 "after the yes there is no page for the digits"
@@ -301,7 +304,15 @@ code_name() {
     has_id second-code || scroll_to_top
     said_by second-code
 }
+# The code is whole on the screen: a square, where one that is cut off by the screen's edge is not.
+code_whole() {
+    dump_screen || return 1
+    local left top right bottom
+    read -r left top right bottom <<<"$(adb shell cat "$DUMP" </dev/null | grep -om1 'resource-id="second-code"[^>]*bounds="[^"]*"' | grep -o 'bounds=.*' | grep -o '[0-9]\+' | paste -sd ' ' -)"
+    [ -n "${bottom:-}" ] && [ $((right - left)) -gt 200 ] && [ $((right - left - bottom + top)) -le 2 ] && [ $((bottom - top - right + left)) -le 2 ]
+}
 first=$(code_name)
+code_whole || fail "the code is not whole on the screen as the page opens"
 [[ $first =~ ^Code\ 1\ of\ ([1-8])$ ]] || fail "the first code is called: $first"
 count=${BASH_REMATCH[1]}
 echo "  $first"
@@ -309,20 +320,32 @@ echo "  $first"
 echo "== A rotation leaves the answer"
 turned 1
 page second-codes 20 "after a rotation the codes were gone"
+within 10 code_whole || fail "on a phone that lies on its side the code is cut off"
 turned 0
 page second-codes 20 "after the second rotation the codes were gone"
 [[ $(code_name) =~ ^Code\ [1-8]\ of\ $count$ ]] || fail "after two rotations the code is called: $(code_name)"
 if [ "$count" -gt 1 ]; then
     press second-next
     [[ $(code_name) == "Code 2 of "* ]] || fail "the next code is called: $(code_name)"
-    # While they change by themselves uiautomator reads no screen, which never comes to rest: held again by a tap at the same place.
+    # While they change by themselves uiautomator may read no screen, since none comes to rest. Where it does, it reads both codes in turn.
     scroll_to_id second-hold || fail "no button to let the codes change"
     [ "$(said_by second-hold)" = "Let them change" ] || fail "a code that was stepped to is not held: $(said_by second-hold)"
     spot=$(adb shell cat "$DUMP" </dev/null | grep -o 'resource-id="second-hold"[^>]*bounds="[^"]*"' | head -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | paste -sd ' ' -)
     read -r left top right bottom <<<"$spot"
     adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2)) </dev/null
     sleep 3
-    if fresh_dump; then echo "  note: the screen could be read while the codes were to change by themselves: look whether they do"; fi
+    names=""
+    looked=0
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
+        if fresh_dump; then
+            name=$(adb shell cat "$DUMP" </dev/null | grep -om1 'Code [1-8] of [1-8]' | sed -n 1p) || name=""
+            [ -n "$name" ] || continue
+            looked=$((looked + 1))
+            case $names in *"$name;"*) ;; *) names="$names$name;" ;; esac
+            case $names in *";"*";"*) break ;; esac
+        fi
+    done
+    case "$looked $names" in "0 "*) echo "  the screen does not come to rest" ;; *";"*";"*) echo "  they change by themselves: $names" ;; *) fail "let to change, the codes stood still for $looked looks: $names" ;; esac
     adb shell input tap $(((left + right) / 2)) $(((top + bottom) / 2)) </dev/null
     within 10 has_id second-hold || fail "the codes were not held again"
     echo "  $(code_name), after they changed by themselves for a while"
@@ -348,7 +371,7 @@ scroll_to_id_from_top second-check-other || fail "the phone's page has no way to
 press second-check-other
 page second-start 10 "the way in opened nothing"
 secure "$BASIC"
-begins_with "Start here if someone else" || fail "the words of care do not stand first on the phone that checks"
+begins_with second-start "Start here if someone else" || fail "the words of care do not stand first on the phone that checks"
 press second-go-on
 page second-ask 10 "after the yes there are no digits"
 question() { said_by second-question | tr -cd 0-9; }
@@ -358,7 +381,8 @@ echo "  $DIGITS"
 # Leaving the page ends the question: whoever comes again begins at the first page, and with other digits.
 left=$DIGITS
 tap_id second-back || fail "the digits have no way back"
-within 10 has_id second-check-other || fail "the digits do not lead back to the phone's page"
+# As every page of the app, it comes back from its top.
+within 10 scroll_to_id_from_top second-check-other || fail "the digits do not lead back to the phone's page"
 press second-check-other
 page second-start 10 "a question that was left came back"
 press second-go-on
@@ -412,6 +436,30 @@ page second-ask 10 "back from the reading there are no digits"
 echo "  the same digits${some:+, and $some}"
 press second-to-reading
 page second-read 10 "the digits do not lead to the reading again"
+no_photos() { [ -z "$(adb shell "run-as $BASIC ls cache/code-photos 2>/dev/null" </dev/null | tr -d '\r')" ]; }
+
+echo "== The phone's own camera"
+# A photo of whatever the emulator's camera shows, which is no code: said so, and the codes read before stay. Without a camera the app comes back with
+# nothing. In both cases no file is left.
+press second-read-photo
+if within 15 has_id com.android.camera2:id/shutter_button; then
+    ! no_photos || fail "no file of Basic's waits for the camera's photo"
+    tap_dumped_id com.android.camera2:id/shutter_button
+    within 15 has_id com.android.camera2:id/done_button || fail "the camera did not offer its photo"
+    tap_dumped_id com.android.camera2:id/done_button
+    page second-read 30 "the camera did not lead back to the reading"
+    no_code() { [[ $(said_by second-said) == "No code of Datapavan's was found"* ]]; }
+    within 60 no_code || fail "of a photo without a code the page says: $(said_by second-said)"
+    echo "  a photo without a code was read"
+else
+    echo "NOT RUN: a photo by the camera: this emulator has none (CI's run with -camera-back none); the way back without one is checked"
+    adb shell input keyevent KEYCODE_BACK </dev/null
+    sleep 2
+    front "$BASIC"
+    page second-read 30 "without a photo the reading was gone"
+fi
+[ -z "$some" ] || within 30 some_read || fail "the camera cost the code read before: $(said_by second-count) $(said_by second-said)"
+within 10 no_photos || fail "the camera's photo is left in Basic's cache"
 
 echo "== The other codes make the result"
 dump "$BASIC" verifier-pick whole >/dev/null
@@ -426,6 +474,7 @@ screen_has "$title" || fail "the result is not called \"$title\""
 if facts_told; then
     scroll_to "Test answer: a release build refuses it" || fail "an emulator's answer is not marked as a test's"
     scroll_to "The other phone.*hardware says" || fail "the result does not say who says it"
+    scroll_to "About this check" || fail "what the hardware does not say has no heading of its own"
     scroll_to "Answered by .*Datapavan Advanced" || fail "the result does not name the edition that answered"
 else
     scroll_to "The hardware did not say how the system was started" || fail "the reason is another than Android 10's emulator gives"
@@ -435,9 +484,24 @@ scroll_to "This check does not find apps that spy" || fail "the limits do not st
 say_wrong_and_back || fail "the result has no line on a mistake of Datapavan's, or did not come back from its page"
 page "$result" 10 "back from the page on a mistake the result was gone"
 press second-leave
-within 10 has_id second-check-other || fail "the result does not lead back to the phone's page"
-no_photos() { [ -z "$(adb shell "run-as $BASIC ls cache/code-photos 2>/dev/null" </dev/null | tr -d '\r')" ]; }
+within 10 scroll_to_id_from_top second-check-other || fail "the result does not lead back to the phone's page"
 no_photos || fail "a photo is left in Basic's cache"
+
+echo "== A photo from before a start: gone under \"Keep nothing on this phone\", where no page comes back for it, and else left for its page"
+kept_before=$(adb shell run-as "$BASIC" cat no_backup/profile </dev/null 2>/dev/null | tr -d '\r')
+begun_with() {
+    adb shell am force-stop "$BASIC" </dev/null
+    adb shell "run-as $BASIC sh -c 'mkdir -p no_backup cache/code-photos && printf $1 > no_backup/profile && echo x > cache/code-photos/0123456789abcdef01234567.jpg'" </dev/null
+    ! no_photos || fail "the photo could not be laid"
+    start_audit "$BASIC" || fail "Basic did not open with the setting $1"
+}
+begun_with on
+within 20 no_photos || fail "with the setting on, the photo of a process that ended is left"
+begun_with off
+sleep 3
+! no_photos || fail "with the setting off, the photo that a page may come back for is gone"
+adb shell am force-stop "$BASIC" </dev/null
+adb shell "run-as $BASIC sh -c 'rm -f cache/code-photos/0123456789abcdef01234567.jpg; printf ${kept_before:-off} > no_backup/profile'" </dev/null
 
 echo "== The readers' processes end, and nothing crashed"
 no_readers() { ! grep -q ':second_phone' <<<"$(adb shell ps -A -o NAME </dev/null | tr -d '\r')"; }
