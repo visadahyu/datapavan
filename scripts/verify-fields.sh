@@ -178,8 +178,23 @@ down_to() {
     done
     return 1
 }
+# Chooses another service than Quad9, with Private DNS off, and waits until what the names' section says takes another room than $1 px. While the chosen
+# service does not answer, the section says so and where names go instead, in as many lines as on strict Private DNS, to the pixel (run 52930137799).
+other_service() {
+    local _
+    private_dns_set plain
+    { scroll_to "Cloudflare, standard" && tap_text "Cloudflare, standard"; } || fail "no second service could be chosen"
+    { scroll_to "Your own resolver" && tap_text "Your own resolver"; } || fail "the user's own resolver could not be opened after the second service"
+    for _ in $(seq 1 12); do
+        names_say
+        [ "$SAYS" = plain ] && { [ $((ROOM - $1)) -ge 40 ] || [ $((ROOM - $1)) -le -40 ]; } && return 0
+        sleep 5
+    done
+    fail "with a second service too what the names' section says takes $ROOM px, as on strict Private DNS: neither answers here, and nothing can be asked"
+}
 # Types a word in the field $1, makes what stands above it change by setting Private DNS to $2, and looks where the field stands before and after; then
-# goes up the page and reads that the text did change, and its height with it: a page on which nothing moved asked nothing.
+# goes up the page and reads that the text did change, and its height with it: a page on which nothing moved asked nothing. Then it is asked once more
+# with another service ($4 is "again" that time).
 change_above() {
     local field=$1 to=$2 where=$3 before word room=$ROOM
     changes=$((changes + 1))
@@ -208,7 +223,18 @@ change_above() {
     names_say
     [ "$SAYS" = "${to%% *}" ] || fail "the names' section says '$SAYS' and not '${to%% *}': what changed above the field is not known ($where)"
     echo "    the text above it took $room px before and takes $ROOM"
-    [ $((ROOM - room)) -ge 40 ] || [ $((ROOM - room)) -le -40 ] || fail "the text above the field changed and took no other room: nothing was asked ($where)"
+    if [ $((ROOM - room)) -lt 40 ] && [ $((ROOM - room)) -gt -40 ]; then
+        [ "${4:-}" != again ] || fail "the text above the field changed and took no other room: nothing was asked ($where)"
+        echo "    so nothing was asked: the chosen service does not answer here. With another service, once more"
+        changes=$((changes - 1))
+        other_service "$ROOM"
+        if [ "$to" = plain ]; then
+            private_dns_set "strict dns.google"
+            names_say
+            [ "$SAYS" = strict ] || fail "the names' section says '$SAYS' and not 'strict' before the text goes once more ($where)"
+        fi
+        change_above "$field" "$to" "$where, with another service" again
+    fi
 }
 
 run_mark=$(log_mark)
