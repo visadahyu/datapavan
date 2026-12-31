@@ -1258,7 +1258,7 @@
     <string name="second_checking">Die Antwort wird geprüft…</string>
     <string name="second_first_title">Was das andere Telefon geantwortet hat</string>
     <string name="second_first">Es gibt noch nichts zum Vergleichen. Von dieser Prüfung wird nichts behalten, daher wird auch die nächste eine erste sein.</string>
-    <string name="second_model_ask">Ist das das Modell des Telefons, das Sie prüfen? Es kann eine Kennung sein, etwa SO-52B: Vergleichen Sie sie mit der Verpackung des Telefons. Ist es ein anderes Modell, hat nicht das Telefon geantwortet, das Sie prüfen, sondern ein drittes. Dasselbe Modell ist kein Beweis: Ein verändertes Telefon kann die Frage an ein drittes Telefon weitergeben.</string>
+    <string name="second_model_ask">Ist es das Modell des Telefons, das Sie prüfen? Es kann eine Kennung sein, etwa SO-52B: Vergleichen Sie sie mit der Verpackung des Telefons. Ist es ein anderes Modell, hat nicht das Telefon geantwortet, das Sie prüfen, sondern ein drittes. Dasselbe Modell ist kein Beweis: Ein verändertes Telefon kann die Frage an ein drittes Telefon weitergeben.</string>
     <string name="second_model_none">Die Hardware des anderen Telefons bestätigt dessen Modell nicht. Viele Telefone bieten das nicht an, und es ist kein Zeichen für eine Veränderung. Aber möglicherweise hat ein drittes Telefon an seiner Stelle geantwortet, und diese Prüfung kann das nicht erkennen.</string>
     <string name="second_says">Die Hardware des anderen Telefons meldet:</string>
     <string name="second_locked">Der Bootloader ist gesperrt: Das andere Telefon startet nur ein System, das es geprüft hat.</string>
