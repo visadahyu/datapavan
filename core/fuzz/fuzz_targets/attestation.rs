@@ -11,7 +11,10 @@
 //! each attested ID returned is 1 to `MAX_ID_BYTES` bytes long (ADR 0056, decision 3).
 #![no_main]
 
-use datapavan_engine::attestation::{Error, KeyDescription, MAX_ID_BYTES, parse_key_description};
+use datapavan_engine::attestation::{
+    AttestedKey, Error, KeyDescription, MAX_ID_BYTES, MAX_PACKAGE_BYTES, Purpose,
+    parse_attested_key, parse_key_description,
+};
 use libfuzzer_sys::fuzz_target;
 
 /// Panics where `parsed` holds an attested ID that is empty or longer than `MAX_ID_BYTES`.
@@ -31,6 +34,24 @@ fn ids_within_bounds(parsed: &Result<KeyDescription<'_>, Error>) {
             assert!((1..=MAX_ID_BYTES).contains(&id.len()), "{} bytes", id.len());
         }
     }
+}
+
+/// What a second phone reads of a key: the description is the audit's, in every case; and an app's name
+/// is within its bounds.
+fn attested(extension: &[u8]) -> Result<AttestedKey<'_>, Error> {
+    let key = parse_attested_key(extension);
+    assert_eq!(
+        key.map(|key| key.description),
+        parse_key_description(extension)
+    );
+    if let Ok(AttestedKey {
+        application_by_system: Some(application),
+        ..
+    }) = key
+    {
+        assert!((1..=MAX_PACKAGE_BYTES).contains(&application.package.len()));
+    }
+    key
 }
 
 /// One DER element, with its length in the shortest form.
@@ -98,6 +119,7 @@ fn entries(locked: u8, boot: u8, patch: [u8; 3], ids: [&[u8]; 5]) -> Vec<u8> {
 
 fuzz_target!(|data: &[u8]| {
     ids_within_bounds(&parse_key_description(data));
+    let _ = attested(data);
 
     // Locked and verified, patched 2025-07, a Pixel 9 Pro's IDs, in hardware; unlocked and
     // unverified, patched 2026-08, other IDs, in software. Each list is also tried empty, so that a
@@ -148,6 +170,23 @@ fuzz_target!(|data: &[u8]| {
         assert!(parsed.is_err() || parsed == expected, "{parsed:?}");
         assert_eq!(parsed.is_err(), as_read.is_err(), "{parsed:?} {as_read:?}");
     }
+
+    // The hardware says that the key signs and was brought in: whatever the system's list holds, the key
+    // is no attest key and was not generated there. With the bytes as the hardware's own list too, a
+    // purpose is told only once it is read soundly.
+    let signs = [
+        der(&[0xa1], &der(&[0x31], &der(&[0x02], &[2]))),
+        der(&[0xbf, 0x85, 0x3e], &der(&[0x02], &[2])),
+    ]
+    .concat();
+    if let Ok(key) = attested(&extension(1, data, &signs)) {
+        assert!(key.purposes.is_some_and(|p| p.is_only(Purpose::Sign)));
+        assert!(!key.generated);
+    }
+    let _ = attested(&as_read_bytes);
+    // The bytes as the app's own part, where the parser goes deepest.
+    let application = extension(1, &der(&[0xbf, 0x85, 0x45], &der(&[0x04], data)), &[]);
+    assert!(attested(&application).is_ok());
 
     // The bytes as a rootOfTrust: a malformed root of trust is absent, and never makes the rest of
     // the extension fail.

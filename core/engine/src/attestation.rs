@@ -77,13 +77,32 @@
 //! them, since they need a privileged permission (`READ_PRIVILEGED_PHONE_STATE`), and if a keystore
 //! wrote them anyway, no identifier of the phone itself crosses into the app.
 //!
+//! # What a second phone asks of a key
+//!
+//! A phone that checks another one ([`parse_attested_key`], ADR 0040, decision 6) needs three facts more
+//! than the audit of the phone itself, which made its key a moment before and knows it:
+//!
+//! - **What the key may be used for** (`purpose`, tag 1) and **whether the hardware made it** (`origin`,
+//!   tag 702), from the authoritative list alone, as every value above. They decide whether a certificate
+//!   that this key signs can be believed: a key that may sign anything can sign an attestation with any
+//!   words in it, and only one whose sole purpose is to attest cannot. So a repeated entry whose copies
+//!   differ, a malformed one and one that is only in the system's list are all "not known", and a caller
+//!   that asks for one purpose gets no from each.
+//! - **Which app asked for the key** (`attestationApplicationId`, tag 709). Keystore writes it, so it stands
+//!   in the software-enforced list and is **the system's word**, worth as much as the boot state beside it:
+//!   it is read from that list alone, and named so. It is read only when it names one package and one
+//!   signer: more than one package means a shared user ID, more than one signer an app signed by several,
+//!   and Datapavan is neither.
+//!
 //! # Depth
 //!
 //! The parser descends by the schema, never by the input, and without recursion: the deepest
 //! element it reads is a field of `RootOfTrust`, five elements below the extension's OCTET STRING
 //! (`KeyDescription`, an authorization list, the `[704]` wrapper, `RootOfTrust`, the field). An
-//! attested ID is four below (`KeyDescription`, the list, the wrapper, its OCTET STRING). Nesting in
-//! the input cannot take it deeper, so it needs no depth limit.
+//! attested ID is four below (`KeyDescription`, the list, the wrapper, its OCTET STRING), and the name
+//! of the app that asked, the deepest of all, eight (`KeyDescription`, the list, the wrapper, its OCTET
+//! STRING, the `AttestationApplicationId` in it, a SET, a package's SEQUENCE, the name). Nesting in the
+//! input cannot take it deeper, so it needs no depth limit.
 
 use core::fmt;
 
@@ -98,6 +117,14 @@ const TAG_ATTESTATION_ID_DEVICE: u32 = 711;
 const TAG_ATTESTATION_ID_PRODUCT: u32 = 712;
 const TAG_ATTESTATION_ID_MANUFACTURER: u32 = 716;
 const TAG_ATTESTATION_ID_MODEL: u32 = 717;
+
+/// The entries that a second phone reads besides ([`parse_attested_key`]).
+const TAG_PURPOSE: u32 = 1;
+const TAG_ORIGIN: u32 = 702;
+const TAG_ATTESTATION_APPLICATION_ID: u32 = 709;
+
+/// The longest package name read: Android's own limit is 223 bytes.
+pub const MAX_PACKAGE_BYTES: usize = 223;
 
 /// The longest attested ID read: longer ones are absent. Android's own names are far shorter, and
 /// the record that carries them to the app stays small.
@@ -188,6 +215,52 @@ pub struct KeyDescription<'a> {
     pub attestation_ids: AttestationIds<'a>,
 }
 
+/// A purpose that a key may have, by `KeyMint`'s number for it (`KeyPurpose.aidl`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u32)]
+pub enum Purpose {
+    /// To sign what an app hands it.
+    Sign = 2,
+    /// To sign attestations of other keys, whose words the hardware writes, and nothing else.
+    AttestKey = 7,
+}
+
+/// The purposes that an attestation lists for its key.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Purposes(u32);
+
+impl Purposes {
+    /// Whether the key may be used for `purpose` and for nothing else.
+    #[must_use]
+    pub const fn is_only(self, purpose: Purpose) -> bool {
+        self.0 == 1 << purpose as u32
+    }
+}
+
+/// The app that asked for a key: what the system says, not the hardware.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Application<'a> {
+    /// Its package name, 1 to [`MAX_PACKAGE_BYTES`] bytes.
+    pub package: &'a [u8],
+    /// The SHA-256 of its signing certificate.
+    pub signer: &'a [u8; 32],
+}
+
+/// A `KeyDescription` with what a second phone asks of the key besides (see the module documentation).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct AttestedKey<'a> {
+    /// What the audit reads, unchanged.
+    pub description: KeyDescription<'a>,
+    /// What the key may be used for, from the same list as [`KeyDescription::root_of_trust`]. Absent
+    /// when that list does not say it soundly.
+    pub purposes: Option<Purposes>,
+    /// Whether that list says that the key was generated where it lives. False where it was brought in,
+    /// and where nothing sound is said.
+    pub generated: bool,
+    /// The one app, with one signer, that the system says asked for the key.
+    pub application_by_system: Option<Application<'a>>,
+}
+
 /// Why a `KeyDescription` could not be decoded.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Error {
@@ -227,62 +300,163 @@ impl std::error::Error for Error {}
 /// # Errors
 ///
 /// Returns an [`Error`] when the input is not a well-formed `KeyDescription` in DER.
-pub fn parse_key_description<'a>(extension: &'a [u8]) -> Result<KeyDescription<'a>, Error> {
-    let wrapper = read_one(extension)?.expect(OCTET_STRING)?;
-    let mut fields = read_one(wrapper)?.contents(SEQUENCE)?;
+pub fn parse_key_description(extension: &[u8]) -> Result<KeyDescription<'_>, Error> {
+    let fields = Fields::read(extension)?;
+    Ok(fields.describe(&fields.entries()?))
+}
 
-    let attestation_version = fields.required()?.integer()?;
-    let attestation_level = security_level(fields.required()?.enumerated()?)?;
-    // keyMintVersion: checked, but the audit does not use it.
-    fields.required()?.integer()?;
-    let keymint_level = security_level(fields.required()?.enumerated()?)?;
-    let attestation_challenge = fields.required()?.expect(OCTET_STRING)?;
-    // uniqueId: checked, but the audit does not use it.
-    fields.required()?.expect(OCTET_STRING)?;
-    let software = fields.required()?.contents(SEQUENCE)?;
-    let hardware = fields.required()?.contents(SEQUENCE)?;
-    fields.finish()?;
-
-    // A key the attestation calls hardware-backed but whose own level is software (or the other
-    // way round, as on early Pixels, where a software keystore attests keys of an older trusted
-    // environment) is trusted only as far as the weaker of the two.
-    let security_level = attestation_level.min(keymint_level);
-    let (authoritative, other) = match security_level {
-        SecurityLevel::Software => (software, hardware),
-        SecurityLevel::TrustedEnvironment | SecurityLevel::StrongBox => (hardware, software),
-    };
-    // The other list is read only far enough to know that it is well formed.
-    for entry in other {
-        entry?;
+/// The same, with what a phone that checks another one asks of the key besides.
+///
+/// # Errors
+///
+/// Returns an [`Error`] exactly where [`parse_key_description`] does.
+pub fn parse_attested_key(extension: &[u8]) -> Result<AttestedKey<'_>, Error> {
+    let fields = Fields::read(extension)?;
+    let entries = fields.entries()?;
+    // Read from the system's list whatever the security level: no keystore has another place for it.
+    let mut application_id = Entry::Absent;
+    for entry in fields.software.clone() {
+        let entry = entry?;
+        if entry.tag.class == CLASS_CONTEXT && entry.tag.number == TAG_ATTESTATION_APPLICATION_ID {
+            application_id.add(entry);
+        }
     }
-    let entries = entries(authoritative)?;
-
-    // A malformed entry counts as absent: see the module documentation.
-    let integer = |entry: Entry<'_>| {
-        entry
+    Ok(AttestedKey {
+        description: fields.describe(&entries),
+        purposes: entries
+            .purpose
+            .value()
+            .and_then(|entry| purposes(entry).ok()),
+        generated: entries
+            .origin
             .value()
             .and_then(|entry| explicit(entry).and_then(Element::integer).ok())
-    };
-    let id = |entry: Entry<'a>| entry.value().and_then(|entry| octets(entry).ok());
-    Ok(KeyDescription {
-        attestation_version,
-        security_level,
-        attestation_challenge,
-        root_of_trust: entries
-            .root_of_trust
+            == Some(ORIGIN_GENERATED),
+        application_by_system: application_id
             .value()
-            .and_then(|entry| root_of_trust(entry).ok()),
-        os_version: integer(entries.os_version),
-        os_patch_level: integer(entries.os_patch_level).and_then(patch_level),
-        vendor_patch_level: integer(entries.vendor_patch_level).and_then(patch_level),
-        boot_patch_level: integer(entries.boot_patch_level).and_then(patch_level),
-        attestation_ids: AttestationIds {
-            brand: id(entries.brand),
-            device: id(entries.device),
-            product: id(entries.product),
-            manufacturer: id(entries.manufacturer),
-            model: id(entries.model),
-        },
+            .and_then(|entry| application(entry).ok()),
+    })
+}
+
+/// `KeyMint`'s number for a key generated where it lives (`KeyOrigin.aidl`).
+const ORIGIN_GENERATED: u32 = 0;
+
+/// The fields of a `KeyDescription`, its two lists not read yet.
+struct Fields<'a> {
+    attestation_version: u32,
+    security_level: SecurityLevel,
+    attestation_challenge: &'a [u8],
+    software: Elements<'a>,
+    hardware: Elements<'a>,
+}
+
+impl<'a> Fields<'a> {
+    fn read(extension: &'a [u8]) -> Result<Self, Error> {
+        let wrapper = read_one(extension)?.expect(OCTET_STRING)?;
+        let mut fields = read_one(wrapper)?.contents(SEQUENCE)?;
+
+        let attestation_version = fields.required()?.integer()?;
+        let attestation_level = security_level(fields.required()?.enumerated()?)?;
+        // keyMintVersion: checked, but the audit does not use it.
+        fields.required()?.integer()?;
+        let keymint_level = security_level(fields.required()?.enumerated()?)?;
+        let attestation_challenge = fields.required()?.expect(OCTET_STRING)?;
+        // uniqueId: checked, but the audit does not use it.
+        fields.required()?.expect(OCTET_STRING)?;
+        let software = fields.required()?.contents(SEQUENCE)?;
+        let hardware = fields.required()?.contents(SEQUENCE)?;
+        fields.finish()?;
+        Ok(Self {
+            attestation_version,
+            // A key the attestation calls hardware-backed but whose own level is software (or the
+            // other way round, as on early Pixels, where a software keystore attests keys of an older
+            // trusted environment) is trusted only as far as the weaker of the two.
+            security_level: attestation_level.min(keymint_level),
+            attestation_challenge,
+            software,
+            hardware,
+        })
+    }
+
+    /// The entries of the authoritative list, once the other is known to be well formed.
+    fn entries(&self) -> Result<Entries<'a>, Error> {
+        let (authoritative, other) = match self.security_level {
+            SecurityLevel::Software => (&self.software, &self.hardware),
+            SecurityLevel::TrustedEnvironment | SecurityLevel::StrongBox => {
+                (&self.hardware, &self.software)
+            }
+        };
+        // The other list is read only far enough to know that it is well formed.
+        for entry in other.clone() {
+            entry?;
+        }
+        entries(authoritative.clone())
+    }
+
+    fn describe(&self, entries: &Entries<'a>) -> KeyDescription<'a> {
+        // A malformed entry counts as absent: see the module documentation.
+        let integer = |entry: Entry<'_>| {
+            entry
+                .value()
+                .and_then(|entry| explicit(entry).and_then(Element::integer).ok())
+        };
+        let id = |entry: Entry<'a>| entry.value().and_then(|entry| octets(entry).ok());
+        KeyDescription {
+            attestation_version: self.attestation_version,
+            security_level: self.security_level,
+            attestation_challenge: self.attestation_challenge,
+            root_of_trust: entries
+                .root_of_trust
+                .value()
+                .and_then(|entry| root_of_trust(entry).ok()),
+            os_version: integer(entries.os_version),
+            os_patch_level: integer(entries.os_patch_level).and_then(patch_level),
+            vendor_patch_level: integer(entries.vendor_patch_level).and_then(patch_level),
+            boot_patch_level: integer(entries.boot_patch_level).and_then(patch_level),
+            attestation_ids: AttestationIds {
+                brand: id(entries.brand),
+                device: id(entries.device),
+                product: id(entries.product),
+                manufacturer: id(entries.manufacturer),
+                model: id(entries.model),
+            },
+        }
+    }
+}
+
+/// The purposes inside their entry, a SET OF INTEGER. A number that no purpose has yet is kept, so that
+/// it is never taken for a key with one purpose; one past 31 makes the entry malformed.
+fn purposes(entry: Element<'_>) -> Result<Purposes, Error> {
+    let mut found = 0;
+    for purpose in explicit(entry)?.contents(SET)? {
+        found |= 1u32
+            .checked_shl(purpose?.integer()?)
+            .ok_or(Error::InvalidValue)?;
+    }
+    Ok(Purposes(found))
+}
+
+/// The app inside an `attestationApplicationId`: an OCTET STRING that holds a SEQUENCE of its own, a SET
+/// of packages (name and version) and a SET of signers' digests. One of each, or none is told.
+fn application(entry: Element<'_>) -> Result<Application<'_>, Error> {
+    let mut fields = read_one(explicit(entry)?.expect(OCTET_STRING)?)?.contents(SEQUENCE)?;
+    let mut packages = fields.required()?.contents(SET)?;
+    let mut signers = fields.required()?.contents(SET)?;
+    fields.finish()?;
+    let mut package = packages.required()?.contents(SEQUENCE)?;
+    packages.finish()?;
+    let name = package.required()?.expect(OCTET_STRING)?;
+    // The version may be longer than 32 bits, and nothing asks for it.
+    package.required()?.expect(INTEGER)?;
+    package.finish()?;
+    let signer = signers.required()?.expect(OCTET_STRING)?;
+    signers.finish()?;
+    if name.is_empty() || name.len() > MAX_PACKAGE_BYTES {
+        return Err(Error::InvalidValue);
+    }
+    Ok(Application {
+        package: name,
+        signer: signer.try_into().map_err(|_| Error::InvalidValue)?,
     })
 }
 
@@ -331,6 +505,8 @@ impl<'a> Entry<'a> {
 /// The entries of an authorization list that the audit reads.
 #[derive(Default)]
 struct Entries<'a> {
+    purpose: Entry<'a>,
+    origin: Entry<'a>,
     root_of_trust: Entry<'a>,
     os_version: Entry<'a>,
     os_patch_level: Entry<'a>,
@@ -352,6 +528,8 @@ fn entries(list: Elements<'_>) -> Result<Entries<'_>, Error> {
             continue;
         }
         match entry.tag.number {
+            TAG_PURPOSE => found.purpose.add(entry),
+            TAG_ORIGIN => found.origin.add(entry),
             TAG_ROOT_OF_TRUST => found.root_of_trust.add(entry),
             TAG_OS_VERSION => found.os_version.add(entry),
             TAG_OS_PATCH_LEVEL => found.os_patch_level.add(entry),
@@ -442,6 +620,7 @@ const INTEGER: Tag = Tag::universal(2, false);
 const OCTET_STRING: Tag = Tag::universal(4, false);
 const ENUMERATED: Tag = Tag::universal(10, false);
 const SEQUENCE: Tag = Tag::universal(16, true);
+const SET: Tag = Tag::universal(17, true);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Tag {
@@ -589,6 +768,7 @@ fn unsigned(content: &[u8]) -> Result<u32, Error> {
 }
 
 /// The elements inside a constructed element, read in order. After an error it yields nothing more.
+#[derive(Clone)]
 struct Elements<'a> {
     rest: &'a [u8],
 }
@@ -1450,6 +1630,228 @@ mod tests {
         for value in parsed.attestation_ids.all().into_iter().flatten() {
             assert!(!value.windows(marker.len()).any(|w| w == marker));
         }
+    }
+
+    /// An `attestationApplicationId` of these packages and signers.
+    fn application_id(packages: &[&[u8]], signers: &[&[u8]]) -> Node {
+        let of = |name: &&[u8]| sequence(vec![octets(name), integer(1 << 40)], 2);
+        explicit(
+            TAG_ATTESTATION_APPLICATION_ID,
+            octets(&encode(&sequence(
+                vec![
+                    set(packages.iter().map(of).collect()),
+                    set(signers.iter().map(|signer| octets(signer)).collect()),
+                ],
+                2,
+            ))),
+        )
+    }
+
+    /// The purposes, whether the key was generated where it lives, and the app's name.
+    type Told = (Option<Purposes>, bool, Option<Vec<u8>>);
+
+    /// What `key` reads of an extension at `level` with these lists: the purposes, whether the key was
+    /// generated there, and the app's name.
+    fn key(level: (u8, u8), software: Vec<Node>, hardware: Vec<Node>) -> Result<Told, Error> {
+        let bytes = encode(&extension(level, software, hardware));
+        let key = parse_attested_key(&bytes)?;
+        assert_eq!(Ok(key.description), parse_key_description(&bytes));
+        if let Some(application) = key.application_by_system {
+            assert_eq!(application.signer, &[0xcc; 32]);
+        }
+        Ok((
+            key.purposes,
+            key.generated,
+            key.application_by_system.map(|app| app.package.to_vec()),
+        ))
+    }
+
+    fn purpose(numbers: &[u64]) -> Node {
+        explicit(
+            TAG_PURPOSE,
+            set(numbers.iter().map(|&number| integer(number)).collect()),
+        )
+    }
+
+    const ONLY_SIGNS: Purposes = Purposes(1 << 2);
+    const ONLY_ATTESTS: Purposes = Purposes(1 << 7);
+
+    #[test]
+    fn a_key_that_may_do_more_than_attest_is_not_an_attest_key() {
+        let of = |numbers: &[u64]| {
+            key(TEE, vec![], vec![purpose(numbers)])
+                .ok()
+                .and_then(|(purposes, _, _)| purposes)
+        };
+        let attests = |numbers: &[u64]| of(numbers).map(|p| p.is_only(Purpose::AttestKey));
+        assert_eq!(attests(&[7]), Some(true));
+        assert_eq!(attests(&[7, 7]), Some(true));
+        assert_eq!(attests(&[2]), Some(false));
+        assert_eq!(attests(&[2, 7]), Some(false));
+        assert_eq!(attests(&[7, 2]), Some(false));
+        // One that no KeyMint has yet, beside it.
+        assert_eq!(attests(&[7, 9]), Some(false));
+        assert_eq!(attests(&[]), Some(false));
+        // 39 would fold onto 7 if the shift wrapped.
+        assert_eq!(of(&[39]), None);
+        assert_eq!(of(&[7, 32]), None);
+        assert_eq!(of(&[2]).map(|p| p.is_only(Purpose::Sign)), Some(true));
+        assert_eq!(of(&[2, 3]).map(|p| p.is_only(Purpose::Sign)), Some(false));
+    }
+
+    #[test]
+    fn purpose_and_origin_are_the_hardwares_word_or_nothing() {
+        let attest = || vec![purpose(&[7]), explicit(TAG_ORIGIN, integer(0))];
+        let sign = || vec![purpose(&[2]), explicit(TAG_ORIGIN, integer(2))];
+        assert_eq!(
+            key(TEE, vec![], attest()),
+            Ok((Some(ONLY_ATTESTS), true, None))
+        );
+        // The system says that it only attests and was made there; the hardware says that it signs and
+        // was brought in, or says nothing.
+        assert_eq!(
+            key(TEE, attest(), sign()),
+            Ok((Some(ONLY_SIGNS), false, None))
+        );
+        assert_eq!(key(TEE, attest(), vec![]), Ok((None, false, None)));
+        assert_eq!(key((2, 2), attest(), vec![]), Ok((None, false, None)));
+        // A software attestation reads the system's list, as for every value; its level says so.
+        assert_eq!(
+            key((0, 1), attest(), sign()),
+            Ok((Some(ONLY_ATTESTS), true, None))
+        );
+        // Two copies that differ, in either order; two that agree.
+        for (first, second) in [(7, 2), (2, 7)] {
+            let twice = vec![purpose(&[first]), purpose(&[second])];
+            assert_eq!(key(TEE, vec![], twice), Ok((None, false, None)));
+        }
+        assert_eq!(
+            key(TEE, vec![], vec![purpose(&[7]), purpose(&[7])]),
+            Ok((Some(ONLY_ATTESTS), false, None))
+        );
+        // Malformed inside: a bare INTEGER for the SET, an origin of another type.
+        let bent = vec![
+            explicit(TAG_PURPOSE, integer(7)),
+            explicit(TAG_ORIGIN, octets(&[0])),
+        ];
+        assert_eq!(key(TEE, vec![], bent), Ok((None, false, None)));
+        // Derived, brought in, unknown, brought in under wrap.
+        for origin in 1..=4 {
+            let list = vec![explicit(TAG_ORIGIN, integer(origin))];
+            assert_eq!(key(TEE, vec![], list), Ok((None, false, None)));
+        }
+    }
+
+    #[test]
+    fn the_app_is_read_from_the_systems_list_and_only_when_it_is_one() {
+        let name: &[u8] = b"org.visadahyu.datapavan";
+        let (signer, other): (&[u8], &[u8]) = (&[0xcc; 32], &[0xdd; 32]);
+        let app = |id: Node| key(TEE, vec![id], vec![]).map(|(_, _, app)| app);
+        assert_eq!(
+            app(application_id(&[name], &[signer])),
+            Ok(Some(name.to_vec()))
+        );
+        // The same, said by a hardware list, where no keystore writes it.
+        assert_eq!(
+            key(TEE, vec![], vec![application_id(&[name], &[signer])]),
+            Ok((None, false, None))
+        );
+        let longest = [b'a'; MAX_PACKAGE_BYTES];
+        assert_eq!(
+            app(application_id(&[&longest], &[signer])),
+            Ok(Some(longest.to_vec()))
+        );
+        for id in [
+            application_id(&[name, b"com.example"], &[signer]),
+            application_id(&[name], &[signer, other]),
+            application_id(&[], &[signer]),
+            application_id(&[name], &[]),
+            application_id(&[b""], &[signer]),
+            application_id(&[&[b'a'; MAX_PACKAGE_BYTES + 1]], &[signer]),
+            application_id(&[name], &[&[0xcc; 31]]),
+            application_id(&[name], &[&[0xcc; 33]]),
+            explicit(TAG_ATTESTATION_APPLICATION_ID, octets(b"application id")),
+            explicit(TAG_ATTESTATION_APPLICATION_ID, integer(1)),
+        ] {
+            assert_eq!(app(id), Ok(None));
+        }
+        let twice = vec![
+            application_id(&[name], &[signer]),
+            application_id(&[b"com.example"], &[signer]),
+        ];
+        assert_eq!(key(TEE, twice, vec![]), Ok((None, false, None)));
+    }
+
+    /// On every real phone's chain of the corpus: the description is the one the audit reads, and the
+    /// rest is what Google's library reads of the same chains (their `.json` beside them), but for the
+    /// first Pixel, whose attestation is a software one: the hardware list, where its purpose and origin
+    /// stand, is not its authority. None of these keys is an attest key.
+    #[test]
+    fn every_real_device_says_what_its_key_is_for() {
+        const COLLECTOR: &str =
+            "com.google.wireless.android.security.attestationverifier.collector";
+        const GOOGLE: [u8; 4] = [0x10, 0x39, 0x38, 0xee];
+        let sign = Some(Purposes(1 << 2));
+        let sign_and_verify = Some(Purposes(1 << 2 | 1 << 3));
+        let mut told = Vec::new();
+        for (path, extension, _) in corpus() {
+            let key = parse_attested_key(&extension);
+            assert_eq!(
+                key.map(|key| key.description),
+                parse_key_description(&extension),
+                "{path}"
+            );
+            if let (false, Ok(key)) = (path.starts_with("invalid/"), key) {
+                let app = key.application_by_system.map(|app| {
+                    let name = String::from_utf8_lossy(app.package).into_owned();
+                    (name, app.signer.first_chunk::<4>().copied())
+                });
+                let phone = path.split('/').next().unwrap_or_default();
+                told.push((phone, key.purposes, key.generated, app));
+            }
+        }
+        let app = |name: &str, signer| Some((name.to_owned(), Some(signer)));
+        assert_eq!(
+            told,
+            vec![
+                ("akita", sign, true, app(COLLECTOR, GOOGLE)),
+                ("blueline", sign, true, app(COLLECTOR, GOOGLE)),
+                (
+                    "caiman",
+                    sign_and_verify,
+                    true,
+                    app("com.google.android.attestation", GOOGLE)
+                ),
+                ("marlin", None, false, app(COLLECTOR, GOOGLE)),
+                (
+                    "samsung-a40",
+                    sign,
+                    true,
+                    app(
+                        "org.visadahyu.datapavan.identityprobe",
+                        [0x92, 0xd5, 0xa8, 0x72]
+                    )
+                ),
+                (
+                    "sony-xperia10-iii",
+                    sign,
+                    true,
+                    app("com.android.vending", [0xf0, 0xfd, 0x6c, 0x5b])
+                ),
+                (
+                    "tokay",
+                    sign,
+                    true,
+                    app("android.keystore.cts", [0x6c, 0xec, 0xc5, 0x0e])
+                ),
+                (
+                    "walleye",
+                    sign_and_verify,
+                    true,
+                    app("com.google.android.attestation", GOOGLE)
+                ),
+            ]
+        );
     }
 
     #[test]
