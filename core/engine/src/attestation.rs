@@ -230,10 +230,16 @@ pub enum Purpose {
 pub struct Purposes(u32);
 
 impl Purposes {
+    /// The purposes of a key that may be used for `purpose` and for nothing else.
+    #[must_use]
+    pub const fn only(purpose: Purpose) -> Self {
+        Self(1 << purpose as u32)
+    }
+
     /// Whether the key may be used for `purpose` and for nothing else.
     #[must_use]
     pub const fn is_only(self, purpose: Purpose) -> bool {
-        self.0 == 1 << purpose as u32
+        self.0 == Self::only(purpose).0
     }
 }
 

@@ -4,6 +4,7 @@ import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 import java.nio.charset.CharacterCodingException
 import java.nio.charset.CodingErrorAction
+import java.util.Locale
 
 /**
  * The fields of a key attestation's KeyDescription, as the Rust engine decodes them in the parsers' isolated
@@ -14,6 +15,10 @@ import java.nio.charset.CodingErrorAction
  * unit, ADR 0056), present only for a key made with the device's properties: each is the keystore's bytes read as
  * strict UTF-8, and absent where they are not, or where they are not 1 to [MAX_ID_BYTES] bytes, as the engine reads
  * them.
+ *
+ * What a phone that checks another one asks of the key besides (ADR 0071), and the audit of this phone does not: what the
+ * key is for and whether the hardware made it, from the same list; and which app asked for it, which is the system's word
+ * whatever the [securityLevel].
  */
 class AttestationFields(
     val attestationVersion: Long,
@@ -40,10 +45,17 @@ class AttestationFields(
     val product: String? = null,
     val manufacturer: String? = null,
     val model: String? = null,
+    /** The one purpose the key has, by KeyMint's number (2 signs, 7 attests other keys); null where it has another, or several, or it is not told. */
+    val solePurpose: Int? = null,
+    /** Whether the key was made where it lives; false where it was brought in, and where that is not told. */
+    val generated: Boolean = false,
+    /** The package of the app that the system says asked for the key, and the SHA-256 of its signing certificate in lowercase hex. */
+    val applicationPackage: String? = null,
+    val applicationSigner: String? = null,
 ) {
     companion object {
         /** Format of the record, which `core/jni` writes. */
-        private const val FORMAT: Byte = 2
+        private const val FORMAT: Byte = 3
 
         /**
          * The longest attested ID, in bytes: `core/engine`'s `attestation::MAX_ID_BYTES`. The engine never writes a
@@ -51,6 +63,10 @@ class AttestationFields(
          * (the identity unit's review, n3).
          */
         internal const val MAX_ID_BYTES = 256
+
+        /** The longest package name: `core/engine`'s `attestation::MAX_PACKAGE_BYTES`. */
+        internal const val MAX_PACKAGE_BYTES = 223
+        private const val SHA256_BYTES = 32
 
         /**
          * Reads the record that NativeCore.parseAttestation returns, or null when it is not one: it comes from
@@ -61,11 +77,13 @@ class AttestationFields(
             if (buffer.get() != FORMAT) {
                 null
             } else {
-                val numbers = LongArray(8) { buffer.getLong() }
-                val bytes = List(8) { bytes(buffer) }
+                val numbers = LongArray(10) { buffer.getLong() }
+                val bytes = List(10) { bytes(buffer) }
                 val challenge = bytes[0]
                 val valid = numbers[0] in 0..UInt.MAX_VALUE.toLong() && numbers[1] in 0..2 && numbers[2] in -1..1 &&
-                    numbers[3] in -1..3 && numbers.drop(4).all { it in -1..Int.MAX_VALUE.toLong() }
+                    numbers[3] in -1..3 && numbers.drop(4).all { it in -1..Int.MAX_VALUE.toLong() } && numbers[9] in 0..1
+                val asked = bytes[8]?.takeIf { it.size in 1..MAX_PACKAGE_BYTES }?.let(::utf8)
+                val signer = bytes[9]?.takeIf { it.size == SHA256_BYTES }?.joinToString("") { "%02x".format(Locale.ROOT, it) }
                 if (buffer.hasRemaining() || challenge == null || !valid) {
                     null
                 } else {
@@ -87,6 +105,11 @@ class AttestationFields(
                         product = id(bytes[5]),
                         manufacturer = id(bytes[6]),
                         model = id(bytes[7]),
+                        solePurpose = int(8),
+                        generated = numbers[9] == 1L,
+                        // One without the other says nothing.
+                        applicationPackage = asked.takeIf { signer != null },
+                        applicationSigner = signer.takeIf { asked != null },
                     )
                 }
             }

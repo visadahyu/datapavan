@@ -8,7 +8,8 @@
 //! `EnvUnowned::with_env` catches panics so they never unwind into the JVM; release builds use
 //! `panic = "abort"`, which ends the process first.
 
-use datapavan_engine::attestation::{self, SecurityLevel, VerifiedBootState};
+use datapavan_engine::answer;
+use datapavan_engine::attestation::{self, Purpose, SecurityLevel, VerifiedBootState};
 use datapavan_engine::datapack;
 use datapavan_engine::trackers::Signatures;
 use datapavan_engine::transparency::{self, Question};
@@ -42,7 +43,9 @@ pub extern "system" fn Java_org_visadahyu_datapavan_core_NativeCore_version<'cal
 /// from the hardware-enforced list when it is 1 or 2, and from the software-enforced list only when
 /// it is 0, so a value the hardware left out is absent even where the system wrote one into the
 /// other list (see the engine's `attestation` module). So do the attested IDs; the serial and the
-/// IMEI never reach the record, since the engine does not decode them.
+/// IMEI never reach the record, since the engine does not decode them. What a phone that checks another
+/// one asks of the key besides follows them (ADR 0071): its one purpose and whether the hardware made it,
+/// from the same list, and the app that the system says asked for it.
 // SAFETY: `no_mangle` exports this function under the JNI-mangled name the JVM resolves for
 // `NativeCore.parseAttestation`. The name is unique within this library, and the signature matches
 // the static Kotlin declaration `external fun parseAttestation(extension: ByteArray): ByteArray`.
@@ -55,25 +58,29 @@ pub extern "system" fn Java_org_visadahyu_datapavan_core_NativeCore_parseAttesta
     unowned_env
         .with_env(|env| -> Result<_, Error> {
             let bytes = env.convert_byte_array(&extension)?;
-            let description = attestation::parse_key_description(&bytes)
+            let key = attestation::parse_attested_key(&bytes)
                 .map_err(|e| Error::ParseFailed(e.to_string()))?;
-            env.byte_array_from_slice(&encode(&description))
+            env.byte_array_from_slice(&encode(&key))
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }
 
 /// Format of the record [`encode`] writes, which `AttestationFields.decode` in the app checks.
-const ATTESTATION_RECORD: u8 = 2;
+const ATTESTATION_RECORD: u8 = 3;
 
-/// Writes a `KeyDescription` as the record `AttestationFields.decode` reads, big-endian: the format
-/// byte; eight 64-bit integers, -1 where absent: attestationVersion, securityLevel (0 software,
+/// Writes an attested key as the record `AttestationFields.decode` reads, big-endian: the format
+/// byte; ten 64-bit integers, -1 where absent: attestationVersion, securityLevel (0 software,
 /// 1 trusted environment, 2 `StrongBox`), deviceLocked (0 or 1), verifiedBoot (0 verified,
 /// 1 self-signed, 2 unverified, 3 failed), osVersion, then the OS, vendor and boot patch levels as
-/// `YYYYMM`; then eight byte strings, each a 32-bit length, -1 where absent, and its bytes:
+/// `YYYYMM`, the key's one purpose (`KeyMint`'s number of a [`Purpose`], absent for a key with another
+/// purpose, with several, or whose purposes are not told soundly) and whether the hardware made the key
+/// (0 or 1); then ten byte strings, each a 32-bit length, -1 where absent, and its bytes:
 /// attestationChallenge, verifiedBootKey, verifiedBootHash, then the attested brand, device,
 /// product, manufacturer and model (format 2, the identity unit; each 1 to
-/// [`attestation::MAX_ID_BYTES`] bytes).
-fn encode(description: &attestation::KeyDescription<'_>) -> Vec<u8> {
+/// [`attestation::MAX_ID_BYTES`] bytes), then the package and the signer's SHA-256 of the app that the
+/// system says asked for the key, both or neither (format 3, the Verifier, as the two last integers).
+fn encode(key: &attestation::AttestedKey<'_>) -> Vec<u8> {
+    let description = &key.description;
     let level = match description.security_level {
         SecurityLevel::Software => 0,
         SecurityLevel::TrustedEnvironment => 1,
@@ -87,6 +94,9 @@ fn encode(description: &attestation::KeyDescription<'_>) -> Vec<u8> {
         VerifiedBootState::Failed => 3,
     });
     let number = |value: Option<u32>| value.map_or(-1, i64::from);
+    let purpose = [Purpose::Sign, Purpose::AttestKey]
+        .into_iter()
+        .find(|&purpose| key.purposes.is_some_and(|known| known.is_only(purpose)));
     let mut out = vec![ATTESTATION_RECORD];
     for value in [
         i64::from(description.attestation_version),
@@ -97,10 +107,13 @@ fn encode(description: &attestation::KeyDescription<'_>) -> Vec<u8> {
         number(description.os_patch_level),
         number(description.vendor_patch_level),
         number(description.boot_patch_level),
+        number(purpose.map(|purpose| purpose as u32)),
+        i64::from(key.generated),
     ] {
         out.extend(value.to_be_bytes());
     }
     let ids = description.attestation_ids;
+    let application = key.application_by_system;
     for bytes in [
         Some(description.attestation_challenge),
         root.map(|root| root.verified_boot_key),
@@ -110,6 +123,8 @@ fn encode(description: &attestation::KeyDescription<'_>) -> Vec<u8> {
         ids.product,
         ids.manufacturer,
         ids.model,
+        application.map(|app| app.package),
+        application.map(|app| &app.signer[..]),
     ] {
         // An extension is far shorter than 2 GiB, so every length fits.
         let length = bytes.map_or(-1, |b| i32::try_from(b.len()).unwrap_or(i32::MAX));
@@ -117,6 +132,26 @@ fn encode(description: &attestation::KeyDescription<'_>) -> Vec<u8> {
         out.extend(bytes.unwrap_or_default());
     }
     out
+}
+
+/// `org.visadahyu.datapavan.core.NativeCore.readAnswer(byte[])`: reads the inside of the answer that another
+/// phone gave to a check (ADR 0071), once it is joined and unpacked. The result is described on
+/// [`answer::layout`].
+// SAFETY: `no_mangle` exports this function under the JNI-mangled name the JVM resolves for
+// `NativeCore.readAnswer`. The name is unique within this library, and the signature matches the
+// static Kotlin declaration `external fun readAnswer(inside: ByteArray): IntArray`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_visadahyu_datapavan_core_NativeCore_readAnswer<'caller>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    inside: JByteArray<'caller>,
+) -> JIntArray<'caller> {
+    unowned_env
+        .with_env(|env| -> Result<_, Error> {
+            let bytes = env.convert_byte_array(&inside)?;
+            int_array(env, &answer::layout(&bytes))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
 }
 
 /// `org.visadahyu.datapavan.core.NativeCore.loadTrackers(String)`: reads the tracker signatures
@@ -313,12 +348,14 @@ fn int_array<'local>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use datapavan_engine::attestation::{AttestationIds, KeyDescription, RootOfTrust};
+    use datapavan_engine::attestation::{
+        Application, AttestationIds, AttestedKey, KeyDescription, Purposes, RootOfTrust,
+    };
 
     /// The record `AttestationFieldsTest` in the app decodes: the two tests hold the layout to one
     /// reading on both sides of the bridge.
     const RECORD: &str = concat!(
-        "02",
+        "03",
         "000000000000012c",
         "0000000000000001",
         "0000000000000001",
@@ -327,6 +364,8 @@ mod tests {
         "000000000003170b",
         "0000000000031706",
         "ffffffffffffffff",
+        "0000000000000007",
+        "0000000000000001",
         "00000003",
         "616263",
         "00000002",
@@ -340,6 +379,10 @@ mod tests {
         "476f6f676c65",
         "0000000b",
         "506978656c20392050726f",
+        "00000007",
+        "6f72672e617070",
+        "00000020",
+        "c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1",
     );
 
     fn hex(bytes: &[u8]) -> String {
@@ -348,6 +391,16 @@ mod tests {
             let _ = write!(out, "{b:02x}");
             out
         })
+    }
+
+    /// A key of which nothing is told but `description`.
+    fn untold(description: KeyDescription<'_>) -> AttestedKey<'_> {
+        AttestedKey {
+            description,
+            purposes: None,
+            generated: false,
+            application_by_system: None,
+        }
     }
 
     #[test]
@@ -374,7 +427,94 @@ mod tests {
                 model: Some(b"Pixel 9 Pro"),
             },
         };
-        assert_eq!(hex(&encode(&description)), RECORD);
+        let key = AttestedKey {
+            description,
+            purposes: Some(Purposes::only(Purpose::AttestKey)),
+            generated: true,
+            application_by_system: Some(Application {
+                package: b"org.app",
+                signer: &[0xc1; 32],
+            }),
+        };
+        assert_eq!(hex(&encode(&key)), RECORD);
+    }
+
+    #[test]
+    fn encodes_one_purpose_and_an_unknown_origin() {
+        let description = KeyDescription {
+            attestation_version: 1,
+            security_level: SecurityLevel::StrongBox,
+            attestation_challenge: &[],
+            root_of_trust: None,
+            os_version: None,
+            os_patch_level: None,
+            vendor_patch_level: None,
+            boot_patch_level: None,
+            attestation_ids: AttestationIds::default(),
+        };
+        // The ninth and the tenth integers.
+        let purpose_and_origin = |purposes, generated| {
+            let record = encode(&AttestedKey {
+                purposes,
+                generated,
+                ..untold(description)
+            });
+            hex(record.get(65..81).unwrap_or_default())
+        };
+        let absent = "f".repeat(16);
+        for (purposes, generated, expected) in [
+            (
+                Some(Purposes::only(Purpose::Sign)),
+                true,
+                "00000000000000020000000000000001".to_owned(),
+            ),
+            (
+                Some(Purposes::only(Purpose::AttestKey)),
+                false,
+                "00000000000000070000000000000000".to_owned(),
+            ),
+            // Of a key with none told, or with no purpose, no one purpose is.
+            (None, true, format!("{absent}0000000000000001")),
+            (
+                Some(Purposes::default()),
+                true,
+                format!("{absent}0000000000000001"),
+            ),
+        ] {
+            assert_eq!(purpose_and_origin(purposes, generated), expected);
+        }
+    }
+
+    /// Statements about keys as the app's tests make them (`MadeStatements`), and the record of each: what the
+    /// app's check is tested with is this parser's own reading, not a stand-in's.
+    #[test]
+    fn reads_the_apps_made_statements_as_the_shared_table_says() {
+        let table = include_str!("../../engine/testdata/answer/statements.tsv");
+        let mut rows = 0;
+        let mut wrong = Vec::new();
+        for line in table.lines().filter(|line| !line.starts_with('#')) {
+            let mut columns = line.split('\t');
+            let (name, extension) = (columns.next(), columns.next().unwrap_or_default());
+            let extension: Vec<u8> = extension
+                .as_bytes()
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .filter_map(|pair| u8::from_str_radix(str::from_utf8(pair).ok()?, 16).ok())
+                .collect();
+            let record = attestation::parse_attested_key(&extension)
+                .map_or_else(|error| error.to_string(), |key| hex(&encode(&key)));
+            if columns.next() != Some(record.as_str()) {
+                wrong.push(format!("{}\t{record}", name.unwrap_or_default()));
+            }
+            rows += 1;
+        }
+        assert!(
+            wrong.is_empty(),
+            "not the table's record:\n{}",
+            wrong.join("\n")
+        );
+        assert!(rows >= 10, "{rows} rows");
     }
 
     /// One DER element.
@@ -426,12 +566,12 @@ mod tests {
         ]
         .concat();
         let extension = der(&[0x04], &der(&[0x30], &fields));
-        let description = attestation::parse_key_description(&extension);
-        assert!(description.is_ok(), "{description:?}");
-        let Ok(description) = description else { return };
-        let record = encode(&description);
+        let key = attestation::parse_attested_key(&extension);
+        assert!(key.is_ok(), "{key:?}");
+        let Ok(key) = key else { return };
+        let record = encode(&key);
         assert!(!record.windows(marker.len()).any(|w| w == marker));
-        // The five IDs come back as the last byte strings, in their order.
+        // The five IDs come back in their order, as the last byte strings but the app's two, which are absent here.
         let mut tail = Vec::new();
         for id in [
             &b"google"[..],
@@ -443,6 +583,7 @@ mod tests {
             tail.extend(u32::try_from(id.len()).unwrap_or_default().to_be_bytes());
             tail.extend_from_slice(id);
         }
+        tail.extend([0xff; 8]);
         assert!(record.ends_with(&tail), "{}", hex(&record));
     }
 
@@ -466,7 +607,7 @@ mod tests {
                 attestation_ids: AttestationIds::default(),
             };
             // The last byte of the level, deviceLocked and verifiedBoot integers.
-            let record = encode(&description);
+            let record = encode(&untold(description));
             (
                 record.get(16).copied(),
                 record.get(24).copied(),

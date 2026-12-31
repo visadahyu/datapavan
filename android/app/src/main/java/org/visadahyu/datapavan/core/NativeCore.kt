@@ -24,6 +24,13 @@ internal object NativeCore {
     external fun parseAttestation(extension: ByteArray): ByteArray
 
     /**
+     * Reads the inside of the answer that another phone gave to a check (untrusted input, read in Rust; ADR 0071), once it is
+     * joined and unpacked. Returns the numbers that [org.visadahyu.datapavan.verifier.AnswerInside.read] reads.
+     */
+    @JvmStatic
+    external fun readAnswer(inside: ByteArray): IntArray
+
+    /**
      * Reads the tracker signatures (`data/exodus/trackers.tsv`) into the engine for [scanDex],
      * replacing any loaded before, and returns the number of trackers. Throws a `RuntimeException`
      * on malformed data.
