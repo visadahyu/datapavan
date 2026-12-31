@@ -86,6 +86,8 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 
 ### Fixed
 
+- Advanced: when the resolver you had chosen did not answer and you chose another, the network screen said at once "Your resolver does not answer on this network" of the
+  new one, though no name had gone to it yet. It says that only once the new one was asked. Versions up to 0.2.2 have this (read in their code, not measured on them).
 - Advanced: the page that sets Datapavan Advanced's own code now tells a screen reader its name as it opens.
 - Advanced: a download could stand still for good after the VPN was set up again in the middle of it, as it is some minutes after
   an update: the connection had broken off, and an app that only reads was never told. It is told now, and can begin again.

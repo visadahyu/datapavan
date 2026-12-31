@@ -711,7 +711,7 @@ impl Resolver {
     /// The network part set the resolver anew. With the same ways (relays, targets, presets), what the resolver learned
     /// on this network stays (W8's fix round, review R-m1): the targets' keys and the answers always; the holds too
     /// when the pairs are the same, since steps name pairs by their place; a new choice forgets the old choice's
-    /// hold and its answers. Other ways start everything afresh. "Only Oblivious `DoH`" turned on forgets the holds, what was
+    /// hold and its answers, and which way names went, which would say of a resolver not asked yet that it does not answer. Other ways start everything afresh. "Only Oblivious `DoH`" turned on forgets the holds, what was
     /// learned, the answers and the waits of the keys' fetches: the switch would seem broken for as long as they last,
     /// and answers of a way below would hide for a day that this network has no relay that answers. Turned off, it keeps them
     /// all, so that names go on at once by the next way; only that names had no answer is of before. Whether it was turned, on
@@ -729,6 +729,7 @@ impl Resolver {
             ),
             _ => (false, false, false),
         };
+        let one = config.as_ref().is_some_and(|c| c.choice != Choice::Odoh);
         let alone = |config: Option<&Arc<DnsConfig>>| config.is_some_and(|c| c.only_odoh);
         let (before, now) = (alone(kept.as_ref()), alone(config.as_ref()));
         // Another setting ends the pause; the same one, handed again at each set-up of the tunnel, or to the engine that takes
@@ -748,7 +749,7 @@ impl Resolver {
         if !ways || !pairs {
             lock(&self.ladder).reset();
         } else if !chosen {
-            lock(&self.ladder).forget(Step::Choice);
+            lock(&self.ladder).chosen_anew(one);
             lock(&self.cache).clear();
         }
         if now && !before {
@@ -3506,6 +3507,18 @@ mod tests {
         let (address, _) = read(answer(&shared, &app_query("a.example.com", 1), false, None).await);
         assert_eq!(address, Some(v4(10, 53, 1, 1)), "the first pair's target");
         assert!(shared.resolver.status().starts_with("way odoh ra ta\n"));
+        // Another one is chosen, because this one failed: nothing is said of it before it was asked (CI run 52942083607).
+        shared
+            .resolver
+            .set(Some(lab_config("choice dot q.test 192.0.2.6")));
+        assert!(shared.resolver.status().starts_with("way none\n"));
+        fake.does(Carry::Dot, Does::Answer);
+        let _ = answer(&shared, &app_query("c.example.com", 1), false, None).await;
+        assert!(shared.resolver.status().starts_with("way choice\n"));
+        // None is chosen any more: that a pair answered last stays said, once one did.
+        shared.resolver.set(Some(lab_config("")));
+        let _ = answer(&shared, &app_query("d.example.com", 1), false, None).await;
+        assert!(shared.resolver.status().starts_with("way odoh ra ta\n"));
         let (shared, fake) = resolving("choice dot p.test 192.0.2.5\nonly 1");
         fake.does(Carry::Dot, Does::Fail(Failure::Refused));
         let failed = answer(&shared, &app_query("b.example.com", 1), false, None)
@@ -3605,14 +3618,15 @@ mod tests {
         let way = shared.resolver.status().lines().next().map(str::to_owned);
         shared.resolver.set(Some(lab_config("strict 1")));
         assert_eq!(held(&shared), 2, "strict on: still held");
-        shared
-            .resolver
-            .set(Some(lab_config("strict 1\nchoice preset pdoh")));
-        assert_eq!(held(&shared), 2, "another choice: still held");
         assert_eq!(
             shared.resolver.status().lines().next().map(str::to_owned),
             way
         );
+        shared
+            .resolver
+            .set(Some(lab_config("strict 1\nchoice preset pdoh")));
+        assert_eq!(held(&shared), 2, "another choice: still held");
+        assert!(shared.resolver.status().starts_with("way none\n"));
         shared.resolver.set(Some(lab_config("pairs rb>ta")));
         assert_eq!(held(&shared), 0, "other pairs: afresh");
         assert_eq!(shared.resolver.keys_held().len(), 3, "the keys stay");
