@@ -190,4 +190,12 @@ Nothing from the audit is in it: no app, no finding, no use of the phone. A chan
   deleted at once, and at a first check the model is the only thing that speaks against another phone's answer.
 - **For now only, the key's purpose and origin are not asked:** they decide whether a certificate that the key signs is believed, and there is none. The parser tells them for unit 3.
 - **The codes for a dim or cracked screen** are of version 15 at level M, 412 bytes each: eight of them carry the longest answer measured, 2,839 bytes (a Pixel 3's, RSA). Coarser ones were tried on paper and carry too little.
-- **Open for unit 2a:** the check runs whole in the isolated process, and the app's start deletes a key that a killed process left (`Answering.sweep`).
+
+**Unit 2a, what lies under its screens** (2026-12-31). No screen, no words, and not yet seen on a phone or an emulator: `scripts/verify-second-phone.sh` is written for that, and drives the debug builds' commands.
+
+- **Two isolated processes, not one,** of a service of the check's own (`SecondPhoneService`) and never the audit's parsers: one reads the pictures and joins the codes, the other, started for the one answer, unpacks and checks it. So a picture that took over the first cannot also write the result. The app holds
+  every number and byte that comes back to its bounds again, and a process that stops or stays silent is a reason of its own.
+- **The 30 minutes and the one answer** are held in the app (`Asked`), which is the only way to the check. A test names every place in the sources that may call each part.
+- **ZXing is in the shared module now,** for both editions: the reader that Advanced's import of a WireGuard configuration brought, with the same five tries, and a writer. A code's bytes are taken as they were written; its text would change some of them.
+- **Photos** go through the phone's camera app into a file of the app's own, deleted once read, as ADR 0035 has it. The app's start deletes those older than a question holds, not younger ones: Android may end the app while the camera has the screen. It deletes a key that a killed process left at once.
+- **A debug build refuses what a release build refuses** until the lab puts a file into its folder; only then do test roots and test builds count.
