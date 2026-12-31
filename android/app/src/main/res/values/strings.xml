@@ -1400,6 +1400,191 @@
     -->
     <string name="access_heard">Android noted a change while you were on its page. It does not say whether the app has the access now.</string>
 
+    <!--
+        For the check from a second phone (ADR 0071, unit 2a). Two phones show these texts. "This phone" is always the one that shows the text. On the phone that checks, the
+        other one is "the other phone" or "that phone"; on the phone that is checked, the one that checks is "the other phone". No text says that a phone is safe, secure,
+        normal or passed. None says who changed a phone, and none makes its owner the one who did it.
+    -->
+    <!-- The heading on the phone's page in Basic, under the hardware check, and below it a button for each of the two roles. -->
+    <string name="second_title">Check with a second phone</string>
+    <!-- A button, and the title of the page it opens: this phone checks. -->
+    <string name="second_check_other">Check another phone</string>
+    <!-- A button of both editions, and the title of the page it opens: this phone is checked. second_ask quotes it. -->
+    <string name="second_be_checked">Have this phone checked</string>
+
+    <!--
+        The first page of each role, before anything begins. The first text of each stands above all others and is a care and safety text (ADR 0039, gate 4), in
+        the words of record_safety: on the phone that is checked, then on the one that checks, where it also stands above a serious result.
+    -->
+    <string name="second_safety_here">Start here if someone else may have changed this phone. They may see that it was checked, and that you changed something. Change nothing on it yet. First talk to a service that supports people facing abuse, or to someone you trust, from a phone that this person cannot reach.</string>
+    <string name="second_safety">Start here if someone else may have changed that phone. They may see that it was checked, and that you changed something. Change nothing on it yet. First talk to a service that supports people facing abuse, or to someone you trust, from a phone that this person cannot reach.</string>
+    <!-- On the phone that is checked. -->
+    <string name="second_intro">A phone cannot prove by itself that nobody changed it: a changed system can change what Datapavan shows on it. A second phone can ask this phone\'s secure hardware how the system was started, and show the answer on its own screen. Use a second phone that you trust: the result is worth no more than the phone that shows it.</string>
+    <!-- The same, on the phone that checks. -->
+    <string name="second_intro_other">A phone cannot prove by itself that nobody changed it: a changed system can change what Datapavan shows on it. This phone can ask the other phone\'s secure hardware how the system was started, and show the answer here. Use this phone for it only if you trust it: the result is worth no more than the phone that shows it.</string>
+    <!-- In both editions: Datapavan Advanced can be checked and does not check. -->
+    <string name="second_needs_basic">The checking is done by Datapavan Basic, on the other phone.</string>
+    <!-- On the first page of each role, and under every result. Five people are asked after reading it whether the check would tell them of a spying app: the answer is no. -->
+    <string name="second_limits">This check does not find apps that spy. It looks only at the system itself and at how it was started. It also does not see a break-in that changes nothing there.</string>
+
+    <!-- The phone that is checked, still on its first page: what the other one gets. The six lines are a list. -->
+    <string name="second_learns_title">What the other phone will learn</string>
+    <!-- The bootloader is the part that starts the system. -->
+    <string name="second_learns_lock">Whether the bootloader is locked.</string>
+    <string name="second_learns_system">Whose system was started, and exactly which build of it.</string>
+    <string name="second_learns_android">Android\'s version and its security patches.</string>
+    <string name="second_learns_model">The maker and model, if the hardware confirms them.</string>
+    <string name="second_learns_edition">Which edition of Datapavan answered, and its version.</string>
+    <string name="second_learns_when">When the key for this answer was made.</string>
+    <string name="second_learns_certificates">It also gets this phone\'s certificates from Google or the maker. They can name the phone or its batch by a number, say about how many certificates it was given in the last 30 days, and whether it was reported lost. Datapavan does not read or show that part. Another program could read it.</string>
+    <string name="second_learns_not">Nothing about your apps, what Datapavan found, or how you use the phone.</string>
+    <!-- For someone who may be pressed to do this: a care and safety text (ADR 0039, gate 4). Above the two buttons after it. -->
+    <string name="second_consent">Nothing has been shown yet. If you stop now, the other phone learns nothing, but whoever holds it can see that you did not answer. Once it has read the codes, they cannot be taken back.</string>
+    <string name="second_go_on">Go on</string>
+    <string name="second_stop">Stop</string>
+
+    <!-- The digits that the phone that checks shows, in six groups of four. They may be typed in Latin, Persian or Arabic figures. -->
+    <string name="second_type_title">Type the 24 digits</string>
+    <!-- %1$s: the button second_check_other, on the other phone; %2$s: the button second_photo. -->
+    <string name="second_type_help">The other phone shows them, under \"%1$s\" in its Datapavan Basic. Spaces do not matter. Or tap \"%2$s\": the camera app opens, and Datapavan reads the photo and deletes it.</string>
+    <string name="second_photo">Photograph the code</string>
+    <!-- Under the field, and changed with each digit. -->
+    <string name="second_digits">Digits: %1$d of 24</string>
+    <string name="second_digits_wrong">These digits do not fit together. One of them is probably typed wrong: compare them group by group.</string>
+    <!-- Where the page was drawn anew, as when the phone was turned, and the answer that it showed went with it. -->
+    <string name="second_ended">This page was opened anew, so the answer it showed has ended. Type the digits again. The other phone then has to start reading again.</string>
+    <string name="second_making">Asking this phone\'s secure hardware… On some phones this takes a while.</string>
+
+    <!-- The answer, as one to eight square codes, one at a time, changing twice a second until one is held. -->
+    <string name="second_showing_title">This phone is being checked</string>
+    <string name="second_showing">The other phone has to photograph each of these codes, in any order. They change by themselves. Hold one, let it be photographed, then go to the next.</string>
+    <!-- In its place while one is held: from the start for a person who has turned animations off or uses a screen reader. %1$s: the button second_next. -->
+    <string name="second_showing_held">The other phone has to photograph each of these codes, in any order. This one stands still. Let it be photographed, then tap \"%1$s\".</string>
+    <string name="second_showing_one">The other phone has to photograph this code.</string>
+    <!-- Under the code, and what a screen reader says of the picture. -->
+    <string name="second_code_of">Code %1$d of %2$d</string>
+    <!-- Three buttons: the first two take each other's place. second_read_how quotes the first and the third. -->
+    <string name="second_pause">Hold this code</string>
+    <string name="second_resume">Let them change</string>
+    <string name="second_next">Next code</string>
+    <!-- Two buttons that take each other's place, and the text beside the first. -->
+    <string name="second_larger">Larger codes</string>
+    <string name="second_smaller">Smaller codes</string>
+    <string name="second_larger_help">For a cracked or dim screen. There will be more of them.</string>
+    <!-- Above the button second_done. -->
+    <string name="second_done_help">Tap this when the other phone has read all the codes.</string>
+    <string name="second_done">Done</string>
+    <string name="second_after">Datapavan kept nothing of this check on this phone. The result is on the other phone only.</string>
+
+    <!-- The phone that is checked could make no answer: the title, one of the four reasons, and a button. -->
+    <string name="second_no_answer_title">No answer</string>
+    <string name="second_no_keys">This phone has to reach Google over the internet before it can answer. Datapavan does not connect for this: Android fetches the keys by itself. Connect this phone, wait a while, and try again. If your network blocks Google, use another one.</string>
+    <string name="second_update_needed">Android says that this phone gets keys for its answer only after a system update. Install the update that the phone offers, restart it, and try again. That alone does not mean that it was changed.</string>
+    <string name="second_refused">Google\'s server does not give this phone keys for its answer. Its maker or seller may be able to help. That alone does not mean that it was changed.</string>
+    <string name="second_failed">The answer could not be made. Connect this phone to the internet for a while, restart it, and try again. If it stays so, it cannot be checked this way. That alone does not mean that it was changed.</string>
+    <string name="second_try_again">Try again</string>
+
+    <!-- Pictures, on both phones: of the digits' code on the one that is checked, of the answer's codes on the one that checks. -->
+    <string name="second_reading">Reading the picture…</string>
+    <string name="second_no_camera">This phone has no camera app that can take the photo for Datapavan.</string>
+    <!-- After a tap on second_read_pick. -->
+    <string name="second_no_picker">This phone has no app that can choose pictures for Datapavan.</string>
+    <string name="second_picture_unreadable">This is not a picture Datapavan can read.</string>
+    <string name="second_picture_large">This picture is too large to read.</string>
+    <string name="second_read_none">No code of Datapavan\'s was found in this picture. Fill the picture with the code, and hold the phone still.</string>
+    <string name="second_read_not_ours">This is not a code that this page needs. Photograph the one that Datapavan shows on the other phone.</string>
+    <!-- On the phone that is checked. -->
+    <string name="second_photo_stopped">Reading this picture stopped. Try again, or type the digits.</string>
+
+    <!-- The phone that checks shows its question: the digits, their square code, and what to do on the other phone. -->
+    <string name="second_ask_title">Show this to the other phone</string>
+    <!-- %1$s: the button second_be_checked, on the other phone. %2$s: the heading section_device there, "This phone". Basic and Advanced are the two editions of Datapavan. -->
+    <string name="second_ask">On the other phone, open Datapavan and tap \"%1$s\". In Basic it is on the phone\'s page, under the hardware check. In Advanced it is in Settings, under \"%2$s\". Type these digits there, or photograph the code.</string>
+    <string name="second_ask_time">These digits work for 30 minutes, and for one answer.</string>
+    <string name="second_ask_none">If the other phone cannot answer, it says so itself. Then there is no result, neither good nor bad.</string>
+    <!-- What a screen reader says of the square code beside the digits. -->
+    <string name="second_ask_code">The same digits as a square code</string>
+    <string name="second_new_code">New digits</string>
+
+    <!-- The phone that checks reads the codes. The title is also the button that leads here from the digits. -->
+    <string name="second_read_title">Read the codes</string>
+    <!-- %1$s and %2$s: the buttons second_pause and second_next, on the other phone. -->
+    <string name="second_read_how">If the codes on the other phone change by themselves, tap \"%1$s\" there. Photograph the code. Then tap \"%2$s\" there, until all are read.</string>
+    <string name="second_read_photo">Photograph a code</string>
+    <!-- A button: opens Android's own picker of pictures. -->
+    <string name="second_read_pick">Choose pictures</string>
+    <string name="second_read_gallery">Pictures you choose, and any copy your camera app keeps, stay on this phone and perhaps in a cloud, with the other phone\'s certificates in them. Delete them when you are done.</string>
+    <string name="second_read_count">Codes read: %1$d of %2$d</string>
+    <string name="second_read_known">That code was read already.</string>
+    <!-- "Start reading again": the button second_read_restart. -->
+    <string name="second_read_other">This code does not go with the ones read before. If the other phone now shows larger codes or a new answer, start reading again.</string>
+    <string name="second_read_again">The codes did not fit together: one was misread. Read them again.</string>
+    <string name="second_read_stopped">Reading this picture stopped. Take another one of the same code.</string>
+    <!-- After it, where the codes read before could not be kept. -->
+    <string name="second_read_lost">The codes read before are lost: read them all again.</string>
+    <string name="second_read_restart">Start reading again</string>
+    <string name="second_checking">Checking the answer…</string>
+
+    <!-- The result: the title, the model large, then what the hardware says, each a line of its own and left out where it was not told. -->
+    <string name="second_first_title">What the other phone answered</string>
+    <string name="second_first">There is nothing to compare with yet. Nothing is kept of this check, so the next one will be a first one too.</string>
+    <!-- Under the maker and model as the hardware names them. SO-52B is a phone of Sony's. -->
+    <string name="second_model_ask">Is this the model of the phone you are checking? It can be a code, such as SO-52B: compare it with the phone\'s box. If it is another model, another phone answered. The same model is no proof: a changed phone can pass the question on to another phone.</string>
+    <string name="second_model_none">That phone\'s hardware does not confirm its model. Many phones do not offer this, and it is no sign of a change. But another phone may have answered in its place, and this check cannot tell.</string>
+    <string name="second_says">The other phone\'s hardware says:</string>
+    <!-- One of the next four: locked with the maker's system, locked with another, not locked, or started without being verified. -->
+    <string name="second_locked">The bootloader is locked: that phone starts only a system that it has checked.</string>
+    <string name="second_makers">The maker\'s system started.</string>
+    <!-- The key stands below it on a line of its own (device_boot_key). "Its makers": those of the system, such as GrapheneOS. -->
+    <string name="second_own_key">A system that is not the maker\'s started, signed with a key of its own. Someone installed it. If you know that it is a system such as GrapheneOS, compare the key below with the one that its makers publish for this model. If you do not know who installed it, treat this as a serious warning.</string>
+    <string name="second_unlocked">The bootloader is unlocked. The bootloader is the part that starts the system. Unlocked, it starts any system, a changed one too. Some people unlock it to install a system of their own, and some repair services leave it so. If you know of neither, treat this as a serious warning.</string>
+    <string name="second_not_verified">When that phone started, it could not confirm that its system is the one from the maker. Treat this as a serious warning.</string>
+    <!-- %1$s: a version such as 16. -->
+    <string name="second_android">Android version: %1$s</string>
+    <!-- %1$s: a year and month, such as 2026-12, as in device_patch and device_vendor_patch, which stand above it. -->
+    <string name="second_boot_patch">Security patch of the boot image: %1$s</string>
+    <!-- A heading under what the hardware says, over what is not the hardware's word: the next, the list of withdrawn keys that this phone used, second_first and second_pixel. -->
+    <string name="second_about_title">About this check</string>
+    <!-- %1$s: Datapavan Basic, Datapavan Basic for Google Play or Datapavan Advanced. -->
+    <string name="second_answered_by">Answered by %1$s</string>
+    <!-- Under the answer of a Pixel. Auditor is an app, GrapheneOS its maker. -->
+    <string name="second_pixel">For a recent Pixel there is a closer check: the app Auditor, by GrapheneOS, on both phones.</string>
+    <!-- What comes next: after a serious result, a care and safety text (ADR 0039, gate 4), and after any other. -->
+    <string name="second_next_warning">Until you know who changed that phone, write and open nothing private on it.</string>
+    <string name="second_next_locked">This check has not looked at that phone\'s apps. For those, open Datapavan on that phone.</string>
+
+    <!-- The check could not be made: the title, one reason (second_why_), and one of the four texts after them. -->
+    <string name="second_not_made_title">The check could not be made</string>
+    <string name="second_why_unreadable">The codes were read, but there is no answer in them that this phone can use. Begin again with new digits. If it stays so, update Datapavan on both phones.</string>
+    <string name="second_why_reader_stopped">Datapavan on this phone stopped while it read the answer. Begin again. If it stops each time with that phone, its answer may be made to do that.</string>
+    <string name="second_why_newer">The other phone\'s Datapavan is newer, and this one cannot read its answer. Update Datapavan on this phone.</string>
+    <string name="second_why_older">The other phone\'s Datapavan is too old for this one. Update Datapavan on the other phone.</string>
+    <string name="second_why_another_question">This answer belongs to other digits: an older check, or another phone\'s. Begin again with new digits.</string>
+    <string name="second_why_answered_already">These digits had their answer. Begin again with new ones.</string>
+    <string name="second_why_too_late">The digits were shown more than 30 minutes ago. Begin again with new ones.</string>
+    <string name="second_why_forged">The answer was changed after the hardware made it.</string>
+    <!-- %1$s: a date such as 2026-12-30. The second is for a list whose date is not known; so are the two below. -->
+    <string name="second_why_broken_chain">The certificates of the answer do not fit together. They may be of a newer kind than the list on this phone, which is from %1$s. Update Datapavan on this phone, the one you check with, and check again.</string>
+    <string name="second_why_broken_chain_undated">The certificates of the answer do not fit together. They may be of a newer kind than the list on this phone. Update Datapavan on this phone, the one you check with, and check again.</string>
+    <string name="second_why_withdrawn">Google no longer trusts a key of this answer, for example because it leaked. Whoever has that key can make any answer.</string>
+    <string name="second_why_out_of_date">By the date of this phone, a certificate of the answer is not valid now. First see whether the date on this phone is right. If it is, connect the other phone to the internet for a while, so that Android can fetch new certificates, and check again.</string>
+    <string name="second_why_other_root">The answer does not lead to Google\'s certificate, as the list on this phone, from %1$s, has it. Some phones sold without Google\'s services are made so. If that phone was sold with Google Play, update Datapavan on this phone and check again. If it stays so, treat it as a serious warning.</string>
+    <string name="second_why_other_root_undated">The answer does not lead to Google\'s certificate, as the list on this phone has it. Some phones sold without Google\'s services are made so. If that phone was sold with Google Play, update Datapavan on this phone and check again. If it stays so, treat it as a serious warning.</string>
+    <string name="second_why_test_key">The answer was signed with a test key that anyone can use. So it proves nothing. Phones that were launched with Android 7 or earlier can answer this way, and so can Android running on a computer. On any other phone, treat this as a serious warning: a changed system can do this to hide an unlocked bootloader.</string>
+    <!-- The second sentence as finding_software_only_body has it. -->
+    <string name="second_why_no_hardware">The other phone\'s hardware did not answer, so this check can say nothing about it. Phones that launched with Android 8 or later, which are most phones sold since 2018, all support a hardware check from secure hardware.</string>
+    <string name="second_why_app_not_told">The other phone did not say which app asked. This happens on sound phones too: restart that phone, and try again.</string>
+    <string name="second_why_another_app">The app that answered is not the Datapavan that it says it is.</string>
+    <string name="second_why_another_signer">The app that answered calls itself Datapavan, but the project did not sign it.</string>
+    <string name="second_why_leaked_signer">The Datapavan that answered is signed with a key that is held to have leaked, so a genuine copy and a false one look alike here. Look at datapavan.org for what to do.</string>
+    <string name="second_why_state_not_told">The hardware did not say how the system was started. A maker\'s error can cause this, and so can a changed system.</string>
+    <string name="second_why_failed_here">This phone could not read Datapavan\'s own list of keys. Restart Datapavan. If it stays so, install the newest version over this one, without removing it first.</string>
+    <string name="second_not_made_means">This says nothing about the other phone, neither good nor bad.</string>
+    <string name="second_not_made_open">So this check cannot say how that phone\'s system was started. A changed system can cause this, and so can a phone that nobody changed.</string>
+    <string name="second_not_made_warns">A sound phone does not answer this way. Treat it as a serious warning. Check once more, with new digits. If it comes again, do not rely on that phone.</string>
+    <!-- For the two reasons that speak of the app that answered. -->
+    <string name="second_not_made_app">This says nothing about the system of that phone. But someone put that app there. If you do not know who, treat it as a serious warning. For a new check, use Datapavan from datapavan.org.</string>
+
     <!-- Android's own labels (ADR 0054): AOSP's text at the release most phones run, each copied in every language
          from AOSP's own translation, never translated, for where the phone gives none. scripts/android-labels.py holds
          them to AOSP; an _apiN string is the text from Android's API level N on. -->

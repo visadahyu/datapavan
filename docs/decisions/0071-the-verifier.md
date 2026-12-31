@@ -201,7 +201,7 @@ Nothing from the audit is in it: no app, no finding, no use of the phone. A chan
 - **Size:** Basic's release APK grew by 66,076 bytes, to 5,774,880, for ZXing, the readers and the sweep; Advanced, which had ZXing, has 18,193,026. No native library changed.
 - **A debug build refuses what a release build refuses** until the lab puts a file into its folder; only then do test roots and test builds count.
 
-**Unit 2a, its words** (2026-12-31), in English until ADR 0030's next round.
+**Unit 2a, its words** (2026-12-31), in all eight languages since 2027-01-01, by ADR 0030's round: one model translated, two read alone, a third settled. No native speaker has read them.
 
 - **Five sentences of this record were changed after one reading of all the words,** before anybody was asked: the one that stands under every result, since nobody can translate or keep in mind "leaves the start of the system as it was"; the question under the model, which sent the reader to the phone in
   their own hand; the one on reaching the internet, which is not enough where Google is blocked, and which said of Advanced that it does not use it; and the two on a test key and on another maker's root, which gave the harmless cause alone. The name of the button and on which phone a sentence stands were set right with them.
