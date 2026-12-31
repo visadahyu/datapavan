@@ -198,4 +198,5 @@ Nothing from the audit is in it: no app, no finding, no use of the phone. A chan
 - **The 30 minutes and the one answer** are held in the app (`Asked`), which is the only way to the check. A test names every place in the sources that may call each part.
 - **ZXing is in the shared module now,** for both editions: the reader that Advanced's import of a WireGuard configuration brought, with the same five tries, and a writer. A code's bytes are taken as they were written; its text would change some of them.
 - **Photos** go through the phone's camera app into a file of the app's own, deleted once read, as ADR 0035 has it. The app's start deletes those older than a question holds, not younger ones: Android may end the app while the camera has the screen. It deletes a key that a killed process left at once.
+- **Size:** Basic's release APK grew by 66,076 bytes, to 5,774,880, for ZXing, the readers and the sweep; Advanced, which had ZXing, has 18,193,026. No native library changed.
 - **A debug build refuses what a release build refuses** until the lab puts a file into its folder; only then do test roots and test builds count.
