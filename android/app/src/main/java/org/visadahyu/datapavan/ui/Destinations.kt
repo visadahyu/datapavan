@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -390,7 +391,8 @@ internal fun PlainCard(app: AppFacts, trackers: AppTrackers?, trackerInfo: Map<I
             PlainLine(R.string.plain_trackers_title, trackersLine(trackers, trackerInfo))
             PlainLine(R.string.plain_use_title, useLine(app, usage))
             Text(stringResource(R.string.plain_do_title), style = MaterialTheme.typography.labelLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // One below the other where the text is large or the words are long: in a row the second broke inside a word at 200 per cent.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onPlan != null) OutlinedButton(onClick = onPlan) { Text(stringResource(R.string.plan_open)) }
                 CareButton(care, R.string.plain_app_settings)
             }

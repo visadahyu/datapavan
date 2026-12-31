@@ -106,7 +106,7 @@ internal fun PlanEntry(
             Spacer(Modifier.height(4.dp))
             if (due != null) {
                 Text(stringResource(R.string.plan_health_question, dateText(due.start)), style = MaterialTheme.typography.bodyMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { onAnswer(HealthAnswer.WORKS) }) { Text(stringResource(R.string.plan_health_works)) }
                     TextButton(onClick = { onAnswer(HealthAnswer.SOMETHING_WRONG) }) { Text(stringResource(R.string.plan_health_wrong)) }
                 }
@@ -118,7 +118,7 @@ internal fun PlanEntry(
                     ?: stringResource(R.string.plan_entry_none),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = onStart) { Text(stringResource(R.string.plan_open)) }
                 if (hasJournal) TextButton(onClick = onJournal) { Text(stringResource(R.string.journal_title)) }
             }
@@ -389,7 +389,7 @@ private fun PlanCard(
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                 Button(onClick = onNext, enabled = before != null && !reading) {
                     Text(stringResource(if (index + 1 < count) R.string.plan_next else R.string.plan_finish))
                 }
@@ -513,7 +513,7 @@ internal fun JournalScreen(
                     TextButton(onClick = { confirming = true }) { Text(stringResource(R.string.journal_delete)) }
                 } else {
                     Text(stringResource(R.string.journal_delete_confirm), style = MaterialTheme.typography.bodyMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { confirming = false; onDelete() }) { Text(stringResource(R.string.journal_delete_yes)) }
                         TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.journal_cancel)) }
                     }

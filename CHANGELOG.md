@@ -93,6 +93,8 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 
 ### Fixed
 
+- Where the text is large or the words are long, buttons that stand beside each other go one below the other. At a text size of 200 per cent
+  the second could break inside a word.
 - Advanced: when the resolver you had chosen did not answer and you chose another, the network screen said at once "Your resolver does not answer on this network" of the
   new one, though no name had gone to it yet. It says that only once the new one was asked. Versions up to 0.2.2 have this (read in their code, not measured on them).
 - Advanced: the page that sets Datapavan Advanced's own code now tells a screen reader its name as it opens.
