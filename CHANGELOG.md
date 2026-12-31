@@ -44,6 +44,8 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
     until you turn it on.
   - The quiet notice can count the largest of these marks, by a switch of its own. It names no app. Where marks come too often on
     your phone, it leaves out the app they come from, or stops counting them, and says so.
+  - Three numbers behind these marks, "Now" and its summary are choices of ours, not measured on phones yet: an app counts as in use for 30 seconds after
+    you leave it, any amount that it sends counts as sent, and the summary looks at ten minutes. So "Now" may name an app that only kept its connection alive.
 - Advanced: **a widget for the home screen,** with the summary's counts and no app's name. Whoever sees your home screen can read it.
 - Advanced: **that an app kept sending,** mostly in small packets: for how long, how many a second and how fast. It tells how the
   app sent and never what: calls send this way too. The numbers behind it are not checked on real calls yet, so it can miss some.
