@@ -185,6 +185,17 @@ class AnswerCheckTest {
         }
     }
 
+    /** A root or a form of chain that Google brings after this phone's list was made looks like these two, so they come with the list's day. */
+    @Test
+    fun `the two reasons that an old list can give come with its day, and no other does`() {
+        val day = LocalDate.of(2026, 12, 30)
+        fun notMade(answer: ByteArray) = checker().of(answer) as CheckResult.NotMade
+        assertEquals(CheckResult.NotMade(WhyNot.OTHER_ROOT, day), notMade(answer("basic", MadeCertificates.factoryPhone(MadeCertificates.root(MadeCertificates.MAKERS_ROOT)))))
+        assertEquals(CheckResult.NotMade(WhyNot.BROKEN_CHAIN, day), notMade(answer(phone.attest(MadeStatements.of("basic")).take(2))))
+        assertEquals(CheckResult.NotMade(WhyNot.TEST_KEY), notMade(answer("basic", MadeCertificates.factoryPhone(MadeCertificates.root(MadeCertificates.TEST_ROOT)))))
+        assertEquals(CheckResult.NotMade(WhyNot.ANOTHER_QUESTION), notMade(answer("another question")))
+    }
+
     @Test
     fun `an attestation in software is no answer of the hardware, even under Google's root`() {
         assertEquals(WhyNot.NO_HARDWARE, why(answer("software")))

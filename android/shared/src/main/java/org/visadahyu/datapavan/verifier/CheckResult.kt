@@ -39,7 +39,14 @@ sealed interface CheckResult {
 
     data class Model(val manufacturer: String, val name: String)
 
-    data class NotMade(val why: WhyNot) : CheckResult
+    data class NotMade(
+        val why: WhyNot,
+        /**
+         * The day of this phone's list of roots and withdrawn keys, for the two reasons that are true only as long as the list is new:
+         * [WhyNot.OTHER_ROOT] and [WhyNot.BROKEN_CHAIN], which a root or a form of chain that Google brings later also gives.
+         */
+        val listsOf: LocalDate? = null,
+    ) : CheckResult
 }
 
 /**

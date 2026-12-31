@@ -79,7 +79,10 @@ class AnswerCheck(
 
         val trust = roots.trustWithoutRoot(chain, now())
         val testKey = trust == AttestationTrust.SOFTWARE_ROOT || trust == AttestationTrust.TEST_ROOT
-        whyNot(trust)?.let { if (!testKey || !testAnswersCount) return CheckResult.NotMade(it) }
+        whyNot(trust)?.let { why ->
+            val aged = why == WhyNot.OTHER_ROOT || why == WhyNot.BROKEN_CHAIN
+            if (!testKey || !testAnswersCount) return CheckResult.NotMade(why, roots.revocationListDate.takeIf { aged })
+        }
 
         val fields = parse(chain[0].getExtensionValue(AttestationChain.KEY_DESCRIPTION_OID)) ?: return CheckResult.NotMade(WhyNot.UNREADABLE)
         if (!fields.challenge.contentEquals(question.challenge(Question.Role.FRESH))) return CheckResult.NotMade(WhyNot.ANOTHER_QUESTION)
