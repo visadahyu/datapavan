@@ -1,7 +1,7 @@
 # 0071. The Verifier: a second phone checks what this phone's hardware says
 
 - Status: Accepted (by the maintainer on 2026-12-31: «بله، ساخته شود», "yes, build it", with these put to them: begun without a camera, the QR reader new to Basic, nothing kept on the checked phone without a yes, an unlocked phone not remembered, "reported lost" not
-  read but said to be there, and the profile without a memory, which somebody who checks often can guess). For a release after 0.3.0. Nothing of it is built yet but the parser's part of unit 1.
+  read but said to be there, and the profile without a memory, which somebody who checks often can guess). For a release after 0.3.0. Built so far: unit 1, the core, which shows nothing yet ("As built", at the end).
 - Date: 2026-12-31
 - Decided by: the maintainer, on a draft made with AI help and audited once by another reader before the build (no critical, 8 major and 9 minor findings, all taken in).
 - Builds on: ADRs [0040](0040-own-safety-in-an-untrusted-environment.md) (decision 6, the check from outside), [0045](0045-three-editions-of-one-app.md) (a mode of Basic; Advanced never asks for the camera), [0025](0025-guided-check-and-traffic-facts.md) (facts, no alarms),
@@ -177,3 +177,14 @@ Nothing from the audit is in it: no app, no finding, no use of the phone. A chan
 - **Accepted:** the answer cannot be typed, so somebody who cannot see and checks alone still has to point one phone at the other. A touch of the two phones (NFC) is looked at if the test shows that this fails.
 - **Accepted:** the preset dictionary knows few makers' certificates, so some phones need more codes than others.
 - Basic gets a reader and a writer of QR codes, and in 2b the camera permission.
+
+## As built
+
+**Unit 1** (2026-12-31), in `core/engine/src/answer.rs` and the two `verifier` packages of `android/shared` and `android/app`. What the decision left open, and what the build showed:
+
+- **Packing is Android's own zlib on both sides,** a stream that names its dictionary (RFC 1950), with room for 8 KiB taken once. The Rust engine that Basic carries has no DEFLATE, and this adds no library. The layout inside is read in Rust.
+- **The dictionary** is 17 certificates of Google's test data, 12,963 bytes, in `android/shared/src/main/resources/verifier/answer-1.dictionary` (Apache-2.0; NOTICE). It costs 10,541 bytes in an APK; the reader and the parser's new facts cost 2 to 4 KB in each native library.
+  Measured on the corpus, each phone against a dictionary without the certificates that it alone has (the shortest two share one): 588 to 1,645 bytes for keys like Datapavan's, one to three codes, against 1,717 to 2,093 without one.
+- **The root is not in the answer,** so one that is not Google's is told by the name that the last certificate gives it. A false name gains nothing: every such answer is refused.
+- **For now only, the key's purpose and origin are not asked:** they decide whether a certificate that the key signs is believed, and there is none. The parser tells them for unit 3.
+- **Open for unit 2a:** the codes for a dim or cracked screen hold 151 bytes each, so eight of them carry 1,144 bytes, less than most answers need. The check runs whole in the isolated process, and the app's start deletes a key that a killed process left (`Answering.sweep`).
