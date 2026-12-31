@@ -64,6 +64,26 @@ class SecondPhoneSourcesTest {
         assertTrue("onDispose { if (leftForGood(activity, owner)) end() }" in sources.getValue("SecondPhonePictures.kt"))
     }
 
+    /**
+     * What Compose does with a page, and no test here can lay out, held to how it is written: nine changes of these lines were caught by no test (the review
+     * of 2026-12-31, 12). SecondPhoneModelTest holds the two on the model, and the emulator's check walks most of the others.
+     */
+    @Test
+    fun whatNoTestLaysOutStandsAsItWasReviewed() {
+        val pages = sources.getValue("SecondPhoneScreens.kt")
+        val pictures = sources.getValue("SecondPhonePictures.kt")
+        fun stands(what: String, line: String, source: String) = assertEquals(what, 1, Regex(Regex.escape(line)).findAll(source).count())
+        stands("the typed digits outlive a rotation", "Checked.Step.DIGITS -> DigitsPage(now, flow, model.typed, insets, onLeave)", pages)
+        stands("the typed digits outlive a rotation", "    var text by typed\n", pages)
+        stands("the codes change by themselves", "flow.codes { later() }", pages)
+        stands("and not for whom nothing is to move", "!ValueAnimator.areAnimatorsEnabled() || context.getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled", pages)
+        stands("the screen stays on over a code", ".keepScreenOn()", pictures)
+        stands("the awaited photo is not swept as the page comes back", "photos.deleteLeftovers(context, keep = waiting)", pictures)
+        stands("the camera's grant is taken back first", "        waiting = null\n        photos.revoke(context, photos.uri(context, file))\n", pictures)
+        stands("a photo goes to its reader", "if (photo != null) onPhoto(Picture(photo::close) { photo }) else if (taken) onPhoto(Picture { null })", pictures)
+        stands("one photo at a time", "if (waiting != null) return@open", pictures)
+    }
+
     /** A process that a stranger's answer took over must not read the audit's next APK. */
     @Test
     fun theAuditsParsersAreNotUsed() {

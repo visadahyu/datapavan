@@ -297,6 +297,11 @@ adb shell input keyevent KEYCODE_MOVE_END KEYCODE_DEL </dev/null
 adb shell input text "${DIGITS:23:1}" </dev/null
 within 10 digits_typed || fail "the field says: $(said_by second-digits-said)"
 echo "  $(said_by second-digits-said)"
+turned 1
+page second-digits-page 20 "after a rotation the page of the digits was gone"
+turned 0
+scroll_to_id second-digits || fail "after two rotations there is no field for the digits"
+within 10 digits_typed || fail "a rotation cost the typed digits: $(said_by second-digits-said)"
 press second-answer
 page second-codes 120 "the digits were typed and no codes came"
 # What the code in front is called, from the page's top, where it stands.
