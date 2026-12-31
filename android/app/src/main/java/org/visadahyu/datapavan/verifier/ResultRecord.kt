@@ -15,7 +15,7 @@ import java.time.LocalDate
  * | 1 byte | 1 for facts, 2 for a check that could not be made |
  * | facts: 10 numbers of 32 bits | edition, chip, locked, boot state, Android's version, the three patch levels, the list's day, test; -1 where not told |
  * | facts: 4 byte strings, each its length in 32 bits, -1 where not told | boot key, boot hash, maker, model |
- * | not made: 2 numbers | the reason, the list's day |
+ * | not made: 3 numbers | the reason, the list's day, the answer's format; -1 where there is none |
  */
 internal object ResultRecord {
     private const val FACTS: Byte = 1
@@ -24,11 +24,15 @@ internal object ResultRecord {
     /** The longest digest of a boot key or of what was started: SHA-512's; Android's are SHA-256's. */
     const val LONGEST_DIGEST = 64
 
+    /** An answer names its format in one byte. */
+    private const val LONGEST_FORMAT = 255
+
     /** The longest maker's or model's name, in bytes: the engine's bound (`attestation::MAX_ID_BYTES`). */
     const val LONGEST_NAME = 256
 
     fun encode(result: CheckResult): ByteArray = when (result) {
-        is CheckResult.NotMade -> ByteBuffer.allocate(1 + 2 * 4).put(NOT_MADE).putInt(result.why.ordinal).putInt(day(result.listsOf)).array()
+        is CheckResult.NotMade ->
+            ByteBuffer.allocate(1 + 3 * 4).put(NOT_MADE).putInt(result.why.ordinal).putInt(day(result.listsOf)).putInt(result.format ?: -1).array()
         is CheckResult.Facts -> {
             val numbers = listOf(
                 result.edition.number, if (result.chip) 1 else 0, if (result.deviceLocked) 1 else 0, result.verifiedBoot, result.osVersion ?: -1,
@@ -52,7 +56,10 @@ internal object ResultRecord {
             NOT_MADE -> {
                 val why = WhyNot.entries.getOrNull(buffer.getInt())
                 val day = buffer.getInt()
-                why?.let { CheckResult.NotMade(it, date(day)) }
+                val format = buffer.getInt().takeIf { it != -1 }?.also { require(it in 0..LONGEST_FORMAT) }
+                // The one reason that needs the number has it, and no other: the screen names a phone by it.
+                require((why == WhyNot.OTHER_FORMAT) == (format != null))
+                why?.let { CheckResult.NotMade(it, date(day), format) }
             }
             else -> null
         }

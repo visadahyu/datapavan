@@ -67,7 +67,7 @@ internal class AnswerCheck(
     private fun check(question: Question, answer: ByteArray, roots: AttestationChain, official: AppSigners): CheckResult {
         val bytes = when (val unpacked = unpack(answer)) {
             is AnswerPacking.Unpacked.Inside -> unpacked.bytes
-            AnswerPacking.Unpacked.OtherFormat -> return CheckResult.NotMade(WhyNot.OTHER_FORMAT)
+            is AnswerPacking.Unpacked.OtherFormat -> return CheckResult.NotMade(WhyNot.OTHER_FORMAT, format = unpacked.format)
             AnswerPacking.Unpacked.Unreadable -> return CheckResult.NotMade(WhyNot.UNREADABLE)
         }
         val inside = when (val whole = AnswerInside.read(bytes, read(bytes))) {

@@ -97,7 +97,7 @@ class AnswerPackingTest {
     fun anotherFormatIsToldFromBytesThatAreNoAnswer() {
         val answer = AnswerPacking.pack(ByteArray(100))
         for (format in listOf(0, 2, 9, 255)) {
-            assertEquals(Unpacked.OtherFormat, AnswerPacking.unpack(answer.copyOf().also { it[0] = format.toByte() }))
+            assertEquals(Unpacked.OtherFormat(format), AnswerPacking.unpack(answer.copyOf().also { it[0] = format.toByte() }))
         }
         assertEquals(Unpacked.Unreadable, AnswerPacking.unpack(ByteArray(0)))
         assertEquals(Unpacked.Unreadable, AnswerPacking.unpack(byteArrayOf(1)))

@@ -46,6 +46,8 @@ sealed interface CheckResult {
          * [WhyNot.OTHER_ROOT] and [WhyNot.BROKEN_CHAIN], which a root or a form of chain that Google brings later also gives.
          */
         val listsOf: LocalDate? = null,
+        /** For [WhyNot.OTHER_FORMAT] alone, the answer's format: a higher one than [AnswerPacking.FORMAT] says that this phone needs the update, a lower one the other. */
+        val format: Int? = null,
     ) : CheckResult
 }
 
@@ -60,7 +62,7 @@ enum class WhyNot {
     /** The process that reads answers apart from the app stopped or did not answer. An answer made to do that can bring it about, and so can a phone short of memory. */
     READER_STOPPED,
 
-    /** An answer in a format that this version does not know: one of the two phones needs the update. */
+    /** An answer in a format that this version does not know: one of the two phones needs the update, and [CheckResult.NotMade.format] says which. */
     OTHER_FORMAT,
 
     /** An answer of a phone that wants to be recognised, which this version does not read yet. */

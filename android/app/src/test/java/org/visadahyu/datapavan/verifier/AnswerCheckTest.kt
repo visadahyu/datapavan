@@ -47,7 +47,9 @@ class AnswerCheckTest {
 
     private fun AnswerCheck.of(answer: ByteArray) = check(MadeStatements.QUESTION, answer)
 
-    private fun why(answer: ByteArray, checker: AnswerCheck = checker()): WhyNot = (checker.of(answer) as CheckResult.NotMade).why
+    private fun notMade(answer: ByteArray, checker: AnswerCheck = checker()) = checker.of(answer) as CheckResult.NotMade
+
+    private fun why(answer: ByteArray, checker: AnswerCheck = checker()): WhyNot = notMade(answer, checker).why
 
     private fun facts(answer: ByteArray, checker: AnswerCheck = checker()): CheckResult.Facts = checker.of(answer).let { it as? CheckResult.Facts ?: throw AssertionError("$it") }
 
@@ -189,7 +191,6 @@ class AnswerCheckTest {
     @Test
     fun `the two reasons that an old list can give come with its day, and no other does`() {
         val day = LocalDate.of(2026, 12, 30)
-        fun notMade(answer: ByteArray) = checker().of(answer) as CheckResult.NotMade
         assertEquals(CheckResult.NotMade(WhyNot.OTHER_ROOT, day), notMade(answer("basic", MadeCertificates.factoryPhone(MadeCertificates.root(MadeCertificates.MAKERS_ROOT)))))
         assertEquals(CheckResult.NotMade(WhyNot.BROKEN_CHAIN, day), notMade(answer(phone.attest(MadeStatements.of("basic")).take(2))))
         assertEquals(CheckResult.NotMade(WhyNot.TEST_KEY), notMade(answer("basic", MadeCertificates.factoryPhone(MadeCertificates.root(MadeCertificates.TEST_ROOT)))))
@@ -255,7 +256,8 @@ class AnswerCheckTest {
         for (bytes in listOf(ByteArray(0), answer.copyOf(answer.size - 1), answer + 0, ByteArray(AnswerCodes.LONGEST + 1) { 1 }, "https://example.org".toByteArray().also { it[0] = 1 })) {
             assertEquals(WhyNot.UNREADABLE, why(bytes))
         }
-        assertEquals(WhyNot.OTHER_FORMAT, why(answer.copyOf().also { it[0] = 2 }))
+        // The format's number comes with the reason, so that the screen can name the phone that needs the update.
+        for (format in listOf(0, 2, 255)) assertEquals(CheckResult.NotMade(WhyNot.OTHER_FORMAT, format = format), notMade(answer.copyOf().also { it[0] = format.toByte() }))
         val inside = (AnswerPacking.unpack(answer) as AnswerPacking.Unpacked.Inside).bytes
         fun with(at: Int, value: Int) = AnswerPacking.pack(inside.copyOf().also { it[at] = value.toByte() })
         for (kind in listOf(2, 3)) assertEquals(WhyNot.KIND_TO_COME, why(with(0, kind)))

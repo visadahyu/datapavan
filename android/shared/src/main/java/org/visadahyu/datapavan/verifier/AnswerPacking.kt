@@ -51,8 +51,8 @@ object AnswerPacking {
     sealed interface Unpacked {
         class Inside(val bytes: ByteArray) : Unpacked
 
-        /** An answer in a format that this version does not know, whose dictionary it does not have. */
-        data object OtherFormat : Unpacked
+        /** An answer in a [format] that this version does not know, whose dictionary it does not have: a higher one is a newer phone's. */
+        data class OtherFormat(val format: Int) : Unpacked
 
         /** Cut, changed, too long once it is unpacked, or no answer at all. */
         data object Unreadable : Unpacked
@@ -81,7 +81,7 @@ object AnswerPacking {
      */
     fun unpack(answer: ByteArray): Unpacked {
         if (answer.isEmpty() || answer.size > AnswerCodes.LONGEST) return Unpacked.Unreadable
-        if (answer[0] != FORMAT.toByte()) return Unpacked.OtherFormat
+        if (answer[0] != FORMAT.toByte()) return Unpacked.OtherFormat(answer[0].toInt() and 0xff)
         // Read out here, so that a fault of this copy's is never taken for one of the answer.
         val dictionary = dictionary
         val inflater = Inflater()

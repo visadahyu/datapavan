@@ -173,7 +173,8 @@ class SecondPhoneTest {
             edition = AnswerEdition.ADVANCED, chip = false, deviceLocked = false, verifiedBoot = 2, bootKey = "", bootHash = null, osVersion = null, osPatchLevel = null,
             vendorPatchLevel = null, bootPatchLevel = null, model = null, withdrawnKeysOf = null,
         )
-        val results = listOf(facts, untold) + WhyNot.entries.map { CheckResult.NotMade(it) } + CheckResult.NotMade(WhyNot.OTHER_ROOT, LocalDate.of(2026, 12, 30))
+        val results = listOf(facts, untold) + WhyNot.entries.map { CheckResult.NotMade(it, format = if (it == WhyNot.OTHER_FORMAT) 2 else null) } +
+            CheckResult.NotMade(WhyNot.OTHER_ROOT, LocalDate.of(2026, 12, 30))
         for (result in results) assertEquals(result, ResultRecord.decode(ResultRecord.encode(result), testAnswersCount = false))
     }
 
@@ -202,6 +203,10 @@ class SecondPhoneTest {
         val notMade = ResultRecord.encode(CheckResult.NotMade(WhyNot.FORGED))
         assertNull(ResultRecord.decode(notMade.copyOf().also { ByteBuffer.wrap(it).putInt(1, WhyNot.entries.size) }, true))
         assertNull(ResultRecord.decode(notMade + 0, true))
+        // A format out of its byte, one beside another reason, and the reason without one.
+        val otherFormat = ResultRecord.encode(CheckResult.NotMade(WhyNot.OTHER_FORMAT, format = 2))
+        for (format in listOf(-1, -2, 256)) assertNull(ResultRecord.decode(otherFormat.copyOf().also { ByteBuffer.wrap(it).putInt(1 + 2 * 4, format) }, true))
+        assertNull(ResultRecord.decode(ResultRecord.encode(CheckResult.NotMade(WhyNot.FORGED, format = 2)), true))
     }
 
     /** A release build is not told of a test phone, whatever the process says. */
