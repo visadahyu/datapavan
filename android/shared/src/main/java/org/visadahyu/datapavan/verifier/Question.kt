@@ -1,0 +1,81 @@
+package org.visadahyu.datapavan.verifier
+
+import java.security.MessageDigest
+import java.security.SecureRandom
+
+/**
+ * The question that one phone puts to another before it checks it (ADR 0071, decision 2): 24 digits, shown in six groups of
+ * four and as a QR code of the same digits, so that whoever has no camera at hand types them.
+ *
+ * | Digits | Hold |
+ * |---|---|
+ * | 1 | the highest format that the verifying phone knows ([format], decision 4) |
+ * | 5 | the pair of phones ([pair]), by which the checked phone finds the key it made for this one, if it made any |
+ * | 16 | random, used once |
+ * | 2 | a check (ISO 7064, MOD 97-10), which catches every slip of one digit and every two neighbours changed |
+ *
+ * The digits are no secret: they stand on a screen. What they give is that an answer made before they were shown does
+ * not fit, since the checked phone's hardware signs [challenge].
+ */
+class Question private constructor(
+    /** The 24 digits, 0 to 9 of ASCII. */
+    val digits: String,
+) {
+    val format: Int get() = digits[0] - '0'
+    val pair: String get() = digits.substring(1, 1 + PAIR)
+
+    /** As it stands on the screen: six groups of four. */
+    val grouped: String get() = digits.chunked(4).joinToString(" ")
+
+    /** What a key is made for: a lasting key's statement can never pass for a fresh one's, nor the other way round. */
+    enum class Role(internal val label: String) { FRESH("fresh"), LASTING("lasting") }
+
+    /** What the checked phone's keystore is given as the challenge of the key of [role], and the verifying phone expects. */
+    fun challenge(role: Role): ByteArray =
+        MessageDigest.getInstance("SHA-256").digest("Datapavan Verifier\u0000${role.label}\u0000$digits".toByteArray(Charsets.US_ASCII))
+
+    override fun equals(other: Any?) = other is Question && other.digits == digits
+    override fun hashCode() = digits.hashCode()
+
+    companion object {
+        const val DIGITS = 24
+        private const val PAIR = 5
+        private const val RANDOM = 16
+
+        /** A new question in [format], for the pair [pair], or for a new one where there is none. */
+        fun ask(format: Int, pair: String? = null, random: SecureRandom = SecureRandom()): Question {
+            require(format in 1..9) { "a format of one digit, from 1" }
+            require(pair == null || pair.length == PAIR && pair.all { it in '0'..'9' }) { "a pair of five digits" }
+            val body = "$format" + (pair ?: some(PAIR, random)) + some(RANDOM, random)
+            return Question(body + check(body))
+        }
+
+        /**
+         * The question in [text], typed or read from a code, or null where it is none. Spaces and hyphens may stand anywhere,
+         * and the digits may be Latin, Persian or Arabic ones, since each keyboard has its own.
+         */
+        fun read(text: String): Question? {
+            val digits = StringBuilder(DIGITS)
+            for (sign in text) {
+                val digit = when (sign) {
+                    in '0'..'9' -> sign - '0'
+                    in '\u06f0'..'\u06f9' -> sign - '\u06f0'
+                    in '\u0660'..'\u0669' -> sign - '\u0660'
+                    ' ', '-', '\u00a0', '\u202f', '\n', '\t' -> continue
+                    else -> return null
+                }
+                if (digits.length == DIGITS) return null
+                digits.append('0' + digit)
+            }
+            if (digits.length != DIGITS || digits[0] == '0' || remainder(digits) != 1) return null
+            return Question(digits.toString())
+        }
+
+        private fun some(count: Int, random: SecureRandom) = buildString { repeat(count) { append('0' + random.nextInt(10)) } }
+
+        /** ISO 7064, MOD 97-10: the two digits after which the whole number leaves 1 when it is divided by 97. */
+        private fun check(body: String): String = (98 - remainder("${body}00")).toString().padStart(2, '0')
+
+        private fun remainder(digits: CharSequence): Int = digits.fold(0) { left, digit -> (left * 10 + (digit - '0')) % 97 }
+    }
+}
