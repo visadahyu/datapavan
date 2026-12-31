@@ -55,12 +55,12 @@ internal fun UnreadKinds(counts: UnreadCounts) {
 @Composable
 internal fun UnreadRows(app: AppFacts) {
     val context = LocalContext.current
-    val screens = Plan.unreadScreens(app).filter { screenAvailable(it) }
+    val screens = Plan.unreadScreens(app).filter { screenAvailable(it) && screenLabel(it) != null }
     if (screens.isEmpty()) return
     val page = rememberAccessPage()
     Column {
         for (screen in screens) key(screen) {
-            val key = screenLabel(screen) ?: return@key
+            val key = screenLabel(screen).orEmpty()
             val care = rememberCareStep(app, "unread ${screen.name}") { page.left(app, screen); openScreen(context, screen, app.packageName) }
             Text(
                 if (screen == Screen.VPN) stringResource(R.string.access_vpn_unread) else stringResource(R.string.access_unread_line, labelInList(key)),
