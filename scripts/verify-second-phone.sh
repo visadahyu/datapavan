@@ -57,13 +57,24 @@ fail() {
 # A command of the debug builds' dump, $2 and on, to the app $1. Its screen comes to the front first, as the only one, since Android
 # freezes an app in the background, and Advanced's first start puts its onboarding above it.
 dump() { adb shell dumpsys activity "$1/$SCREEN" "${@:2}" </dev/null 2>/dev/null | tr -d '\r' | sed 's/^ *//'; }
-is_done() { grep -qx done <<<"$(dump "$1" verifier-said)"; }
+# The command "${@:2}" of the app $1 has ended. One that came while the app was still starting is lost (Android 10, after a force stop):
+# where nothing at all is said for ten looks it is given once more. While one runs, the app takes no second.
+ended() {
+    local said
+    said=$(dump "$1" verifier-said)
+    if grep -qx done <<<"$said"; then return 0; fi
+    if grep -qvE '^(TASK .*|ACTIVITY .*|)$' <<<"$said"; then UNHEARD=0; return 1; fi
+    UNHEARD=$((UNHEARD + 1))
+    [ $((UNHEARD % 10)) != 0 ] || dump "$@" >/dev/null
+    return 1
+}
 front() { start_w -n "$1/$SCREEN" --activity-single-top --activity-clear-top >/dev/null; }
 tell() {
     front "$1"
+    UNHEARD=0
     dump "$@" >/dev/null
     # Making keys and reading pictures takes seconds; a software keystore on a loaded runner far longer.
-    within 120 is_done "$1" || { SAID=$(dump "$1" verifier-said); fail "$1 $2 did not end in 120 s"; }
+    within 120 ended "$@" || { SAID=$(dump "$1" verifier-said); fail "$1 $2 did not end in 120 s"; }
     SAID=$(dump "$1" verifier-said)
 }
 says() { grep -qE -- "$1" <<<"$SAID"; }
