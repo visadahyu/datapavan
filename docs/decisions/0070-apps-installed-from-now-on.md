@@ -1,6 +1,7 @@
 # 0070. Apps installed from now on: the user's choice of internet holds from an app's first packet
 
-- Status: Proposed
+- Status: Accepted (by the maintainer on 2026-12-31: «بله، می پذیرم», "yes, I accept", with what it costs put to them: the first opening goes under "only while you use it", a list of names and times is kept, a direct connection of an app not known yet waits some
+  milliseconds, and what has no name is refused). For a release after 0.3.0.
 - Date: 2026-12-31
 - Decided by: drafted with AI help under the maintainer's word of 2026-12-30 to go on with the roadmap's next parts; audited once before the build (20 findings, one critical, all taken in).
 - Builds on: ADR [0067](0067-internet-per-app.md), whose decision 1 (a) left this for later, [0046](0046-live-activity.md), [0047](0047-profile-for-phones-that-may-be-searched.md), [0066](0066-android-10s-lost-descriptors.md).
