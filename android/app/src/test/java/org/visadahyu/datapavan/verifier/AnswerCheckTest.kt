@@ -196,22 +196,28 @@ class AnswerCheckTest {
 
     @Test
     fun `another app is refused, and Datapavan with another signer`() {
-        for (name in listOf("another app", "another app with Datapavan's key", "two packages", "two signers", "no app")) {
-            assertEquals(name, WhyNot.ANOTHER_APP, why(answer(name)))
-        }
+        for (name in listOf("another app", "another app with Datapavan's key")) assertEquals(name, WhyNot.ANOTHER_APP, why(answer(name)))
         for (name in listOf("another signer", "Advanced's key on Basic")) assertEquals(name, WhyNot.ANOTHER_SIGNER, why(answer(name)))
         // The answer names one edition, and another asked for the key.
         assertEquals(WhyNot.ANOTHER_APP, why(answer("basic", edition = AnswerEdition.ADVANCED)))
         assertEquals(WhyNot.ANOTHER_APP, why(answer("play", edition = AnswerEdition.BASIC)))
     }
 
+    /** A genuine phone may name no app, as after a crash of Android's own: nothing is said against the app that answered. */
     @Test
-    fun `a Datapavan whose key leaked is refused`() {
+    fun `an answer that names no one app is refused for that, and not as another app's`() {
+        for (name in listOf("no app", "two packages", "two signers")) assertEquals(name, WhyNot.APP_NOT_TOLD, why(answer(name)))
+    }
+
+    /** Android states an app's oldest key, so a genuine copy may state one that leaked and was replaced: it is refused, and not called another's. */
+    @Test
+    fun `a Datapavan whose key leaked is refused for that`() {
         val leaked = AppSigners.parse(
             "org.visadahyu.datapavan\tDatapavan\tyes\t",
             "org.visadahyu.datapavan\t${Statement.BASIC_KEY}\t1\tdeveloper\tgithub\tno\t2026-11-06\t-\t2026-12-01",
         )
-        assertEquals(WhyNot.ANOTHER_SIGNER, why(answer("basic"), checker(signers = { leaked })))
+        assertEquals(WhyNot.LEAKED_SIGNER, why(answer("basic"), checker(signers = { leaked })))
+        assertEquals(WhyNot.ANOTHER_SIGNER, why(answer("another signer"), checker(signers = { leaked })))
     }
 
     @Test

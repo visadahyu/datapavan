@@ -86,11 +86,23 @@ enum class WhyNot {
     /** Decision 10, "No attestation, or one in software". */
     NO_HARDWARE,
 
+    /**
+     * The other phone did not say which app asked for the key, or named more than one. A genuine phone may do so after a crash of
+     * Android's own: restart it, and try again.
+     */
+    APP_NOT_TOLD,
+
     /** Another app than Datapavan asked for the key, or another edition than the answer names. */
     ANOTHER_APP,
 
     /** A Datapavan that the project did not sign asked for the key. */
     ANOTHER_SIGNER,
+
+    /**
+     * The key that signs the Datapavan which asked is the project's, and is held to have leaked. Android states an app's oldest key,
+     * so a genuine copy and one that somebody made with the leaked key look the same here.
+     */
+    LEAKED_SIGNER,
 
     /** The hardware does not say how the system was started, whatever the system says of it. */
     STATE_NOT_TOLD,

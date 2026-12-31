@@ -86,9 +86,13 @@ class AnswerCheck(
         val hardware = fields.securityLevel in 1..2
         if (!hardware && !testKey) return CheckResult.NotMade(WhyNot.NO_HARDWARE)
 
-        if (fields.applicationPackage != inside.edition.packageName) return CheckResult.NotMade(WhyNot.ANOTHER_APP)
+        // The parser tells the package and the signer together, or neither.
+        val packageName = fields.applicationPackage ?: return CheckResult.NotMade(WhyNot.APP_NOT_TOLD)
+        if (packageName != inside.edition.packageName) return CheckResult.NotMade(WhyNot.ANOTHER_APP)
         val signing = AppSigning(listOfNotNull(fields.applicationSigner), history = emptyList(), debug = false)
-        val genuine = official.judge(inside.edition.packageName, signing, fresh = true) is SignatureVerdict.Genuine
+        val signer = official.judge(packageName, signing, fresh = true)
+        if (signer is SignatureVerdict.Compromised) return CheckResult.NotMade(WhyNot.LEAKED_SIGNER)
+        val genuine = signer is SignatureVerdict.Genuine
         if (!genuine && !testAnswersCount) return CheckResult.NotMade(WhyNot.ANOTHER_SIGNER)
 
         // The three stand together in the hardware's list, or none is told (`attestation.rs`, the root of trust).
