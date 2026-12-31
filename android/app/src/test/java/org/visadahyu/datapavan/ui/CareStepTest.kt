@@ -64,7 +64,8 @@ class CareStepTest {
     /** Each way to a page of Android's that changes what an app may do is known here, and each that is an app's own goes through the step. */
     @Test
     fun `no other way goes past the words`() {
-        val sources = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.associate { it.name to it.readText() }
+        // Two files may share a name (audit/Usage.kt and ui/Usage.kt): both are read, or the disk's own order would choose which one is.
+        val sources = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.sorted().groupBy({ it.name }, { it.readText() }).mapValues { (_, texts) -> texts.joinToString("\n") }
         fun naming(what: String) = sources.mapValues { (_, text) -> Regex(what).findAll(text).count() }.filterValues { it > 0 }
         // Plan: where a maker left a page out; the plan's card has its own care. Usage: Datapavan's own page.
         assertEquals(mapOf("AuditScreens.kt" to 1, "Plan.kt" to 1, "Usage.kt" to 1), naming("""\bACTION_APPLICATION_DETAILS_SETTINGS\b""").toSortedMap().toMap())
