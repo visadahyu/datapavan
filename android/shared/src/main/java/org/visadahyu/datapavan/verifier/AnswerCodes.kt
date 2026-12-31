@@ -1,0 +1,88 @@
+package org.visadahyu.datapavan.verifier
+
+import java.io.ByteArrayOutputStream
+import java.security.MessageDigest
+
+/**
+ * An answer in a few codes of medium density (ADR 0071, decision 3), since one very dense code is the first that a blurred or
+ * cracked screen makes unreadable. Each code is [HEADER] bytes and a part of the answer:
+ *
+ * | Bytes | Hold |
+ * |---|---|
+ * | 2 | `DV`, so that a code of anything else is told from ours |
+ * | 1 | the format of the parting itself, 1 |
+ * | 1 | which part this is, from 0, in the upper four bits, and how many there are in the lower four |
+ * | 4 | the first bytes of the whole answer's SHA-256, by which the parts of two answers are never joined |
+ *
+ * The four bytes keep parts apart and catch a misread; they prove nothing about who made the answer, which the signatures in it do.
+ */
+object AnswerCodes {
+    const val HEADER = 8
+
+    /** What a code of version 20 holds at error correction M, ZXing's own table; the answer's parts are cut to it. */
+    const val MEDIUM = 666
+
+    /** What a code of version 10 holds at Q, for a dim or cracked screen: "larger codes, more of them". */
+    const val LARGE = 151
+
+    /** More parts than this are not taken: a real answer has two to five. */
+    const val MOST = 8
+
+    /** The longest answer that is taken, joined, before anything in it is read. */
+    const val LONGEST = MOST * (MEDIUM - HEADER)
+
+    /** [answer] in codes of at most [room] bytes, or null where it does not fit into [MOST] of them. */
+    fun part(answer: ByteArray, room: Int = MEDIUM): List<ByteArray>? {
+        require(room > HEADER)
+        if (answer.isEmpty()) return null
+        val parts = answer.asList().chunked(room - HEADER)
+        if (parts.size > MOST) return null
+        val tag = tag(answer)
+        return parts.mapIndexed { at, part ->
+            byteArrayOf('D'.code.toByte(), 'V'.code.toByte(), 1, (at shl 4 or parts.size).toByte()) + tag + part.toByteArray()
+        }
+    }
+
+    private fun tag(answer: ByteArray) = MessageDigest.getInstance("SHA-256").digest(answer).copyOf(4)
+
+    /** What a code that was read is to the answer that is being gathered. */
+    enum class Read { NEW, KNOWN, OF_ANOTHER_ANSWER, NOT_OURS }
+
+    /** Gathers the codes of one answer in any order. What it is given is a stranger's: every length is checked, and nothing is kept past [MOST] parts. */
+    class Gathering {
+        private var tag: ByteArray? = null
+        private var parts = arrayOfNulls<ByteArray>(0)
+
+        /** How many parts there are, once one was read. */
+        val count: Int get() = parts.size
+
+        /** How many were read. */
+        val read: Int get() = parts.count { it != null }
+
+        fun add(code: ByteArray): Read {
+            if (code.size <= HEADER || code.size > MEDIUM || code[0] != 'D'.code.toByte() || code[1] != 'V'.code.toByte() || code[2] != 1.toByte()) return Read.NOT_OURS
+            val at = code[3].toInt() shr 4 and 0xf
+            val count = code[3].toInt() and 0xf
+            if (count !in 1..MOST || at >= count) return Read.NOT_OURS
+            val codesTag = code.copyOfRange(4, HEADER)
+            if (tag == null) {
+                tag = codesTag
+                parts = arrayOfNulls(count)
+            } else if (!codesTag.contentEquals(tag) || count != parts.size) {
+                return Read.OF_ANOTHER_ANSWER
+            }
+            val part = code.copyOfRange(HEADER, code.size)
+            val known = parts[at]
+            if (known != null) return if (known.contentEquals(part)) Read.KNOWN else Read.OF_ANOTHER_ANSWER
+            parts[at] = part
+            return Read.NEW
+        }
+
+        /** The answer, once every part was read and they are parts of one; null until then, and where they do not fit together. */
+        fun answer(): ByteArray? {
+            if (parts.isEmpty() || parts.any { it == null }) return null
+            val whole = ByteArrayOutputStream().apply { parts.forEach { write(it) } }.toByteArray()
+            return whole.takeIf { tag(it).contentEquals(tag) }
+        }
+    }
+}
