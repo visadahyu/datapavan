@@ -135,7 +135,7 @@ project has reviewed their code or their security yet. The larger release planne
 
 ### Known
 
-*Added on 2026-12-28 and 2026-12-30, after the release: four faults found while 0.3.0 was built, which mends them.*
+*Added on 2026-12-28, 2026-12-30 and 2026-12-31, after the release: five faults found while 0.3.0 was built, which mends them.*
 
 - Advanced: **a piece of what apps download can go past the VPN** while the VPN is set up again, as when you leave an app out, a
   network uses the VPN's own addresses, or Advanced is updated. For that moment Android has no VPN for the apps, and it was known
@@ -150,6 +150,8 @@ project has reviewed their code or their security yet. The larger release planne
   your tool closes the first. Found by reading our own code; not seen on a phone.
 - Both editions show a copy of **Lantern** as genuine that is signed with the key which [leaked in December](https://github.com/getlantern/lantern/pull/9435). Whoever has
   that key can make such a copy. Install Lantern from its maker's own page or from Google Play only.
+- Advanced: the network screen can say that a resolver you just chose does not answer, before any name went to it, if the one you had before did not answer. The names
+  themselves go right; once an app has looked up the next one, the screen says how it is.
 
 ### Security
 
