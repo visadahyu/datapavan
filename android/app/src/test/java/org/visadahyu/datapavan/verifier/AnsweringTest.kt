@@ -7,6 +7,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.audit.IntegrityFailure
 import java.security.cert.X509Certificate
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /** A keystore whose hardware answers as [attest] says for a key in the chip or not, with the model or not, and a challenge. */
 internal class FakeKeys(
@@ -28,7 +32,10 @@ internal class FakeKeys(
         held[alias] = attest(chip, model, challenge)
     }
 
-    override fun chain(alias: String) = held.getValue(alias).also { onChain() }
+    override fun chain(alias: String): List<X509Certificate> {
+        onChain()
+        return held.getValue(alias)
+    }
     override fun aliases() = held.keys.toList()
     override fun delete(alias: String) {
         held.remove(alias)
@@ -136,6 +143,30 @@ class AnsweringTest {
         fun left() = FakeKeys { _, _, _ -> chain }.apply { (others + "datapavan-answer-1" + "datapavan-answer-2").forEach { held[it] = chain } }
         assertEquals(others, left().also { answering(it).forNowOnly(question) }.aliases())
         assertEquals(others, left().also { answering(it).sweep() }.aliases())
+    }
+
+    /** Each answer sweeps first: were two made at once, the second would delete the key of the first before its certificates are read. */
+    @Test
+    fun `one answer is made at a time`() {
+        val made = CountDownLatch(1)
+        val otherDone = CountDownLatch(1)
+        val calls = AtomicInteger()
+        val keys = FakeKeys { _, _, _ -> chain }.apply {
+            onChain = {
+                if (calls.getAndIncrement() == 0) {
+                    made.countDown()
+                    // Long enough for the other to run through, were it let in; it is not, so this wait runs out.
+                    otherDone.await(500, TimeUnit.MILLISECONDS)
+                }
+            }
+        }
+        val first = FutureTask { answering(keys).forNowOnly(question) }.also { Thread(it).start() }
+        assertTrue(made.await(5, TimeUnit.SECONDS))
+        val other = FutureTask { answering(keys).forNowOnly(question).also { otherDone.countDown() } }.also { Thread(it).start() }
+        assertTrue(first.get(5, TimeUnit.SECONDS) is Answered.Answer)
+        assertTrue(other.get(5, TimeUnit.SECONDS) is Answered.Answer)
+        assertEquals(2, keys.made.size)
+        assertEquals(emptyList<String>(), keys.aliases())
     }
 
     @Test
