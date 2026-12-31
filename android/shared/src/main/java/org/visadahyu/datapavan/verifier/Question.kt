@@ -42,11 +42,13 @@ class Question private constructor(
         private const val PAIR = 5
         private const val RANDOM = 16
 
-        /** A new question in [format], for the pair [pair], or for a new one where there is none. */
-        fun ask(format: Int, pair: String? = null, random: SecureRandom = SecureRandom()): Question {
-            require(format in 1..9) { "a format of one digit, from 1" }
+        /**
+         * A new question for the pair [pair], or for a new one where there is none. Its format is the one that this version reads:
+         * asking in a later one would promise what it cannot keep.
+         */
+        fun ask(pair: String? = null, random: SecureRandom = SecureRandom()): Question {
             require(pair == null || pair.length == PAIR && pair.all { it in '0'..'9' }) { "a pair of five digits" }
-            val body = "$format" + (pair ?: some(PAIR, random)) + some(RANDOM, random)
+            val body = "${AnswerPacking.FORMAT}" + (pair ?: some(PAIR, random)) + some(RANDOM, random)
             return Question(body + check(body))
         }
 

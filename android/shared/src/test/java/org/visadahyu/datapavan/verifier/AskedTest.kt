@@ -6,7 +6,7 @@ import org.junit.Test
 
 class AskedTest {
     private var clock = 5_000L
-    private val question = Question.ask(1)
+    private val question = Question.ask()
     private val answer = byteArrayOf(1, 2, 3)
     private val facts = CheckResult.Facts(
         AnswerEdition.BASIC, chip = false, deviceLocked = true, verifiedBoot = 0, bootKey = "aa", bootHash = null, osVersion = null, osPatchLevel = null,

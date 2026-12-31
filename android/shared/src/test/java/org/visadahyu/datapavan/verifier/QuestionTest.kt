@@ -16,15 +16,23 @@ class QuestionTest {
     @Test
     fun aQuestionThatWasAskedIsReadBack() {
         repeat(200) {
-            val asked = Question.ask(format = 1)
+            val asked = Question.ask()
             assertEquals(Question.DIGITS, asked.digits.length)
-            assertEquals(1, asked.format)
+            // What this version asks in is what it reads.
+            assertEquals(AnswerPacking.FORMAT, asked.format)
             assertEquals(asked, Question.read(asked.digits))
             assertEquals(asked, Question.read(asked.grouped))
         }
-        assertEquals("00421", Question.ask(format = 1, pair = "00421").pair)
-        assertEquals(9, Question.ask(format = 9).format)
-        assertNotEquals(Question.ask(1, "00421"), Question.ask(1, "00421"))
+        assertEquals("00421", Question.ask(pair = "00421").pair)
+        assertNotEquals(Question.ask("00421"), Question.ask("00421"))
+    }
+
+    /** A phone with a later version asks in a later format, and this one answers it in its own (decision 4). */
+    @Test
+    fun aQuestionInALaterFormatIsRead() {
+        val body = "9123450123456789012345"
+        val question = (0..99).mapNotNull { Question.read(body + it.toString().padStart(2, '0')) }.single()
+        assertEquals(9, question.format)
     }
 
     @Test
@@ -75,10 +83,8 @@ class QuestionTest {
         // The first digit is a format, and there is no format 0, though its check fits.
         val body = "0123450123456789012345"
         assertNull((0..99).map { body + it.toString().padStart(2, '0') }.firstNotNullOfOrNull(Question::read))
-        assertThrows(IllegalArgumentException::class.java) { Question.ask(format = 0) }
-        assertThrows(IllegalArgumentException::class.java) { Question.ask(format = 10) }
-        assertThrows(IllegalArgumentException::class.java) { Question.ask(format = 1, pair = "123") }
-        assertThrows(IllegalArgumentException::class.java) { Question.ask(format = 1, pair = "1234\u06f5") }
+        assertThrows(IllegalArgumentException::class.java) { Question.ask(pair = "123") }
+        assertThrows(IllegalArgumentException::class.java) { Question.ask(pair = "1234\u06f5") }
     }
 
     /** Fixed for good with format 1: another phone, with another version, reckons the same. */
@@ -88,7 +94,7 @@ class QuestionTest {
         val hex = { bytes: ByteArray -> bytes.joinToString("") { "%02x".format(it) } }
         assertEquals("ff1d025cbbdb82956732116a8c4204d06d0f2b0430e9df74a3f784e1a653eaaf", hex(question.challenge(Role.FRESH)))
         assertEquals("e2e80a21536da715311356765f17e7a1b5922577faff21969692a42d2db6cd8c", hex(question.challenge(Role.LASTING)))
-        val other = Question.ask(format = 1, pair = question.pair)
+        val other = Question.ask(pair = question.pair)
         assertFalse(question.challenge(Role.FRESH).contentEquals(other.challenge(Role.FRESH)))
         assertTrue(question.challenge(Role.FRESH).size <= 128)
     }
