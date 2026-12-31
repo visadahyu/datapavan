@@ -24,7 +24,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.normpath(os.path.join(HERE, "..", ".."))
 ADB_UI = os.path.join(ROOT, "scripts", "adb-ui.sh")
 LAB_PHONES = os.path.expanduser("~/.config/datapavan/lab-phones")
-APP = "org.visadahyu.datapavan.advanced"
+# Advanced, or the lab's build of it, which stands beside a released one under another name (the A40's, ".lab"): named in the environment, and nothing else is taken.
+APP = os.environ.get("DATAPAVAN_PACKAGE", "org.visadahyu.datapavan.advanced")
+if APP not in ("org.visadahyu.datapavan.advanced", "org.visadahyu.datapavan.advanced.lab"):
+    raise SystemExit(f"DATAPAVAN_PACKAGE names {APP!r}, which is not Advanced")
 SERVICE = f"{APP}/org.visadahyu.datapavan.network.NetworkVpnService"
 # The lab's files, under the app's noBackupFilesDir, as run-as reads them from the app's data folder
 # (FORMAT-builder-a.md): run-as starts there, so the path is relative.
