@@ -11,7 +11,8 @@
 #      which is no use; then it is refused, and nothing of it reaches the lab; on the screen again it goes at once;
 #   4. "Also while it shows a notification": it then goes on in the background;
 #   5. "Not on Wi-Fi": refused there, let through on mobile data, and refused again back on Wi-Fi;
-#   6. no notification of Datapavan's names an app, and nothing crashed.
+#   6. A, left out of the VPN, then "No internet" on its page: it is taken back in and refused, and the page, still open, says no more that it is outside;
+#   7. no notification of Datapavan's names an app, and nothing crashed.
 # On Android 10 its resolver sends every app's lookup from its own UID (1051), so that A's lookup is answered there as one of no app
 # (ADR 0067, decision 2 (e)): the step reads it so.
 # There too an app that is refused again and again gets its resets later and later, since each try costs a question to Android (decision
@@ -303,7 +304,34 @@ else
     echo "NOT RUN: the choice by the kind of network, since the emulator has not both ($(networks))"
 fi
 
-# 6. Nothing outside the app names an app of the run; and no crash.
+# 6. An app that was left out of the VPN and is limited (decision 6): it is taken back in at once, and refused; and its page, open all the while, no longer says that it is outside.
+list_taken() { grep_whole -q '^ *left-out-turn none waits false$' <<<"$(dump)"; }
+free_a() { ! holds "$A" ".*"; }
+page_of "$A"
+tap_text "Internet allowed" || fail "A's page has no \"Internet allowed\""
+within 10 free_a || fail "\"Internet allowed\" on A's page did not reach the network part"
+grep -q "^ *left-out-set $A on$" <<<"$(dump left-out-set "$A" on now)" || fail "A could not be left out of the VPN"
+sleep 1
+within 15 list_taken || fail "the tunnel did not take the list with A left out"
+within 25 vpn_up || fail "the tunnel did not come back after A was left out: $VPN_READ"
+[[ $(hello "$A") == ok\ * ]] || fail "A, left out, did not reach the lab"
+page_of "$A"
+within 10 screen_has "This app is left out of Datapavan" || fail "A's page does not say that it is left out"
+tap_text "No internet" || fail "A's page has no \"No internet\" while it is left out"
+within 15 holds "$A" "never .*" || fail "\"No internet\" on the page of A, left out, did not reach the network part"
+within 15 list_taken || fail "A was limited, and the tunnel still leaves it out"
+within 25 vpn_up || fail "the tunnel did not come back after A was taken back: $VPN_READ"
+scroll_to_top
+within 5 screen_has "History of" || fail "A's page is not at its top"
+said_in() { ! screen_has "This app is left out of Datapavan" && ! screen_has "Your choice does not hold yet"; }
+within 10 said_in || fail "A's page, still open, says that A is left out, or that the choice does not hold yet"
+before=$(events "$OURS")
+[ "$(hello "$A")" = refused ] || fail "A, taken back for its choice, was not refused"
+sleep 1
+[ "$(events "$OURS")" = "$before" ] || fail "the lab heard something of A after it was taken back"
+ok "an app left out of the VPN is taken back in by \"No internet\", and refused; its page says so while it is open"
+
+# 7. Nothing outside the app names an app of the run; and no crash.
 notifications=$(adb shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' | awk '/NotificationRecord/ { ours = index($0, "'"$PKG"'") } ours' | grep -iE "tickerText|android.text|android.title" || true)
 for leak in "$A" "$B" "blocking fixture"; do
     ! grep -qiF "$leak" <<<"$notifications" || fail "a notification of Datapavan's names '$leak'"
