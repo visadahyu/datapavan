@@ -14,7 +14,7 @@
 # 6. Basic answers its own question, with AndroidFreshKeys as Advanced did.
 # 7. No key of an answer is left in either app. One that a killed process left is gone soon after the next start, in each edition.
 # 8. The pages of the phone that is checked, in Advanced, from its settings: the words of care first; the digits typed; the codes held, stepped
-#    and made larger; a rotation ends the answer, and the page says so and asks for the digits again; the end.
+#    and made larger; a rotation leaves the answer; the end.
 # 9. The pages of the phone that checks, in Basic, from the phone's page: the words of care first; the digits; a code read, and Android's
 #    picker opened. Basic's process is killed there, as Android does for memory: back from the picker the digits and the code read are still
 #    there. The other codes make the result, with the limits under it, which a rotation leaves. The codes come from the lab's folder, handed
@@ -306,15 +306,12 @@ first=$(code_name)
 count=${BASH_REMATCH[1]}
 echo "  $first"
 
-echo "== A rotation ends the answer, and the page says so"
+echo "== A rotation leaves the answer"
 turned 1
-page second-digits-page 20 "after a rotation the page for the digits did not come"
-has_id second-ended || fail "the page does not say that the answer ended"
+page second-codes 20 "after a rotation the codes were gone"
 turned 0
-within 20 has_id second-digits || fail "the page for the digits did not outlive the second rotation"
-type_digits "$DIGITS"
-press second-answer
-page second-codes 120 "the digits were typed again and no codes came"
+page second-codes 20 "after the second rotation the codes were gone"
+[[ $(code_name) =~ ^Code\ [1-8]\ of\ $count$ ]] || fail "after two rotations the code is called: $(code_name)"
 if [ "$count" -gt 1 ]; then
     press second-next
     [[ $(code_name) == "Code 2 of "* ]] || fail "the next code is called: $(code_name)"
@@ -340,7 +337,8 @@ echo "  larger: $larger"
 press second-done
 page second-after 10 "the check did not end"
 press second-leave
-within 10 has_id second-be-checked || fail "the end does not lead back to the settings"
+# The settings come back from their top, and the way in stands further down.
+within 10 scroll_to_id_from_top second-be-checked || fail "the end does not lead back to the settings"
 no_keys "$ADVANCED" || fail "Advanced holds a key of the answer that its pages gave"
 
 echo "== The pages: Basic checks"

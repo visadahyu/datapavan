@@ -59,8 +59,7 @@ class SecondPhoneSourcesTest {
     fun eachPageEndsItsFlow() {
         val pages = sources.getValue("SecondPhoneScreens.kt")
         fun page(name: String) = pages.substringAfter("private fun $name(").substringBefore("\n}\n").also { assertTrue(name, it.length in 200 until pages.length / 2) }
-        val checked = page("CheckedPage")
-        assertTrue("DisposableEffect(flow) { onDispose { flow.end() } }" in checked && "SecondPhoneModel" !in checked && "WhenLeftForGood" !in checked)
+        assertTrue("WhenLeftForGood(flow) { if (model.checked === flow) model.end() }" in page("CheckedPage"))
         assertTrue("WhenLeftForGood(flow) { if (model.checking === flow) model.end() }" in page("CheckingPage"))
         assertTrue("onDispose { if (leftForGood(activity, owner)) end() }" in sources.getValue("SecondPhonePictures.kt"))
     }

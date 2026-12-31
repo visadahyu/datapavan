@@ -51,7 +51,7 @@ internal data class Checked(
     val reading: Boolean = false,
     /** Why the last one gave no digits. */
     val said: PictureFailure? = null,
-    /** An answer was there, or on its way, and the page was drawn anew without it. */
+    /** An answer was there, or on its way, and Android ended the page with it. */
     val ended: Boolean = false,
     val codes: ShownCodes? = null,
     /** Why there is no answer. */
@@ -62,7 +62,7 @@ internal data class Checked(
 
 /**
  * The page of the phone that is checked, from what it says first to its end (ADR 0071, unit 2a), without anything of Android's. The answer is in this
- * object alone, and goes with [end], which the page calls as it is left: nothing outlives the page but its step ([saved]), never the digits, a code or the answer.
+ * object alone, and goes with [end], which the page calls as it is left: nothing is saved but its step ([saved]), never the digits, a code or the answer.
  */
 internal class CheckedFlow<P>(
     /** The question in a picture, which this closes ([QuestionReading.read]). Blocks. */
@@ -84,7 +84,7 @@ internal class CheckedFlow<P>(
     /** Moves whenever what is under way is given up, so that what it brings later is dropped. */
     private var turn = 0
 
-    /** What outlives the page's being drawn anew: the step it comes back to, and why there was no answer. */
+    /** What the page comes back to where Android ended it with this object: the step, and why there was no answer. */
     @Synchronized
     fun saved(): String = when (val step = shown.value.step) {
         Checked.Step.BEFORE, Checked.Step.DIGITS, Checked.Step.AFTER -> step.name

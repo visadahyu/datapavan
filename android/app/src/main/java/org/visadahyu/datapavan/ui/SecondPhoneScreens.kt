@@ -33,8 +33,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -113,12 +113,19 @@ private fun pageWorker() = ThreadPoolExecutor(0, 1, 30, TimeUnit.SECONDS, Linked
 private fun standsStill(context: Context): Boolean =
     !ValueAnimator.areAnimatorsEnabled() || context.getSystemService(AccessibilityManager::class.java).isTouchExplorationEnabled
 
-/** The phone that is checked. Its answer is in this page's memory alone: a rotation ends it as leaving does, and the page then says so ([CheckedFlow.saved]). */
+/**
+ * The phone that is checked. Its answer is in this app's memory alone, where a rotation leaves it ([SecondPhoneModel]): the other phone is reading it just
+ * then, and many people turn a phone to show a code. It ends as the page is left, and where Android ends the screen; the page then says so ([CheckedFlow.saved]).
+ */
 @Composable
 private fun CheckedPage(insets: PaddingValues, onLeave: () -> Unit) {
     val context = LocalContext.current.applicationContext
-    val flow = rememberSaveable(saver = Saver<CheckedFlow<ParcelFileDescriptor>, String>({ it.saved() }, { checkedFlow(context, it) })) { checkedFlow(context, null) }
-    DisposableEffect(flow) { onDispose { flow.end() } }
+    val activity = LocalActivity.current as ComponentActivity
+    val model = remember(activity) { ViewModelProvider(activity)[SecondPhoneModel::class.java] }
+    val flow = rememberSaveable(
+        saver = Saver<CheckedFlow<ParcelFileDescriptor>, String>({ it.saved() }, { saved -> model.checked ?: model.begin(checkedFlow(context, saved)) }),
+    ) { model.begin(checkedFlow(context, null)) }
+    WhenLeftForGood(flow) { if (model.checked === flow) model.end() }
     val now by flow.state.collectAsState()
     BackHandler(onBack = onLeave)
     when (now.step) {
@@ -126,7 +133,7 @@ private fun CheckedPage(insets: PaddingValues, onLeave: () -> Unit) {
             words(SecondPhoneWords.beforeAnswering(BuildConfig.ADVANCED))
             item { Buttons { Main(R.string.second_go_on, "second-go-on", onClick = flow::goOn); Other(R.string.second_stop, "second-stop", onClick = onLeave) } }
         }
-        Checked.Step.DIGITS -> DigitsPage(now, flow, insets, onLeave)
+        Checked.Step.DIGITS -> DigitsPage(now, flow, model.typed, insets, onLeave)
         Checked.Step.MAKING -> StepPage(R.string.second_showing_title, "second-making", insets, onLeave) { item { Busy(R.string.second_making) } }
         Checked.Step.CODES -> CodesPage(now, flow, insets, onLeave)
         Checked.Step.NO_ANSWER -> StepPage(R.string.second_no_answer_title, "second-no-answer", insets, onLeave) {
@@ -144,14 +151,14 @@ private fun checkedFlow(context: Context, saved: String?) = CheckedFlow<ParcelFi
     { QuestionReading.read(context, it) }, { answeringOnThisPhone(context).forNowOnly(it) }, pageWorker(), { standsStill(context) }, saved,
 )
 
-/** The digits, typed or photographed. What is typed is not kept either. */
+/** The digits, typed or photographed. What is [typed] outlives a rotation as the answer does, and nothing else. */
 @Composable
-private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, insets: PaddingValues, onLeave: () -> Unit) {
-    var text by remember { mutableStateOf("") }
+private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, typed: MutableState<String>, insets: PaddingValues, onLeave: () -> Unit) {
+    var text by typed
     var noCamera by remember { mutableStateOf(false) }
-    val typed = Question.typed(text)
+    val digits = Question.typed(text)
     val camera = rememberCodeCamera(flow::picture, onNone = { noCamera = true })
-    val answer = { if (typed is Question.Typed.Whole) flow.answer(typed.question) }
+    val answer = { if (digits is Question.Typed.Whole) flow.answer(digits.question) }
     val keyboard = LocalSoftwareKeyboardController.current
     StepPage(R.string.second_type_title, "second-digits-page", insets, onLeave) {
         if (now.ended) item { Said(listOf(R.string.second_ended), "second-ended") }
@@ -169,13 +176,13 @@ private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, in
                 textStyle = digitsStyle(MaterialTheme.typography.titleLarge),
                 label = { Text(stringResource(R.string.second_type_title)) },
                 supportingText = {
-                    val wrong = typed == Question.Typed.Wrong
+                    val wrong = digits == Question.Typed.Wrong
                     Text(
-                        if (wrong) stringResource(R.string.second_digits_wrong) else stringResource(R.string.second_digits, (typed as? Question.Typed.Short)?.digits ?: Question.DIGITS),
+                        if (wrong) stringResource(R.string.second_digits_wrong) else stringResource(R.string.second_digits, (digits as? Question.Typed.Short)?.digits ?: Question.DIGITS),
                         modifier = (if (wrong) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier).testTag("second-digits-said"),
                     )
                 },
-                isError = typed == Question.Typed.Wrong,
+                isError = digits == Question.Typed.Wrong,
                 visualTransformation = GroupedDigits,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { answer() }),
@@ -186,7 +193,7 @@ private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, in
         item { Said(listOfNotNull(R.string.second_no_camera.takeIf { noCamera }, now.said?.let(SecondPhoneWords::questionPicture)), "second-said") }
         item {
             Buttons {
-                Main(R.string.second_go_on, "second-answer", enabled = typed is Question.Typed.Whole && !now.reading, onClick = answer)
+                Main(R.string.second_go_on, "second-answer", enabled = digits is Question.Typed.Whole && !now.reading, onClick = answer)
                 Other(R.string.second_photo, "second-photo", enabled = !now.reading, onClick = camera)
                 Other(R.string.second_stop, "second-stop", onClick = onLeave)
             }
@@ -253,8 +260,9 @@ private fun CodesPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, ins
 private const val CHANGE_MS = 500L
 
 /**
- * Holds the page of the phone that checks across its screen's being drawn anew, with the reader's process and a picture that is being read. Where Android
- * ends the whole app, or this screen of it, the page comes back from the state that it saved ([CheckingFlow.saved]).
+ * Holds either page across its screen's being drawn anew: that of the phone that checks with the reader's process and a picture that is being read, that of
+ * the checked phone with its answer and the digits as [typed]. Where Android ends the whole app, or this screen of it, a page comes back from the state that
+ * it saved ([CheckingFlow.saved], [CheckedFlow.saved]), which holds no answer.
  */
 internal class SecondPhoneModel : ViewModel() {
     var checking: CheckingFlow<ParcelFileDescriptor>? = null
@@ -266,9 +274,23 @@ internal class SecondPhoneModel : ViewModel() {
         return flow
     }
 
+    var checked: CheckedFlow<ParcelFileDescriptor>? = null
+        private set
+
+    val typed = mutableStateOf("")
+
+    fun begin(flow: CheckedFlow<ParcelFileDescriptor>): CheckedFlow<ParcelFileDescriptor> {
+        end()
+        checked = flow
+        return flow
+    }
+
     fun end() {
         checking?.end()
         checking = null
+        checked?.end()
+        checked = null
+        typed.value = ""
     }
 
     public override fun onCleared() = end()
