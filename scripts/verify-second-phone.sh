@@ -8,7 +8,7 @@
 # 2. Without the lab's switch a debug build takes what a release build takes: the emulator's keys are in software, under a root that
 #    vouches for nothing, so the check could not be made, for TEST_KEY. The question stays open.
 # 3. With the switch (a file that only `run-as` can put there) the same answer is read: Advanced's, marked as a test's. The larger codes
-#    say the same of a new question.
+#    say the same of a new question. Android 10's emulator does not tell the state of the start, and there the check says that.
 # 4. The same answer again is refused, since the question had its answer; so is an old answer to a new question.
 # 5. A picture without a code, a file that is no picture, a code that is not ours and a missing code are told apart, and none is a result.
 # 6. Basic answers its own question, with AndroidFreshKeys as Advanced did.
@@ -85,6 +85,14 @@ carry_codes() {
     adb shell "run-as $BASIC sh -c 'rm -f $LAB/$4-*.png'" </dev/null
     for at in $(seq 1 "$3"); do carry "$1" "$2-$at" "$BASIC" "$4-$at"; done
 }
+# What the check says of the answer of the edition $1, which was read whole. Android 10's emulator keeps no state of the start in its
+# keys' certificate, and the check then says that and no fact; it asks for the state last, after the root, the question, the app and
+# its signer, so that this word too tells that all of them were right.
+SDK=$(adb shell getprop ro.build.version.sdk </dev/null | tr -d '\r')
+facts_told() { [ "$SDK" -ge 30 ]; }
+judged() {
+    if facts_told; then says "^result Facts\\(edition=$1, .*test=true\\)\$"; else says '^result NotMade\(why=STATE_NOT_TOLD,'; fi
+}
 codes_of() { sed -n "s/^$1 codes=\([0-9]*\) .*/\1/p" <<<"$SAID"; }
 ask() {
     tell "$BASIC" verifier-ask
@@ -123,12 +131,16 @@ says '^result NotMade\(why=TEST_KEY,' || fail "an emulator's answer was not refu
 echo "== With the lab's switch: the same answer is read, and marked"
 adb shell "run-as $BASIC touch $LAB/test-answers-count" </dev/null
 tell "$BASIC" verifier-check medium
-says '^result Facts\(edition=ADVANCED, .*test=true\)$' || fail "Advanced's answer was not read"
+judged ADVANCED || fail "Advanced's answer was not read"
 sed -n 's/^result /  /p' <<<"$SAID"
 
 echo "== Once, and for its own question"
-tell "$BASIC" verifier-check medium
-says '^result NotMade\(why=ANSWERED_ALREADY,' || fail "the same answer was taken twice"
+if facts_told; then
+    tell "$BASIC" verifier-check medium
+    says '^result NotMade\(why=ANSWERED_ALREADY,' || fail "the same answer was taken twice"
+else
+    echo "NOT RUN on API level $SDK: the same answer a second time: this emulator's answer makes no result that would close the question"
+fi
 ask
 tell "$BASIC" verifier-check medium
 says '^result NotMade\(why=ANOTHER_QUESTION,' || fail "an old answer was taken for a new question"
@@ -137,15 +149,23 @@ echo "== The larger codes"
 answers "$ADVANCED"
 carry_codes "$ADVANCED" large "$LARGE" large
 tell "$BASIC" verifier-check large
-says '^result Facts\(edition=ADVANCED, .*test=true\)$' || fail "the larger codes were not read"
+judged ADVANCED || fail "the larger codes were not read"
 
 echo "== Pictures that hold no answer"
 ask
 answers "$ADVANCED"
 printf 'no picture' >"$WORK/text.png"
 put "$WORK/text.png" "$BASIC" odd-1
-adb exec-out screencap -p >"$WORK/screen.png" </dev/null
-put "$WORK/screen.png" "$BASIC" odd-2
+# A picture of our own and not of the screen: an app's protected screen leaves Android 12 and 14 no picture at all.
+python3 -I - "$WORK/plain.png" <<'PNG'
+import struct, sys, zlib
+side = 480
+rows = b"".join(b"\0" + bytes((x * y // 97 + x) % 256 for x in range(side)) for y in range(side))
+part = lambda name, data: struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+head = struct.pack(">IIBBBBB", side, side, 8, 0, 0, 0, 0)
+open(sys.argv[1], "wb").write(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", head) + part(b"IDAT", zlib.compress(rows)) + part(b"IEND", b""))
+PNG
+put "$WORK/plain.png" "$BASIC" odd-2
 carry "$BASIC" question "$BASIC" odd-3
 carry "$ADVANCED" large-1 "$BASIC" odd-4
 tell "$BASIC" verifier-check odd
@@ -159,7 +179,7 @@ echo "== Basic answers"
 answers "$BASIC"
 carry_codes "$BASIC" answer "$MEDIUM" own
 tell "$BASIC" verifier-check own
-says '^result Facts\(edition=BASIC, .*test=true\)$' || fail "Basic's answer was not read"
+judged BASIC || fail "Basic's answer was not read"
 
 echo "== No key is left, and one that a killed process left goes at the next start"
 for app in "$BASIC" "$ADVANCED"; do
