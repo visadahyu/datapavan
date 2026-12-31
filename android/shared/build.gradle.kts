@@ -56,5 +56,8 @@ tasks.withType<Test>().configureEach {
     inputs.dir(layout.projectDirectory.dir("src/main/res/values")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("englishStrings")
     inputs.files(listOf("SECURITY.md", "docs/REVIEW.md").map { rootProject.layout.projectDirectory.file("../$it") })
         .withPathSensitivity(PathSensitivity.NAME_ONLY).withPropertyName("publishedAddress")
+    // The certificates that the dictionary of the Verifier's answers holds (verifier/AnswerPackingTest.kt).
+    inputs.dir(rootProject.layout.projectDirectory.dir("../core/engine/testdata/keyattestation")).withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("attestationCorpus")
     inputs.file(rootProject.layout.projectDirectory.file("../docs/site/privacy/index.html")).withPathSensitivity(PathSensitivity.NONE).withPropertyName("privacyPage")
 }
