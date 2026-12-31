@@ -83,6 +83,7 @@ point 5), and holds them.
 | [0068](0068-asking-an-apps-maker-what-was-sent.md) | Asking an app's maker what was sent: one letter, which the user sends | Accepted |
 | [0069](0069-the-last-seven-days.md) | The last seven days: a page that says first what it did not see | Accepted |
 | [0070](0070-apps-installed-from-now-on.md) | Apps installed from now on: the user's choice of internet holds from an app's first packet | Accepted |
+| [0071](0071-the-verifier.md) | The Verifier: a second phone checks what this phone's hardware says | Accepted |
 
 ## Template
 
