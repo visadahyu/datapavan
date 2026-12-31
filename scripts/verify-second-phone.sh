@@ -357,6 +357,17 @@ question() { said_by second-question | tr -cd 0-9; }
 DIGITS=$(question)
 [ "${#DIGITS}" = 24 ] || fail "the page shows ${#DIGITS} digits"
 echo "  $DIGITS"
+# Leaving the page ends the question: whoever comes again begins at the first page, and with other digits.
+left=$DIGITS
+tap_id second-back || fail "the digits have no way back"
+within 10 has_id second-check-other || fail "the digits do not lead back to the phone's page"
+press second-check-other
+page second-start 10 "a question that was left came back"
+press second-go-on
+page second-ask 10 "after the yes there are no digits"
+DIGITS=$(question)
+[ "${#DIGITS}" = 24 ] && [ "$DIGITS" != "$left" ] || fail "after leaving the page the digits are $DIGITS, and were $left"
+echo "  left and opened again: $DIGITS"
 tell "$ADVANCED" verifier-answer "$DIGITS"
 says "^question $DIGITS\$" || fail "Advanced did not take the digits that Basic shows"
 LARGE=$(codes_of large)

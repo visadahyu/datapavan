@@ -217,3 +217,5 @@ Nothing from the audit is in it: no app, no finding, no use of the phone. A chan
 - **The codes** stand still from the start for a person who has turned animations off or uses a screen reader, and stepping to the next holds it. The screen stays on while a code shows.
 - **A photo's file is deleted before its picture is read:** the open file goes to the reader, and no name of it is left.
 - **The answer's format** comes with the reason where it is another one, so that the page names the phone that needs the update (decision 4).
+- **A result has the line that leads to the page on Datapavan's mistakes,** as every page that judges (ADR 0039, gate 7).
+- **Size:** Basic's release APK grew by 135,480 bytes, to 5,910,360, and Advanced's by 75,876, to 18,268,902, with the words in English alone. No native library changed.

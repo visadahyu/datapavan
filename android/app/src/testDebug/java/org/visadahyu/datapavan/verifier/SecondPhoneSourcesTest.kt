@@ -51,6 +51,20 @@ class SecondPhoneSourcesTest {
         assertEquals(0, Regex("""rememberSaveable\b.*mutableState""").findAll(sources.getValue("SecondPhoneScreens.kt")).count())
     }
 
+    /**
+     * The two flows end when their page tells them to, and no test here lays a page out: that each page does, on the checked phone whatever ends it, on the
+     * checking one only where nobody comes back to it. The emulator's check sees both (scripts/verify-second-phone.sh).
+     */
+    @Test
+    fun eachPageEndsItsFlow() {
+        val pages = sources.getValue("SecondPhoneScreens.kt")
+        fun page(name: String) = pages.substringAfter("private fun $name(").substringBefore("\n}\n").also { assertTrue(name, it.length in 200 until pages.length / 2) }
+        val checked = page("CheckedPage")
+        assertTrue("DisposableEffect(flow) { onDispose { flow.end() } }" in checked && "SecondPhoneModel" !in checked && "WhenLeftForGood" !in checked)
+        assertTrue("WhenLeftForGood(flow) { if (model.checking === flow) model.end() }" in page("CheckingPage"))
+        assertTrue("onDispose { if (leftForGood(activity, owner)) end() }" in sources.getValue("SecondPhonePictures.kt"))
+    }
+
     /** A process that a stranger's answer took over must not read the audit's next APK. */
     @Test
     fun theAuditsParsersAreNotUsed() {
