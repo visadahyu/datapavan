@@ -49,12 +49,21 @@ object AnswerCodes {
     private fun tag(answer: ByteArray) = MessageDigest.getInstance("SHA-256").digest(answer).copyOf(4)
 
     /** What a code that was read is to the answer that is being gathered. */
-    enum class Read { NEW, KNOWN, OF_ANOTHER_ANSWER, NOT_OURS }
+    enum class Read {
+        NEW,
+        KNOWN,
+        OF_ANOTHER_ANSWER,
+        NOT_OURS,
+
+        /** The last that was missing, and all together are no answer: one was read wrongly. All are forgotten, to be read again. */
+        DO_NOT_FIT,
+    }
 
     /** Gathers the codes of one answer in any order. What it is given is a stranger's: every length is checked, and nothing is kept past [MOST] parts. */
     class Gathering {
         private var tag: ByteArray? = null
         private var parts = arrayOfNulls<ByteArray>(0)
+        private var whole: ByteArray? = null
 
         /** How many parts there are, once one was read. */
         val count: Int get() = parts.size
@@ -78,14 +87,19 @@ object AnswerCodes {
             val known = parts[at]
             if (known != null) return if (known.contentEquals(part)) Read.KNOWN else Read.OF_ANOTHER_ANSWER
             parts[at] = part
-            return Read.NEW
+            if (parts.any { it == null }) return Read.NEW
+            val joined = ByteArrayOutputStream().apply { parts.forEach { write(it) } }.toByteArray()
+            if (tag(joined).contentEquals(tag)) {
+                whole = joined
+                return Read.NEW
+            }
+            // Kept, the wrong part would refuse the right one for ever, and which it is nobody can tell.
+            tag = null
+            parts = arrayOfNulls(0)
+            return Read.DO_NOT_FIT
         }
 
-        /** The answer, once every part was read and they are parts of one; null until then, and where they do not fit together. */
-        fun answer(): ByteArray? {
-            if (parts.isEmpty() || parts.any { it == null }) return null
-            val whole = ByteArrayOutputStream().apply { parts.forEach { write(it) } }.toByteArray()
-            return whole.takeIf { tag(it).contentEquals(tag) }
-        }
+        /** The answer, once every part was read; null until then. */
+        fun answer(): ByteArray? = whole
     }
 }

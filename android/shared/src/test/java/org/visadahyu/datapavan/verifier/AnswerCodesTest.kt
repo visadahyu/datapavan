@@ -58,19 +58,38 @@ class AnswerCodesTest {
         assertTrue(gathering.answer() != null)
     }
 
-    /** A part whose header says that it belongs and whose bytes do not: the four bytes of the hash catch it at the end, and the first that came stays. */
+    /** A part whose header says that it belongs and whose bytes do not, as one that was read wrongly: the four bytes of the hash catch it once all are there. */
     @Test
-    fun aChangedPartNeverMakesAnAnswer() {
-        val codes = parts(answer(1_500))
+    fun aChangedPartNeverMakesAnAnswerAndDoesNotStandInItsWay() {
+        val answer = answer(1_500)
+        val codes = parts(answer)
         for (at in codes.indices) {
             for (byte in listOf(AnswerCodes.HEADER, codes[at].lastIndex)) {
                 val changed = codes[at].copyOf().also { it[byte] = (it[byte].toInt() xor 1).toByte() }
                 val gathering = Gathering()
-                codes.forEachIndexed { i, code -> assertEquals(Read.NEW, gathering.add(if (i == at) changed else code)) }
-                assertEquals(Read.OF_ANOTHER_ANSWER, gathering.add(codes[at]))
+                codes.forEachIndexed { i, code ->
+                    assertEquals(if (i == codes.lastIndex) Read.DO_NOT_FIT else Read.NEW, gathering.add(if (i == at) changed else code))
+                }
+                // Which of them is wrong nobody can tell, so all are forgotten, and the same codes read again make the answer.
                 assertNull(gathering.answer())
+                assertEquals(0 to 0, gathering.read to gathering.count)
+                codes.forEach { assertEquals(Read.NEW, gathering.add(it)) }
+                assertArrayEquals(answer, gathering.answer())
             }
         }
+    }
+
+    /** Before all are there a part that differs is only refused: the one that came first may be the right one. */
+    @Test
+    fun aPartThatDiffersIsRefusedWhileOthersAreMissing() {
+        val codes = parts(answer(1_500))
+        val changed = codes[0].copyOf().also { it[AnswerCodes.HEADER] = (it[AnswerCodes.HEADER].toInt() xor 1).toByte() }
+        val gathering = Gathering()
+        assertEquals(Read.NEW, gathering.add(codes[0]))
+        assertEquals(Read.OF_ANOTHER_ANSWER, gathering.add(changed))
+        assertEquals(1, gathering.read)
+        assertEquals(listOf(Read.NEW, Read.NEW), codes.drop(1).map(gathering::add))
+        assertTrue(gathering.answer() != null)
     }
 
     @Test
