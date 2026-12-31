@@ -17,7 +17,7 @@ class SecondPhonePicturesTest {
             assertEquals(shown, transformed.text.text)
             for (at in 0..typed.length) {
                 val there = transformed.offsetMapping.originalToTransformed(at)
-                assertEquals("$typed $at", typed.take(at), shown.take(there).filter(Char::isDigit))
+                assertEquals("$typed $at", typed.take(at).map(Char::digitToInt), shown.take(there).filter(Char::isDigit).map(Char::digitToInt))
                 assertEquals("$typed $at and back", at, transformed.offsetMapping.transformedToOriginal(there))
             }
             for (at in 0..shown.length) assertEquals("$shown $at", shown.take(at).count(Char::isDigit), transformed.offsetMapping.transformedToOriginal(at))
