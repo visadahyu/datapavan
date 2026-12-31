@@ -53,6 +53,10 @@ import javax.security.auth.x500.X500Principal
  * revoked key, or one with a forged extension, pass.
  *
  * The roots and the revocation list come from `data/attestation`, in the data pack (ADR 0015).
+ *
+ * A chain that another phone sent (ADR 0071) is judged by the same rules ([trustWithoutRoot]), but for two things. It comes
+ * without its root, which is completed from the pack's own. And nothing here knows the key it is for: whoever asks holds the
+ * leaf against what they know, for a fresh key the challenge that they set.
  */
 class AttestationChain(
     /** SHA-256 of each trusted root's SubjectPublicKeyInfo, in lowercase hex. */
@@ -61,31 +65,77 @@ class AttestationChain(
     private val revokedSerials: Set<String>,
     /** The day Google's revocation list was fetched: a key revoked since then passes. */
     val revocationListDate: LocalDate? = null,
+    /** The trusted roots' own certificates, with which a chain that came without its root is completed ([trustWithoutRoot]). */
+    private val roots: List<X509Certificate> = emptyList(),
 ) {
     /** The verdict on [chain], leaf first, as the attestation of [generatedKey], at [now] by the phone's clock. */
     fun trust(chain: List<X509Certificate>, generatedKey: PublicKey, now: Date): AttestationTrust {
-        val holders = chain.indices.filter { chain[it].getExtensionValue(KEY_DESCRIPTION_OID) != null }
-        if (holders.isEmpty()) return AttestationTrust.BROKEN_CHAIN
-        if (holders != listOf(0)) return AttestationTrust.FORGED
+        notAttestedOnce(chain)?.let { return it }
         if (!chain[0].publicKey.encoded.contentEquals(generatedKey.encoded)) return AttestationTrust.FORGED
+        return trustOfWhole(chain, now)
+    }
 
-        val provisioning = if (chain.size >= 2) provisioning(chain[chain.size - 2].subjectX500Principal) else null
-        val shaped = when (provisioning) {
-            Provisioning.FACTORY -> chain.size == 4
-            Provisioning.REMOTE -> chain.size == 5
-            null -> chain.size == 3 || chain.size == 4
-        }
-        val chained = chain.indices.all { i ->
-            val issuer = chain[minOf(i + 1, chain.lastIndex)]
-            chain[i].issuerX500Principal == issuer.subjectX500Principal && signedBy(chain[i], issuer.publicKey)
-        }
+    /**
+     * The verdict on [chain], leaf first, which came from elsewhere without its root, at [now] by this phone's clock. It does
+     * not say whose key the leaf certifies: the caller has to compare the challenge, at least.
+     *
+     * A root that is not among the trusted ones is not there to be checked, so it is told by the name that the last
+     * certificate gives its issuer, Google's test root and AOSP's published one among them: a false name gains nothing, since
+     * none of the three is trusted. A name of Google's root over a signature that is not its own is a broken chain.
+     */
+    fun trustWithoutRoot(chain: List<X509Certificate>, now: Date): AttestationTrust {
+        notAttestedOnce(chain)?.let { return it }
+        val last = chain.last()
+        val issuer = last.issuerX500Principal
+        // A root in the chain, which nobody asked for: it would stand twice.
+        if (issuer == last.subjectX500Principal) return AttestationTrust.BROKEN_CHAIN
+        val named = roots.filter { it.subjectX500Principal == issuer }
+        named.firstOrNull { signedBy(last, it.publicKey) }?.let { return trustOfWhole(chain + it, now) }
         return when {
-            !shaped || !chained -> AttestationTrust.BROKEN_CHAIN
-            chain.any { serial(it.serialNumber) in revokedSerials } -> AttestationTrust.REVOKED
+            named.isNotEmpty() || !shaped(last, chain.size + 1) || !chained(chain) -> AttestationTrust.BROKEN_CHAIN
+            revoked(chain) -> AttestationTrust.REVOKED
+            issuer == AOSP_SOFTWARE_ROOT -> AttestationTrust.SOFTWARE_ROOT
+            issuer == RKP_TEST_ROOT -> AttestationTrust.TEST_ROOT
+            else -> AttestationTrust.OTHER_ROOT
+        }
+    }
+
+    /** What is wrong where the KeyDescription extension does not stand once in [chain], in its leaf; null where it does. */
+    private fun notAttestedOnce(chain: List<X509Certificate>): AttestationTrust? {
+        val holders = chain.indices.filter { chain[it].getExtensionValue(KEY_DESCRIPTION_OID) != null }
+        return when (holders) {
+            emptyList<Int>() -> AttestationTrust.BROKEN_CHAIN
+            listOf(0) -> null
+            else -> AttestationTrust.FORGED
+        }
+    }
+
+    /** Whether a chain of [size] certificates, root included, has the shape of its provisioning, which [below], the one that the root signed, tells. */
+    private fun shaped(below: X509Certificate, size: Int): Boolean = when (provisioning(below.subjectX500Principal)) {
+        Provisioning.FACTORY -> size == 4
+        Provisioning.REMOTE -> size == 5
+        null -> size == 3 || size == 4
+    }
+
+    /** Whether each certificate of [chain] but the last is issued by the next, by name and by signature. */
+    private fun chained(chain: List<X509Certificate>): Boolean = chain.zipWithNext().all { (certificate, issuer) ->
+        certificate.issuerX500Principal == issuer.subjectX500Principal && signedBy(certificate, issuer.publicKey)
+    }
+
+    private fun revoked(chain: List<X509Certificate>): Boolean = chain.any { serial(it.serialNumber) in revokedSerials }
+
+    /** The verdict on a whole [chain], root included, whose leaf alone carries the extension. */
+    private fun trustOfWhole(chain: List<X509Certificate>, now: Date): AttestationTrust {
+        val below = chain.getOrNull(chain.size - 2)
+        // The root is its own issuer.
+        val chained = chained(chain + chain.last())
+        return when {
+            below == null || !shaped(below, chain.size) || !chained -> AttestationTrust.BROKEN_CHAIN
+            revoked(chain) -> AttestationTrust.REVOKED
             keyFingerprint(chain.last().publicKey) in AOSP_SOFTWARE_ROOT_KEYS -> AttestationTrust.SOFTWARE_ROOT
             keyFingerprint(chain.last().publicKey) !in rootKeys ->
                 if (chain.last().subjectX500Principal == RKP_TEST_ROOT) AttestationTrust.TEST_ROOT else AttestationTrust.OTHER_ROOT
-            !valid(chain.subList(1, chain.lastIndex), now, expiryExempt = provisioning == Provisioning.FACTORY) ->
+            !valid(chain.subList(1, chain.lastIndex), now, expiryExempt = provisioning(below.subjectX500Principal) == Provisioning.FACTORY) ->
                 AttestationTrust.OUT_OF_DATE
             else -> AttestationTrust.GOOGLE_ROOT
         }
@@ -135,6 +185,11 @@ class AttestationChain(
          * stays, and the name gives a forger nothing that the published software root's key does not already.
          */
         val RKP_TEST_ROOT = X500Principal("O=Google Test LLC, CN=Droid Unregistered Device CA")
+
+        /** The name of AOSP's software attestation root for EC keys, whose key is in [AOSP_SOFTWARE_ROOT_KEYS]. */
+        val AOSP_SOFTWARE_ROOT = X500Principal(
+            "CN=Android Keystore Software Attestation Root, OU=Android, O=\"Google, Inc.\", L=Mountain View, ST=California, C=US",
+        )
         const val KEY_DESCRIPTION_OID = "1.3.6.1.4.1.11129.2.1.17"
 
         /**
@@ -232,12 +287,12 @@ class AttestationChain(
          * and no root is trusted (the threat model's fixes, review O-C1).
          */
         fun load(roots: InputStream, revoked: InputStream, source: InputStream? = null): AttestationChain {
-            val keys = AttestationRoots.keys(roots.readBytes()) ?: throw IOException("$ROOTS_PATH: not only certificate blocks")
+            val certificates = AttestationRoots.certificates(roots.readBytes()) ?: throw IOException("$ROOTS_PATH: not only certificate blocks")
             val serials = revoked.bufferedReader().useLines { lines ->
                 lines.map(String::trim).filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
             }
             val date = source?.bufferedReader()?.use { it.readText() }?.let(DataPackRules::retrieved)
-            return AttestationChain(keys, serials, date)
+            return AttestationChain(certificates.map { keyFingerprint(it.publicKey) }.toSet(), serials, date, certificates)
         }
 
         /**
