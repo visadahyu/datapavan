@@ -5,9 +5,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.util.Log;
 
-public class Heard extends BroadcastReceiver {
+public class NewAppHeard extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
-        Log.i(App.TAG, "heard " + intent.getAction());
+        Log.i(NewAppApp.TAG, "heard " + intent.getAction());
     }
 }

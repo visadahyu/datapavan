@@ -47,7 +47,7 @@ sh am kill "$PKG" >/dev/null; sleep 2
 step "the time zone again, after that" 15 sh cmd alarm set-timezone Europe/Berlin
 
 echo "== opened once, as the other side: what the same steps do then"
-step "opened" 10 sh am start -W -n "$PKG/.Main"
+step "opened" 10 sh am start -W -n "$PKG/.NewAppMain"
 sh input keyevent 3 >/dev/null; sleep 2; sh am kill "$PKG" >/dev/null; sleep 2
 step "another time zone" 15 sh cmd alarm set-timezone Asia/Tokyo
 step "updated in place" "$WAIT" update

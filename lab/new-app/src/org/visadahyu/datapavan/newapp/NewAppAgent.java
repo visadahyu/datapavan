@@ -8,10 +8,10 @@ import android.util.Log;
 import java.io.IOException;
 
 /** Android runs an app's own code to give it back what a backup kept, as after an installation on a new phone. */
-public class Agent extends BackupAgent {
+public class NewAppAgent extends BackupAgent {
     @Override
     public void onCreate() {
-        Log.i(App.TAG, "agent started");
+        Log.i(NewAppApp.TAG, "agent started");
     }
 
     @Override
@@ -19,12 +19,12 @@ public class Agent extends BackupAgent {
         byte[] one = {1};
         out.writeEntityHeader("one", one.length);
         out.writeEntityData(one, one.length);
-        Log.i(App.TAG, "backed up");
+        Log.i(NewAppApp.TAG, "backed up");
     }
 
     @Override
     public void onRestore(BackupDataInput in, int version, ParcelFileDescriptor after) throws IOException {
         while (in.readNextHeader()) in.skipEntityData();
-        Log.i(App.TAG, "restored");
+        Log.i(NewAppApp.TAG, "restored");
     }
 }

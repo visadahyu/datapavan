@@ -6,10 +6,10 @@ import android.os.IBinder;
 import android.util.Log;
 
 /** What a car or a watch looks for among the installed apps. */
-public class Browsed extends Service {
+public class NewAppBrowsed extends Service {
     @Override
     public IBinder onBind(Intent intent) {
-        Log.i(App.TAG, "browsed");
+        Log.i(NewAppApp.TAG, "browsed");
         return null;
     }
 }

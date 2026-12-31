@@ -8,7 +8,7 @@ import android.net.Uri;
 import android.util.Log;
 
 /** What another app can ask, and so start this one by. */
-public class Asked extends ContentProvider {
+public class NewAppAsked extends ContentProvider {
     @Override
     public boolean onCreate() {
         return true;
@@ -16,7 +16,7 @@ public class Asked extends ContentProvider {
 
     @Override
     public Cursor query(Uri uri, String[] columns, String where, String[] with, String order) {
-        Log.i(App.TAG, "asked");
+        Log.i(NewAppApp.TAG, "asked");
         return new MatrixCursor(new String[] {"answer"});
     }
 

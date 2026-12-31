@@ -8,9 +8,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <application android:name="org.visadahyu.datapavan.newapp.App" android:label="Datapavan new app" android:hasCode="true"
-        android:allowBackup="true" android:backupAgent="org.visadahyu.datapavan.newapp.Agent" android:killAfterRestore="false">
-        <activity android:name="org.visadahyu.datapavan.newapp.Main" android:exported="true">
+    <application android:name="org.visadahyu.datapavan.newapp.NewAppApp" android:label="Datapavan new app" android:hasCode="true"
+        android:allowBackup="true" android:backupAgent="org.visadahyu.datapavan.newapp.NewAppAgent" android:killAfterRestore="false">
+        <activity android:name="org.visadahyu.datapavan.newapp.NewAppMain" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -21,7 +21,7 @@
                 <data android:mimeType="text/plain" />
             </intent-filter>
         </activity>
-        <receiver android:name="org.visadahyu.datapavan.newapp.Heard" android:exported="true" android:directBootAware="true">
+        <receiver android:name="org.visadahyu.datapavan.newapp.NewAppHeard" android:exported="true" android:directBootAware="true">
             <intent-filter>
                 <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
@@ -31,8 +31,8 @@
                 <action android:name="android.intent.action.LOCALE_CHANGED" />
             </intent-filter>
         </receiver>
-        <provider android:name="org.visadahyu.datapavan.newapp.Asked" android:authorities="org.visadahyu.datapavan.newapp.asked" android:exported="true" />
-        <service android:name="org.visadahyu.datapavan.newapp.Browsed" android:exported="true">
+        <provider android:name="org.visadahyu.datapavan.newapp.NewAppAsked" android:authorities="org.visadahyu.datapavan.newapp.asked" android:exported="true" />
+        <service android:name="org.visadahyu.datapavan.newapp.NewAppBrowsed" android:exported="true">
             <intent-filter>
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
