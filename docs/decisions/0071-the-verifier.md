@@ -187,4 +187,5 @@ Nothing from the audit is in it: no app, no finding, no use of the phone. A chan
   Measured on the corpus, each phone against a dictionary without the certificates that it alone has (the shortest two share one): 588 to 1,645 bytes for keys like Datapavan's, one to three codes, against 1,717 to 2,093 without one.
 - **The root is not in the answer,** so one that is not Google's is told by the name that the last certificate gives it. A false name gains nothing: every such answer is refused.
 - **For now only, the key's purpose and origin are not asked:** they decide whether a certificate that the key signs is believed, and there is none. The parser tells them for unit 3.
-- **Open for unit 2a:** the codes for a dim or cracked screen hold 151 bytes each, so eight of them carry 1,144 bytes, less than most answers need. The check runs whole in the isolated process, and the app's start deletes a key that a killed process left (`Answering.sweep`).
+- **The codes for a dim or cracked screen** are of version 15 at level M, 412 bytes each: eight of them carry the longest answer measured, 2,839 bytes (a Pixel 3's, RSA). Coarser ones were tried on paper and carry too little.
+- **Open for unit 2a:** the check runs whole in the isolated process, and the app's start deletes a key that a killed process left (`Answering.sweep`).

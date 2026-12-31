@@ -41,6 +41,8 @@ class AnswerCodesTest {
         val large = AnswerCodes.MOST * (AnswerCodes.LARGE - AnswerCodes.HEADER)
         assertEquals(AnswerCodes.MOST, parts(answer(large), AnswerCodes.LARGE).size)
         assertNull(AnswerCodes.part(answer(large + 1), AnswerCodes.LARGE))
+        // The longest answer measured, a Pixel 3's (ADR 0071, "As built"), fits in the larger codes too.
+        assertTrue(parts(answer(2_839), AnswerCodes.LARGE).size <= AnswerCodes.MOST)
     }
 
     @Test
