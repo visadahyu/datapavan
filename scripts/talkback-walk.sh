@@ -427,7 +427,7 @@ walk_second() {
     adb shell "run-as $BASIC touch $lab/test-answers-count" </dev/null
     second_front "$ADVANCED"
     second_dump "$ADVANCED" verifier-answer "$digits" >/dev/null
-    answered() { second_dump "$ADVANCED" verifier-said | grep -qx done; }
+    answered() { second_dump "$ADVANCED" verifier-said | grep_whole -qx done; }
     within 120 answered || fail "Advanced did not answer the page's digits in $locale"
     count=$(second_dump "$ADVANCED" verifier-said | sed -n 's/^answer codes=\([0-9]*\) .*/\1/p')
     for at in $(seq 1 "${count:-0}"); do
