@@ -73,5 +73,5 @@ The list of names and times, and which of the new apps were not looked at yet, a
 
 ## Checks
 
-`scripts/verify-new-apps.sh`, on emulators: the fixture installed while the setting is on and opened after Android's word of it was handled, and before; the same with decision 4 taken out must fail; removed, and installed again with the VPN off. **Not seen yet:** another signature; a ping, and a datagram from a socket closed at once, before any
+`scripts/verify-new-apps.sh`, on emulators: the fixture installed while the setting is on and opened after Android's word of it was handled, and before; the same with decision 4 taken out must fail; removed, and installed again with the VPN off. **Seen on 31 December** on Android 10, 12, 14 and 15 (run 52924941809), all seven steps; with decision 4 taken out, on Android 14, the lab heard a connection of the new app at the fourth step, as it must (run 52924942310). **Not seen yet:** another signature; a ping, and a datagram from a socket closed at once, before any
 choice; a tool with a known key; two apps at once; a process that dies between the installation and the hand-over; Android 10 past its first stage; archived and brought back on Android 15; how long the reading takes on a phone with 400 apps; whether the first install times stay over an update from Android 12 to 13.

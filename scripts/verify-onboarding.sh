@@ -726,7 +726,8 @@ done
 ok "the tiles start, stop, pause and resume; the summary is low, local only, hidden on the lock screen: $text"
 
 echo "== 8. a PIN: no count once the screen went off, nothing stopped from a locked phone"
-adb shell locksettings set-pin "$PIN" >/dev/null
+# Bounded: twice Android 10's emulator stood still about here until the shard's time was over (docs/ci-flakes.md, 2026-12-31).
+timeout 90 adb shell locksettings set-pin "$PIN" >/dev/null </dev/null || fail "the PIN was not set within 90 s"
 PIN_SET=1
 panel
 grep -qE 'subtitle On, ' <<<"$(last_tile network)" || fail "the unlocked tile shows no count: $(last_tile network)"

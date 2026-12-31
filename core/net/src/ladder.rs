@@ -483,6 +483,16 @@ impl Ladder {
         self.holds.retain(|(s, _)| *s != step);
     }
 
+    /// The user chose another resolver, or none: the old one's hold and what was learned of it go ([`Ladder::forget`]). Where one is
+    /// chosen (`one`), the way that a name took last is not said any more either: beside a choice it says that the resolver chosen
+    /// does not answer, and this one was not asked yet.
+    pub fn chosen_anew(&mut self, one: bool) {
+        self.forget(Step::Choice);
+        if one && matches!(self.now, Now::Way(_)) {
+            self.now = Now::Unknown;
+        }
+    }
+
     /// `step` is another now (the user chose another resolver): its hold and what was learned of it go, and it
     /// is no longer the way now. What an attempt planned before learns as it ends goes too ([`Ladder::epoch`]): the
     /// old resolver's late failure would hold the one the user just chose, often because the old one failed.
