@@ -9,6 +9,7 @@ import android.os.RemoteException
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
@@ -50,12 +51,16 @@ internal class SecondPhoneLink(context: Context, private val instance: String) :
                     bound.completeExceptionally(RemoteException("the reader's service could not be bound"))
                 }
             }
-            caller.execute {
-                try {
-                    answer.complete(work(bound.get(START_MS, TimeUnit.MILLISECONDS)))
-                } catch (error: Exception) {
-                    answer.completeExceptionally(error)
+            try {
+                caller.execute {
+                    try {
+                        answer.complete(work(bound.get(START_MS, TimeUnit.MILLISECONDS)))
+                    } catch (error: Exception) {
+                        answer.completeExceptionally(error)
+                    }
                 }
+            } catch (_: RejectedExecutionException) {
+                throw RemoteException("let go")
             }
         }
         return try {

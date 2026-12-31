@@ -50,5 +50,9 @@ class SecondPhoneSourcesTest {
     fun onlyTheTwoSidesReadTheLabsSwitch() {
         assertEquals(listOf("AnswerReading.kt", "SecondPhoneService.kt"), naming("""\bVerifierLab\b"""))
         assertEquals(emptyList<String>(), naming("""testAnswersCount\s*=\s*true"""))
+        // The app only tells the process what the lab asks for: a release build's process has no such switch, whoever calls it.
+        val service = sources.getValue("SecondPhoneService.kt")
+        assertEquals(1, Regex("""testAnswersCount && VerifierLab\.TEST_ANSWERS_COUNT""").findAll(service).count())
+        assertEquals(1, Regex("""\bchecked\(answer,""").findAll(service).count())
     }
 }
