@@ -288,7 +288,17 @@ within 10 cut_off || fail "B was let through on Wi-Fi: '$(kept)'"
 lab_quiet 3 || fail "a connection of B reached the lab on Wi-Fi"
 adb shell svc wifi disable
 mobile_up() { up MOBILE; }
-if within 60 mobile_up; then
+# The emulator's modem at times does not come by itself (run 52930117356, Android 15: none 60 s after Wi-Fi was gone). It is then told to register again, as mobile_again does, but with no
+# airplane mode and no new start, which would take the network part's state.
+modem_told() {
+    echo "  no mobile data yet ($(networks)): registering the emulator's modem again"
+    adb emu gsm voice home >/dev/null 2>&1 || true
+    adb emu gsm data home >/dev/null 2>&1 || true
+    adb shell svc data disable
+    sleep 2
+    adb shell svc data enable
+}
+if within 60 mobile_up || { modem_told; within 90 mobile_up; }; then
     within 40 kept_is ok || fail "B did not get its internet on mobile data: '$(kept)' ($(networks))"
     adb shell svc wifi enable
     wifi_back() { up WIFI && cut_off; }
