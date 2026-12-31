@@ -186,6 +186,8 @@ Nothing from the audit is in it: no app, no finding, no use of the phone. A chan
 - **The dictionary** is 17 certificates of Google's test data, 12,963 bytes, in `android/shared/src/main/resources/verifier/answer-1.dictionary` (Apache-2.0; NOTICE). It costs 10,541 bytes in an APK; the reader and the parser's new facts cost 2 to 4 KB in each native library.
   Measured on the corpus, each phone against a dictionary without the certificates that it alone has (the shortest two share one): 588 to 1,645 bytes for keys like Datapavan's, one to three codes, against 1,717 to 2,093 without one.
 - **The root is not in the answer,** so one that is not Google's is told by the name that the last certificate gives it. A false name gains nothing: every such answer is refused.
+- **For now only, the model goes before the chip:** a key with the phone's model is tried in the chip and in the trusted environment before one without it in either. This differs from decision 5's "the secure chip is tried first", which stands for a lasting key: a chip adds little to a key that is
+  deleted at once, and at a first check the model is the only thing that speaks against another phone's answer.
 - **For now only, the key's purpose and origin are not asked:** they decide whether a certificate that the key signs is believed, and there is none. The parser tells them for unit 3.
 - **The codes for a dim or cracked screen** are of version 15 at level M, 412 bytes each: eight of them carry the longest answer measured, 2,839 bytes (a Pixel 3's, RSA). Coarser ones were tried on paper and carry too little.
 - **Open for unit 2a:** the check runs whole in the isolated process, and the app's start deletes a key that a killed process left (`Answering.sweep`).

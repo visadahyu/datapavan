@@ -39,8 +39,10 @@ sealed interface Answered {
  * hardware vouches for, and its certificates as the answer. The key is deleted as soon as they are read, whatever happened,
  * and what a killed process left is deleted before the next ([sweep]), so that nothing of a check stays on the phone.
  *
- * The secure chip is tried first, then the trusted environment, and in each the key with the phone's model (Android 12 and
- * later), then the one without: many phones do not offer the model, and refuse the whole key for it.
+ * A key that states the phone's model (Android 12 and later) is tried first, in the secure chip and then in the trusted
+ * environment, and only then one without, in the same order: many phones do not offer the model, and refuse the whole key for
+ * it, some in one of the two places alone. At a first check the model is the only thing that speaks against another phone's
+ * answer, and a chip adds little to a key that is deleted at once (ADR 0071, "As built"; decision 5's order is the lasting key's).
  */
 class Answering(
     private val keys: FreshKeys,
@@ -53,8 +55,9 @@ class Answering(
     fun forNowOnly(question: Question): Answered = synchronized(LOCK) {
         sweep()
         var why = IntegrityFailure.FAILED
-        for (chip in if (keys.hasChip) listOf(true, false) else listOf(false)) {
-            for (model in if (sdk >= ANDROID_12) listOf(true, false) else listOf(false)) {
+        val places = (if (keys.hasChip) listOf(true, false) else listOf(false)).toMutableList()
+        for (model in if (sdk >= ANDROID_12) listOf(true, false) else listOf(false)) {
+            for (chip in places.toList()) {
                 val failed = try {
                     answer(question, chip, model)?.let { return Answered.Answer(it) }
                     IntegrityFailure.FAILED
@@ -62,10 +65,10 @@ class Answering(
                     failure(error)
                 }
                 if (failed != IntegrityFailure.FAILED) {
-                    // Google gave this hardware no certificates: asking without the model would not change that. The last such
+                    // Google gave this place no certificates: asking it without the model would not change that. The last such
                     // reason is told, the trusted environment's, which every phone has.
                     why = failed
-                    break
+                    places -= chip
                 }
             }
         }

@@ -77,10 +77,10 @@ class AnsweringTest {
     }
 
     @Test
-    fun `the secure chip is tried first, then the trusted environment, each with the model and then without`() {
+    fun `the model is asked for in both places before either answers without it, the secure chip first`() {
         val keys = FakeKeys(hasChip = true) { _, _, _ -> throw IllegalStateException("keystore") }
         assertEquals(Answered.NotMade(IntegrityFailure.FAILED), answering(keys).forNowOnly(question))
-        assertEquals(listOf(true to true, true to false, false to true, false to false), keys.made)
+        assertEquals(listOf(true to true, false to true, true to false, false to false), keys.made)
         // Whatever answers first is the answer.
         for (first in keys.made.toList()) {
             val some = FakeKeys(hasChip = true) { chip, model, _ -> if (chip to model == first) chain else throw IllegalStateException("keystore") }
@@ -102,9 +102,12 @@ class AnsweringTest {
         val none = FakeKeys(hasChip = true) { _, _, _ -> throw NoKeys() }
         assertEquals(Answered.NotMade(IntegrityFailure.KEYS_UNAVAILABLE), answering(none).forNowOnly(question))
         assertEquals(listOf(true to true, false to true), none.made)
-        // The chip has none, and the trusted environment answers.
+        // The chip has none, and the trusted environment answers, with the model or without; the chip is not asked twice.
         val other = FakeKeys(hasChip = true) { chip, _, _ -> if (chip) throw NoKeys() else chain }
         assertTrue(answering(other).forNowOnly(question) is Answered.Answer)
+        val plain = FakeKeys(hasChip = true) { chip, model, _ -> if (chip) throw NoKeys() else if (model) throw IllegalStateException("keystore") else chain }
+        assertTrue(answering(plain).forNowOnly(question) is Answered.Answer)
+        assertEquals(listOf(true to true, false to true, false to false), plain.made)
         // The chip has none, and the trusted environment fails for no reason it gives: the one reason there is, is told.
         val fails = FakeKeys(hasChip = true) { chip, _, _ -> throw if (chip) NoKeys() else IllegalStateException("keystore") }
         assertEquals(Answered.NotMade(IntegrityFailure.KEYS_UNAVAILABLE), answering(fails).forNowOnly(question))
