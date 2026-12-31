@@ -47,4 +47,21 @@ class AskedTest {
         clock += 1
         assertEquals(CheckResult.NotMade(WhyNot.TOO_LATE), asked.take { facts })
     }
+
+    /** A page that is drawn anew asks the same question: it gains no time by it, and no second answer. */
+    @Test
+    fun aQuestionThatIsAskedAgainIsTheSame() {
+        val since = asked.since
+        fun again() = Asked(question, { clock }, since, asked.isAnswered)
+        clock += Asked.HOLDS_MILLIS
+        assertSame(facts, again().take { facts })
+        clock += 1
+        assertEquals(CheckResult.NotMade(WhyNot.TOO_LATE), again().take { facts })
+        // The phone was started anew since: its clock begins again, and says nothing of the time that went by.
+        clock = since - 1
+        assertEquals(CheckResult.NotMade(WhyNot.TOO_LATE), again().take { facts })
+        clock = since
+        assertSame(facts, asked.take { facts })
+        assertEquals(CheckResult.NotMade(WhyNot.ANSWERED_ALREADY), again().take { facts })
+    }
 }

@@ -12,6 +12,15 @@ interface ISecondPhone {
     /** Reads one code of an answer in the picture and keeps it with those read before: the numbers that PictureRead.decode reads. */
     int[] addPicture(in ParcelFileDescriptor picture);
 
+    /**
+     * The codes read so far, for the app to hold unread for a page that Android may close, and to give to another process then; empty where there is
+     * none.
+     */
+    byte[] kept();
+
+    /** Reads the codes that another process's kept() gave: the numbers that PictureRead.decode reads, as after a picture. */
+    int[] keep(in byte[] kept);
+
     /** The answer, once every code of it was read; null until then. */
     byte[] answer();
 

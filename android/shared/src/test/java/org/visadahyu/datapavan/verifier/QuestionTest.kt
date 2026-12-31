@@ -10,6 +10,16 @@ import org.junit.Test
 import org.visadahyu.datapavan.verifier.Question.Role
 
 class QuestionTest {
+    @Test
+    fun theDigitsAreCountedAsTheyAreTyped() {
+        val question = Question.ask()
+        for (some in 0 until Question.DIGITS) assertEquals(Question.Typed.Short(some), Question.typed(question.digits.take(some)))
+        assertEquals("spaces are none", Question.Typed.Short(5), Question.typed("1234 5 "))
+        assertEquals(Question.Typed.Whole(question), Question.typed(question.grouped))
+        val wrong = question.digits.dropLast(1) + (question.digits.last().digitToInt() + 1) % 10
+        for (text in listOf(wrong, question.digits + "1", "12a")) assertEquals(text, Question.Typed.Wrong, Question.typed(text))
+    }
+
     /** Reckoned by hand from ISO 7064's rule, not by the code: 1 12345 0123456789012345 leaves 78 with two zeros after it, so 20. */
     private val known = "112345012345678901234520"
 

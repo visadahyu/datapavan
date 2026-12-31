@@ -2,6 +2,7 @@ package org.visadahyu.datapavan.verifier
 
 import android.content.Context
 import android.os.ParcelFileDescriptor
+import java.util.concurrent.Executor
 
 /** An isolated process of the check's readers, as [SecondPhoneLink] binds one. */
 internal interface ReaderProcess : AutoCloseable {
@@ -24,7 +25,7 @@ internal class AnswerReading(
     private val testAnswersCount: () -> Boolean,
     /** This phone's date, in milliseconds. */
     private val now: () -> Long,
-) : AutoCloseable {
+) : CodesReader<ParcelFileDescriptor> {
     constructor(context: Context, asked: Asked) : this(
         asked, { SecondPhoneLink(context, it) }, { PhoneLists.read(context) }, { VerifierLab.testAnswersCount(context) }, System::currentTimeMillis,
     )
@@ -32,7 +33,7 @@ internal class AnswerReading(
     private var pictures = process(PICTURES)
 
     /** Reads the code in [picture], which this closes. */
-    fun add(picture: ParcelFileDescriptor): PictureRead = picture.use {
+    override fun add(picture: ParcelFileDescriptor): PictureRead = picture.use {
         if (Pictures.isTooLong(picture)) PictureRead.Failed(PictureFailure.TOO_LARGE) else add { it.addPicture(picture) }
     }
 
@@ -54,9 +55,19 @@ internal class AnswerReading(
         return became
     }
 
+    /** The codes read so far, held to their bound and no more: they are a stranger's, and only a process of the readers' reads them again. */
+    @Synchronized
+    override fun kept(): ByteArray = try {
+        pictures.call<ByteArray?> { it.kept() }?.takeIf { it.size <= AnswerCodes.KEPT_LONGEST }
+    } catch (_: ReaderStopped) {
+        null
+    } ?: ByteArray(0)
+
+    override fun keep(kept: ByteArray): PictureRead = add { it.keep(kept) }
+
     /** What the answer says, once [PictureRead.Code.isWhole]; before, that it cannot be read. */
     @Synchronized
-    fun result(): CheckResult = asked.take { question ->
+    override fun result(): CheckResult = asked.take { question ->
         val answer = pictures.call { it.answer() }
         if (answer == null || answer.size > AnswerCodes.LONGEST) CheckResult.NotMade(WhyNot.UNREADABLE) else check(question, answer)
     }
@@ -88,6 +99,10 @@ internal class AnswerReading(
         internal const val CHECK = "check"
     }
 }
+
+/** The page of the phone that checks, on this phone, with everything that blocks on [worker]. */
+internal fun checkingOnThisPhone(context: Context, worker: Executor): CheckingFlow<ParcelFileDescriptor> =
+    CheckingFlow(Asked::ask, Asked::again, { AnswerReading(context, it) }, { ResultRecord.decode(it, VerifierLab.testAnswersCount(context)) }, worker)
 
 /** The checked phone's way to a question that it was shown: from a picture of its code, read in an isolated process of its own. */
 internal object QuestionReading {

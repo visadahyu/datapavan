@@ -37,6 +37,15 @@ class Question private constructor(
     override fun equals(other: Any?) = other is Question && other.digits == digits
     override fun hashCode() = digits.hashCode()
 
+    /** How far somebody has come who types the digits. */
+    sealed interface Typed {
+        data class Short(val digits: Int) : Typed
+
+        /** Too many, a sign that is none, or 24 that do not fit together: one is wrong, and nobody can tell which. */
+        data object Wrong : Typed
+        data class Whole(val question: Question) : Typed
+    }
+
     companion object {
         const val DIGITS = 24
         private const val PAIR = 5
@@ -57,7 +66,10 @@ class Question private constructor(
          * and the digits may be Latin, Persian or Arabic ones, since each keyboard has its own. So may the signs that set a text's
          * direction, which nobody sees and which come along where digits are copied from a Persian or Arabic sentence.
          */
-        fun read(text: String): Question? {
+        fun read(text: String): Question? = (typed(text) as? Typed.Whole)?.question
+
+        /** The same of a [text] that is still being typed. */
+        fun typed(text: String): Typed {
             val digits = StringBuilder(DIGITS)
             for (sign in text) {
                 val digit = when (sign) {
@@ -66,13 +78,16 @@ class Question private constructor(
                     in '\u0660'..'\u0669' -> sign - '\u0660'
                     ' ', '-', '\u00a0', '\u202f', '\n', '\t' -> continue
                     '\u200e', '\u200f', '\u061c', in '\u202a'..'\u202e', in '\u2066'..'\u2069' -> continue
-                    else -> return null
+                    else -> return Typed.Wrong
                 }
-                if (digits.length == DIGITS) return null
+                if (digits.length == DIGITS) return Typed.Wrong
                 digits.append('0' + digit)
             }
-            if (digits.length != DIGITS || digits[0] == '0' || remainder(digits) != 1) return null
-            return Question(digits.toString())
+            return when {
+                digits.length < DIGITS -> Typed.Short(digits.length)
+                digits[0] == '0' || remainder(digits) != 1 -> Typed.Wrong
+                else -> Typed.Whole(Question(digits.toString()))
+            }
         }
 
         private fun some(count: Int, random: SecureRandom) = buildString { repeat(count) { append('0' + random.nextInt(10)) } }

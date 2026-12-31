@@ -112,6 +112,31 @@ class AnswerCodesTest {
         assertEquals(Read.OF_ANOTHER_ANSWER, gathering.add(with(3, 0x14)))
     }
 
+    /** The codes that one process read, for the next: as they were, and nothing else is taken for them. */
+    @Test
+    fun whatWasReadIsReadAgain() {
+        val whole = answer(AnswerCodes.LONGEST)
+        val codes = parts(whole)
+        for (some in listOf(emptyList(), listOf(3), listOf(6, 0, 2), codes.indices.toList())) {
+            val first = Gathering().apply { some.forEach { add(codes[it]) } }
+            val kept = first.kept()
+            assertTrue(kept.size <= AnswerCodes.KEPT_LONGEST)
+            val next = Gathering()
+            assertEquals(if (some.isEmpty()) Read.NOT_OURS else Read.NEW, next.keep(kept))
+            assertEquals(first.read to first.count, next.read to next.count)
+            assertEquals(some.isNotEmpty(), next.count > 0)
+            codes.forEach(next::add)
+            assertTrue(whole.contentEquals(next.answer()))
+        }
+        assertEquals("the longest answer fills it", AnswerCodes.KEPT_LONGEST, Gathering().apply { codes.forEach(::add) }.kept().size)
+        val kept = Gathering().apply { add(codes[0]); add(codes[1]) }.kept()
+        for (size in 0 until kept.size) Gathering().let { it.keep(kept.copyOf(size)); assertTrue(it.read <= 1) }
+        repeat(2_000) { Gathering().keep(answer(random.nextInt(0, 60))) }
+        // Misread codes are forgotten, and with them what is kept.
+        val wrong = parts(answer(1_500)).map { it.copyOf() }.also { it[0][20] = (it[0][20] + 1).toByte() }
+        assertEquals(0, Gathering().apply { wrong.forEach(::add) }.kept().size)
+    }
+
     /** A stranger's codes, any bytes at all: nothing is thrown, and no more than an answer's length is ever held. */
     @Test
     fun anyBytesAreAnswered() {

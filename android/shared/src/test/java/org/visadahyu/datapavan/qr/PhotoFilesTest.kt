@@ -19,6 +19,15 @@ class PhotoFilesTest {
     private fun photo(name: String, text: String = "photo", written: Long = 0) =
         File(temporary.root, name).apply { writeText(text) }.also { if (written > 0) it.setLastModified(written) }
 
+    /** The name comes back from what Android kept for a page: it names a photo of ours, or no file at all. */
+    @Test
+    fun aNameIsOneOfOursOrNone() {
+        assertTrue(PhotoFiles.NAME.matches("0123456789abcdef01234567.jpg"))
+        for (name in listOf("", "a.jpg", "../0123456789abcdef01234567.jpg", "0123456789abcdef01234567.jpg/..", "0123456789ABCDEF01234567.jpg", "0123456789abcdef01234567xjpg")) {
+            assertFalse(name, PhotoFiles.NAME.matches(name))
+        }
+    }
+
     @Test
     fun aPhotoIsReadOnceAndDeletedOnEveryPath() {
         assertEquals("photo", PhotoFiles.finish(photo("a.jpg"), taken = true) { it.readText() })

@@ -34,6 +34,9 @@ object AnswerCodes {
     /** The longest answer that is taken, joined, before anything in it is read. */
     const val LONGEST = MOST * (MEDIUM - HEADER)
 
+    /** The longest that [Gathering.kept] gives: every code of the longest answer, each behind its length. */
+    const val KEPT_LONGEST = MOST * (2 + MEDIUM)
+
     /** [answer] in codes of at most [room] bytes, or null where it does not fit into [MOST] of them. */
     fun part(answer: ByteArray, room: Int = MEDIUM): List<ByteArray>? {
         require(room > HEADER)
@@ -41,10 +44,11 @@ object AnswerCodes {
         val parts = answer.asList().chunked(room - HEADER)
         if (parts.size > MOST) return null
         val tag = tag(answer)
-        return parts.mapIndexed { at, part ->
-            byteArrayOf('D'.code.toByte(), 'V'.code.toByte(), 1, (at shl 4 or parts.size).toByte()) + tag + part.toByteArray()
-        }
+        return parts.mapIndexed { at, part -> code(at, parts.size, tag, part.toByteArray()) }
     }
+
+    private fun code(at: Int, count: Int, tag: ByteArray, part: ByteArray) =
+        byteArrayOf('D'.code.toByte(), 'V'.code.toByte(), 1, (at shl 4 or count).toByte()) + tag + part
 
     private fun tag(answer: ByteArray) = MessageDigest.getInstance("SHA-256").digest(answer).copyOf(4)
 
@@ -97,6 +101,34 @@ object AnswerCodes {
             tag = null
             parts = arrayOfNulls(0)
             return Read.DO_NOT_FIT
+        }
+
+        /**
+         * The codes that were read, as they were, each behind its length in two bytes; empty where there is none. The app holds them, unread, for a
+         * page that Android may close, and hands them to another process, whose [keep] reads them again.
+         */
+        fun kept(): ByteArray = ByteArrayOutputStream().apply {
+            val tag = tag ?: return@apply
+            parts.forEachIndexed { at, part ->
+                if (part == null) return@forEachIndexed
+                val code = code(at, parts.size, tag, part)
+                write(code.size shr 8)
+                write(code.size)
+                write(code)
+            }
+        }.toByteArray()
+
+        /** Reads the codes that [kept] gave, each as if it had just been read, and says what the last one was. */
+        fun keep(kept: ByteArray): Read {
+            var read = Read.NOT_OURS
+            var at = 0
+            while (at + 2 <= kept.size) {
+                val end = at + 2 + ((kept[at].toInt() and 0xff shl 8) or (kept[at + 1].toInt() and 0xff))
+                if (end > kept.size) return Read.NOT_OURS
+                read = add(kept.copyOfRange(at + 2, end))
+                at = end
+            }
+            return read
         }
 
         /** The answer, once every part was read; null until then. */

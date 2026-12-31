@@ -53,6 +53,11 @@ class SecondPhoneService : Service() {
             },
         )
 
+        override fun kept(): ByteArray = synchronized(gathering) { gathering.kept() }
+
+        override fun keep(kept: ByteArray): IntArray =
+            PictureRead.encode(synchronized(gathering) { PictureRead.Code(gathering.keep(kept), gathering.read, gathering.count) })
+
         override fun answer(): ByteArray? = synchronized(gathering) { gathering.answer() }
 
         override fun check(

@@ -128,6 +128,39 @@ class SecondPhoneTest {
         assertEquals(listOf(PictureFailure.TOO_SLOW, PictureFailure.STOPPED), PictureFailure.entries.filter { it.losesCodes })
     }
 
+    /** What a process read goes to the next one as it was, whatever the app is told of it: the app holds it unread, and not past its bound. */
+    @Test
+    fun `the codes that were read go from one process to the next`() {
+        val answer = ByteArray(1_500).also(Random(2)::nextBytes)
+        val codes = requireNotNull(AnswerCodes.part(answer))
+        val first = AnswerCodes.Gathering().apply { listOf(2, 0).forEach { add(codes[it]) } }
+        var kept: () -> ByteArray? = { first.kept() }
+        val next = AnswerCodes.Gathering()
+        fun reading() = AnswerReading(
+            asked(),
+            {
+                object : ReaderProcess {
+                    override fun <T> call(work: (ISecondPhone) -> T): T = work(object : ISecondPhone.Default() {
+                        override fun kept(): ByteArray? = kept()
+                        override fun keep(kept: ByteArray): IntArray = PictureRead.encode(PictureRead.Code(next.keep(kept), next.read, next.count))
+                    })
+                    override fun close() = Unit
+                }
+            },
+            { throw AssertionError("no check was to be made") }, { false }, { 7 },
+        )
+        assertEquals(PictureRead.Code(AnswerCodes.Read.NEW, 2, 3), reading().keep(reading().kept()))
+        assertEquals(AnswerCodes.Read.NEW, next.add(codes[1]))
+        assertArrayEquals(answer, next.answer())
+        // A process that sends too much, nothing, or ends, has kept nothing.
+        for (bad in listOf<() -> ByteArray?>({ ByteArray(AnswerCodes.KEPT_LONGEST + 1) }, { null }, { throw ReaderStopped("ended") })) {
+            kept = bad
+            assertEquals(0, reading().kept().size)
+        }
+        kept = { ByteArray(AnswerCodes.KEPT_LONGEST) }
+        assertEquals(AnswerCodes.KEPT_LONGEST, reading().kept().size)
+    }
+
     @Test
     fun `what is no result leaves the question open and never looks like one`() {
         val asked = asked()

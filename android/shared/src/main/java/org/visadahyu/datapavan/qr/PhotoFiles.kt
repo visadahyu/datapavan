@@ -33,6 +33,9 @@ class PhotoFiles(private val folder: String, private val authority: String) {
         return File(folder(context).apply { mkdirs() }, "$name.jpg").apply { createNewFile() }
     }
 
+    /** The photo of that [name], which a page that is drawn anew still waits for, or null where the name is none of ours. */
+    fun file(context: Context, name: String): File? = if (NAME.matches(name)) File(folder(context), name) else null
+
     fun uri(context: Context, file: File): Uri = FileProvider.getUriForFile(context, authority(context), file)
 
     /**
@@ -74,6 +77,9 @@ class PhotoFiles(private val folder: String, private val authority: String) {
     fun deleteOlder(context: Context, age: Long, now: Long = System.currentTimeMillis()) = deleteOlder(folder(context), age, now)
 
     companion object {
+        /** As [newFile] draws them. */
+        internal val NAME = Regex("[0-9a-f]{24}\\.jpg")
+
         /**
          * What the camera's answer gives: the photo [file] read by [read] when the camera took it ([taken]), else nothing; the
          * file is deleted on every path, a read that fails or throws included.

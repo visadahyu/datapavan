@@ -11,9 +11,17 @@ internal class Asked(
     val question: Question,
     /** Milliseconds that only go forward, also while the phone sleeps; only tests give another than [ask] does. */
     private val clock: () -> Long,
+    /** When it was first shown, by [clock]. */
+    val since: Long,
+    isAnswered: Boolean,
 ) {
-    private val since = clock()
-    private var answered = false
+    /** Shown from now on. */
+    constructor(question: Question, clock: () -> Long) : this(question, clock, clock(), isAnswered = false)
+
+    /** Whether it had its answer. */
+    @get:Synchronized
+    var isAnswered = isAnswered
+        private set
 
     /**
      * What [check] finds in the answer that was read, and why it is not even asked where the question holds no more. A check that
@@ -21,11 +29,12 @@ internal class Asked(
      */
     @Synchronized
     fun take(check: (Question) -> CheckResult): CheckResult = when {
-        answered -> CheckResult.NotMade(WhyNot.ANSWERED_ALREADY)
-        clock() - since > HOLDS_MILLIS -> CheckResult.NotMade(WhyNot.TOO_LATE)
+        isAnswered -> CheckResult.NotMade(WhyNot.ANSWERED_ALREADY)
+        // Shown after now, by a clock that never goes back: the phone was started anew since, and nobody knows how long ago it was.
+        clock() - since !in 0..HOLDS_MILLIS -> CheckResult.NotMade(WhyNot.TOO_LATE)
         // An answer that could not be read, or was another's, does not use the question up: the right one may follow.
         else -> try {
-            check(question).also { answered = it is CheckResult.Facts }
+            check(question).also { isAnswered = it is CheckResult.Facts }
         } catch (_: Exception) {
             CheckResult.NotMade(WhyNot.READER_STOPPED)
         }
@@ -34,7 +43,13 @@ internal class Asked(
     companion object {
         const val HOLDS_MILLIS = 30 * 60 * 1000L
 
-        /** A new question for the pair [pair], or for a new one, held against the clock that nobody can set and that runs on while the phone sleeps. */
-        fun ask(pair: String? = null): Asked = Asked(Question.ask(pair), SystemClock::elapsedRealtime)
+        /** The clock that nobody can set and that runs on while the phone sleeps. */
+        private val CLOCK: () -> Long = SystemClock::elapsedRealtime
+
+        /** A new question for the pair [pair], or for a new one. */
+        fun ask(pair: String? = null): Asked = Asked(Question.ask(pair), CLOCK)
+
+        /** The [question] of a page that is drawn anew: it holds no longer for it, and for no second answer. */
+        fun again(question: Question, since: Long, isAnswered: Boolean): Asked = Asked(question, CLOCK, since, isAnswered)
     }
 }
