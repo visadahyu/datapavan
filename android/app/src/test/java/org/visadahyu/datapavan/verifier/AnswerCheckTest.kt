@@ -23,9 +23,8 @@ class AnswerCheckTest {
     private val google = MadeCertificates.root()
     private val phone = MadeCertificates.factoryPhone(google)
 
-    private fun trusted(vararg withdrawn: BigInteger) = AttestationChain(
-        setOf(AttestationChain.keyFingerprint(google.keys.public)), withdrawn.map { it.toString(16) }.toSet(), LocalDate.of(2026, 12, 30), listOf(google.certificate),
-    )
+    private fun trusted(vararg withdrawn: BigInteger) =
+        AttestationChain(listOf(google.certificate), withdrawn.map { it.toString(16) }.toSet(), LocalDate.of(2026, 12, 30))
 
     private val signers = File("../../data/app-signers").let { AppSigners.parse(File(it, "apps.tsv").readText(), File(it, "signers.tsv").readText()) }
 

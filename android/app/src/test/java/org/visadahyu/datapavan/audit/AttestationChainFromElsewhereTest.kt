@@ -76,14 +76,6 @@ class AttestationChainFromElsewhereTest {
     }
 
     @Test
-    fun `without the roots' own certificates no chain leads to Google's`() {
-        val chain = chain("keyattestation/sony-xperia10-iii/sdk33/TEE_EC.pem")
-        val keysAlone = AttestationChain(setOf(AttestationChain.keyFingerprint(chain.last().publicKey)), emptySet())
-        assertEquals(AttestationTrust.OTHER_ROOT, keysAlone.trustWithoutRoot(chain.dropLast(1), whenValid(chain)))
-        assertEquals(AttestationTrust.GOOGLE_ROOT, keysAlone.trust(chain, chain[0].publicKey, whenValid(chain)))
-    }
-
-    @Test
     fun `AOSP's root is named as its certificate names it`() {
         val root = chain("emulator/sdk30.pem").last()
         assertEquals(AttestationChain.AOSP_SOFTWARE_ROOT, root.subjectX500Principal)

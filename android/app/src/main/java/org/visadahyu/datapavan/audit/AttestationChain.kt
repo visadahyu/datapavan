@@ -59,15 +59,16 @@ import javax.security.auth.x500.X500Principal
  * leaf against what they know, for a fresh key the challenge that they set.
  */
 class AttestationChain(
-    /** SHA-256 of each trusted root's SubjectPublicKeyInfo, in lowercase hex. */
-    private val rootKeys: Set<String>,
+    /** The trusted roots: their keys are what is trusted, and with their certificates a chain that came without its root is completed ([trustWithoutRoot]). */
+    private val roots: List<X509Certificate>,
     /** Revoked certificate serial numbers in lowercase hex, as in Google's list. */
     private val revokedSerials: Set<String>,
     /** The day Google's revocation list was fetched: a key revoked since then passes. */
     val revocationListDate: LocalDate? = null,
-    /** The trusted roots' own certificates, with which a chain that came without its root is completed ([trustWithoutRoot]). */
-    private val roots: List<X509Certificate> = emptyList(),
 ) {
+    /** SHA-256 of each trusted root's SubjectPublicKeyInfo, in lowercase hex. */
+    private val rootKeys: Set<String> = roots.map { keyFingerprint(it.publicKey) }.toSet()
+
     /** The verdict on [chain], leaf first, as the attestation of [generatedKey], at [now] by the phone's clock. */
     fun trust(chain: List<X509Certificate>, generatedKey: PublicKey, now: Date): AttestationTrust {
         notAttestedOnce(chain)?.let { return it }
@@ -292,7 +293,7 @@ class AttestationChain(
                 lines.map(String::trim).filter { it.isNotEmpty() && !it.startsWith("#") }.toSet()
             }
             val date = source?.bufferedReader()?.use { it.readText() }?.let(DataPackRules::retrieved)
-            return AttestationChain(certificates.map { keyFingerprint(it.publicKey) }.toSet(), serials, date, certificates)
+            return AttestationChain(certificates, serials, date)
         }
 
         /**

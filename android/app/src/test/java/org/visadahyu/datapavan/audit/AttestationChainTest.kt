@@ -138,7 +138,7 @@ class AttestationChainTest {
         assertEquals(AttestationTrust.SOFTWARE_ROOT, google.trust(marlin, today))
         // A revoked serial in it is reported as revoked, as from any chain.
         val roots = File(DATA, "google-roots.pem").inputStream().use { input ->
-            CertificateFactory.getInstance("X.509").generateCertificates(input).map { AttestationChain.keyFingerprint(it.publicKey) }.toSet()
+            CertificateFactory.getInstance("X.509").generateCertificates(input).map { it as X509Certificate }
         }
         val revoked = AttestationChain(roots, setOf(marlin[1].serialNumber.toString(16)))
         assertEquals(AttestationTrust.REVOKED, revoked.trust(marlin))
@@ -164,7 +164,7 @@ class AttestationChainTest {
         assertEquals(AttestationTrust.SOFTWARE_ROOT, google.trust(sdk30, captured))
         // A revoked serial in the test root's chain is reported as revoked, as from any chain.
         val roots = File(DATA, "google-roots.pem").inputStream().use { input ->
-            CertificateFactory.getInstance("X.509").generateCertificates(input).map { AttestationChain.keyFingerprint(it.publicKey) }.toSet()
+            CertificateFactory.getInstance("X.509").generateCertificates(input).map { it as X509Certificate }
         }
         assertEquals(AttestationTrust.REVOKED, AttestationChain(roots, setOf(sdk35[1].serialNumber.toString(16))).trust(sdk35, captured))
     }
@@ -197,7 +197,7 @@ class AttestationChainTest {
         // it holds. Its signatures and names chain, so the check before this branch called it trusted. Google's
         // verifier calls it CHAIN_EXTENDED_WITH_FAKE_ATTESTATION_EXTENSION.
         val extended = chain(File(javaClass.getResource("/attestation/extended-chain.pem")!!.toURI()))
-        val probeRoot = AttestationChain(setOf(AttestationChain.keyFingerprint(extended.last().publicKey)), emptySet())
+        val probeRoot = AttestationChain(listOf(extended.last()), emptySet())
         for (key in listOf(extended[0].publicKey, extended[1].publicKey)) {
             assertEquals(AttestationTrust.FORGED, probeRoot.trust(extended, key, whenValid(extended)))
         }
@@ -257,7 +257,7 @@ class AttestationChainTest {
     fun `a revoked certificate anywhere in the chain wins over a trusted root`() {
         val chain = corpus("tokay/sdk37/TEE_MLDSA_RKP.pem")
         val roots = File(DATA, "google-roots.pem").inputStream().use { input ->
-            CertificateFactory.getInstance("X.509").generateCertificates(input).map { AttestationChain.keyFingerprint(it.publicKey) }.toSet()
+            CertificateFactory.getInstance("X.509").generateCertificates(input).map { it as X509Certificate }
         }
         for (certificate in chain) {
             val revoked = AttestationChain(roots, setOf(certificate.serialNumber.toString(16)))
@@ -285,7 +285,7 @@ class AttestationChainTest {
     /** A synthetic chain (`synthetic/generate.sh`), checked with its own root trusted, in mid-2026. */
     private fun synthetic(name: String): AttestationTrust {
         val chain = chain(File(javaClass.getResource("/attestation/synthetic/$name")!!.toURI()))
-        val trusted = AttestationChain(setOf(AttestationChain.keyFingerprint(chain.last().publicKey)), emptySet())
+        val trusted = AttestationChain(listOf(chain.last()), emptySet())
         return trusted.trust(chain, chain.first().publicKey, Date.from(Instant.parse("2026-06-01T00:00:00Z")))
     }
 
