@@ -114,7 +114,7 @@ internal fun PlanEntry(
             if (cameBack) Text(stringResource(R.string.plan_came_back), style = MaterialTheme.typography.bodyMedium)
             Text(
                 // On the overview, which whoever opens Datapavan sees first, no name of an app that may watch.
-                first?.let { stringResource(R.string.plan_entry_first, if (namedOnOverview(it)) title(it) else stringResource(shortName(it.reason))) }
+                first?.let { stringResource(R.string.plan_entry_first, if (namedOnOverview(it)) title(it) else stringResource(R.string.filter_control)) }
                     ?: stringResource(R.string.plan_entry_none),
                 style = MaterialTheme.typography.bodyMedium,
             )

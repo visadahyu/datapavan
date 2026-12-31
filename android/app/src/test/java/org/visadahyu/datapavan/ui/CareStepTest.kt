@@ -25,14 +25,14 @@ class CareStepTest {
 
     @Test
     fun `an app that can control the phone asks care, and no other`() {
-        for (kind in FindingKind.entries) assertEquals("$kind", kind in control, bodyNote(kind) == R.string.plan_care_control)
-        // The step stands exactly where one of the two findings does.
-        for (special in listOf(emptySet()) + SpecialAccess.entries.map(::setOf)) for (system in listOf(true, false)) for (vpn in listOf(true, false)) {
-            val app = app(special, system, vpn)
-            val findings = Rules.forApp(app, trackers = null)
-            assertEquals("$special system=$system vpn=$vpn", findings.any { it in control }, Rules.holdsControl(app))
+        val holds = setOf(SpecialAccess.ACCESSIBILITY, SpecialAccess.NOTIFICATION_LISTENER, SpecialAccess.DEVICE_ADMIN)
+        for (special in SpecialAccess.entries) for (system in listOf(true, false)) for (vpn in listOf(true, false)) {
+            val app = app(setOf(special), system, vpn)
+            val asks = special in holds && (vpn || !system)
+            assertEquals("$special system=$system vpn=$vpn", asks, Rules.holdsControl(app))
+            assertEquals("$special system=$system vpn=$vpn", asks, Rules.forApp(app).any { it in control })
         }
-        assertTrue(Rules.holdsControl(app(setOf(SpecialAccess.ACCESSIBILITY), system = false, vpn = false)))
+        assertFalse(Rules.holdsControl(app(emptySet(), system = false, vpn = true)))
     }
 
     @Test
@@ -61,15 +61,39 @@ class CareStepTest {
         }
     }
 
-    /** One way alone leads to Android's page of an app, and no text of the two findings advises a change before the words of care. */
+    /** Each way to a page of Android's that changes what an app may do is known here, and each that is an app's own goes through the step. */
     @Test
     fun `no other way goes past the words`() {
         val sources = File("src/main/java").walkTopDown().filter { it.extension == "kt" }.associate { it.name to it.readText() }
-        // The third is the page of the assistant that listens for its name, one that came with the phone.
-        assertEquals(setOf("AuditScreens.kt" to 1, "CareStep.kt" to 1, "StrictReview.kt" to 1), sources.mapValues { (_, text) -> Regex("""\bappSettings\(""").findAll(text).count() }.filterValues { it > 0 }.toList().toSet())
-        assertTrue("internal fun appSettings(packageName: String)" in sources.getValue("AuditScreens.kt") && "else appSettings(packageName)" in sources.getValue("StrictReview.kt"))
-        val words = Regex("""<string name="finding_(?:vpn_)?remote_control_body">([^<]*)</string>""").findAll(File("src/main/res/values/strings.xml").readText()).map { it.groupValues[1] }.toList()
-        assertEquals(2, words.size)
-        for (text in words) for (advice in listOf("revoke", "uninstall", "remove", "turn off")) assertFalse(advice, advice in text.lowercase())
+        fun naming(what: String) = sources.mapValues { (_, text) -> Regex(what).findAll(text).count() }.filterValues { it > 0 }
+        // Plan: where a maker left a page out; the plan's card has its own care. Usage: Datapavan's own page.
+        assertEquals(mapOf("AuditScreens.kt" to 1, "Plan.kt" to 1, "Usage.kt" to 1), naming("""\bACTION_APPLICATION_DETAILS_SETTINGS\b""").toSortedMap().toMap())
+        // Its definition, the step, and twice the assistant that listens for its name, which came with the phone.
+        assertEquals(mapOf("AuditScreens.kt" to 1, "CareStep.kt" to 1, "StrictReview.kt" to 2), naming("""\bappSettings\(""").toSortedMap().toMap())
+        // Every step has its words: a button without them would do nothing.
+        assertEquals(mapOf("AuditScreens.kt" to 2, "Destinations.kt" to 1, "StrictReview.kt" to 1, "UnreadAccess.kt" to 2), (naming("""\brememberCareStep\(app,""") - "CareStep.kt").toSortedMap().toMap())
+        assertEquals(mapOf("AuditScreens.kt" to 2, "Destinations.kt" to 1, "StrictReview.kt" to 1, "UnreadAccess.kt" to 2), (naming("""\bCareWords\(care\)""")).toSortedMap().toMap())
+        // For an app alone; the lists of the phone's page name none.
+        assertEquals(2, Regex("""rememberCareStep\(app, "un[a-z]+ \$\{screen\.name\}"\) \{ page\.left\(app, screen\); openScreen\(context, screen, app\.packageName\) \}""").findAll(sources.getValue("UnreadAccess.kt")).count())
+        assertEquals(2, Regex("""openScreen\(context, screen, app\.packageName\)""").findAll(sources.getValue("UnreadAccess.kt")).count())
+        // Read first: on the app's page before its card, on the plan's card before its advice.
+        val page = sources.getValue("AuditScreens.kt")
+        assertTrue(page.indexOf("if (Rules.holdsControl(app)) item { Text(stringResource(R.string.plan_care_control)") in 0 until page.indexOf("item { plain() }"))
+        val card = sources.getValue("Plan.kt")
+        assertTrue(card.indexOf("Text(stringResource(R.string.plan_care_control)") in 0 until card.indexOf("Text(bodyText(item, installed)"))
+    }
+
+    /** In each language: what is said of such an app advises no removal. */
+    @Test
+    fun `the two findings advise no removal in any language`() {
+        val removal = mapOf(
+            "" to listOf("revoke", "uninstall", "remove", "turn off"), "-fa" to listOf("حذف", "بردارید"), "-ar" to listOf("إلغاء", "ألغِ"), "-de" to listOf("deinstall", "entziehen"),
+            "-es" to listOf("desinstal", "revoca"), "-fr" to listOf("désinstall", "retirez"), "-ru" to listOf("удалите", "отзовите"), "-zh-rCN" to listOf("卸载", "撤销"),
+        )
+        for ((language, advice) in removal) {
+            val words = Regex("""<string name="finding_(?:vpn_)?remote_control_body">([^<]*)</string>""").findAll(File("src/main/res/values$language/strings.xml").readText()).map { it.groupValues[1].lowercase() }.toList()
+            assertEquals(language, 2, words.size)
+            for (text in words) for (word in advice) assertFalse("$language: $word", word in text)
+        }
     }
 }

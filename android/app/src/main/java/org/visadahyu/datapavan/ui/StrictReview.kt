@@ -174,7 +174,7 @@ internal fun sensorName(sensor: Sensor) = when (sensor) {
 
 /** The assistant's own wake-word screen when it exists, otherwise its app page. */
 private fun wakeWordSettings(context: Context, packageName: String): Intent {
-    val action = WakeWordAssistants.known[packageName] ?: return appDetails(packageName)
+    val action = WakeWordAssistants.known[packageName] ?: return appSettings(packageName)
     val intent = Intent(action).setPackage(packageName)
     return if (intent.resolveActivity(context.packageManager) != null) intent else appSettings(packageName)
 }

@@ -96,17 +96,18 @@ wait_for_tracker_scan || fail "the tracker scan did not finish"
 scroll_to_top
 expect "Your plan"
 # The overview, which whoever opens Datapavan sees first, does not name an app that holds such access.
-expect "First: Reads the screen or acts for you"
+expect "First: Control access"
 if screen_has "First: $NAME"; then fail "the overview names the app that can read the screen"; fi
 
 # On the app's page Android's page of it, with "Uninstall", opens only after the words on what a change can set off.
 tap_id nav-apps || fail "no list of apps"
-tap "$NAME"
-expect "Can read the screen or control the phone"
+tap "Datapavan test fixture"
 expect "If someone else may have installed this app to watch you"
+expect "VPN app that can control the phone"
 scroll_to_top
 tap "System settings"
-within 10 has_id care-words || fail "Android's page of the app opened without the words of care, or they did not come"
+# Brought onto the screen by the page itself, below whose edge they may stand.
+within 10 has_id care-continue && has_id care-words || fail "Android's page of the app opened without the words of care, or they did not come"
 [ "$(resumed_and_focused | sed -n 1p)" = "$DATAPAVAN/$DATAPAVAN.MainActivity" ] || fail "Android's page of the app stands in front before the yes"
 tap_id care-continue || fail "the words of care have no way on"
 settings_in_front() { case $(resumed_and_focused | sed -n 1p) in "" | none | "$DATAPAVAN/"*) return 1 ;; esac; }

@@ -536,7 +536,7 @@ private fun AuditApp(
                             .map { it.label ?: it.packageName },
                         insets = insets, onBack = { selected = null },
                         plain = {
-                            PlainCard(app, audit.trackers?.get(app.packageName), audit.trackerInfo, usage, onPlan = if (inPlan) ({ planning = true }) else null)
+                            PlainCard(app, audit.trackers?.get(app.packageName), audit.trackerInfo, usage, onPlan = if (inPlan) ({ selected = null; planning = true }) else null)
                         },
                         usage = {
                             AppUsageSection(
@@ -848,6 +848,8 @@ private fun AppDetail(entry: AppEntry, trackers: AppTrackers?, trackerInfo: Map<
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
+        // Before everything that a finding or a button of this page advises: who put such an app on the phone can notice a change.
+        if (Rules.holdsControl(app)) item { Text(stringResource(R.string.plan_care_control), style = MaterialTheme.typography.bodyMedium) }
         item { plain() }
         item { GroupHeader(DetailGroup.FINDINGS, DetailGroup.FINDINGS.name in open, toggle) }
         if (DetailGroup.FINDINGS.name in open) {
@@ -1104,8 +1106,6 @@ internal fun bodyNote(kind: FindingKind): Int? = when (kind) {
     FindingKind.BOOTLOADER_UNLOCKED, FindingKind.BOOT_NOT_VERIFIED -> R.string.finding_boot_identity_note
     // Whom it installed is read from the installer on record, which is only a name.
     FindingKind.INSTALLED_APPS -> R.string.installer_record_note
-    // Before anything is changed: who put such an app on the phone can notice it (the plan says the same before its steps).
-    FindingKind.VPN_WITH_REMOTE_CONTROL, FindingKind.REMOTE_CONTROL -> R.string.plan_care_control
     else -> null
 }
 

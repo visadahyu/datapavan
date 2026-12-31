@@ -100,9 +100,11 @@ one an action; it has no journal of what the user changed and no undo.
    that if someone else may have installed the app to watch the user, changing it can alert that
    person, and that help exists; the user continues with one more tap. This is the only extra step
    apart from the strict level's preinstalled items.
-   **Amended 2027-01-01 (the maintainer), after an audit of the stalkerware design:** the plan is not the only way to a change. The same words stand under both
-   findings on such an app (`REMOTE_CONTROL`, `VPN_WITH_REMOTE_CONTROL`), before each button in the audit that opens Android's page of it, and on its card above the
-   card's advice. The overview gives the reason for the plan's first item and not the app's name. No text of the two findings advises a removal.
+   **Amended 2027-01-01 (the maintainer), after an audit of the stalkerware design:** the plan is not the only way to a change. The same words stand first on the
+   page of such an app (`Rules.holdsControl`), before each button in the audit that opens a page of Android's for it, and on its card above the card's advice. The
+   overview gives the kind of access and not the app's name. The two findings advise no removal, and nothing on that page says to ask who installed the app.
+   **Left as they are:** the journal's undo, whose reader has read the words in the plan; Android's own list of unused apps, which names no app of ours; and in
+   Advanced's network part, on Android 10, the pages of an access that Android noted a change to.
 7. **A short session.** The user starts the plan; nothing starts it for them, and Datapavan sends no
    notifications. The overview names the first action, never a count of problems. A session shows at
    most five cards; the rest wait for the next session. The user can skip a card or keep the app as

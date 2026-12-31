@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
@@ -58,13 +59,15 @@ internal fun UnreadRows(app: AppFacts) {
     if (screens.isEmpty()) return
     val page = rememberAccessPage()
     Column {
-        for (screen in screens) {
-            val key = screenLabel(screen) ?: continue
+        for (screen in screens) key(screen) {
+            val key = screenLabel(screen) ?: return@key
+            val care = rememberCareStep(app, "unread ${screen.name}") { page.left(app, screen); openScreen(context, screen, app.packageName) }
             Text(
                 if (screen == Screen.VPN) stringResource(R.string.access_vpn_unread) else stringResource(R.string.access_unread_line, labelInList(key)),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            TextButton(onClick = { page.left(app, screen); openScreen(context, screen, app.packageName) }) { Text(labelAlone(key)) }
+            TextButton(onClick = care::tapped) { Text(labelAlone(key)) }
+            CareWords(care)
             if (page.heard(app.packageName, screen)) Text(stringResource(R.string.access_heard), style = MaterialTheme.typography.bodyMedium)
         }
         Note(stringResource(R.string.access_unread_note))
@@ -82,13 +85,15 @@ internal fun UnreadButtons(app: AppFacts, modifier: Modifier = Modifier) {
     val screens = Plan.unreadScreens(app).filter { screenAvailable(it) && screenLabel(it) != null }
     if (screens.isEmpty()) return
     val page = rememberAccessPage()
+    val steps = screens.map { screen -> key(screen) { rememberCareStep(app, "unused ${screen.name}") { page.left(app, screen); openScreen(context, screen, app.packageName) } } }
     Column(modifier = modifier) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (screen in screens) {
+            for ((screen, care) in screens.zip(steps)) {
                 val key = screenLabel(screen) ?: continue
-                TextButton(onClick = { page.left(app, screen); openScreen(context, screen, app.packageName) }) { Text(labelAlone(key)) }
+                TextButton(onClick = care::tapped) { Text(labelAlone(key)) }
             }
         }
+        for (care in steps) CareWords(care)
         if (screens.any { page.heard(app.packageName, it) }) Text(stringResource(R.string.access_heard), style = MaterialTheme.typography.bodyMedium)
     }
 }

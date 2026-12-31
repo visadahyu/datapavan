@@ -829,7 +829,7 @@
     <string name="finding_record_dates_body">Android 的记录把 %1$s 列为安装来源，但没有指明执行安装的应用。在安装此应用时，这部手机已经会记录是哪个应用执行安装。因此，这次安装很可能不是 %1$s 执行的。通过 Android 的调试功能 (adb) 进行的安装（例如从电脑安装）会留下这样的记录。当时时钟不准也会如此。如果不是您做的，可能是曾经拿到您已解锁手机的人做的。</string>
     <string name="finding_store_not_proven_body">%1$s 执行了安装。它的包名与 Datapavan 已知的一个应用商店相同，但签名不是 Datapavan 已知的该商店的签名。它可能是该商店的另一个构建版本，也可能是使用其名称的另一个应用。</string>
     <string name="finding_work_setup_title">在将这部手机设置为工作用途时安装</string>
-    <string name="finding_work_setup_body">Android 的工作设置程序 %1$s 于 %2$s 安装了您现在的版本。当有人将手机设置为受管理的手机，或添加工作资料时，Android 会运行它。它安装的应用可以控制手机或该工作资料。雇主和学校会这样做，任何设置这部手机的人也可以这样做。如果不是您或您的雇主做的，请问问是谁做的。</string>
+    <string name="finding_work_setup_body">Android 的工作设置程序 %1$s 于 %2$s 安装了您现在的版本。当有人将手机设置为受管理的手机，或添加工作资料时，Android 会运行它。它安装的应用可以控制手机或该工作资料。雇主和学校会这样做，任何设置这部手机的人也可以这样做。</string>
     <string name="finding_key_unconfirmed_body">此应用使用 Android 的公开测试密钥之一，或某手机厂商已泄露的系统密钥签名。Android 的记录把 %1$s 列为它的安装来源，但没有说明是哪个应用执行了安装，因此 Datapavan 无法确认。有些手机厂商仍在用这样的密钥为自己的应用签名，恶意软件也会用这种方式签名。如果您不认识此应用，请查明它的来源。</string>
     <string name="finding_key_unconfirmed_update_body">此应用是手机自带的，后来更新过。它使用 Android 的公开测试密钥之一，或某手机厂商已泄露的系统密钥签名。Android 的记录把 %1$s 列为这次更新的安装来源，但没有说明是哪个应用执行的，因此 Datapavan 无法确认。有些手机厂商仍在用这样的密钥为自己的应用签名。任何持有该密钥的人也可以制作这样的更新。</string>
     <string name="finding_key_nothing_body">此应用使用这部手机自己的系统密钥签名，而该密钥已经泄露。Android 的记录没有列出安装来源。手机自身的初始设置不会留下名称。通过 Android 的调试功能 (adb) 进行的安装，或由后来已移除的应用进行的安装，也不会留下名称。Datapavan 无法判断是哪一种情况。如果您不认识此应用，请查明它的来源。</string>
