@@ -1,0 +1,24 @@
+// What the check from a second phone (ADR 0071) has done in an isolated process (verifier/SecondPhoneService.kt): a stranger's
+// pictures read, the codes in them joined, and, in a process apart from that one, the answer unpacked and checked. Descriptors,
+// bytes and numbers alone, so that a process which a picture or an answer subverted can hand the app nothing that it would build.
+package org.visadahyu.datapavan.verifier;
+
+import android.os.ParcelFileDescriptor;
+
+interface ISecondPhone {
+    /** The digits of the question whose code is in the picture, in ASCII, or null with the reason's number in failure's one place. */
+    byte[] readQuestion(in ParcelFileDescriptor picture, out int[] failure);
+
+    /** Reads one code of an answer in the picture and keeps it with those read before: the numbers that PictureRead.decode reads. */
+    int[] addPicture(in ParcelFileDescriptor picture);
+
+    /** The answer, once every code of it was read; null until then. */
+    byte[] answer();
+
+    /**
+     * Checks an answer against the question of these digits, with this phone's lists (the data pack's files) and date: the record that
+     * ResultRecord.decode reads. testAnswersCount is for the emulators' checks; only a debug build's process heeds it.
+     */
+    byte[] check(in byte[] answer, String digits, in byte[] roots, in byte[] withdrawn, in byte[] source, in byte[] apps,
+        in byte[] signers, long now, boolean testAnswersCount);
+}

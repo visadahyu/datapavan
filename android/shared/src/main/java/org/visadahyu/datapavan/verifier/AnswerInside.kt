@@ -7,6 +7,12 @@ enum class AnswerEdition(val number: Int, val packageName: String) {
     /** Basic from Google Play, which has a package and keys of its own. */
     PLAY(2, "org.visadahyu.datapavan.lite"),
     ADVANCED(3, "org.visadahyu.datapavan.advanced"),
+    ;
+
+    companion object {
+        /** The edition of the app whose package is [name]: a lab's build has its edition's with a name of its own behind it. */
+        fun of(name: String): AnswerEdition = entries.filter { name == it.packageName || name.startsWith("${it.packageName}.") }.maxBy { it.packageName.length }
+    }
 }
 
 /**

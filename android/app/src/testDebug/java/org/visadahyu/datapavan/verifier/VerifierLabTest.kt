@@ -18,14 +18,8 @@ class VerifierLabTest {
         val release = source("release")
         assertEquals(1, Regex("""TEST_ANSWERS_COUNT\b""").findAll(release).count())
         assertTrue("const val TEST_ANSWERS_COUNT = false\n" in release)
+        assertTrue("fun testAnswersCount(context: Context): Boolean = false\n" in release)
         assertTrue(VerifierLab.MARK in source("debug") && VerifierLab.MARK !in release)
         assertEquals("a release APK is searched for the mark, and a debug APK too", listOf("\"${VerifierLab.MARK}\""), Regex("\"${VerifierLab.MARK}\"").findAll(File("build.gradle.kts").readText()).map { it.value }.toList())
-    }
-
-    /** Nothing but the check reads it, and the check by that name. */
-    @Test
-    fun onlyTheCheckReadsTheSwitch() {
-        val readers = File("src/main").walkTopDown().filter { it.extension == "kt" && "VerifierLab" in it.readText() }.map { it.name }.toList()
-        assertEquals(listOf("AnswerCheck.kt"), readers)
     }
 }

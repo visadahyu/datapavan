@@ -1,0 +1,160 @@
+package org.visadahyu.datapavan.verifier
+
+import android.app.Service
+import android.content.Intent
+import android.content.res.AssetFileDescriptor
+import android.graphics.ImageDecoder
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.ParcelFileDescriptor
+import android.os.Process
+import org.visadahyu.datapavan.audit.AppSigners
+import org.visadahyu.datapavan.audit.AttestationChain
+import org.visadahyu.datapavan.audit.AttestationFields
+import org.visadahyu.datapavan.core.NativeCore
+import org.visadahyu.datapavan.qr.QrPixels
+import java.io.IOException
+import java.util.Date
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.TimeoutException
+
+/**
+ * The readers of a check from a second phone (ADR 0071, decisions 6 and 11), in isolated processes of their own, as the audit's
+ * parsers of untrusted input are (ADR 0045, decision 9) and never in one with them: no permissions, no network, none of the app's
+ * files. It is bound in two instances, each a process ([SecondPhoneLink]): one reads pictures, through Android's image decoders and
+ * ZXing, and joins the codes; the other, started for the one answer, has seen no picture, and unpacks the answer and checks it, through
+ * zlib, the engine and Android's certificate code. So a picture that subverted the first cannot also write the result. Each ends once
+ * the app lets it go ([onDestroy]).
+ *
+ * Bounds: a picture's size is read from its header and refused past [QrPixels.MAX_SIDE] a side, else brought down to at most
+ * [QrPixels.TARGET] a side while Android decodes it; the codes by [AnswerCodes], the answer by [AnswerPacking] and the engine; each
+ * call by [TIME_LIMIT_MS], after which the process ends. An isolated service cannot be exported, and the build fails unless it stays
+ * isolated (app/build.gradle.kts).
+ */
+class SecondPhoneService : Service() {
+    private val worker = Executors.newSingleThreadExecutor { Thread(it, "second-phone").apply { isDaemon = true } }
+    private val gathering = AnswerCodes.Gathering()
+
+    override fun onBind(intent: Intent): IBinder = object : ISecondPhone.Stub() {
+        override fun readQuestion(picture: ParcelFileDescriptor, failure: IntArray): ByteArray? {
+            val read = found(picture)
+            val question = (read as? Found.Code)?.let { Question.read(it.code.text) }
+            if (question == null && failure.isNotEmpty()) failure[0] = ((read as? Found.No)?.why ?: PictureFailure.NOT_OURS).ordinal
+            return question?.digits?.toByteArray(Charsets.US_ASCII)
+        }
+
+        override fun addPicture(picture: ParcelFileDescriptor): IntArray = PictureRead.encode(
+            when (val found = found(picture)) {
+                is Found.No -> PictureRead.Failed(found.why)
+                is Found.Code -> gathered(gathering, found.code)
+            },
+        )
+
+        override fun answer(): ByteArray? = synchronized(gathering) { gathering.answer() }
+
+        override fun check(
+            answer: ByteArray, digits: String, roots: ByteArray, withdrawn: ByteArray, source: ByteArray?, apps: ByteArray, signers: ByteArray,
+            now: Long, testAnswersCount: Boolean,
+        ): ByteArray = inTime({ ResultRecord.encode(CheckResult.NotMade(WhyNot.READER_STOPPED)) }, { throw IllegalStateException(it) }) {
+            val lists = PhoneLists(AttestationChain.Files(roots, withdrawn, source), apps, signers)
+            // Never by the caller's word alone: a release build has no such switch.
+            checked(answer, digits, lists, now, testAnswersCount && VerifierLab.TEST_ANSWERS_COUNT, NativeCore::readAnswer, ::parse)
+        }
+    }
+
+    private fun found(picture: ParcelFileDescriptor): Found =
+        inTime({ Found.No(PictureFailure.TOO_SLOW) }, { Found.No(PictureFailure.NOT_A_PICTURE) }) { picture.use(::find) }
+
+    private fun parse(extension: ByteArray): AttestationFields? = try {
+        AttestationFields.decode(NativeCore.parseAttestation(extension))
+    } catch (_: RuntimeException) {
+        null
+    }
+
+    /** What [work] gives; what [late] gives where it takes too long, and then the process ends, once the answer has gone; and what [broken] makes of an exception, by its name. */
+    private fun <T> inTime(late: () -> T, broken: (String?) -> T, work: () -> T): T = try {
+        worker.submit<T> { work() }.get(TIME_LIMIT_MS, TimeUnit.MILLISECONDS)
+    } catch (_: TimeoutException) {
+        Handler(Looper.getMainLooper()).postDelayed({ Process.killProcess(Process.myPid()) }, END_DELAY_MS)
+        late()
+    } catch (error: ExecutionException) {
+        broken(error.cause?.javaClass?.simpleName)
+    }
+
+    private sealed interface Found {
+        class Code(val code: QrPixels.Code) : Found
+        class No(val why: PictureFailure) : Found
+    }
+
+    /**
+     * The code in [picture], read with Android's image decoder in one pass from the descriptor as it comes (a file or a pipe): its
+     * size from its header first, refused when it is too large, else brought down by a power of two to fit [QrPixels.TARGET].
+     */
+    private fun find(picture: ParcelFileDescriptor): Found {
+        val source = ImageDecoder.createSource { AssetFileDescriptor(picture, 0, AssetFileDescriptor.UNKNOWN_LENGTH) }
+        val bitmap = try {
+            ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                decoder.setTargetSampleSize(QrPixels.sampleSize(info.size.width, info.size.height) ?: throw TooLarge())
+                // Pixels this process can read back, not a picture kept on the graphics processor.
+                decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+            }
+        } catch (_: TooLarge) {
+            return Found.No(PictureFailure.TOO_LARGE)
+        } catch (_: IOException) {
+            return Found.No(PictureFailure.NOT_A_PICTURE)
+        } catch (_: IllegalArgumentException) {
+            return Found.No(PictureFailure.NOT_A_PICTURE)
+        }
+        try {
+            val (width, height) = bitmap.width to bitmap.height
+            if (width.toLong() * height > QrPixels.MAX_PIXELS) return Found.No(PictureFailure.TOO_LARGE)
+            val pixels = IntArray(width * height)
+            bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
+            return QrPixels.read(pixels, width, height)?.let(Found::Code) ?: Found.No(PictureFailure.NO_CODE)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    /** A picture larger than the bounds, refused from its header. */
+    private class TooLarge : RuntimeException()
+
+    override fun onDestroy() {
+        super.onDestroy()
+        worker.shutdownNow()
+        // The app let it go: the process ends after this call returns, and with it whatever a stranger's bytes made of it.
+        Handler(Looper.getMainLooper()).post { Process.killProcess(Process.myPid()) }
+    }
+
+    companion object {
+        /** The time one call may take here, a picture's decoding or a whole check included. */
+        const val TIME_LIMIT_MS = 10_000L
+        private const val END_DELAY_MS = 500L
+
+        /** What [code] is to the answer that [gathering] holds the codes of. */
+        internal fun gathered(gathering: AnswerCodes.Gathering, code: QrPixels.Code): PictureRead = synchronized(gathering) {
+            val read = code.bytes?.let(gathering::add) ?: AnswerCodes.Read.NOT_OURS
+            PictureRead.Code(read, gathering.read, gathering.count)
+        }
+
+        /** The record of the check of [answer] against the question of [digits], with the phone's [lists]; [read] and [parse] are the engine's. */
+        internal fun checked(
+            answer: ByteArray, digits: String, lists: PhoneLists, now: Long, testAnswersCount: Boolean,
+            read: (ByteArray) -> IntArray, parse: (ByteArray) -> AttestationFields?,
+        ): ByteArray {
+            val attestation = lists.attestation
+            val check = AnswerCheck(
+                chains = { AttestationChain.load(attestation.roots.inputStream(), attestation.revoked.inputStream(), attestation.source?.inputStream()) },
+                signers = { AppSigners.parse(lists.apps.decodeToString(), lists.signers.decodeToString()) },
+                read = read,
+                parse = parse,
+                now = { Date(now) },
+                testAnswersCount = testAnswersCount,
+            )
+            return ResultRecord.encode(check.check(requireNotNull(Question.read(digits)), answer))
+        }
+    }
+}

@@ -74,9 +74,9 @@ class AnswerCheckTest {
             requireNotNull(AnswerCodes.part(answered.bytes)).shuffled().forEach { assertEquals(AnswerCodes.Read.NEW, gathering.add(it)) }
             val asked = Asked(MadeStatements.QUESTION) { 0 }
             val carried = requireNotNull(gathering.answer())
-            assertEquals(sound.copy(chip = true), asked.check(carried, checker()::check))
+            assertEquals(sound.copy(chip = true), asked.take { checker().check(it, carried) })
             // The same answer twice.
-            assertEquals(CheckResult.NotMade(WhyNot.ANSWERED_ALREADY), asked.check(carried, checker()::check))
+            assertEquals(CheckResult.NotMade(WhyNot.ANSWERED_ALREADY), asked.take { checker().check(it, carried) })
             assertEquals(emptyList<String>(), keys.aliases())
         }
     }

@@ -6,6 +6,9 @@ import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import androidx.annotation.RequiresApi
+import org.visadahyu.datapavan.audit.HardwareCheck
+import org.visadahyu.datapavan.audit.IntegrityFailure
+import org.visadahyu.datapavan.audit.KeystoreError
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.cert.X509Certificate
@@ -40,7 +43,22 @@ class AndroidFreshKeys(context: Context) : FreshKeys {
 
     override fun delete(alias: String) = store.deleteEntry(alias)
 
-    private companion object {
-        const val KEYSTORE = "AndroidKeyStore"
+    companion object {
+        private const val KEYSTORE = "AndroidKeyStore"
+
+        /** What a failure of the keystore means, by the errors it carries on Android 13 and later: as the audit's own check of this phone tells it. */
+        fun meaning(error: Exception): IntegrityFailure = HardwareCheck.failureOf(
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                HardwareCheck.keystoreErrors(error) { cause ->
+                    (cause as? android.security.KeyStoreException)?.let { KeystoreError(it.numericErrorCode, it.retryPolicy) }
+                }
+            } else {
+                emptySequence()
+            },
+        )
     }
 }
+
+/** This phone's side of a check that another phone makes of it. Opening the keystore may fail, as a GeneralSecurityException or an IOException. */
+internal fun answeringOnThisPhone(context: Context): Answering =
+    Answering(AndroidFreshKeys(context), AnswerEdition.of(context.packageName), Build.VERSION.SDK_INT, AndroidFreshKeys::meaning)

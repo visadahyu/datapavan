@@ -57,6 +57,9 @@ enum class WhyNot {
     /** The codes hold no answer that can be read: mixed, cut, too long, or something else. */
     UNREADABLE,
 
+    /** The process that reads answers apart from the app stopped or did not answer. An answer made to do that can bring it about, and so can a phone short of memory. */
+    READER_STOPPED,
+
     /** An answer in a format that this version does not know: one of the two phones needs the update. */
     OTHER_FORMAT,
 

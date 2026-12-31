@@ -1,0 +1,167 @@
+package org.visadahyu.datapavan.verifier
+
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.visadahyu.datapavan.audit.AttestationChain
+import org.visadahyu.datapavan.audit.IntegrityFailure
+import org.visadahyu.datapavan.qr.QrModules
+import org.visadahyu.datapavan.qr.QrPixels
+import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.time.LocalDate
+import java.util.Base64
+import java.util.Random
+
+/** What the isolated process and the app say to each other in a check from a second phone, and the whole way of an answer but for Android's part of it. */
+class SecondPhoneTest {
+    private val facts = CheckResult.Facts(
+        edition = AnswerEdition.PLAY, chip = true, deviceLocked = true, verifiedBoot = 1, bootKey = "aa".repeat(32), bootHash = "0b".repeat(32), osVersion = 160_000,
+        osPatchLevel = 202_612, vendorPatchLevel = 202_611, bootPatchLevel = 202_610, model = CheckResult.Model("Google", "Pixel 9 Pro\u00e9"),
+        withdrawnKeysOf = LocalDate.of(2026, 12, 30), test = false,
+    )
+
+    private fun code(modules: QrModules) = modules.pixels(3).let { (pixels, side) -> requireNotNull(QrPixels.read(pixels, side, side)) }
+
+    @Test
+    fun `an answer goes the whole way from the key to the result`() {
+        val google = MadeCertificates.root()
+        val phone = MadeCertificates.remotePhone(google)
+        val asked = Asked(MadeStatements.QUESTION) { 0 }
+        // The question's code, as the checked phone reads it.
+        val question = requireNotNull(Question.read(code(DrawnCodes.of(asked.question)).text))
+        val keys = FakeKeys { _, _, _ -> phone.attest(MadeStatements.of("basic")) }
+        val answered = Answering(keys, AnswerEdition.BASIC, 36) { IntegrityFailure.FAILED }.forNowOnly(question) as Answered.Answer
+        // The answer's codes, as the verifying phone reads them, in another order.
+        val gathering = AnswerCodes.Gathering()
+        val codes = requireNotNull(DrawnCodes.of(answered.bytes, DrawnCodes.Size.LARGE))
+        val reads = codes.reversed().map { PictureRead.decode(PictureRead.encode(SecondPhoneService.gathered(gathering, code(it)))) as PictureRead.Code }
+        assertEquals((1..codes.size).map { PictureRead.Code(AnswerCodes.Read.NEW, it, codes.size) }, reads)
+        assertEquals(listOf(true), reads.map { it.isWhole }.filter { it })
+        val pem = "-----BEGIN CERTIFICATE-----\n${Base64.getMimeEncoder().encodeToString(google.certificate.encoded)}\n-----END CERTIFICATE-----\n"
+        fun lists(roots: String) = PhoneLists(
+            AttestationChain.Files(roots.toByteArray(), "# none\n".toByteArray(), "retrieved: 2026-12-30T00:00:00Z\n".toByteArray()),
+            File("../../data/app-signers/apps.tsv").readBytes(), File("../../data/app-signers/signers.tsv").readBytes(),
+        )
+        fun result(lists: PhoneLists) = asked.take {
+            val record = SecondPhoneService.checked(
+                requireNotNull(gathering.answer()), it.digits, lists, MadeCertificates.TODAY.time, false, EngineStandIn::readAnswer, MadeStatements::parse,
+            )
+            requireNotNull(ResultRecord.decode(record, testAnswersCount = false))
+        }
+        // A phone that cannot read its own list says so, and the question stays open.
+        assertEquals(CheckResult.NotMade(WhyNot.FAILED_HERE), result(lists("no certificate")))
+        val result = result(lists(pem)) as CheckResult.Facts
+        assertEquals(AnswerEdition.BASIC to CheckResult.Model("Google", "Pixel 9 Pro"), result.edition to result.model)
+        assertEquals(LocalDate.of(2026, 12, 30), result.withdrawnKeysOf)
+        assertEquals(CheckResult.NotMade(WhyNot.ANSWERED_ALREADY), result(lists(pem)))
+    }
+
+    @Test
+    fun `a code of anything else is not ours, and is not counted`() {
+        val gathering = AnswerCodes.Gathering()
+        for (other in listOf(QrModules.text("https://example.org"), QrModules.text(MadeStatements.QUESTION.digits), requireNotNull(QrModules.bytes(ByteArray(600), 20)))) {
+            assertEquals(PictureRead.Code(AnswerCodes.Read.NOT_OURS, 0, 0), SecondPhoneService.gathered(gathering, code(other)))
+        }
+    }
+
+    @Test
+    fun `what became of a picture crosses as numbers, held to their bounds`() {
+        val reads = AnswerCodes.Read.entries.map { PictureRead.Code(it, 2, 3) } + PictureFailure.entries.map { PictureRead.Failed(it) } + PictureRead.Code(AnswerCodes.Read.DO_NOT_FIT, 0, 0)
+        for (read in reads) assertEquals(read, PictureRead.decode(PictureRead.encode(read)))
+        val stopped = PictureRead.Failed(PictureFailure.STOPPED)
+        for (numbers in listOf(
+            null, intArrayOf(), intArrayOf(0), intArrayOf(0, 0, 1), intArrayOf(0, 0, 1, 1, 1), intArrayOf(0, 99, 1, 1), intArrayOf(0, -1, 1, 1), intArrayOf(0, 0, 2, 1),
+            intArrayOf(0, 0, -1, 1), intArrayOf(0, 0, 1, 9), intArrayOf(1, 99), intArrayOf(1, -1), intArrayOf(2, 0), intArrayOf(1, 0, 0),
+        )) assertEquals(numbers?.joinToString(), stopped, PictureRead.decode(numbers))
+        assertEquals(false, PictureRead.Code(AnswerCodes.Read.NOT_OURS, 0, 0).isWhole)
+    }
+
+    @Test
+    fun `a result crosses whole`() {
+        val untold = facts.copy(
+            edition = AnswerEdition.ADVANCED, chip = false, deviceLocked = false, verifiedBoot = 2, bootKey = "", bootHash = null, osVersion = null, osPatchLevel = null,
+            vendorPatchLevel = null, bootPatchLevel = null, model = null, withdrawnKeysOf = null,
+        )
+        val results = listOf(facts, untold) + WhyNot.entries.map { CheckResult.NotMade(it) } + CheckResult.NotMade(WhyNot.OTHER_ROOT, LocalDate.of(2026, 12, 30))
+        for (result in results) assertEquals(result, ResultRecord.decode(ResultRecord.encode(result), testAnswersCount = false))
+    }
+
+    @Test
+    fun `a record of any other shape is no result`() {
+        val record = ResultRecord.encode(facts)
+        fun with(at: Int, number: Int) = record.copyOf().also { ByteBuffer.wrap(it).putInt(1 + 4 * at, number) }
+        assertNull(ResultRecord.decode(null, true))
+        for (size in 0 until record.size) assertNull("$size", ResultRecord.decode(record.copyOf(size), true))
+        assertNull(ResultRecord.decode(record + 0, true))
+        assertNull(ResultRecord.decode(record.copyOf().also { it[0] = 3 }, true))
+        // Each number out of its bounds: the edition, the three flags, the boot state, the version, the patch levels, the day.
+        for ((at, number) in listOf(0 to 0, 0 to 4, 1 to 2, 1 to -1, 2 to 2, 3 to 4, 3 to -1, 4 to -2, 5 to 202_613, 5 to 0, 6 to 99, 7 to 1_000_000, 8 to -2, 8 to 100_001, 9 to 2)) {
+            assertNull("$at $number", ResultRecord.decode(with(at, number), true))
+        }
+        // The strings: a digest and a name past their bounds, a name of nothing, one that is not UTF-8, and a maker without a model.
+        val head = record.copyOf(1 + 10 * 4)
+        fun strings(vararg strings: ByteArray?) = strings.fold(head) { made, bytes -> made + ByteBuffer.allocate(4).putInt(bytes?.size ?: -1).array() + (bytes ?: ByteArray(0)) }
+        val key = ByteArray(32)
+        val name = "x".toByteArray()
+        assertTrue(ResultRecord.decode(strings(key, null, name, ByteArray(256) { 'x'.code.toByte() }), false) is CheckResult.Facts)
+        for (bad in listOf(
+            strings(ByteArray(65), null, name, name), strings(key, ByteArray(65), name, name), strings(null, null, name, name), strings(key, null, name, ByteArray(257) { 'x'.code.toByte() }),
+            strings(key, null, ByteArray(0), name), strings(key, null, byteArrayOf(-1), name), strings(key, null, name, null), strings(key, null, null, name),
+        )) assertNull(ResultRecord.decode(bad, true))
+        val notMade = ResultRecord.encode(CheckResult.NotMade(WhyNot.FORGED))
+        assertNull(ResultRecord.decode(notMade.copyOf().also { ByteBuffer.wrap(it).putInt(1, WhyNot.entries.size) }, true))
+        assertNull(ResultRecord.decode(notMade + 0, true))
+    }
+
+    /** A release build is not told of a test phone, whatever the process says. */
+    @Test
+    fun `facts of a test phone are no result where they do not count`() {
+        val test = ResultRecord.encode(facts.copy(test = true))
+        assertEquals(facts.copy(test = true), ResultRecord.decode(test, testAnswersCount = true))
+        assertNull(ResultRecord.decode(test, testAnswersCount = false))
+    }
+
+    @Test
+    fun `a question that was read is checked again`() {
+        val digits = MadeStatements.QUESTION.digits.toByteArray()
+        assertEquals(QuestionReading.Read.Whole(MadeStatements.QUESTION), QuestionReading.decode(digits, intArrayOf(-1)))
+        for (why in PictureFailure.entries) assertEquals(QuestionReading.Read.Failed(why), QuestionReading.decode(null, intArrayOf(why.ordinal)))
+        val stopped = QuestionReading.Read.Failed(PictureFailure.STOPPED)
+        assertEquals(stopped, QuestionReading.decode(null, intArrayOf(99)))
+        assertEquals(stopped, QuestionReading.decode(null, intArrayOf()))
+        assertEquals(stopped, QuestionReading.decode(digits + ' '.code.toByte(), intArrayOf(-1)))
+        assertEquals(stopped, QuestionReading.decode(digits.copyOf().also { it[3] = '9'.code.toByte() }, intArrayOf(-1)))
+    }
+
+    /** All of them go through the binder at once. Where this fails the lists have grown fourfold since the end of 2026: hand them over in shared memory. */
+    @Test
+    fun `the lists that the data holds today are far from too long to hand over`() {
+        fun data(path: String) = File("../../data/$path").readBytes()
+        val files = AttestationChain.Files(data("attestation/google-roots.pem"), data("attestation/revoked-serials.txt"), data("attestation/SOURCE"))
+        val lists = PhoneLists(files, data("app-signers/apps.tsv"), data("app-signers/signers.tsv"))
+        val size = files.roots.size + files.revoked.size + requireNotNull(files.source).size + lists.apps.size + lists.signers.size
+        assertTrue("$size", size < PhoneLists.LONGEST / 2)
+        assertThrows(IOException::class.java) { PhoneLists(AttestationChain.Files(files.roots, ByteArray(PhoneLists.LONGEST), null), lists.apps, lists.signers) }
+    }
+
+    @Test
+    fun `what fails at the start keeps nothing after it from being done`() {
+        val done = mutableListOf<String>()
+        SecondPhoneStart.sweep({ done += "keys"; throw IllegalStateException("keystore") }, { done += "photos" })
+        assertEquals(listOf("keys", "photos"), done)
+    }
+
+    @Test
+    fun `the longest answer that the codes hold comes back whole`() {
+
+        val answer = ByteArray(AnswerCodes.LONGEST).also(Random(1)::nextBytes)
+        val gathering = AnswerCodes.Gathering()
+        requireNotNull(DrawnCodes.of(answer, DrawnCodes.Size.MEDIUM)).forEach { SecondPhoneService.gathered(gathering, code(it)) }
+        assertArrayEquals(answer, gathering.answer())
+    }
+}

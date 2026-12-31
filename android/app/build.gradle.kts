@@ -142,9 +142,10 @@ val allowedExportedInDebug = if (advanced) {
 }
 
 // The services that parse untrusted input, which must stay in an isolated process (ADR 0045, decision 9): the audit's
-// parsers in every edition, and in Advanced the QR decoder of a WireGuard configuration's picture (W7, part 2).
+// parsers and the readers of a check from a second phone (ADR 0071) in every edition, and in Advanced the QR decoder of a WireGuard configuration's picture (W7, part 2).
 val isolatedServices = buildList {
     add("org.visadahyu.datapavan.audit.ParserService")
+    add("org.visadahyu.datapavan.verifier.SecondPhoneService")
     if (advanced) add("org.visadahyu.datapavan.network.tunnel.qr.QrService")
 }
 

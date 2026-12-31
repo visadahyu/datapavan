@@ -303,11 +303,17 @@ class AttestationChain(
          * falls back, a newer pack's date could be put on the APK's older list, or the APK's older date on a
          * newer list. A list without its SOURCE is undated.
          */
-        fun load(vararg packs: DataPack): AttestationChain {
+        fun load(vararg packs: DataPack): AttestationChain = files(*packs).let { load(it.roots.inputStream(), it.revoked.inputStream(), it.source?.inputStream()) }
+
+        /** The dataset's files as [load] takes them from [packs]: for the check of another phone, which loads them in an isolated process. */
+        fun files(vararg packs: DataPack): Files {
             val roots = packs.firstNotNullOfOrNull { it.file(ROOTS_PATH) } ?: throw IOException(ROOTS_PATH)
             val (pack, revoked) = packs.firstNotNullOfOrNull { pack -> pack.file(REVOKED_PATH)?.let { pack to it } }
                 ?: throw IOException(REVOKED_PATH)
-            return load(roots.inputStream(), revoked.inputStream(), pack.file(SOURCE_PATH)?.inputStream())
+            return Files(roots, revoked, pack.file(SOURCE_PATH))
         }
     }
+
+    /** The attestation dataset's files: the roots, the revocation list, and its SOURCE where the pack has it. */
+    class Files(val roots: ByteArray, val revoked: ByteArray, val source: ByteArray?)
 }

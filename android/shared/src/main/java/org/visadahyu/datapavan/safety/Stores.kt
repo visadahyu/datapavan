@@ -73,6 +73,9 @@ object Stores {
     val SENSOR_REVIEW = Store("sensor_review", Place.PREFS, Owner.AUDIT, Fate.PROFILE)
     val TRACKER_SCAN = Store("tracker-scan.tsv", Place.NO_BACKUP, Owner.AUDIT, Fate.PROFILE)
     val SETTINGS = Store("settings", Place.PREFS, Owner.AUDIT, Fate.KEPT)
+
+    /** The photo of a code that the phone's camera takes for a check from a second phone (verifier/CodePhotos.kt), deleted once it is read. */
+    val CODE_PHOTOS = Store("code-photos", Place.CACHE, Owner.AUDIT, Fate.WIPED)
     val DATAPACK = Store("datapack", Place.NO_BACKUP, Owner.BOTH, Fate.KEPT)
 
     // ADR 0047's switch and the PanicKit pin, read by both processes.
@@ -156,6 +159,9 @@ object Stores {
 
     // Debug builds' labs, which only `adb shell run-as` or the debug builds' dump put there.
     val ATTESTATION_LAB = Store("attestation-lab", Place.FILES, Owner.AUDIT, Fate.LAB)
+
+    /** The check from a second phone on emulators, which has no screen yet: the pictures of the codes, the result, and the switch that lets test answers count. */
+    val VERIFIER_LAB = Store("verifier-lab", Place.FILES, Owner.AUDIT, Fate.LAB)
     val NETWORK_LAB = Store("lab", Place.NO_BACKUP, Owner.NETWORK, Fate.LAB, advancedOnly = true)
     val DNS_LAB = Store("dnslab", Place.FILES, Owner.NETWORK, Fate.LAB, advancedOnly = true)
     val TUNNEL_KEY_PROBE = Store("tunnel-key-probe", Place.FILES, Owner.NETWORK, Fate.LAB, advancedOnly = true)
@@ -172,11 +178,11 @@ object Stores {
     val TUNNELS_PROBE_KEY = Store("network-tunnels-probe", Place.KEY, Owner.NETWORK, Fate.LAB, advancedOnly = true)
 
     val all: List<Store> = listOf(
-        JOURNAL, SENSOR_REVIEW, TRACKER_SCAN, SETTINGS, DATAPACK, PROFILE, PROFILE_LOCK, PANIC, PANIC_LOCK, RECORD, RECORD_LOCK, SETUP, SETUP_LOCK,
+        JOURNAL, SENSOR_REVIEW, TRACKER_SCAN, SETTINGS, CODE_PHOTOS, DATAPACK, PROFILE, PROFILE_LOCK, PANIC, PANIC_LOCK, RECORD, RECORD_LOCK, SETUP, SETUP_LOCK,
         WIPE_AUDIT, WIPE_NETWORK, WIPE_SWEEP,
         LOG_DB, LOG_PREFS, LOG_KEY, BASELINE, BASELINE_KEY, NOTICE_DAYS, NOTICE_DAYS_KEY, SEALED_SETTINGS, SETTINGS_LOST, CHAIN, CHAIN_KEY, TUNNELS, TUNNELS_KEY_A, TUNNELS_KEY_B, LOGGED_PROXIES, LEFT_OUT,
         BLOCKING, NETWORK_PROXY, DNS, NOW_SCREEN, NETWORK_STATE, QR_CAPTURE, LOCK, LOCK_KEY,
-        ATTESTATION_LAB, NETWORK_LAB, DNS_LAB, TUNNEL_KEY_PROBE, LAB_INPUT, LOG_MODEL_PREFS, LOG_MODEL_DB, LOG_MODEL_KEY,
+        ATTESTATION_LAB, VERIFIER_LAB, NETWORK_LAB, DNS_LAB, TUNNEL_KEY_PROBE, LAB_INPUT, LOG_MODEL_PREFS, LOG_MODEL_DB, LOG_MODEL_KEY,
         TUNNELS_PROBE_KEY,
     )
 

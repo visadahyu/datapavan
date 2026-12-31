@@ -62,6 +62,13 @@ class AnswerInsideTest {
         assertNull(write(AnswerInside.LONGEST_CERTIFICATE, room + 1))
     }
 
+    @Test
+    fun `an app knows its edition by its package`() {
+        for (edition in AnswerEdition.entries) assertEquals(edition, AnswerEdition.of(edition.packageName))
+        // The lab's build of Advanced (app/build.gradle.kts).
+        assertEquals(AnswerEdition.ADVANCED, AnswerEdition.of("org.visadahyu.datapavan.advanced.lab"))
+    }
+
     /** The numbers come from the isolated process, so they are held to the bytes that they speak of. */
     @Test
     fun `refuses numbers that are no answer of the engine's`() {

@@ -42,7 +42,8 @@ class StoresTest {
         "AttestationLab.kt" to setOf("ATTESTATION_LAB"),
         "Collectors.kt" to setOf("ATTESTATION_KEY_PREFIX"),
         "AndroidFreshKeys.kt" to setOf("ANSWER_KEY_PREFIX"),
-        "Capture.kt" to setOf("QR_CAPTURE"),
+        // The photos of QR codes, in a folder of each part's own, by the name that the caller gives.
+        "PhotoFiles.kt" to setOf("QR_CAPTURE", "CODE_PHOTOS"),
         "DnsSettings.kt" to setOf("DNS_LAB"),
         "Wrap.kt" to setOf("TUNNELS_KEY_A", "TUNNELS_KEY_B"),
         "LogKeys.kt" to setOf("LOG_KEY"),

@@ -28,10 +28,11 @@ import java.util.Locale
  * be believed, and an answer "for now only" has none: an attestation above the leaf is refused ([WhyNot.FORGED]).
  *
  * It lives in this module beside the chain check and the reader of a KeyDescription, which it uses, and needs nothing of
- * Android's: everything it reads is a stranger's, Android's own certificate code included, so it is made to run whole in the
- * parsers' isolated process, handed the lists.
+ * Android's. **It runs in the isolated process alone** ([SecondPhoneService]), handed the lists: everything it reads is a
+ * stranger's, and Android's own certificate code reads it too. It takes a bare question and knows nothing of the 30 minutes and the
+ * one answer, which [Asked] holds in the app's process. A test names who may make one (SecondPhoneSourcesTest).
  */
-class AnswerCheck(
+internal class AnswerCheck(
     /** The roots and the withdrawn keys, from the data pack. */
     private val chains: () -> AttestationChain,
     /** The official signers, from the data pack: Datapavan's own are among them. */
@@ -42,8 +43,8 @@ class AnswerCheck(
     private val parse: (ByteArray) -> AttestationFields?,
     /** This phone's date. */
     private val now: () -> Date,
-    /** Whether answers of test builds and under test roots count: debug builds alone ([VerifierLab]). */
-    private val testAnswersCount: Boolean = VerifierLab.TEST_ANSWERS_COUNT,
+    /** Whether answers of test builds and under test roots count: a debug build alone may say so ([VerifierLab]). */
+    private val testAnswersCount: Boolean,
     private val unpack: (ByteArray) -> AnswerPacking.Unpacked = AnswerPacking::unpack,
 ) {
     /** What [answer], the codes' parts joined, says to [question]. */

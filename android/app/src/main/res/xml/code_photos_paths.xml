@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The one folder that CodePhotosProvider serves: the camera's photo of another phone's code, in the app's cache (verifier/Pictures.kt). -->
+<paths>
+    <cache-path name="codes" path="code-photos/" />
+</paths>

@@ -1,0 +1,54 @@
+package org.visadahyu.datapavan.verifier
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * Who may call what in the check from a second phone, since the types alone do not say it: the check takes a bare question and reads a
+ * stranger's bytes, so it is made in the isolated process alone, and the app reaches it only through an [Asked], which holds the 30
+ * minutes and the one answer. Every place in the sources that names one of these is listed here.
+ */
+class SecondPhoneSourcesTest {
+    /** The product's own sources of the module and of the shared one, without comments. */
+    private val sources = listOf("src/main", "../shared/src/main").flatMap { root -> File(root).walkTopDown().filter { it.extension == "kt" }.toList() }
+        .associate { file -> file.name to file.readLines().filterNot { it.trimStart().startsWith("*") || it.trimStart().startsWith("/*") }.joinToString("\n") { it.substringBefore("//") } }
+
+    private fun naming(what: String) = sources.filterValues { Regex(what).containsMatchIn(it) }.keys.sorted()
+
+    @Test
+    fun theCheckIsMadeInTheIsolatedProcessAlone() {
+        assertTrue(sources.size > 100)
+        assertEquals(listOf("AnswerCheck.kt", "SecondPhoneService.kt"), naming("""\bAnswerCheck\("""))
+        assertEquals(listOf("SecondPhoneService.kt"), naming("""NativeCore\W+readAnswer"""))
+        assertEquals(listOf("SecondPhoneLink.kt"), naming("""\bSecondPhoneService::class"""))
+        assertEquals(listOf("SecondPhoneService.kt"), naming("""\bAnswerCodes\.Gathering\(\)"""))
+        // The unpacking too, which AnswerCheck does by its default.
+        assertEquals(listOf("AnswerCheck.kt"), naming("""AnswerPacking\W+unpack\b"""))
+    }
+
+    @Test
+    fun theAppReachesItThroughAnAskedQuestion() {
+        assertEquals(listOf("AnswerReading.kt", "SecondPhoneLink.kt"), naming("""\bSecondPhoneLink\("""))
+        assertEquals(listOf("AnswerReading.kt"), naming("""\basked\.take\b"""))
+        // Made with the one clock that its own function gives.
+        assertEquals(listOf("Asked.kt"), naming("""\bAsked\((Question|question)"""))
+        assertEquals(1, Regex("""SystemClock::elapsedRealtime""").findAll(sources.getValue("Asked.kt")).count())
+    }
+
+    /** A process that a stranger's answer took over must not read the audit's next APK. */
+    @Test
+    fun theAuditsParsersAreNotUsed() {
+        val verifier = File("src/main/java/org/visadahyu/datapavan/verifier").list().orEmpty().toSet()
+        assertTrue(verifier.size > 5)
+        assertEquals(emptyList<String>(), naming("""\b(ParserService|IParser|Parsers)\b""").filter { it in verifier })
+    }
+
+    /** The switch that lets test answers count: read where the app asks and where the check is made, and nowhere set by hand. */
+    @Test
+    fun onlyTheTwoSidesReadTheLabsSwitch() {
+        assertEquals(listOf("AnswerReading.kt", "SecondPhoneService.kt"), naming("""\bVerifierLab\b"""))
+        assertEquals(emptyList<String>(), naming("""testAnswersCount\s*=\s*true"""))
+    }
+}
