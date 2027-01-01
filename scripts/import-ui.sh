@@ -172,23 +172,24 @@ touch_text() {
     adb emu event mouse "$x" "$y" 0 1 >/dev/null && adb emu event mouse "$x" "$y" 0 0 >/dev/null
 }
 # Picks the configuration's file on the documents screen: from where it opened, or from Downloads, as on Android 11 and where the screen opens
-# on the folder it was last left in (after a picture from Pictures).
+# on the folder it was last left in (after a picture from Pictures). With a name $1 and a place $2, that file from that place of the roots' drawer.
 pick_file() {
-    if [ -n "$android_11" ] || ! within 20 screen_has "wg-import-one.conf"; then
+    local name=${1:-wg-import-one.conf} place=${2:-Downloads}
+    if [ -n "$android_11" ] || [ "$place" != Downloads ] || ! within 20 screen_has "$name"; then
         within 20 has_id com.google.android.documentsui:id/dir_list || has_id com.android.documentsui:id/dir_list ||
             fail "the documents screen did not open"
         LAST_TAP="the documents screen's Show roots"
         tap_desc "Show roots" || fail "the documents screen has no drawer of its roots"
-        within 10 screen_has "Downloads" || fail "the documents screen's roots have no Downloads"
-        LAST_TAP="the documents screen's Downloads"
-        tap_text "Downloads" || fail "the documents screen's Downloads could not be opened"
+        within 10 screen_has "$place" || fail "the documents screen's roots have no $place"
+        LAST_TAP="the documents screen's $place"
+        tap_text "$place" || fail "the documents screen's $place could not be opened"
     fi
-    within 20 screen_has "wg-import-one.conf" || fail "the documents screen does not show the configuration's file"
+    within 20 screen_has "$name" || fail "the documents screen does not show the configuration's file"
     if [ -n "$android_11" ]; then
         LAST_TAP="the configuration's file, touched through the emulator's touch screen"
-        touch_text "wg-import-one.conf" || fail "the configuration's file could not be touched"
+        touch_text "$name" || fail "the configuration's file could not be touched"
     else
-        tap_text "wg-import-one.conf" || fail "the configuration's file could not be picked"
+        tap_text "$name" || fail "the configuration's file could not be picked"
     fi
 }
 # Puts the configuration in $WORK/wg-import-one.conf where the documents screen shows it.
