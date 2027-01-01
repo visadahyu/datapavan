@@ -48,9 +48,32 @@ class QrFramesTest {
         assertEquals(true, frames.count { seen(it) is QrFrames.Seen.Read } >= 6)
     }
 
-    /** A code whose corners are there and whose inside is not, as where the phone moves: closer, until it is large enough, and then still. */
+    /**
+     * A whole code that is far away, and so small and blurred, as a camera shows it: "Move closer", and not that there is none (the review of 2027-01-01, 1). One
+     * that is smaller still looks like nothing, which the words for that allow for (SecondPhoneWordsTest).
+     */
     @Test
-    fun aCodeThatDoesNotReadIsSmallOrUnsteady() {
+    fun aCodeThatIsTooFarAwayIsSmall() {
+        for (size in Size.entries) {
+            val frames = (0 until 8).map { MadeFrames.of(code(size), 2.8, it * 4.0, blur = 1.3, random = random) }
+            val seen = frames.map(::seen)
+            assertEquals("$size: $seen", true, seen.count { it == QrFrames.Seen.Small } >= 6 && seen.none { it == QrFrames.Seen.Unsteady })
+            assertEquals("$size: no nearer, and sharper, it reads", true, seen(MadeFrames.of(code(size), 2.8, 5.0, blur = 1.0, random = random)) is QrFrames.Seen.Read)
+        }
+    }
+
+    /** At the distance that the page names a module has six pixels or more (ScanFramesTest), and there a good deal of blur costs nothing. */
+    @Test
+    fun aCodeAHandsLengthAwayReads() {
+        for ((module, blur) in listOf(6.2 to 2.0, 7.0 to 2.5, 7.5 to 2.5)) for (size in Size.entries) {
+            val frames = (0 until 4).map { MadeFrames.of(code(size), module, it * 7.0, blur = blur, random = random) }
+            assertEquals("$size $module $blur", 4, frames.count { seen(it) is QrFrames.Seen.Read })
+        }
+    }
+
+    /** One whose corners stand in the frame and whose inside is broken, as by a movement that no frame here can draw: closer, until it is large enough, and then still. */
+    @Test
+    fun aCodeThatIsBrokenIsSmallAndThenUnsteady() {
         for (size in Size.entries) {
             for ((module, expected) in listOf(3.0 to QrFrames.Seen.Small, 4.0 to QrFrames.Seen.Small, 6.0 to QrFrames.Seen.Unsteady, 7.5 to QrFrames.Seen.Unsteady)) {
                 for (turn in listOf(0.0, 12.0)) assertEquals("$size $module $turn", expected, seen(MadeFrames.of(code(size), module, turn, broken = true, random = random)))

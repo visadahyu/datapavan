@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.qr
 
+import com.google.zxing.Binarizer
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
 import com.google.zxing.NotFoundException
@@ -56,21 +57,51 @@ object QrFrames {
     /** What stands in a frame of [width] by [height], by its brightness alone: a byte a pixel, a row every [stride]. [sides] are the codes' that it is there for, in modules. */
     fun read(brightness: ByteArray, width: Int, height: Int, stride: Int, sides: List<Int>): Seen {
         require((length(width, height, stride) ?: Int.MAX_VALUE) <= brightness.size)
-        val source = PlanarYUVLuminanceSource(brightness, stride, height, 0, 0, width, height, false)
+        val whole = PlanarYUVLuminanceSource(brightness, stride, height, 0, 0, width, height, false)
+        val seen = seen(listOf(HybridBinarizer(whole), GlobalHistogramBinarizer(whole)), sides, drawn = 1)
+        if (seen != Seen.Nothing) return seen
+        // ZXing finds no corners whose rings are some three pixels wide and a little blurred. Drawn twice as large it does, and the code is told as small: that it is
+        // there, a person who aims by words alone has to know first. In the middle alone, where whoever aims has it, and since this takes as long as the frame itself.
+        val middle = twice(brightness, width, height, stride)
+        return try {
+            seen(listOf(HybridBinarizer(PlanarYUVLuminanceSource(middle, width / 2 * 2, height / 2 * 2, 0, 0, width / 2 * 2, height / 2 * 2, false))), sides, drawn = 2)
+        } finally {
+            middle.fill(0)
+        }
+    }
+
+    /** What stands in a picture by each of the [ways] to part its light from its dark, in turn; it is [drawn] so many times larger than the frame is. */
+    private fun seen(ways: List<Binarizer>, sides: List<Int>, drawn: Int): Seen {
         var seen: Seen = Seen.Nothing
-        for (bitmap in listOf(BinaryBitmap(HybridBinarizer(source)), BinaryBitmap(GlobalHistogramBinarizer(source)))) {
+        for (way in ways) {
             try {
-                val picture = bitmap.blackMatrix
+                val picture = BinaryBitmap(way).blackMatrix
                 for (corners in MultiFinderPatternFinder(picture, null).findMulti(HINTS).take(MOST)) {
-                    val grids = Grids(picture, corners)
-                    grids.all(sides).firstNotNullOfOrNull(::decoded)?.let { return Seen.Read(it) }
-                    if (seen == Seen.Nothing) module(corners)?.let { seen = if (it < SMALL) Seen.Small else Seen.Unsteady }
+                    Grids(picture, corners).all(sides).firstNotNullOfOrNull(::decoded)?.let { return Seen.Read(it) }
+                    if (seen == Seen.Nothing) module(corners)?.let { seen = if (it / drawn < SMALL) Seen.Small else Seen.Unsteady }
                 }
             } catch (_: ReaderException) {
                 // No corners: the next way, or the next frame.
             }
         }
         return seen
+    }
+
+    /** The middle half of a frame, in both directions, twice as large: what lies between two pixels is halfway between them. */
+    private fun twice(brightness: ByteArray, width: Int, height: Int, stride: Int): ByteArray {
+        val (across, down) = width / 2 to height / 2
+        val made = ByteArray(4 * across * down)
+        for (y in 0 until 2 * down) {
+            val row = (height / 4 + y / 2) * stride + width / 4
+            val next = if (y % 2 == 0) row else row + stride
+            for (x in 0 until across) {
+                val here = (brightness[row + x].toInt() and 0xff) + (brightness[next + x].toInt() and 0xff)
+                val beside = (brightness[row + x + 1].toInt() and 0xff) + (brightness[next + x + 1].toInt() and 0xff)
+                made[2 * (y * across + x)] = (here / 2).toByte()
+                made[2 * (y * across + x) + 1] = ((here + beside) / 4).toByte()
+            }
+        }
+        return made
     }
 
     private fun decoded(grid: BitMatrix): QrPixels.Code? = try {
