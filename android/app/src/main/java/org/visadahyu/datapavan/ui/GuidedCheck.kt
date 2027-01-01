@@ -12,6 +12,7 @@ import android.os.SystemClock
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -196,7 +197,7 @@ internal fun GuidedCheckScreen(app: AppFacts, carriesOthers: Boolean, sharedUid:
             item { Note(stringResource(R.string.check_limits)) }
             if (stage == Stage.DONE) {
                 item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedButton(onClick = { stage = Stage.CHOOSE }) { Text(stringResource(R.string.check_again)) }
                         TextButton(onClick = onBack) { Text(stringResource(R.string.check_done)) }
                     }

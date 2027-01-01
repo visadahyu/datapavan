@@ -55,9 +55,9 @@ Then, by part:
   protection, Advanced's own code, "Keep nothing on this phone" and the panic app
   ([ADR 0040](decisions/0040-own-safety-in-an-untrusted-environment.md),
   [ADR 0047](decisions/0047-profile-for-phones-that-may-be-searched.md)).
-- **The signing:** one key for each edition, made and kept offline and ready to rotate, to be backed up on encrypted
-  offline sticks (backup 1 is not made yet on 2026-12-26; 0.2.1 and 0.2.2 were signed before it, at the maintainer's word,
-  and it is made once a new stick for it is there; [ADR 0024](decisions/0024-fake-copies-of-datapavan.md), [ADR
+- **The signing:** one key for each edition, made and kept offline and ready to rotate, and backed up on an encrypted
+  offline stick (backup 1, made and checked on 2027-01-01; the second comes once both editions are stable; 0.2.0 to 0.2.2
+  were signed before it, at the maintainer's word; [ADR 0024](decisions/0024-fake-copies-of-datapavan.md), [ADR
   0049](decisions/0049-signing-keys-of-the-editions.md), [keys/](../keys/README.md)), and the app's own check of its
   copy (`android/app/.../ui/OwnCopy.kt`). Google Play's Basic is signed by Google, with a code transparency file of
   the project's ([ADR 0057](decisions/0057-code-transparency-on-google-play.md), accepted by the maintainer on

@@ -2,7 +2,6 @@ package org.visadahyu.datapavan.ui
 
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
@@ -102,7 +101,6 @@ internal fun StrictReview(apps: List<AppFacts>, insets: PaddingValues, onBack: (
             ReviewRow(
                 app = app,
                 status = status,
-                onOpen = { context.startActivity(appDetails(app.packageName)) },
                 onToggle = {
                     if (status == ReviewStatus.REVIEWED) {
                         store.clear(app.packageName)
@@ -118,7 +116,8 @@ internal fun StrictReview(apps: List<AppFacts>, insets: PaddingValues, onBack: (
 }
 
 @Composable
-private fun ReviewRow(app: AppFacts, status: ReviewStatus, onOpen: () -> Unit, onToggle: () -> Unit) {
+private fun ReviewRow(app: AppFacts, status: ReviewStatus, onToggle: () -> Unit) {
+    val care = rememberCareStep(app, "review")
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(12.dp)) {
             Text(app.label ?: app.packageName, style = MaterialTheme.typography.titleMedium)
@@ -138,11 +137,12 @@ private fun ReviewRow(app: AppFacts, status: ReviewStatus, onOpen: () -> Unit, o
                 color = if (status == ReviewStatus.CHANGED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row {
-                TextButton(onClick = onOpen) { Text(stringResource(R.string.strict_open_permissions)) }
+                TextButton(onClick = care::tapped) { Text(stringResource(R.string.strict_open_permissions)) }
                 TextButton(onClick = onToggle) {
                     Text(stringResource(if (status == ReviewStatus.REVIEWED) R.string.strict_undo else R.string.strict_mark_reviewed))
                 }
             }
+            CareWords(care)
         }
     }
 }
@@ -172,14 +172,11 @@ internal fun sensorName(sensor: Sensor) = when (sensor) {
     Sensor.LOCATION -> R.string.sensor_location
 }
 
-private fun appDetails(packageName: String) =
-    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))
-
 /** The assistant's own wake-word screen when it exists, otherwise its app page. */
 private fun wakeWordSettings(context: Context, packageName: String): Intent {
-    val action = WakeWordAssistants.known[packageName] ?: return appDetails(packageName)
+    val action = WakeWordAssistants.known[packageName] ?: return appSettings(packageName)
     val intent = Intent(action).setPackage(packageName)
-    return if (intent.resolveActivity(context.packageManager) != null) intent else appDetails(packageName)
+    return if (intent.resolveActivity(context.packageManager) != null) intent else appSettings(packageName)
 }
 
 /** Android 12+ shows each app's recent microphone, camera and location use under Privacy. */

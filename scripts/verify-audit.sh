@@ -247,6 +247,9 @@ if [ -n "$ANDROID_10" ]; then
     # 2026-12-27). First a visit in which nothing changes, of which nothing is said; then one in which it is turned off.
     for change in none deny; do
         tap_text "Install unknown apps" || fail "the fixture's page has no button to Android's page for installing unknown apps"
+        # The fixture can control the phone, so the words of care stand before Android's page (ADR 0026, point 6).
+        within 10 has_id care-continue || fail "the words of care did not come before Android's page for installing unknown apps"
+        tap_id care-continue || fail "the words of care have no way on"
         within 15 settings_in_front || fail "Android's page for installing unknown apps did not open: $(focused)"
         [ "$change" = none ] || adb shell appops set "$FIXTURE" REQUEST_INSTALL_PACKAGES "$change" </dev/null
         sleep 1
@@ -328,7 +331,12 @@ within 60 fixture_page || fail "the fixture's page did not open with a store on 
 scroll_to_top
 if sdk_below 34; then
     expect_holding "Android does not say which app ran the install"
-    nowhere_holding "The installer on record did not install this app" || fail "a finding is given where Android names no app that ran the install"
+    # Android 13 names no app either, but the package's source, which an install over adb does not give as a store's: the finding rests on that (Refuted.BY_SOURCE).
+    if sdk_below 33; then
+        nowhere_holding "The installer on record did not install this app" || fail "a finding is given where Android names no app that ran the install"
+    else
+        expect "The installer on record did not install this app"
+    fi
 else
     expect "Installed through Android"
     expect "The installer on record did not install this app"

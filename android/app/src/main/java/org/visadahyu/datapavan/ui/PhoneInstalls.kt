@@ -7,6 +7,7 @@ import org.visadahyu.datapavan.R
 import org.visadahyu.datapavan.audit.AppFacts
 import org.visadahyu.datapavan.audit.PhoneInstall
 import org.visadahyu.datapavan.audit.PhoneInstalls
+import org.visadahyu.datapavan.audit.Rules
 import org.visadahyu.datapavan.audit.neverUpdated
 import java.text.DateFormat
 import java.util.Date
@@ -41,7 +42,8 @@ internal fun phoneInstallWords(app: AppFacts): PhoneInstallWords? = when (val in
             installer = install.installer,
             dates = if (fresh) listOf(app.firstInstall) else listOf(app.lastUpdate, app.firstInstall),
             onRecord = app.installer?.takeIf { it != install.installer },
-            why = true,
+            // Those lines end with "ask who did" and "uninstall it": the two things that somebody who is watched should not do first.
+            why = !Rules.holdsControl(app),
         )
     }
 }
