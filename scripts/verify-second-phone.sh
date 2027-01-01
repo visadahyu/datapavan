@@ -302,6 +302,7 @@ within 10 digits_refused || fail "a wrong digit was not told: $(said_by second-d
 adb shell settings put system font_scale 1.0 </dev/null
 sleep 2
 page second-digits-page 20 "the page for the digits did not outlive the usual text size"
+scroll_to_id second-digits-said || fail "nothing is said of the digits after a change of the text size"
 within 10 digits_refused || fail "the digits did not outlive a change of the text size: $(said_by second-digits-said)"
 tap_id second-digits || fail "the field for the digits could not be tapped again"
 sleep 1
