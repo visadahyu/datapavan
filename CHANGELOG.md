@@ -45,6 +45,9 @@ All notable changes to this project are documented here. The format follows
 - Advanced: on Android 12 to 14, a phone without a screen lock cannot keep a WireGuard configuration with "Keep nothing on this phone" on. Datapavan now says so, where
   it only asked you to try again.
 
+- Advanced, on Android 10 and 11: **the page that asks for Datapavan's code ignores your touches while another app's window lies over it.** This was meant to be so before,
+  and was so only with "Keep nothing on this phone" on. On later versions Datapavan hides such windows.
+
 ### Changed
 
 - Advanced: under the ways to add a WireGuard configuration, Datapavan now says that the file holds the private key, as a picture of its QR code
