@@ -1,6 +1,7 @@
 package org.visadahyu.datapavan.verifier
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.ImageFormat
@@ -109,6 +110,8 @@ internal class LiveCamera(
     private var device: CameraDevice? = null
     private var isClosed = false
 
+    // Looked for here; lint asks for it in Advanced's manifest, which has it not and needs it not: no page of Advanced leads here, and its release build has none of this.
+    @SuppressLint("MissingPermission")
     private fun open() {
         if (isClosed) return
         if (context.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) return end()
