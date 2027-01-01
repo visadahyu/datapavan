@@ -223,7 +223,7 @@ internal fun TunnelsSection(
             OutlinedButton(onClick = actions.onAddPicture, modifier = Modifier.testTag("tunnel-add-picture")) {
                 Text(stringResource(R.string.tunnels_add_picture))
             }
-            Text(stringResource(R.string.tunnels_picture_note), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(R.string.tunnels_key_note), style = MaterialTheme.typography.bodyMedium)
         }
         val said = when {
             view.reading -> stringResource(R.string.qr_reading)

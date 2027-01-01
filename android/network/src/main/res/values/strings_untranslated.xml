@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    For the release after 0.3.0, in English only until ADR 0030's next round translates it into the seven other languages; the words then move into
+    strings.xml. Until then the plain-language gate holds this file (scripts/check.sh), and lint's check for missing translations is lifted for it alone.
+    A release needs it gone (docs/RELEASE.md, "Strings").
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Shown under the three buttons that add a WireGuard configuration: from a file, by a photo of a QR code, from a picture of one. -->
+    <string name="tunnels_key_note">A configuration file, or a picture of its QR code, holds the private key. After you add it, you may want to delete the file or the picture.</string>
+    <!-- On the network screen, in the place of other messages on adding a configuration: the user chose a file, a picture or a photo for it on a screen of
+         Android's with "Keep nothing on this phone" on, and Android had ended the app meanwhile. Shown only after Advanced's own code. -->
+    <string name="import_not_kept">Android closed Datapavan while you were choosing, so your choice was not kept. Nothing was added. Please choose again.</string>
+    <!-- In the same place: the phone has no screen lock, and its Android (12 to 14) then makes no key of the kind that "Keep nothing on this phone" asks
+         for. Said in place of "The phone's key store did not answer", which asks to try again. The quoted words are the setting's label. -->
+    <string name="tunnels_not_saved_no_lock">Not saved. This phone has no screen lock. With \"Keep nothing on this phone\" on, Datapavan cannot keep a configuration on this phone without one. Set a PIN, a pattern or a password in the phone\'s settings, then add the configuration again.</string>
+</resources>

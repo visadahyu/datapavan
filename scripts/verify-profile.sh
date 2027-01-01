@@ -242,27 +242,6 @@ copy_from_field() {
 phone_unlock() {
     unlock_by_pin "$PIN" || fail "the phone's keyguard stayed after its PIN, three times (it shows, it is on its way out: $(keyguard_state))"
 }
-# The screen's broadcasts Android holds for a process of the package $1, one line "PID:PROCESS ACTION" each (SCREEN_OFF or
-# SCREEN_ON), as its activity manager's per-process queues list them (`dumpsys activity broadcasts`; "DEFERRED" there).
-# From Android 14 on, Android holds them for a cached process until the process is active again, a process of its UID in
-# front, or until a dump of a service lifts its freezer for a moment (logged as "freezer override"); this read lifts
-# nothing (seen on dp-api35-ci, 2026-12-13). Releases before 14 hold none, and list no such queues. Fails where the dump
-# cannot be read, which is never read as nothing held.
-held_screen_broadcasts() {
-    local queues
-    queues=$(adb shell dumpsys activity broadcasts </dev/null) && [ -n "$queues" ] || return 1
-    tr -d '\r' <<<"$queues" | awk -v pkg="$1" '
-        /^  .*Per-process queues:$/ { queues = 1; next }
-        queues && /^  [^ ]/ { queues = 0 }
-        queues && /^    [0-9a-f]+ [0-9]+:/ { split($2, path, "/"); process = path[1]; split(process, name, ":"); mine = name[2] == pkg }
-        queues && mine && match($0, /android\.intent\.action\.SCREEN_(ON|OFF)/) { print process " " substr($0, RSTART + 22, RLENGTH - 22) }'
-}
-# Whether Android's freezer holds the process $1 (a pid) now, as its activity manager's list of processes says; a read
-# that lifts nothing, as a dump of a service would.
-frozen() {
-    adb shell dumpsys activity processes </dev/null | tr -d '\r' |
-        awk -v pid="$1" '/^  [^ ]/ { mine = 0 } /^  \*[A-Z]+\* UID / { mine = index($0, " " pid ":") > 0 } mine && /isFrozen=true/ { found = 1 } END { exit !found }'
-}
 # Whether Android holds the screen-off for the process $1 (a pid) of the package, or no longer.
 screen_off_held() {
     local held
@@ -365,19 +344,6 @@ screen_in_task() {
     local screens
     screens=$(adb shell dumpsys activity activities </dev/null | tr -d '\r') || return 2
     grep -q "ActivityRecord{[0-9a-f]* u0 $PKG/$1 t$2}" <<<"$screens"
-}
-# Whether Android lists a task of the package $1 in Recents that is not excluded.
-in_recents() {
-    local line flags
-    # Each task's base intent, "intent={flg=0x... cmp=PACKAGE/...}" on Android 10 to 17: a task of the package counts
-    # unless its flags hold FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS (0x00800000), which setExcludeFromRecents sets.
-    while IFS= read -r line; do
-        case $line in *"intent={"*"cmp=$1/"*) ;; *) continue ;; esac
-        flags=$(sed -n 's/.*intent={flg=\(0x[0-9a-f]*\).*/\1/p' <<<"$line")
-        [ -z "$flags" ] && return 0
-        [ $((flags & 0x00800000)) -eq 0 ] && return 0
-    done < <(adb shell dumpsys activity recents </dev/null | tr -d '\r')
-    return 1
 }
 # Whether the input method's dump holds the code's field (a number password, inputType 0x12), or a field of the input
 # type $2, with IME_FLAG_NO_PERSONALIZED_LEARNING (0x1000000) among its options.

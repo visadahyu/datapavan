@@ -21,6 +21,7 @@ import org.visadahyu.datapavan.network.blocking.BlockingSettings
 import org.visadahyu.datapavan.network.chain.ChainSettings
 import org.visadahyu.datapavan.network.dns.DnsSettings
 import org.visadahyu.datapavan.network.lock.AppLock
+import org.visadahyu.datapavan.network.lock.LockGate
 import org.visadahyu.datapavan.network.log.ConnectionLog
 import org.visadahyu.datapavan.network.proxy.LoggedApps
 import org.visadahyu.datapavan.network.proxy.ThroughProxy
@@ -28,6 +29,7 @@ import org.visadahyu.datapavan.network.sensors.SensorWatch
 import org.visadahyu.datapavan.network.summary.EventsNotice
 import org.visadahyu.datapavan.network.summary.NoticeMarks
 import org.visadahyu.datapavan.network.tunnel.TunnelStore
+import org.visadahyu.datapavan.network.tunnel.qr.Capture
 import org.visadahyu.datapavan.network.widget.Widget
 import org.visadahyu.datapavan.safety.PanicPin
 import org.visadahyu.datapavan.safety.Profile
@@ -150,6 +152,9 @@ object NetworkProcess {
             val profile = Profile.on(context)
             if (off) {
                 AppLock.lock(context)
+                // What a page asked Android for, and what was chosen for it, goes with the screen, before the tasks end: an
+                // answer that comes after is refused (lock/Asked.kt).
+                if (profile) forgetAsked(context)
                 // Once the screen is on again (a screen-off held or missed), the tasks of before end, the audit's among
                 // them, never a screen opened since (BH1; ScreenProtection.finishTasksAtScreenOff).
                 if (profile && AppLock.of(context).hasCode) ScreenProtection.finishTasksAtScreenOff(context, "network")
@@ -168,6 +173,16 @@ object NetworkProcess {
             org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()
             if (on) Widget.again(context)
         }
+    }
+
+    /**
+     * What a page asked Android for and what was chosen for it is forgotten (lock/Asked.kt), under ADR 0047's profile; with it every photo of
+     * a QR code left, also where Android ended the page that waited for it. Main thread.
+     */
+    internal fun forgetAsked(context: Context) {
+        LockGate.forgetAsked()
+        MainActivity.pendingCapture = null
+        Capture.deleteLeftovers(context)
     }
 
     /**
@@ -271,6 +286,8 @@ object NetworkProcess {
         val on = Profile.on(context)
         logFollows(ConnectionLog.of(context), on)
         if (on) {
+            // A QR code's photo that no page waits for, as where Android ended this process while the camera had it.
+            Capture.deleteLeftovers(context, keep = MainActivity.pendingCapture)
             val chain = ChainSettings.of(context)
             // The tool moves into memory (Frozen.tool) before it leaves the disk.
             chain.forgetTool()
@@ -442,9 +459,12 @@ class ProfileReceiver : BroadcastReceiver() {
         if (action == Profile.ACTION_LOCK) {
             // Any PanicKit trigger: lock, and clear nothing (ADR 0047, decision 7 as amended on 2026-11-24).
             AppLock.lock(app)
+            if (Profile.on(app)) NetworkProcess.forgetAsked(app)
             if (Profile.on(app) && AppLock.of(app).hasCode) ScreenProtection.finishTasks(app)
             return
         }
+        // Turned on while a screen of Android's that a page asked for stands: both end (lock/Asked.kt).
+        if (action == Profile.ACTION_APPLY && Profile.on(app)) LockGate.profileOn(app)
         val pending = goAsync()
         NetworkProcess.later {
             try {

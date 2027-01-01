@@ -51,7 +51,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/adb-ui.sh"
 # shellcheck source=scripts/emulator-networks.sh
 . "$ROOT/scripts/emulator-networks.sh"
-SHARDS="network chain chain-off activity audit audit-data screens dns proxies second blocking profile onboarding wireguard"
+SHARDS="network chain chain-off activity audit audit-data screens dns proxies second blocking locked-import profile onboarding wireguard"
 
 # The shards of Android version $1, one per line: every version's, and Android 10's own, which is about an error that only
 # that version has.
@@ -122,6 +122,9 @@ checks_of() {
         # app (ADR 0067) with the same fixture and lab, which says that nothing of a cut app reached it; and
         # apps installed from now on (ADR 0070), each refused from its first packet.
         blocking) echo verify-blocking.sh verify-internet.sh verify-new-apps.sh verify-maker-letter.sh ;;
+        # The ways to add a WireGuard configuration with "Keep nothing on this phone" on (ADR 0047), some 20 minutes: a shard of its own, since it
+        # brought the wireguard shard to 42 of its 44 minutes, and the blocking shard has internet per app and its two neighbours.
+        locked-import) echo verify-import-locked.sh ;;
         # ADR 0047's profile for phones that may be searched, its wipes, the PanicKit responder against the project's own
         # fixture (scripts/panic-fixture) and Advanced's own lock (W9, part 1), in both editions; it sets and removes
         # a PIN, so it has an emulator of its own. Then N5 (ADR 0047, decision 7): Android's always-on start after a
@@ -290,6 +293,7 @@ last_line_rule() {
         verify-blocking.sh) [ "${BLOCKING_REQUIRED:-}" != 1 ] || echo '== the blocking check passed' ;;
         verify-internet.sh) [ "${BLOCKING_REQUIRED:-}" != 1 ] || echo '== the check of internet per app passed' ;;
         verify-maker-letter.sh) [ "${BLOCKING_REQUIRED:-}" != 1 ] || echo "== the check of the letter to an app's maker passed" ;;
+        verify-import-locked.sh) echo '== the import with "Keep nothing on this phone" on checked on the emulator' ;;
     esac
 }
 

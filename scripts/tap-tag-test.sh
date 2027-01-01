@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# The test of verify-wireguard-import.sh's tap_tag, which finds a button on the network screen and taps it: no device, adb
+# The test of import-ui.sh's tap_tag, which finds a button on the network screen and taps it: no device, adb
 # stubbed over a made-up list. A swipe shorter than a second flings the list by three times the finger's way, as a slow
 # emulator did on CI run 51278494701; a drag that stands still before it lifts moves it by the finger's way alone. The
 # function is taken from the check itself, or from the file $1, so that an older one can be tried.
 #
-#   scripts/tap-tag-test.sh [path/to/verify-wireguard-import.sh]
+#   scripts/tap-tag-test.sh [path/to/import-ui.sh]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-CHECK="${1:-$ROOT/scripts/verify-wireguard-import.sh}"
+CHECK="${1:-$ROOT/scripts/import-ui.sh}"
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
 for name in tap_tag id_bounds; do

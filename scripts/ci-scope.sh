@@ -159,7 +159,7 @@ wireguard_path() {
         scripts/emulator-image.sh | scripts/emulator-images.tsv) return 0 ;;
         core/net/* | core/engine/* | core/network-jni/* | core/Cargo.toml | core/Cargo.lock | rust-toolchain.toml) return 0 ;;
         android/* | spikes/wireguard-core/peer/*) return 0 ;;
-        scripts/wglab.sh | scripts/verify-wireguard.sh | scripts/verify-wireguard-import.sh | scripts/workload-app/*) return 0 ;;
+        scripts/wglab.sh | scripts/verify-wireguard.sh | scripts/verify-wireguard-import.sh | scripts/import-ui.sh | scripts/workload-app/*) return 0 ;;
         scripts/adb-ui.sh | scripts/host-ports.sh | scripts/emulator-networks.sh) return 0 ;;
         *) return 1 ;;
     esac
@@ -515,6 +515,8 @@ yes spikes/wireguard-core/peer/Dockerfile
 yes scripts/wglab.sh
 yes scripts/verify-wireguard.sh
 yes scripts/verify-wireguard-import.sh
+yes scripts/import-ui.sh
+no scripts/verify-import-locked.sh
 yes scripts/workload-app/src/Work.java
 yes scripts/adb-ui.sh
 yes scripts/check.sh
@@ -722,34 +724,34 @@ TABLE
 full           false build=false emulator=false wireguard=false versions=false wireguard-versions=false shards=[] matrix=0
 docs           false build=false emulator=false wireguard=false versions=false wireguard-versions=false shards=[] matrix=0
 lab            false build=true emulator=false wireguard=false versions=false wireguard-versions=false shards=[] matrix=0
-app            false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","profile","onboarding","wireguard"] matrix=14
-again          false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","profile","onboarding","wireguard"] matrix=14
-moved          false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","profile","onboarding","wireguard"] matrix=14
-failing        false build=true emulator=true wireguard=false versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","profile","onboarding"] matrix=13
-fixed          false build=true emulator=true wireguard=false versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","profile","onboarding"] matrix=13
+app            false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","locked-import","profile","onboarding","wireguard"] matrix=15
+again          false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","locked-import","profile","onboarding","wireguard"] matrix=15
+moved          false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","locked-import","profile","onboarding","wireguard"] matrix=15
+failing        false build=true emulator=true wireguard=false versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","locked-import","profile","onboarding"] matrix=14
+fixed          false build=true emulator=true wireguard=false versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","locked-import","profile","onboarding"] matrix=14
 build_only     false build=false emulator=false wireguard=false versions=false wireguard-versions=false shards=[] matrix=0
 none_proved    false build=false emulator=false wireguard=false versions=false wireguard-versions=false shards=[] matrix=0
-half           false build=true emulator=true wireguard=false versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","profile","onboarding"] matrix=13
-symlink        false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","profile","onboarding","wireguard"] matrix=14
-submodule      false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","profile","onboarding","wireguard"] matrix=14
+half           false build=true emulator=true wireguard=false versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","locked-import","profile","onboarding"] matrix=14
+symlink        false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","locked-import","profile","onboarding","wireguard"] matrix=15
+submodule      false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","locked-import","profile","onboarding","wireguard"] matrix=15
 table_docs     false build=false emulator=false wireguard=false versions=false wireguard-versions=false shards=[] matrix=0
-ignore_moved   false build=true emulator=true wireguard=false versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","profile","onboarding"] matrix=13
-unproved       false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","profile","onboarding","wireguard"] matrix=14
+ignore_moved   false build=true emulator=true wireguard=false versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","locked-import","profile","onboarding"] matrix=14
+unproved       false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","locked-import","profile","onboarding","wireguard"] matrix=15
 legacy         false build=true emulator=false wireguard=true versions=false wireguard-versions=false shards=["wireguard"] matrix=1
 legacy_docs    false build=true emulator=false wireguard=true versions=false wireguard-versions=false shards=["wireguard"] matrix=1
-wg_only        false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","profile","onboarding","wireguard"] matrix=14
-not_wg         false build=true emulator=true wireguard=false versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","profile","onboarding"] matrix=13
+wg_only        false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","locked-import","profile","onboarding","wireguard"] matrix=15
+not_wg         false build=true emulator=true wireguard=false versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","locked-import","profile","onboarding"] matrix=14
 wg_failed      false build=true emulator=false wireguard=true versions=false wireguard-versions=false shards=["wireguard"] matrix=1
 wg_failed_docs false build=true emulator=false wireguard=true versions=false wireguard-versions=false shards=["wireguard"] matrix=1
-full           true  build=true emulator=false wireguard=false versions=true wireguard-versions=true shards=[] matrix=43
+full           true  build=true emulator=false wireguard=false versions=true wireguard-versions=true shards=[] matrix=46
 vfull          true  build=false emulator=false wireguard=false versions=false wireguard-versions=false shards=[] matrix=0
 vdocs          true  build=false emulator=false wireguard=false versions=false wireguard-versions=false shards=[] matrix=0
 vdocs          false build=false emulator=false wireguard=false versions=false wireguard-versions=false shards=[] matrix=0
-vapp           true  build=true emulator=true wireguard=true versions=true wireguard-versions=true shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","profile","onboarding","wireguard"] matrix=57
-vapp           false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","profile","onboarding","wireguard"] matrix=14
-vpart_docs     true  build=true emulator=false wireguard=false versions=true wireguard-versions=false shards=[] matrix=40
+vapp           true  build=true emulator=true wireguard=true versions=true wireguard-versions=true shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","locked-import","profile","onboarding","wireguard"] matrix=61
+vapp           false build=true emulator=true wireguard=true versions=false wireguard-versions=false shards=["network","chain","chain-off","activity","audit","audit-data","screens","dns","proxies","second","blocking","locked-import","profile","onboarding","wireguard"] matrix=15
+vpart_docs     true  build=true emulator=false wireguard=false versions=true wireguard-versions=false shards=[] matrix=43
 vpart_docs     false build=false emulator=false wireguard=false versions=false wireguard-versions=false shards=[] matrix=0
-vowners_docs   true  build=true emulator=false wireguard=false versions=true wireguard-versions=false shards=[] matrix=40
+vowners_docs   true  build=true emulator=false wireguard=false versions=true wireguard-versions=false shards=[] matrix=43
 vwg            true  build=true emulator=false wireguard=false versions=false wireguard-versions=true shards=[] matrix=3
 vwg_docs       true  build=true emulator=false wireguard=false versions=false wireguard-versions=true shards=[] matrix=3
 vwg_docs       false build=false emulator=false wireguard=false versions=false wireguard-versions=false shards=[] matrix=0

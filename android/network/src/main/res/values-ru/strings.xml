@@ -203,8 +203,6 @@
     <string name="tunnels_add_file">Добавить из файла</string>
     <string name="tunnels_add_camera">Сфотографировать QR-код</string>
     <string name="tunnels_add_picture">Выбрать изображение QR-кода</string>
-    <!-- Shown under the two QR code buttons. -->
-    <string name="tunnels_picture_note">Изображение QR-кода содержит закрытый ключ конфигурации. После добавления вы, возможно, захотите удалить это изображение.</string>
     <!-- %d: the most configurations Datapavan keeps (8). -->
     <plurals name="tunnels_full">
         <item quantity="one">Datapavan хранит не больше %d конфигурации. Удалите её, чтобы добавить другую.</item>

@@ -62,6 +62,35 @@ class ChangesTest {
     }
 
     @Test
+    fun a_phone_with_no_screen_lock_is_said_only_where_that_is_why() {
+        val b = TunnelStoreTest.FakeWrap(start = 0x33)
+        val profiled = TunnelStore(dir, wrap, b)
+        profiled.setProfile(true)
+        profiled.screenLockMissing = { true }
+        // With a key B all the same, as Android 15 makes it, it is kept.
+        assertEquals(Changes.Saved.Added(1), Changes.save(profiled, pending(), "one", null, local = false, apps = emptySet()))
+        val before = files()
+        b.failing = true
+        val pending = pending()
+        val text = pending.text!!
+        assertEquals(Changes.Saved.Not(Changes.NotSaved.NO_SCREEN_LOCK), Changes.save(profiled, pending, "two", null, local = false, apps = emptySet()))
+        assertTrue("zeroed", text.all { it == 0.toByte() })
+        assertEquals(before, files())
+        // The phone has a screen lock: the Keystore did not answer.
+        profiled.screenLockMissing = { false }
+        assertEquals(Changes.Saved.Not(Changes.NotSaved.KEYSTORE), Changes.save(profiled, pending(), "two", null, local = false, apps = emptySet()))
+        // Key A does not wrap either, from after the state was read: a busy Keystore, whatever the phone has.
+        profiled.screenLockMissing = { true.also { wrap.failing = true } }
+        assertEquals(Changes.Saved.Not(Changes.NotSaved.KEYSTORE), Changes.save(profiled, pending(), "two", null, local = false, apps = emptySet()))
+        // Without the profile key A alone is asked.
+        wrap.failing = false
+        profiled.screenLockMissing = { true }
+        profiled.setProfile(false)
+        wrap.failing = true
+        assertEquals(Changes.Saved.Not(Changes.NotSaved.KEYSTORE), Changes.save(profiled, pending(), "two", null, local = false, apps = emptySet()))
+    }
+
+    @Test
     fun a_keystore_error_is_said_and_changes_nothing() {
         Changes.save(store, pending(), "one", null, local = false, apps = emptySet())
         val before = files()

@@ -215,8 +215,6 @@
     <string name="tunnels_add_file">إضافة من ملف</string>
     <string name="tunnels_add_camera">التقاط صورة لرمز QR</string>
     <string name="tunnels_add_picture">اختيار صورة لرمز QR</string>
-    <!-- Shown under the two QR code buttons. -->
-    <string name="tunnels_picture_note">تحمل صورة رمز QR المفتاح الخاص للتكوين. بعد إضافة التكوين، قد ترغب في حذف الصورة.</string>
     <!-- %d: the most configurations Datapavan keeps (8). -->
     <plurals name="tunnels_full">
         <item quantity="zero">يحتفظ Datapavan بـ %d تكوين على الأكثر. أزِل أحدها لتضيف غيره.</item>

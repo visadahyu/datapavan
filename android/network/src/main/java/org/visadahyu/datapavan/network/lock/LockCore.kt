@@ -146,6 +146,9 @@ class LockCore(
     /** How many guarded screens are started now. */
     private var shown = 0
 
+    /** Whether no guarded screen is on the screen now. */
+    val noneShown: Boolean @Synchronized get() = shown == 0
+
     fun record(): Record? = Record.decode(store.read())
 
     /** Whether a code is set: the lock's file is there, whether or not it can be read (review N8). */

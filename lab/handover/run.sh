@@ -269,6 +269,15 @@ fixture() { ad shell am start -n "$1/$ACT" "${@:2}" >/dev/null; }
 # Both fixtures in sight again, after Advanced's screen covered them: Android would freeze them there. The home screen between
 # them and Advanced's: under see-through apps it would stay open, and a process with a screen open dies and returns otherwise.
 in_sight() { ad shell input keyevent KEYCODE_HOME; fixture "$ROUTED"; fixture "$STRAIGHT"; }
+# Whether both are there. After a start of the emulator Android may bring up the one and leave the other for when it is asked for again; a
+# case that it is then given lies with Android until its next start, here 90 s later, at the case's end (run 53118067304, Android 14).
+both_up() {
+    local pkg up=1
+    for pkg in "$ROUTED" "$STRAIGHT"; do
+        [ -n "$({ ad shell pidof "$pkg" || true; } | tr -d '\r')" ] || { up=""; fixture "$pkg"; }
+    done
+    [ -n "$up" ]
+}
 fixture_said() { # whether the fixtures' log holds $2 lines or more of the case $1 that match $3
     [ "$(grep "run=$RUN case=$1 " "$OUT/fixture.log" | grep -E -- "$3" | sort -u | wc -l)" -ge "$2" ]
 }
@@ -348,6 +357,10 @@ flows() {
     { grep "run=$RUN case=$1 " "$OUT/fixture.log" || true; } | sort -u |
         sed -nE 's/.* kind=(tcp-new|udp-new|name-c|name-api) total .*within=([0-9]*) .*/\2/p' | awk '{ n += $1 } END { print n + 0 }'
 }
+
+# What the network part says of itself as the case $1 breaks off, which the emulator's new start would take with it: in run 53118067304 a
+# setup for the routes did not come on Android 10, and nothing that was kept says whether it was still looked for.
+kept_of() { net >"$OUT/broke-$1.txt" 2>&1 || true; }
 
 # --- What is done in a case -------------------------------------------------------------------------------------------
 
@@ -1092,6 +1105,7 @@ one() {
     . "$OUT/.handed"
     if [ "$code" != 0 ]; then
         grep -q "^broke $1 " "$OUT/run.txt" || note "broke $1 a command of the run failed (run.log)"
+        [ "${PHASE[$1]}" = before ] || kept_of "$1"
         sound_again "$1"
     elif [ "${PHASE[$1]}" = plain ] && grep -qx "filter $1 held" "$OUT/run.txt" && ! { [ "$1" = cut-off ] && wanted always-on; }; then
         say "Android holds Advanced under its ingress filter after $1: the emulator is started anew"
@@ -1111,6 +1125,10 @@ sound_again() {
     [ -n "$more" ] && [ "${PHASE[$1]}" != locked ] && [ "${PHASE[$1]}" != before ] || return 0
     say "$1 broke off: the emulator is started anew, so that the next case begins sound"
     ad uninstall "$OBSERVER" >/dev/null 2>&1 || true
+    # The user's list as before the first case too: one that a case had changed would be the next start's, and a later case that leaves the
+    # same app out would change nothing, and break off for the first one's sake (run 53118067304, Android 10).
+    net left-out-set "$OTHER" off next >/dev/null || true
+    net left-out-set "$ROUTED" off next >/dev/null || true
     # shellcheck disable=SC2086
     restart $STARTED
     prepare
@@ -1149,6 +1167,7 @@ restart() {
         die "the network part reads Android's always-on otherwise: $(net | grep '^always-on' || true)"
     next_start
     in_sight
+    within 60 both_up || die "the fixtures did not come up after the emulator's start"
     install_told 90 2>>"$OUT/run.log"
 }
 # How the emulator was last started: restart's own arguments.

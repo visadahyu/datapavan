@@ -2,8 +2,8 @@
 
 The public halves of Datapavan's keys. The maintainer made the first three on 2026-11-06 on a live
 system with networking off, and the same way on 2026-12-08 Datapavan Advanced's APK signing key (ADR 0049: one key
-for each edition) and the code transparency key of Datapavan Basic on Google Play (ADR 0057). The secret halves stay
-on encrypted offline media: they are never in this repository, on an online computer or in CI
+for each edition) and the code transparency key of Datapavan Basic on Google Play (ADR 0057), and on 2027-01-01 the public record's key
+(ADR 0062). The secret halves stay on encrypted offline media: they are never in this repository, on an online computer or in CI
 ([docs/RELEASE.md](../docs/RELEASE.md), ADR 0024). The keys are separate, so that a leak of one cannot forge what the
 others sign.
 
@@ -142,6 +142,27 @@ RWQ/vFWwVJPevJW9d5d398A2Pp/MTT0TkpvR+7gsVitHUETHkb92YCvk
 ```sh
 signify-openbsd -V -e -p keys/datapavan-notes-1.pub -x notes.txt.sig -m /dev/null
 ```
+
+## The public record's key
+
+From 0.3.0, [datapavan-record-1.pub](datapavan-record-1.pub) signs the entry of each published file in the public record
+([ADR 0062](../docs/decisions/0062-transparency-log-of-releases.md)): both APKs, the data pack and the release's notes. It
+signs no app and no data pack, and both editions carry it in their code:
+
+```
+RWT92O+Dyq6s6eikD9x4HyNt7PeNgZY/afYEfHpWNcTXNnhmMJyY5moI
+```
+
+The record's tools take the same key in hex, the last 32 bytes of that line:
+
+```
+e8a40fdc781f236decf78d81963f69f6047c7a5635c4d7367866309c98e66a08
+```
+
+An entry under this key that [transparency/published.tsv](../transparency/published.tsv) does not list was not made by the
+project for a file it published: `scripts/log-monitor.py` looks for one.
+
+## The first set
 
 A first set, made on 2026-11-05, was lost before anything was signed with it, because its backup was never written. Its public
 keys remain in this repository's history. Nobody holds their secret halves, so a copy signed with them is not genuine.

@@ -185,9 +185,7 @@ class SetupActivity : ComponentActivity() {
                 override fun onStop(owner: LifecycleOwner) {
                     // A rotation hands over; a leave under the profile closes the lock, and back into the audit only the
                     // network part's screens end (W9 part 1's review N3).
-                    if (count.stop(isChangingConfigurations, atOnce = Profile.on(this@SetupActivity))) {
-                        org.visadahyu.datapavan.network.lock.LockGate.closed(this@SetupActivity)
-                    }
+                    org.visadahyu.datapavan.network.lock.LockGate.stopped(this@SetupActivity, count)
                 }
             },
         )

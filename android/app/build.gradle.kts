@@ -200,21 +200,21 @@ android {
         minSdk = 29
         targetSdk = 37
         // Basic's version, on lines of their own: docs/RELEASE.md and the release scripts read them.
-        versionCode = 6
-        versionName = "0.2.2"
+        versionCode = 7
+        versionName = "0.3.0"
         // Advanced's version, on one line that the release scripts read as it is. Basic and Advanced share one
-        // version line: Datapavan Advanced 0.2.2 comes from the same commit as Datapavan Basic 0.2.2, and
+        // version line: Datapavan Advanced 0.3.0 comes from the same commit as Datapavan Basic 0.3.0, and
         // scripts/prepare-signing.sh refuses Advanced at another versionName (ADR 0045; the maintainer, 2026-11-14).
         // 0.2.0, at codes 4 and 1, was tagged and never released (CHANGELOG.md).
-        if (advanced) { versionCode = 3; versionName = "0.2.2" }
+        if (advanced) { versionCode = 4; versionName = "0.3.0" }
         // Basic on Google Play (ADR 0031; the maintainer, 2026-11-29): a code line of its own, since the closed test's
         // uploads took codes ahead of the open channels' (0.1.3-ct1 at 4, 0.2.0-ct2 at 5); each upload takes the next
         // code, and a release carries the release's versionName (scripts/prepare-signing.sh). Code 6 went to 0.2.0,
         // tagged and never uploaded, and 7 to 0.2.1.
-        if (play) { versionCode = 8; versionName = "0.2.2" }
+        if (play) { versionCode = 9; versionName = "0.3.0" }
         // The release's date, set with the version (docs/RELEASE.md, step 1). The app has no internet
         // access, so this date is all it knows of how old it is (Release.kt).
-        buildConfigField("String", "RELEASE_DATE", "\"2026-12-26\"")
+        buildConfigField("String", "RELEASE_DATE", "\"2027-01-06\"")
         // Basic on Google Play ("play"): Google Play updates it, so it says nothing of newer versions; About
         // names both editions.
         buildConfigField("boolean", "PLAY", play.toString())

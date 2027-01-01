@@ -245,8 +245,8 @@ a maker's build ([the results](docs/platform-gaps/README.md)). Datapavan Advance
 rehearsed key rotation for both editions and encrypted backup sticks of every key (a 2-of-3 split until 2026-12-05),
 all needed before 0.2.0, are decided in [ADR 0049](docs/decisions/0049-signing-keys-of-the-editions.md), whose build
 in the product is in `main`. Advanced's key was made offline on 2026-12-08 and its certificate published; the first
-backup stick is not made yet (2026-12-26): 0.2.1 and 0.2.2 were signed before it, at the maintainer's word of 2026-12-11
-and 2026-12-26, and it is made once a new stick for it is there. Code transparency for Basic on Google Play ships in 0.2.1 ([ADR
+backup stick was made on 2027-01-01 and read again, every file by its hash, after a whole loss of power; 0.2.1 and 0.2.2
+were signed before it, at the maintainer's word of 2026-12-11 and 2026-12-26. Code transparency for Basic on Google Play ships in 0.2.1 ([ADR
 0057](docs/decisions/0057-code-transparency-on-google-play.md), accepted by the maintainer on 2026-12-09): its key was
 made offline on 2026-12-08, and its certificate is published. Datapavan Basic has been on Google Play's closed test
 since 2026-11-30, 0.1.3-ct1 first and 0.2.0-ct2 from 2026-12-09, whose bundle carries the code transparency file;
@@ -285,7 +285,7 @@ descriptors.
 On 2026-12-23 the maintainer accepted an amendment of
 [ADR 0061](docs/decisions/0061-traffic-shapes-and-the-destination-split.md): when a change in what an app sends is marked, an
 upload that is "kept up" in place of a steady rhythm, and no sentence that joins the microphone to what an app sent. Its
-amounts stay open until a phone in daily use and real calls are measured. It is built for 0.3.0.
+amounts stay open until a phone in daily use and real calls are measured. It is in 0.3.0.
 
 The items, in order:
 

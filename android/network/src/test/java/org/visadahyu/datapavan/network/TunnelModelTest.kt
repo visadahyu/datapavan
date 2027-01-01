@@ -2,6 +2,7 @@ package org.visadahyu.datapavan.network
 
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -30,6 +31,19 @@ class TunnelModelTest {
         assertSame(text, again.held.now?.text)
         store.clear()
         assertNull(again.held.now)
+        assertTrue("zeroed", text.all { it == 0.toByte() })
+    }
+
+    @Test
+    fun a_configuration_read_after_the_screen_is_gone_is_zeroed_as_it_comes() {
+        val store = ViewModelStore()
+        val model = ViewModelProvider.create(store)[TunnelModel::class]
+        model.asked.ask()
+        store.clear()
+        assertFalse("nothing is asked any more", model.asked.open)
+        val text = "[Interface]\nPrivateKey = yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=\n".toByteArray()
+        model.held.hold(Import.Pending(text, described, "one"))
+        assertNull(model.held.now)
         assertTrue("zeroed", text.all { it == 0.toByte() })
     }
 }

@@ -3465,6 +3465,7 @@ class NetworkVpnService : VpnService() {
         // receiver is not exported, and a shell may not send it. Waits at most 4 s, within dumpsys's 5.
         if (debuggable && "profile-apply" in args.orEmpty()) {
             val applied = java.util.concurrent.CountDownLatch(1)
+            if (org.visadahyu.datapavan.safety.Profile.on(this)) org.visadahyu.datapavan.network.lock.LockGate.profileOn(this)
             NetworkProcess.later {
                 try {
                     NetworkProcess.apply(this)

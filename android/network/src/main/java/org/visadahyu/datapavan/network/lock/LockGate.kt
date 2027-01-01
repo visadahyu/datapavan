@@ -72,7 +72,8 @@ import org.visadahyu.datapavan.safety.WipeButton
  * for the timeout ([LockCore.started], [LockCore.stopped]), worked out when it starts from `elapsedRealtime`; under
  * ADR 0047's profile the lock closes as soon as the last one leaves, and the network part's screens end, so that no
  * screen's saved state outlives the lock: every task of the app when the user left it, only this process's screens
- * when the user went back into the audit (W9, part 1, review N3).
+ * when the user went back into the audit (W9, part 1, review N3). One leave alone ends nothing yet, though the lock closes
+ * by it as by every other: for the screen of Android's on which the user chooses what the page asked for ([atLeave]).
  */
 object LockGate {
     /** The guarded screens alive in this process, main thread only. */
@@ -104,6 +105,9 @@ object LockGate {
             }
             return lock.stopped(atOnce)
         }
+
+        /** Whether no guarded screen is on the screen any more. */
+        val last: Boolean get() = lock.noneShown
     }
 
     /** Guards [activity]; [now] is "Now", which also waits for this screen-on's clear (ADR 0047, decision 6). */
@@ -121,9 +125,7 @@ object LockGate {
                 // The switch may have changed while the screen stayed on top (a new intent pauses and resumes it).
                 override fun onResume(owner: LifecycleOwner) = AppLock.refresh(activity)
 
-                override fun onStop(owner: LifecycleOwner) {
-                    if (count.stop(activity.isChangingConfigurations, atOnce = Profile.on(activity))) closed(activity)
-                }
+                override fun onStop(owner: LifecycleOwner) = stopped(activity, count)
             },
         )
         // The timeout first, before the screen decides whether it may read its stores, which it does before it starts
@@ -153,9 +155,9 @@ object LockGate {
     }
 
     /**
-     * Runs [action], a result another app gave a guarded screen (a document picked, a photo taken), now while the lock
-     * is open; while it is closed, once it opens, and under ADR 0047's profile never, since the profile closed the lock
-     * and every task as the screen left for the other app (the audit's minor of W9, part 1).
+     * Runs [action], what an intent asked of a guarded screen already open (the tile's start or stop), now while the lock is
+     * open; while it is closed, once it opens, and under ADR 0047's profile never. What Android's own screens give back (a
+     * document, a picture, a photo) waits by a rule of its own ([Asked]).
      */
     fun afterUnlock(activity: ComponentActivity, action: () -> Unit) {
         if (AppLock.isOpen(activity)) {
@@ -193,13 +195,81 @@ object LockGate {
     }
 
     /**
-     * The lock closed as [activity] left, under ADR 0047's profile: back into the audit, which the network screens open
-     * over in its own task, only they end, not the task the user is returning to (W9 part 1's review N3); else every
-     * task of the app.
+     * A guarded screen stopped ([leave]): the lock closes under ADR 0047's profile as the last one leaves, and then ends,
+     * back into the audit, which the network screens open over in its own task, only they, not the task the user is returning
+     * to (W9 part 1's review N3); else every task of the app, unless the screen left for the screen of Android's it asked
+     * for, which stands in the same task and would end with it.
      */
-    fun closed(activity: ComponentActivity) {
-        AppLock.refresh(activity)
-        if (inApp(activity)) finishScreens() else ScreenProtection.finishTasks(activity)
+    fun stopped(activity: ComponentActivity, count: Count) {
+        var read: Place? = null
+        val ends = leave(
+            count,
+            asked = (activity as? AsksAndroid)?.asked,
+            others = pages().map { it.asked },
+            changingConfigurations = activity.isChangingConfigurations,
+            profile = Profile.on(activity),
+            closed = { AppLock.refresh(activity) },
+        ) { place(activity).also { read = it } }
+        // Debug builds only, for the emulator checks: what ended by a leave, and as what it was read.
+        if (read != null && activity.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            android.util.Log.i(LAB_TAG, "${activity.javaClass.simpleName} $ends $read")
+        }
+        when (ends) {
+            AtLeave.NOTHING, AtLeave.PUT_OFF -> Unit
+            AtLeave.SCREENS -> finishScreens()
+            AtLeave.TASKS -> ScreenProtection.finishTasks(activity)
+        }
+    }
+
+    /** Where [activity] stands now, as Android says it. */
+    private fun place(activity: ComponentActivity): Place {
+        val tasks = appTasks(activity).map { it.second }
+        val own = tasks.firstOrNull { it.taskId == activity.taskId }
+        return Place(
+            covered = own != null && covered(own.topActivity?.packageName, activity.packageName, activity.isFinishing),
+            shown = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2) own?.isVisible else null,
+            interactive = activity.getSystemService(android.os.PowerManager::class.java)?.isInteractive != false,
+            backInApp = backInApp(
+                tasks.map { task -> task.topActivity?.let { it.packageName to it.className } },
+                activity.packageName,
+                android.app.Application.getProcessName(),
+            ) { processOf(activity, it) },
+        )
+    }
+
+    /** This process's screens that ask Android for what the user chooses on a screen of its own. */
+    private fun pages(): List<AsksAndroid> = screens.filterIsInstance<AsksAndroid>()
+
+    /**
+     * The screen turned off, a PanicKit trigger came or ADR 0047's profile was turned on: what was asked and chosen before is
+     * forgotten, by the pages alive and for one that Android ended and may make anew.
+     */
+    fun forgetAsked() {
+        Asked.forgotten()
+        pages().forEach { it.forgetAsked() }
+    }
+
+    /**
+     * ADR 0047's profile was turned on: what a screen asked Android for before that is forgotten and the screen ends, with
+     * its task where Android's screen is still on top there. What stands beneath the screen the switch was turned on in goes
+     * as the user leaves that one.
+     */
+    fun profileOn(context: android.content.Context) {
+        val asking = screens.filter { (it as? AsksAndroid)?.asked?.open == true }
+        NetworkProcess.forgetAsked(context)
+        for (screen in asking) {
+            val task = appTasks(context).firstOrNull { (_, info) -> info.taskId == screen.taskId }
+            val top = task?.second?.topActivity
+            if (top == null || top.packageName == context.packageName) {
+                screen.finish()
+                continue
+            }
+            try {
+                task.first.finishAndRemoveTask()
+            } catch (e: IllegalArgumentException) {
+                // The task ended meanwhile.
+            }
+        }
     }
 
     /** Ends every guarded screen of this process, the audit's left as they are. */
@@ -207,40 +277,35 @@ object LockGate {
         for (screen in screens.toList()) screen.finish()
     }
 
-    /**
-     * Whether a screen of the app outside this process (the audit's) is on top of one of the app's tasks now: the user
-     * went back into the app from the network part, rather than leaving it. Android gives each task's top activity
-     * that is not finishing.
-     */
-    private fun inApp(activity: ComponentActivity): Boolean {
-        val tasks = activity.getSystemService(android.app.ActivityManager::class.java)?.appTasks.orEmpty()
-        val tops = tasks.map { task ->
+    /** The app's tasks, each with what Android says of it. */
+    private fun appTasks(context: android.content.Context): List<Pair<android.app.ActivityManager.AppTask, android.app.ActivityManager.RecentTaskInfo>> =
+        context.getSystemService(android.app.ActivityManager::class.java)?.appTasks.orEmpty().mapNotNull { task ->
             try {
-                task.taskInfo?.topActivity
+                task.taskInfo?.let { task to it }
             } catch (e: IllegalArgumentException) {
                 // The task ended meanwhile.
                 null
             }
         }
-        return backInApp(
-            tops.map { top -> top?.let { it.packageName to it.className } },
-            activity.packageName,
-            android.app.Application.getProcessName(),
-        ) { className ->
-            try {
-                activity.packageManager.getActivityInfo(android.content.ComponentName(activity.packageName, className), 0).processName
-            } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
-                null
-            }
-        }
+
+    /** The process that the app's activity [className] runs in, or null where there is none of that name. */
+    private fun processOf(context: android.content.Context, className: String): String? = try {
+        context.packageManager.getActivityInfo(android.content.ComponentName(context.packageName, className), 0).processName
+    } catch (e: android.content.pm.PackageManager.NameNotFoundException) {
+        null
     }
 
     /**
-     * [inApp] as a pure function: whether one of [tops] (each task's top activity, by package and class) is an activity
-     * of [ownPackage] that runs in a process other than [thisProcess], by [processOf].
+     * Whether a screen of the app outside this process (the audit's) is on top of one of the app's tasks now: the user
+     * went back into the app from the network part, rather than leaving it. One of [tops] (each task's top activity that is
+     * not finishing, by package and class) is then an activity of [ownPackage] that runs in a process other than
+     * [thisProcess], by [processOf].
      */
     internal fun backInApp(tops: List<Pair<String, String>?>, ownPackage: String, thisProcess: String, processOf: (String) -> String?): Boolean =
         tops.any { top -> top != null && top.first == ownPackage && processOf(top.second).let { it != null && it != thisProcess } }
+
+    /** The debug builds' tag of [stopped]'s line. */
+    private const val LAB_TAG = "DatapavanLeave"
 }
 
 /**

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
+import org.visadahyu.datapavan.network.lock.Asked
 import org.visadahyu.datapavan.network.tunnel.Import
 import org.visadahyu.datapavan.network.ui.TunnelsView
 
@@ -25,8 +26,24 @@ internal class TunnelModel : ViewModel() {
     /** The slot the import under way replaces, or null for a new configuration. */
     var replacing: Int? = null
 
+    /** What the user picks or takes on a screen of Android's for an import. */
+    sealed interface Choice {
+        /** A file, from the documents screen. */
+        data class Document(val uri: android.net.Uri) : Choice
+
+        /** A picture of a QR code, from the photo picker. */
+        data class Picture(val uri: android.net.Uri) : Choice
+
+        /** The camera took the photo, into the file the screen gave it. */
+        data object Photo : Choice
+    }
+
+    /** What the screen asked Android for, and the answer that waits for Advanced's own code: in memory alone, like [held]. */
+    val asked = Asked<Choice>()
+
     public override fun onCleared() {
-        held.drop()
+        asked.forget()
+        held.end()
     }
 
     companion object {

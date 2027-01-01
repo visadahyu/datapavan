@@ -6,7 +6,31 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a release yet.
+### Fixed
+
+- Advanced: **a WireGuard configuration can be added from a file with "Keep nothing on this phone" on.** Since 0.2.0, Android's screen for choosing the
+  file closed by itself within seconds there, and so could its screen for a picture or a photo of a QR code. Now it stays open. Where it covers all of Datapavan's
+  screen, Datapavan locks at once, as before. When you come back it asks for its code, and only then shows what you chose.
+  - **Android's picture picker can cover only a part of the screen. Datapavan is then still open beneath it, without its code, until you leave.** So do not hand
+    over the phone there.
+  - If you leave Datapavan another way, or the phone's screen turns off, everything closes as before, and what you chose is not kept.
+  - **In two cases Android's screen can still be open when you unlock the phone again.** One is on Android 14 and later with Datapavan's VPN off, if you went to another app
+    meanwhile. The other is where Android closed Datapavan meanwhile to free memory. Whoever holds your unlocked phone can then see that you were choosing a file. Datapavan
+    itself stays locked. In our tests of the first case, a file chosen there was not taken, and everything closed. To be safe, go back from Android's screen before you put the
+    phone down. Tested on Android's emulators, not on a phone.
+  - While you choose, the phone's list of recent apps can show Datapavan, with the names of your files. If you leave Android's screen with Home, it stays open behind until
+    the phone's screen turns off.
+- Advanced: on Android 12 to 14, a phone without a screen lock cannot keep a WireGuard configuration with "Keep nothing on this phone" on. Datapavan now says so, where
+  it only asked you to try again.
+
+### Changed
+
+- Advanced: under the ways to add a WireGuard configuration, Datapavan now says that the file holds the private key, as a picture of its QR code
+  does, and that you may want to delete it after you added it.
+
+## [0.3.0] - 2027-01-06
+
+"Behaviour", for both editions.
 
 ### Added
 
