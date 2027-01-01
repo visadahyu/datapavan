@@ -163,7 +163,11 @@ internal sealed interface Told {
         }
 
         private fun beside(before: RememberedPhone, facts: CheckResult.Facts, mayRemember: MayRemember): Told {
-            val differences = Differences.of(before.state, PhoneState(facts))
+            val differences = Differences.of(before.state, PhoneState(facts)).let {
+                // The two kinds of answer try the chip and the trusted environment in orders of their own ([Answering], [Recognisers]): a sound phone may answer for now only from another
+                // place than its lasting key's, and that would be told with a cause that is none.
+                if (facts.tied == null) it.copy(changes = it.changes.filterNot { change -> change.value == Value.CHIP }) else it
+            }
             val why = when {
                 facts.tied == null -> Unrecognised.FOR_NOW_ONLY
                 facts.tied is CheckResult.Tied.New -> Unrecognised.NEW_KEY

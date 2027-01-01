@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -23,13 +26,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CollectionInfo
+import androidx.compose.ui.semantics.CollectionItemInfo
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.collectionInfo
+import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import org.visadahyu.datapavan.R
+import org.visadahyu.datapavan.safety.NeverLearned
 import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.verifier.Checked
 import org.visadahyu.datapavan.verifier.CheckedFlow
@@ -52,6 +60,13 @@ import org.visadahyu.datapavan.shared.R as SharedR
 @Composable
 internal fun phoneName(name: String?, number: Int): String = if (name == null) stringResource(R.string.second_phone_number, number) else isolate(name)
 
+/** Digits to be compared with another phone's, in their sentence: seen as they are, and spelled by a screen reader, for which they would be a number. */
+@Composable
+internal fun DigitsLine(item: SecondItem.Digits) {
+    val spoken = stringResource(item.words, spokenDigits(item.digits))
+    Text(stringResource(item.words, isolateLtr(item.digits)), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.semantics { contentDescription = spoken })
+}
+
 /** A question before something is forgotten: [onYes] alone does it. In a window of its own, which is protected as the page beneath it is. */
 @Composable
 private fun ForgetDialog(@StringRes title: Int, @StringRes body: Int, onYes: () -> Unit, onNo: () -> Unit) = AlertDialog(
@@ -62,6 +77,25 @@ private fun ForgetDialog(@StringRes title: Int, @StringRes body: Int, onYes: () 
     confirmButton = { TextButton(onClick = onYes, modifier = Modifier.testTag("second-forget-yes")) { Text(stringResource(R.string.second_forget)) } },
     dismissButton = { TextButton(onClick = onNo, modifier = Modifier.testTag("second-forget-no")) { Text(stringResource(SharedR.string.profile_cancel)) } },
 )
+
+/** The entries of one of the two lists, and nothing else: a screen reader says that it is a list, of how many, and where in it each one stands, by the modifier that [entry] gets. */
+@Composable
+private fun <T> Entries(all: List<T>, entry: @Composable (T, Modifier) -> Unit) = Column(
+    Modifier.fillMaxWidth().semantics { collectionInfo = CollectionInfo(rowCount = all.size, columnCount = 1) }, verticalArrangement = Arrangement.spacedBy(8.dp),
+) {
+    all.forEachIndexed { at, one -> entry(one, Modifier.semantics { collectionItemInfo = CollectionItemInfo(rowIndex = at, rowSpan = 1, columnIndex = 0, columnSpan = 1) }) }
+}
+
+@Composable
+private fun Entry(words: String, tag: String, enabled: Boolean, place: Modifier, onClick: () -> Unit) =
+    OutlinedButton(onClick = onClick, enabled = enabled, modifier = place.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { ButtonWords(words) }
+
+/** What takes the whole list away, beneath it and apart from it: by its place, its look and its words nobody takes it for one more entry. */
+@Composable
+private fun ForgetAll(enabled: Boolean, onClick: () -> Unit) = Column(Modifier.fillMaxWidth().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    HorizontalDivider()
+    TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("second-forget-all")) { ButtonWords(stringResource(R.string.second_forget_all)) }
+}
 
 /** A phone that can recognise this one asks again. Nothing was answered yet, and what each button does stands above both. */
 @Composable
@@ -84,8 +118,7 @@ internal fun KnownPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, in
 internal fun AsNewPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, insets: PaddingValues, onBack: () -> Unit, onLeave: () -> Unit) {
     val isEnded = now.step == Checked.Step.NOT_AS_KNOWN
     StepPage(if (isEnded) R.string.second_not_known_title else R.string.second_as_new, if (isEnded) "second-not-as-known" else "second-new", insets, onBack) {
-        if (isEnded) item { Words(SecondItem.Line(R.string.second_not_known)) }
-        item { Words(SecondItem.Line(R.string.second_as_new_now)) }
+        item { Words(SecondPhoneWords.asNew(isEnded)) }
         item {
             Buttons {
                 if (isEnded) Main(R.string.second_try_again, "second-try-again", onClick = flow::asKnown)
@@ -105,21 +138,19 @@ internal fun RecognisersPage(now: Checked, flow: CheckedFlow<ParcelFileDescripto
     val idle = now.work == null
     val pairs = now.pairs
     StepPage(R.string.second_list_title, "second-list", insets, onBack) {
-        item { Words(SecondItem.Line(R.string.second_list_intro)) }
+        words(SecondPhoneWords.recognisers())
         if (!idle) item { Busy(R.string.second_memory_busy) }
         item { Said(listOfNotNull(R.string.second_not_done.takeIf { now.notDone }, R.string.second_list_unread.takeIf { idle && pairs == null }), "second-said") }
         if (idle && pairs == null) item { Buttons { Main(R.string.second_try_again, "second-try-again", onClick = flow::toList) } }
         if (pairs != null && pairs.isEmpty() && idle) item { Words(SecondItem.Line(R.string.second_list_none)) }
-        if (!pairs.isNullOrEmpty()) item {
-            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (pair in pairs) {
+        if (!pairs.isNullOrEmpty()) {
+            item {
+                Entries(pairs) { pair, place ->
                     val spoken = stringResource(R.string.second_forget_one, spokenDigits(pair))
-                    OutlinedButton(onClick = { one = pair }, enabled = idle, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics { contentDescription = spoken }.testTag("second-forget-$pair")) {
-                        Text(stringResource(R.string.second_forget_one, isolateLtr(pair)))
-                    }
+                    Entry(stringResource(R.string.second_forget_one, isolateLtr(pair)), "second-forget-$pair", idle, place.semantics { contentDescription = spoken }) { one = pair }
                 }
-                Other(R.string.second_forget_all, "second-forget-all", enabled = idle) { all = true }
             }
+            item { ForgetAll(idle) { all = true } }
         }
     }
     one?.let { pair -> ForgetDialog(R.string.second_forget_one_title, R.string.second_forget_here, { one = null; flow.forget(pair) }) { one = null } }
@@ -138,14 +169,14 @@ internal fun PhonesPage(now: Checking, flow: CheckingFlow<ParcelFileDescriptor>,
         if (!idle) item { Busy(R.string.second_memory_busy) }
         item { Said(listOfNotNull(R.string.second_not_done.takeIf { now.became == Checking.Became.NOT_DONE }, held?.takeIf { idle }?.let(SecondPhoneWords::unread)), "second-said") }
         if (held is Held.Phones && held.phones.isEmpty() && idle) item { Words(SecondItem.Line(R.string.second_phones_none)) }
-        if (held is Held.Phones) items(held.phones.size) { at ->
-            val phone = held.phones[at]
-            OutlinedButton(onClick = { flow.open(phone) }, enabled = idle, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("second-phone-${phone.number}")) { Text(phoneName(phone.name, phone.number)) }
+        if (held is Held.Phones && held.phones.isNotEmpty()) {
+            item { Entries(held.phones) { phone, place -> Entry(phoneName(phone.name, phone.number), "second-phone-${phone.number}", idle, place) { flow.open(phone) } } }
+            item { ForgetAll(idle) { all = true } }
         }
-        if (held != null) item {
+        if (held != null && held !is Held.Phones) item {
             Buttons {
-                if (held !is Held.Phones) Main(R.string.second_try_again, "second-try-again", enabled = idle, onClick = flow::toPhones)
-                if (held !is Held.Phones || held.phones.isNotEmpty()) Other(R.string.second_forget_all, "second-forget-all", enabled = idle) { all = true }
+                Main(R.string.second_try_again, "second-try-again", enabled = idle, onClick = flow::toPhones)
+                Other(R.string.second_forget_all, "second-forget-all", enabled = idle) { all = true }
             }
         }
     }
@@ -178,12 +209,17 @@ internal fun PhonePage(phone: RememberedPhone, now: Checking, flow: CheckingFlow
     if (asks) ForgetDialog(R.string.second_forget_one_title, R.string.second_forget_there, { asks = false; flow.forget() }) { asks = false }
 }
 
-/** A name, of one line and no longer than is kept. It is in this app's memory alone until it is saved, also across a rotation. */
+/**
+ * A name, of one line and no longer than is kept. It is in this app's memory alone until it is saved, also across a rotation; and the keyboard is asked to learn nothing of it and to put
+ * nothing in its place, whatever the setting says: in its suggestions it would outlive "Forget".
+ */
 @Composable
-private fun NameField(name: MutableState<String>, enabled: Boolean) = OutlinedTextField(
-    value = name.value, onValueChange = { name.value = it.take(RememberedPhones.LONGEST_NAME) }, enabled = enabled, singleLine = true,
-    label = { Text(stringResource(R.string.second_name)) }, modifier = Modifier.fillMaxWidth().testTag("second-name"),
-)
+private fun NameField(name: MutableState<String>, enabled: Boolean) = NeverLearned {
+    OutlinedTextField(
+        value = name.value, onValueChange = { name.value = it.take(RememberedPhones.LONGEST_NAME) }, enabled = enabled, singleLine = true,
+        label = { Text(stringResource(R.string.second_name)) }, keyboardOptions = KeyboardOptions(autoCorrectEnabled = false), modifier = Modifier.fillMaxWidth().testTag("second-name"),
+    )
+}
 
 /** Why there are no digits: what is remembered cannot be read now, or never again. */
 @Composable

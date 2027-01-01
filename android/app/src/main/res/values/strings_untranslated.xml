@@ -72,12 +72,13 @@
     <string name="second_here_setting">With \"Keep nothing on this phone\" that phone cannot recognise this one next time. Somebody who checks often, or asks you to let it, can guess that this is on.</string>
 
     <!-- The page with the choice. %1$s in second_choice_undo: second_list_title; %2$s: second_be_checked. -->
-    <string name="second_choice_made">This phone\'s secure hardware makes a key for that one phone, and keeps it. Datapavan writes down nothing else here: no name, and no list of checks.</string>
-    <string name="second_choice_seen">No other phone is told of it. Whoever opens Datapavan on this phone can see how many phones can recognise it, but not whose they are.</string>
-    <string name="second_choice_other">If the person there agrees too, the other phone keeps what this phone\'s hardware said, its model, two dates, and a name if one is typed there.</string>
-    <string name="second_choice_undo">You can end it at any time: tap \"%2$s\", and then \"%1$s\". What the other phone keeps stays there.</string>
+    <string name="second_choice_made">This phone\'s secure hardware makes a key for that one phone, and keeps it. Five digits stand with it, and Android notes the day. Datapavan writes down nothing else here: no name, and no list of checks.</string>
+    <string name="second_choice_seen">No phone but that one is told of it. Whoever opens Datapavan on this phone can see how many phones can recognise it, but not whose they are.</string>
+    <string name="second_choice_other">If the person there agrees too, the other phone keeps what this phone\'s hardware said, its model, the public half of its key, the numbers of its certificates, the same five digits, two dates, and a name if one is typed there.</string>
+    <string name="second_choice_undo">You can end it at any time: tap \"%2$s\", and then \"%1$s\". At its next check, that phone then says that it does not recognise this one. What it keeps stays there.</string>
     <string name="second_choice_free">The check gives the same result without it. The other phone can see which of the two was chosen.</string>
-    <string name="second_choice_renews">The key by which that phone knew this one until now goes at once. If it does not read the new codes, it cannot recognise this phone any more.</string>
+    <!-- %1$s: the button second_remember_now, on the other phone. -->
+    <string name="second_choice_renews">The key by which that phone knew this one until now goes as soon as the new codes are shown. If it does not read them, or nobody taps \"%1$s\" there, it cannot recognise this phone any more.</string>
     <string name="second_choice_yes">Let it recognise this phone</string>
     <string name="second_for_now">Answer for now only</string>
 
@@ -95,7 +96,8 @@
     <string name="second_not_known_title">This phone cannot answer as before</string>
     <string name="second_not_known">Android does not let this phone use the key by which the other phone knows it. Android ends such a key when the way the system is started changes. An error can cause this too: restart this phone, and try again.</string>
 
-    <!-- Above the button second_done, and after it. -->
+    <!-- Under the codes, by what this phone answered as. -->
+    <string name="second_showing_known">This phone answers as the one that the other phone knows.</string>
     <string name="second_showing_new">Once that phone has read them, it can recognise this one, if the person there agrees.</string>
 
     <!-- %1$s: second_list_title; %2$s: second_be_checked. -->
@@ -105,10 +107,12 @@
     <!-- The list, from the first page of the phone that is checked. Each entry is five digits. -->
     <string name="second_list_title">Phones that can recognise this one</string>
     <string name="second_list_intro">Each has a key of its own on this phone, shown here by five digits. The other phone shows the same digits for this one. No name and no date stands here, so this list does not tell whom you asked.</string>
+    <string name="second_list_left">A phone can also stand here from a check that was never finished.</string>
     <string name="second_list_none">No phone can recognise this one.</string>
     <string name="second_list_unread">This phone\'s keystore does not say just now which phones can recognise this one. Try again.</string>
     <string name="second_forget_one">Forget %1$s</string>
-    <string name="second_forget_all">Forget all</string>
+    <!-- Beneath either list, apart from its entries: by its words, too, no entry. -->
+    <string name="second_forget_all">Forget all of them</string>
     <string name="second_forget">Forget</string>
     <string name="second_forget_one_title">Forget this phone?</string>
     <string name="second_forget_all_title">Forget all of them?</string>
@@ -122,7 +126,7 @@
     <string name="second_asking">Getting new digits…</string>
     <string name="second_memory_busy">One moment…</string>
     <string name="second_phones">Phones that this one remembers</string>
-    <string name="second_phones_none">This phone remembers no other phone. It offers to after a check, if the other phone was let recognise.</string>
+    <string name="second_phones_none">This phone remembers no other phone. It offers to after a check, if someone let it recognise the other phone there.</string>
 
     <!-- Where this phone keeps nothing longer. It does not say why: the phone that checks never names the setting. -->
     <string name="second_phones_short">This phone forgets them as soon as its screen turns off.</string>
@@ -181,11 +185,13 @@
 
     <!-- Why the phone was not recognised. %1$s: the button second_as_new, on the other phone; %2$s: second_choice_open there. -->
     <string name="second_not_for_now">The other phone did not answer as the one you remember. It answered for now only. Someone can choose that there. Or that phone was reset, its Datapavan data was deleted, or it is another phone.</string>
-    <string name="second_not_new_key">The other phone did not answer as the one you remember. It answered with a new key. Someone can choose that there. Or that phone was reset, the way its system starts changed, or it is another phone.</string>
+    <string name="second_not_new_key">The other phone did not answer as the one you remember. It answered with a new key. Someone can choose that there. Or that phone was reset, its Datapavan data was deleted, the way its system starts changed, or it is another phone.</string>
     <string name="second_not_another_key">The other phone did not answer as the one you remember. It answered with a key that this phone does not know. This happens when it gave a new key that was not remembered here. Then check again, and tap \"%1$s\" and \"%2$s\" there. Or it is another phone.</string>
     <string name="second_not_hardware">The other phone did not answer as the one you remember. The key is the same, but another part of the hardware answered.</string>
     <string name="second_not_app">The other phone did not answer as the one you remember. The key is the same, but another edition of Datapavan answered.</string>
     <string name="second_not_recognised_means">If nobody who uses that phone knows of this, treat it as a serious warning.</string>
+    <!-- The last sentence under it, in the place of second_next_warning: nobody is known to have changed that phone. -->
+    <string name="second_next_unknown">Until you know why, write and open nothing private on that phone.</string>
     <string name="second_beside">Not as you remember it</string>
 
     <!-- Under a result: the offer to remember. %1$s in second_remember_undo: second_phones. -->
@@ -193,21 +199,23 @@
     <string name="second_first_how">For a comparison next time, someone has to tap \"%1$s\" on the other phone before it answers.</string>
     <string name="second_remember_title">Remember this phone?</string>
     <string name="second_remember_use">At the next check, Datapavan can then say whether the same key answers, and what changed. Some phones may not be recognised then, though nothing changed on them.</string>
-    <string name="second_remember_kept">This phone would keep, sealed and in no backup: what that phone\'s hardware said, its model, its public key, the numbers of its certificates, five digits, today\'s date, and the name you type. It keeps no list of checks.</string>
+    <string name="second_remember_kept">This phone would keep, and put in no backup: what that phone\'s hardware said, its model, its public key, the numbers of its certificates, five digits, today\'s date, and the name you type. It keeps no list of checks.</string>
     <string name="second_remember_short">This phone keeps it only until its screen turns off.</string>
     <string name="second_remember_seen">Whoever opens Datapavan on this phone can then see which phone you checked, and when.</string>
     <string name="second_remember_undo">You can forget it again at any time, under \"%1$s\".</string>
     <string name="second_remember">Remember this phone</string>
     <string name="second_remember_now_title">Remember this from now on?</string>
-    <string name="second_remember_changed">The next check is then compared with what that phone answered today. What was remembered before goes.</string>
-    <string name="second_remember_anew">Choose this only if you know that it is the same phone. Its new key then takes the place of the old one. If it is another phone, leave this page and begin a new check.</string>
+    <string name="second_remember_changed">Choose this only if you know what changed it. The next check is then compared with what that phone answered today. What was remembered before goes.</string>
+    <string name="second_remember_anew">Choose this only if you know that it is the same phone. Its new key then takes the place of the old one. What was remembered before goes: a phone that still has the old key is never recognised again. If this is another phone, leave this page and begin a new check.</string>
     <string name="second_remember_now">Remember this from now on</string>
     <string name="second_remembered">Remembered as:</string>
     <string name="second_remember_full">This phone remembers 50 others already, and no more fit. Forget one of them first.</string>
-    <string name="second_remember_failed">That was not done: it could not be written down. Try again.</string>
+    <string name="second_remember_failed">That was not done: it could not be written down, or something else is remembered of that phone by now. Try again, or check that phone once more.</string>
     <string name="second_remember_refused">That was not done. Check that phone once more, and choose again.</string>
-    <string name="second_not_kept_unlocked">This phone cannot remember that one. Its bootloader is unlocked, so its system can say anything, and \"no change\" would mean nothing.</string>
-    <string name="second_not_kept_unverified">This phone cannot remember that one. Its system was not confirmed as it started, so it can say anything, and \"no change\" would mean nothing.</string>
+    <string name="second_not_kept_unlocked">What that phone answered cannot be remembered. Its bootloader is unlocked, so its system can say anything, and \"no change\" would mean nothing.</string>
+    <string name="second_not_kept_unverified">What that phone answered cannot be remembered. Its system was not confirmed as it started, so it can say anything, and \"no change\" would mean nothing.</string>
+    <!-- Under one of the two, where the phone is remembered already. -->
+    <string name="second_not_kept_stays">What this phone remembers of it from before stays as it is.</string>
 
     <!-- Why a check with a lasting key could not be made. %1$s: the button second_as_new, on the other phone. -->
     <string name="second_why_key_unfit">The answer came with a key that could sign any words, so what it says cannot be believed.</string>

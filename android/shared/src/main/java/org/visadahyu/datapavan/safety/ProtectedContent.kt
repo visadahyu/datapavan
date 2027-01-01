@@ -29,24 +29,35 @@ import androidx.compose.ui.platform.PlatformTextInputMethodRequest
  * Both are in place whatever the switch says, and the switch is read as each field opens the keyboard
  * ([Profile.state]), so that turning it on or off does not make the screen anew (review C4).
  */
-@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun ProtectedContent(content: @Composable () -> Unit) {
     val context = LocalContext.current.applicationContext
     val clipboard = remember(context) { SensitiveClipboard(context) }
     CompositionLocalProvider(LocalClipboard provides clipboard) {
-        InterceptPlatformTextInput(
-            interceptor = { request, nextHandler ->
-                val quiet = object : PlatformTextInputMethodRequest by request {
-                    override fun createInputConnection(outAttributes: EditorInfo): InputConnection =
-                        request.createInputConnection(outAttributes).also { if (Profile.state.value) noLearning(outAttributes) }
-                }
-                nextHandler.startInputMethod(quiet)
-            },
-            content = content,
-        )
+        Learning({ !Profile.state.value }, content)
     }
 }
+
+/**
+ * A field beneath this asks the keyboard not to learn from what is typed whatever the switch says: what it holds is somebody else's, and would stay in the keyboard's suggestions, and
+ * perhaps in its account, after it was forgotten here.
+ */
+@Composable
+fun NeverLearned(content: @Composable () -> Unit) = Learning({ false }, content)
+
+/** The keyboard may learn from what is typed beneath this only where it [may], asked as each field opens it. */
+@OptIn(ExperimentalComposeUiApi::class)
+@Composable
+private fun Learning(may: () -> Boolean, content: @Composable () -> Unit) = InterceptPlatformTextInput(
+    interceptor = { request, nextHandler ->
+        val quiet = object : PlatformTextInputMethodRequest by request {
+            override fun createInputConnection(outAttributes: EditorInfo): InputConnection =
+                request.createInputConnection(outAttributes).also { if (!may()) noLearning(outAttributes) }
+        }
+        nextHandler.startInputMethod(quiet)
+    },
+    content = content,
+)
 
 /**
  * Compose's clipboard for [ProtectedContent]: read as the platform's, written only through [SensitiveCopy]. It is an

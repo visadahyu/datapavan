@@ -34,6 +34,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -68,6 +69,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -324,6 +326,7 @@ private fun CodesPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, ins
                 style = MaterialTheme.typography.bodyLarge,
             )
         }
+        SecondPhoneWords.showing(now.kept)?.let { item { Words(it) } }
         if (codes.hasLarger) item {
             Column {
                 if (!larger) Text(stringResource(R.string.second_larger_help), style = MaterialTheme.typography.bodyMedium)
@@ -334,7 +337,7 @@ private fun CodesPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, ins
                 }
             }
         }
-        if (now.kept == Checked.Kept.NEW_KEY) item { Words(SecondItem.Line(R.string.second_showing_new)) }
+
         item {
             Column {
                 Text(stringResource(R.string.second_done_help), style = MaterialTheme.typography.bodyMedium)
@@ -695,6 +698,7 @@ internal fun Words(item: SecondItem) {
             style = body,
             color = if (item.alarm) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         )
+        is SecondItem.Digits -> DigitsLine(item)
         is SecondItem.Listed -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             // The mark of a list's line, which a screen reader leaves out.
             Text("•", style = body, modifier = Modifier.clearAndSetSemantics {})
@@ -727,14 +731,18 @@ internal fun Busy(@StringRes words: Int) {
     }
 }
 
+/** What a button as wide as the page says: on two lines, as with large text, in the middle as on one. */
+@Composable
+internal fun ButtonWords(words: String) = Text(words, style = LocalTextStyle.current.copy(textAlign = TextAlign.Center))
+
 /** Buttons one below the other, each as wide as the page and as high as its words, so that large text cuts none. */
 @Composable
 internal fun Buttons(buttons: @Composable () -> Unit) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
 
 @Composable
 internal fun Main(@StringRes words: Int, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
-    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { Text(stringResource(words)) }
+    Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { ButtonWords(stringResource(words)) }
 
 @Composable
 internal fun Other(@StringRes words: Int, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
-    OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { Text(stringResource(words)) }
+    OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { ButtonWords(stringResource(words)) }

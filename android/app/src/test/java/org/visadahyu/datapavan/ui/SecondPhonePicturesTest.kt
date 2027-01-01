@@ -35,8 +35,18 @@ class SecondPhonePicturesTest {
         val pictures = File("src/main/java/org/visadahyu/datapavan/ui/SecondPhonePictures.kt").readText()
         for (kind in listOf("Button", "OutlinedButton")) {
             val made = Regex("""(?<![A-Za-z])$kind\(.*""").findAll(pages).map { it.value }.toList()
-            assertEquals(listOf("$kind(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { Text(stringResource(words)) }"), made)
+            assertEquals(listOf("$kind(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { ButtonWords(stringResource(words)) }"), made)
         }
+        // On two lines, as at 200 per cent, in the middle as on one.
+        assertTrue("internal fun ButtonWords(words: String) = Text(words, style = LocalTextStyle.current.copy(textAlign = TextAlign.Center))\n" in pages)
+        // The memory's lists have two kinds of their own, as high and as wide.
+        val lists = File("src/main/java/org/visadahyu/datapavan/ui/SecondPhoneMemory.kt").readText()
+        assertTrue("OutlinedButton(onClick = onClick, enabled = enabled, modifier = place.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { ButtonWords(words) }\n" in lists)
+        assertTrue("TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(\"second-forget-all\")) { ButtonWords(" in lists)
+        for (cut in listOf("maxLines", "TextOverflow", "IconButton", ".height(", ".width(")) assertFalse(cut, cut in lists)
+        // Digits are spelled in both places where they stand to be compared.
+        assertTrue("val spoken = stringResource(item.words, spokenDigits(item.digits))\n" in lists && "contentDescription = spoken })\n}\n" in lists)
+        assertEquals(2, Regex("""contentDescription = spoken""").findAll(lists).count())
         // The way back, and the two ways in: Material's own height for a finger, and as wide as their words.
         assertEquals(3, Regex("""\bTextButton\(onClick = .*Modifier\.testTag\("[a-z-]+"\)\) \{ Text\(stringResource\(R\.string\.[a-z_]+\)\) \}""").findAll(pages).count())
         assertEquals(3, Regex("""\bTextButton\(""").findAll(pages).count())

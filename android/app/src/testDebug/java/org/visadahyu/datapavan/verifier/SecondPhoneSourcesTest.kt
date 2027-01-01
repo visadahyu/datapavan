@@ -57,7 +57,19 @@ class SecondPhoneSourcesTest {
         )
         // What forgets and names is in a tap too, and what is forgotten is asked about first.
         for (call in listOf("flow.forget(pair)", "flow.forget() }", "flow.rename(")) assertEquals(call, 1, Regex(Regex.escape(call)).findAll(remembers).count())
-        for (line in remembers.lines().filter { "flow.forget" in it }) assertTrue(line, "ForgetDialog(R.string.second_forget_" in line)
+        // By the yes of that question and not by its no: each as it is written, and the two buttons of the one dialog.
+        fun question(shown: String, title: String, body: String, closes: String, forgets: String) = "    $shown ForgetDialog(R.string.second_forget_$title, R.string.second_forget_$body, { $closes; $forgets }) { $closes }"
+        assertEquals(
+            listOf(
+                question("one?.let { pair ->", "one_title", "here", "one = null", "flow.forget(pair)") + " }", question("if (all)", "all_title", "here", "all = false", "flow.forgetAll()"),
+                question("if (all)", "all_title", "there", "all = false", "flow.forgetAll()"), question("if (asks)", "one_title", "there", "asks = false", "flow.forget()"),
+                question("if (all)", "all_title", "there", "all = false", "flow.forgetAll()"),
+            ),
+            remembers.lines().filter { "flow.forget" in it },
+        )
+        stands("its yes", "    confirmButton = { TextButton(onClick = onYes, modifier = Modifier.testTag(\"second-forget-yes\")) { Text(stringResource(R.string.second_forget)) } },\n", remembers)
+        stands("its no", "    dismissButton = { TextButton(onClick = onNo, modifier = Modifier.testTag(\"second-forget-no\")) { Text(stringResource(SharedR.string.profile_cancel)) } },\n", remembers)
+        stands("and any other way out of it", "    onDismissRequest = onNo,\n", remembers)
         assertEquals(emptyList<String>(), naming("""\bfirst\(\w+, yes\b|\bremember\(\w+, yes\b""").filter { it !in setOf("Recognisers.kt", "RememberedPhones.kt", "CheckingFlow.kt") })
         assertEquals("one place makes lasting keys", listOf("AndroidFreshKeys.kt", "Recognisers.kt"), naming("""\bmakeLasting\("""))
         assertEquals(1, Regex("""\bkeys\.makeLasting\(""").findAll(sources.getValue("Recognisers.kt")).count())
@@ -67,6 +79,25 @@ class SecondPhoneSourcesTest {
         assertEquals("one memory for the pages, and for the reader that answers them", listOf("AnswerReading.kt"), naming("""\bRememberedPhones\(context\)"""))
         stands("the pages' checks are told beside it", "override fun told(): Told = told(memory)", sources.getValue("AnswerReading.kt"))
         stands("a check that nothing can be remembered of", "    fun result(): CheckResult = taken(recognises = false, known = null)", sources.getValue("AnswerReading.kt"))
+    }
+
+    /**
+     * A name that is typed for another phone is no word for this phone's keyboard to learn: in its suggestions it would outlive "Forget", whatever the setting says (the review of 3b, 7). And
+     * what takes a whole list away stands apart from its entries, in place and look.
+     */
+    @Test
+    fun theListsAndTheNameAreAsTheyWereReviewed() {
+        val pages = sources.getValue("SecondPhoneMemory.kt")
+        stands("the one field", "private fun NameField(name: MutableState<String>, enabled: Boolean) = NeverLearned {\n    OutlinedTextField(\n", pages)
+        assertEquals(1, Regex("""\bOutlinedTextField\(""").findAll(pages).count())
+        stands("nothing is put in its place", "keyboardOptions = KeyboardOptions(autoCorrectEnabled = false)", pages)
+        val protected = sources.getValue("ProtectedContent.kt")
+        stands("whatever the setting says", "fun NeverLearned(content: @Composable () -> Unit) = Learning({ false }, content)\n", protected)
+        stands("as every other field under it", "        Learning({ !Profile.state.value }, content)\n", protected)
+        stands("asked as the field opens", "request.createInputConnection(outAttributes).also { if (!may()) noLearning(outAttributes) }", protected)
+        assertEquals("beneath both lists", 2, Regex("""\n {12}item \{ ForgetAll\(idle\) \{ all = true } }\n""").findAll(pages).count())
+        stands("apart from them", "= Column(Modifier.fillMaxWidth().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    HorizontalDivider()\n    TextButton(onClick = onClick,", pages)
+        assertEquals("each list is one, with its entries alone", 2, Regex("""\bEntries\(\w+(\.phones)?\) \{ \w+, place ->""").findAll(pages).count())
     }
 
     /**
