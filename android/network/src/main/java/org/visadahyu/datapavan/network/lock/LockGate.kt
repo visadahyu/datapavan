@@ -49,6 +49,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -364,8 +365,16 @@ private fun FrozenScreen() {
 @Composable
 private fun GateScreens(gate: AppLock.Gate) {
     val view = LocalView.current
-    // Android 10 and 11 cannot hide other apps' overlays: the code is not typed through a window that covers it.
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) LaunchedEffect(Unit) { view.filterTouchesWhenObscured = true }
+    // Android 10 and 11 cannot hide other apps' overlays: the code is not typed through a window that covers it. Set on the
+    // window's root, since Compose's own view hands a touch on without asking for the filter, so that set there it did nothing.
+    // At each resume, after ScreenProtection's own, which gives the root the profile's value; that one comes back as the code's
+    // page goes.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        LifecycleResumeEffect(view) {
+            view.rootView.filterTouchesWhenObscured = true
+            onPauseOrDispose { view.rootView.filterTouchesWhenObscured = Profile.on(view.context) }
+        }
+    }
     // Test tags as resource ids, for the emulator check (scripts/verify-profile.sh), as the audit's screens have them.
     Surface(modifier = Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = MaterialTheme.colorScheme.background) {
         Column(
