@@ -108,4 +108,13 @@ class QuestionTest {
         assertFalse(question.challenge(Role.FRESH).contentEquals(other.challenge(Role.FRESH)))
         assertTrue(question.challenge(Role.FRESH).size <= 128)
     }
+
+    /** What a lasting key signs, to the byte: a phone that has a release signs it so for as long as that key lives. The format is in it, which stands outside the answer's own bytes. */
+    @Test
+    fun `a lasting key signs the answer for these digits and for this format`() {
+        val question = requireNotNull(Question.read(known))
+        fun signed(format: Int) = "Datapavan Verifier\u0000answer $format\u0000${question.digits}\u0000inside"
+        assertEquals(signed(1), question.signed("inside".toByteArray()).decodeToString())
+        assertEquals(signed(2), question.signed("inside".toByteArray(), format = 2).decodeToString())
+    }
 }

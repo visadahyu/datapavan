@@ -34,10 +34,11 @@ class Question private constructor(
     fun challenge(role: Role): ByteArray = MessageDigest.getInstance("SHA-256").digest(labelled(role.label))
 
     /**
-     * What a lasting key that signs puts its name to (ADR 0071, decision 5): the whole [answer], for this question alone. The label keeps it from passing
-     * for anything else that such a key might ever sign.
+     * What a lasting key that signs puts its name to (ADR 0071, decision 5): the whole [answer], for this question alone, as an answer in [format]. The label keeps it from passing
+     * for anything else that such a key might ever sign. The format stands outside the answer's own bytes ([AnswerPacking]), and the digits name only the highest that the asking phone
+     * knows: without it, bytes that were signed in one format could be read in another.
      */
-    fun signed(answer: ByteArray): ByteArray = labelled("answer") + 0 + answer
+    fun signed(answer: ByteArray, format: Int = AnswerPacking.FORMAT): ByteArray = labelled("answer $format") + 0 + answer
 
     private fun labelled(label: String) = "Datapavan Verifier\u0000$label\u0000$digits".toByteArray(Charsets.US_ASCII)
 

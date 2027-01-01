@@ -52,9 +52,9 @@ class LastingKeysCheckTest {
     /** One whose lasting key signs, as [signer] does it over what it is given for [question]. */
     private fun firstSigned(
         lasting: String = "the lasting key's challenge", fresh: String = "basic", phone: MadeCertificates.Phone = this.phone, freshPhone: MadeCertificates.Phone = phone,
-        key: Authority = phone.lasting(MadeStatements.of(lasting)), signer: KeyPair = key.keys, question: Question = this.question,
+        key: Authority = phone.lasting(MadeStatements.of(lasting)), signer: KeyPair = key.keys, question: Question = this.question, format: Int = AnswerPacking.FORMAT,
     ) = packed(
-        AnswerInside.write(AnswerEdition.BASIC, Way.SIGNS, freshPhone.attest(MadeStatements.of(fresh)).dropLast(1).ders(), phone.chain(key).dropLast(1).ders()) { sign(signer, question.signed(it)) },
+        AnswerInside.write(AnswerEdition.BASIC, Way.SIGNS, freshPhone.attest(MadeStatements.of(fresh)).dropLast(1).ders(), phone.chain(key).dropLast(1).ders()) { sign(signer, question.signed(it, format)) },
     )
 
     private fun result(answer: ByteArray, checker: AnswerCheck = checker(), known: LastingKey? = null, question: Question = this.question) = checker.check(question, answer, recognises = true, known = known)
@@ -119,6 +119,8 @@ class LastingKeysCheckTest {
         assertEquals(WhyNot.NOT_TIED, why(firstSigned(signer = MadeCertificates.newKeys())))
         // Signed for other digits, and over another answer.
         assertEquals(WhyNot.NOT_TIED, why(firstSigned(question = MadeStatements.OTHER_QUESTION)))
+        // And as an answer in another format, whose byte whoever passes it on can change.
+        assertEquals(WhyNot.NOT_TIED, why(firstSigned(format = 2)))
         val key = phone.lasting(MadeStatements.of("the lasting key's challenge"))
         val chains = phone.attest(MadeStatements.of("basic")).dropLast(1).ders() to phone.chain(key).dropLast(1).ders()
         val another = AnswerInside.write(AnswerEdition.PLAY, Way.SIGNS, chains.first, chains.second) { sign(key.keys, question.signed(it)) }.let(::requireNotNull).also { it[1] = 1 }
@@ -186,8 +188,8 @@ class LastingKeysCheckTest {
     private fun laterAttested(fresh: String = "another question", signer: Authority = attests, edition: AnswerEdition = AnswerEdition.BASIC) =
         packed(AnswerInside.write(edition, Way.ATTESTS, listOf(under(signer, fresh).encoded), null) { throw AssertionError("an attest key signs no answer") })
 
-    private fun laterSigned(fresh: String = "another question", signer: KeyPair = signs.keys, phone: MadeCertificates.Phone = this.phone, question: Question = later) =
-        packed(AnswerInside.write(AnswerEdition.BASIC, Way.SIGNS, phone.attest(MadeStatements.of(fresh)).dropLast(1).ders(), null) { sign(signer, question.signed(it)) })
+    private fun laterSigned(fresh: String = "another question", signer: KeyPair = signs.keys, phone: MadeCertificates.Phone = this.phone, question: Question = later, format: Int = AnswerPacking.FORMAT) =
+        packed(AnswerInside.write(AnswerEdition.BASIC, Way.SIGNS, phone.attest(MadeStatements.of(fresh)).dropLast(1).ders(), null) { sign(signer, question.signed(it, format)) })
 
     private fun laterResult(answer: ByteArray, known: LastingKey?, checker: AnswerCheck = checker()) = result(answer, checker, known, later)
     private fun laterWhy(answer: ByteArray, known: LastingKey?, checker: AnswerCheck = checker()) = why(answer, checker, known, later)
@@ -210,6 +212,7 @@ class LastingKeysCheckTest {
     fun `a later answer by another key is not taken for the one that is remembered`() {
         for (other in listOf(phone.lasting(MadeStatements.of("an attest key")), phone.above.first())) assertEquals(WhyNot.ANOTHER_KEY, laterWhy(laterAttested(signer = other), knownAttests))
         assertEquals(WhyNot.ANOTHER_KEY, laterWhy(laterSigned(signer = MadeCertificates.newKeys()), knownSigns))
+        assertEquals(WhyNot.ANOTHER_KEY, laterWhy(laterSigned(format = 2), knownSigns))
         // The remembered key in the other way: what a signing key signed is never believed as an attestation.
         assertEquals(WhyNot.ANOTHER_KEY, laterWhy(laterAttested(signer = signs), knownSigns))
         assertEquals(WhyNot.ANOTHER_KEY, laterWhy(laterSigned(signer = attests.keys), knownAttests))

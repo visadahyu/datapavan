@@ -37,7 +37,7 @@ class AnswerInside(val edition: AnswerEdition, val certificates: List<ByteArray>
         val lasting: List<ByteArray>?,
         /** All of the answer that stands before the [signature]. */
         val signed: ByteArray,
-        /** The lasting key's, over [signed] and the question ([Question.signed]), where it [Way.SIGNS]; else null. */
+        /** The lasting key's, over [signed], the question and the answer's format ([Question.signed]), where it [Way.SIGNS]; else null. */
         val signature: ByteArray?,
     )
 
