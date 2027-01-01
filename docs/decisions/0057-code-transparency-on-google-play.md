@@ -160,8 +160,8 @@ the bundle against the upload certificate. The certificate is
 [keys/datapavan-play-transparency.pem](../../keys/datapavan-play-transparency.pem), SHA-256
 `09:05:BE:50:54:09:EB:9B:95:8E:F4:5E:9D:26:FF:FD:66:2B:65:36:DB:42:82:E1:E2:1F:86:7E:64:C4:54:4E`, recomputed from the
 file. The README's "Checking a copy" and `keys/README.md` show it, `scripts/check-keys.py` compares both with the file,
-and `sign.sh` pins it. Left: the key, like every key until the first backup stick is written, has one copy (ADR 0049,
-decision 4); the check of a copy Play serves (decision 5) follows the closed-track upload.
+and `sign.sh` pins it. Since 2027-01-01 the key is on backup 1 too, like every key (ADR 0049,
+decision 4). Left: the check of a copy Play serves (decision 5) follows the closed-track upload.
 
 ## Sources
 

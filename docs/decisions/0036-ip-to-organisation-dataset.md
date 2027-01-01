@@ -120,6 +120,9 @@ checkouts, `scripts/reproducible.sh`, `scripts/release-build.sh` and F-Droid's r
 checkout without it has an empty `data/asn-table` and builds Advanced without the table, as before.
 `data/dbip-asn/update.py` writes each month's table into the submodule and says how it is committed there and
 pinned here.
+**2027-01-01, for 0.3.0:** the January 2027 table (commit `fba84bf`): 486,566 lines into 408,747 IPv4 and 77,817 IPv6
+ranges of 83,132 AS numbers, 2.73 MB. Against November's, 571 AS numbers have another name (the largest of them
+Charter's, whose company name changed), 1,418 are gone and 1,526 are new.
 - **Data that only the network part uses stays out of Basic.** `dbip-asn` and `asn-table` are left out of the
   audit's data pack (`android/app/build.gradle.kts`); the network part's build (`android/network`) copies the table into
   its own assets, which only Advanced carries.
