@@ -1415,7 +1415,7 @@ class MainActivity : ComponentActivity(), AsksAndroid {
                 is Changes.Saved.Replaced -> saved.slot
                 is Changes.Saved.Not -> null
             }
-            // This saving's own, since only this thread writes.
+            // This saving's own: another screen's comes by this same thread, after it.
             val mark = slot?.let(store::mark)
             runOnUiThread {
                 replacing = null

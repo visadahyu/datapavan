@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
+import androidx.core.net.toUri
 
 /**
  * The document the user chose for a configuration, as Android has it: its bytes, whether it may be deleted ([PickedFile.mayDelete])
@@ -45,7 +46,7 @@ internal object PickedDocument {
 
     /** Deletes [file], if it is still the one that was read ([PickedFile.delete]). */
     fun delete(context: Context, file: PickedFile): PickedFile.Deletion {
-        val uri = Uri.parse(file.address)
+        val uri = file.address.toUri()
         return file.delete(
             mayDelete = { mayDelete(context, uri) },
             read = { read(context, uri) },
