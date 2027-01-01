@@ -67,4 +67,32 @@ class AskedWiringTest {
         assertTrue("LockGate.profileOn" !in process.body("fun apply(context: Context)"))
         source("MainActivity.kt").body("override fun forgetAsked()").has("asked.forget()", "letGoOfPhoto()")
     }
+
+    /** The file a configuration was added from (ADR 0072, decision 1), whose own rule PickedFilesTest holds. */
+    @Test
+    fun theFileOfAConfigurationIsRememberedOnlyInThePageAndGoesWithWhatEndsARequest() {
+        val page = source("MainActivity.kt")
+        // What it is picked in is read before the thread that reads the file starts; remembered only where it can be deleted.
+        page.body("private fun importFile(").has("val era = model.files.era", "reading {", "if (PickedDocument.mayDelete(this, uri)) PickedFile.of(", "got.bytes, era) else null")
+        // By the one thread that writes the store, so that the mark is this saving's; and only what was saved counts.
+        page.body("private fun savePending()").has("worker.execute {", "Changes.save(store, pending,", "is Changes.Saved.Not -> null", "store::mark", "if (slot != null) model.files.saved(slot, pending.file, mark)", "refreshTunnels()")
+        page.body("private fun refreshTunnels()").has("TunnelStore.StateLost", "model.files.only(emptyList())", "model.files.only(state.order)")
+        page.body("private fun readStates()").has("model.files.saw(c.slot, NetworkVpnService.tunnelsTaken[c.slot], line?.handshakeMs, now)", "model.files.standing(c.slot, store.mark(c.slot)) != null")
+        page.body("private fun deleteFile(").has("model.files.take(", "?: return", "reading {", "PickedDocument.delete(this, file)")
+        page.body("override fun forgetAsked()").has("model.files.forget()", "question = null")
+        source("TunnelModel.kt").body("public override fun onCleared()").has("files.end()")
+        assertTrue("never in the saved state", "files" !in page.body("override fun onSaveInstanceState("))
+        // The service reads which writing it takes before the text, and the time before the engine has the tunnel.
+        source("NetworkVpnService.kt").body("private fun applyTunnels()").has("store.mark(slot)", "store.text(slot)", "PickedFiles.Taken(mark,", "Engine.nativeTunnelSet(", "tunnelsTaken[slot] = taken")
+    }
+
+    @Test
+    fun noLastingLeaveToADocumentIsTakenAndNoneIsLookedFor() {
+        val code = File("..").listFiles { dir -> File(dir, "src/main/java").isDirectory }!!.flatMap { File(it, "src/main/java").walk().filter { f -> f.extension == "kt" || f.extension == "java" } }
+        assertTrue("the sources are read", code.size > 100)
+        for (word in listOf("takePersistableUriPermission", "ACTION_OPEN_DOCUMENT_TREE", "OpenDocumentTree", "buildChildDocumentsUri", "buildSearchDocumentsUri")) {
+            assertEquals(word, emptyList<String>(), code.filter { word in it.readText() }.map { it.name })
+        }
+        assertEquals("one place deletes a document", listOf("PickedDocument.kt"), code.filter { "deleteDocument(" in it.readText() }.map { it.name })
+    }
 }

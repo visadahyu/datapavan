@@ -277,6 +277,7 @@ class TunnelStore(
         )
         for (part in listOf(Wrap.Part.TEXT, Wrap.Part.NAME)) file(slot, part).delete()
         names.remove(slot)
+        marks.remove(slot)
     }
 
     @Synchronized
@@ -390,8 +391,19 @@ class TunnelStore(
     /** The writes of each slot's text by this process, so that two within a file time's tick still differ. */
     private val writes = mutableMapOf<Int, Long>()
 
+    /** The last writing of each slot's text by this process, each a mark of its own, which no later one has ([mark]). */
+    private val marks = java.util.concurrent.ConcurrentHashMap<Int, Any>()
+
+    /**
+     * Which writing of the slot's text by this process was its last, to be compared by identity alone; null where there was
+     * none, or the slot holds no configuration since. In memory, without the store's lock: a change holds it while the
+     * Keystore works, and the screen asks each second.
+     */
+    fun mark(slot: Int): Any? = marks[slot]
+
     private fun wrote(slot: Int) {
         writes[slot] = writes.getOrDefault(slot, 0) + 1
+        marks[slot] = Any()
         names.remove(slot)
     }
 
@@ -493,6 +505,7 @@ class TunnelStore(
         dir.listFiles()?.forEach { it.delete() }
         names.clear()
         writes.clear()
+        marks.clear()
     }
 
     /**

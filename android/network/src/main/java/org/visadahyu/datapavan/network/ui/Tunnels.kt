@@ -5,9 +5,12 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -20,6 +23,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -37,6 +41,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
@@ -57,6 +62,7 @@ import org.visadahyu.datapavan.ui.isolateLtr
 import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.tunnel.Import
 import org.visadahyu.datapavan.network.tunnel.KeyHome
+import org.visadahyu.datapavan.network.tunnel.PickedFile
 import org.visadahyu.datapavan.network.tunnel.Routes
 import org.visadahyu.datapavan.network.tunnel.TunnelStates
 import org.visadahyu.datapavan.network.tunnel.TunnelStore
@@ -70,7 +76,24 @@ internal data class ConfigurationView(
     val shown: TunnelStates.Shown,
     /** Its endpoint's name was resolved only over plain DNS. */
     val plainDns: Boolean,
+    /** The file it was added from can be deleted now ([org.visadahyu.datapavan.network.tunnel.PickedFiles]). */
+    val deletesFile: Boolean = false,
 )
+
+/** What a configuration on its way was read from, for what its confirmation asks to compare (ADR 0072, decision 5). */
+internal sealed interface Source {
+    /** A file from the documents screen, [name] as its provider gives it. */
+    data class File(val name: String?) : Source
+
+    /** A QR code, in a picture or a photo, which has no name that the user gave or knows. */
+    data object Code : Source
+}
+
+/** The question before the file that the configuration in [slot] was added from is deleted, by its [name] as shown, if it has one. */
+internal data class FileQuestion(val slot: Int, val name: String?)
+
+/** What came of it, said beside the configuration. */
+internal data class FileSaid(val slot: Int, val what: PickedFile.Deletion)
 
 /** A configuration on its way to the store: what it does, the name, and the apps chosen for it. */
 internal data class PendingView(
@@ -81,6 +104,7 @@ internal data class PendingView(
     val replacingName: String?,
     val chosen: Set<String>,
     val local: Boolean,
+    val source: Source,
     /** What the file proposes, read once the apps the user can choose are loaded; null while they load. */
     val proposal: Import.Proposal? = null,
 ) {
@@ -104,6 +128,8 @@ internal data class TunnelsView(
     val reading: Boolean = false,
     val photoDeleted: Boolean = false,
     val pending: PendingView? = null,
+    val question: FileQuestion? = null,
+    val fileSaid: FileSaid? = null,
     /** Each app routed to a slot, waiting ones included. */
     val routes: Map<String, Int> = emptyMap(),
     /** Each slot's name as shown, removed ones included. */
@@ -136,6 +162,9 @@ internal class TunnelActions(
     val onDefault: (Int) -> Unit,
     val onRename: (Int, String) -> Unit,
     val onRemove: (Int, Boolean) -> Unit,
+    /** Asks about the file the slot's configuration was added from, and the answer: true deletes it. */
+    val onFile: (Int) -> Unit,
+    val onFileAnswer: (Boolean) -> Unit,
     val onLocal: (Int, Boolean) -> Unit,
     val onLogDestinations: (Boolean) -> Unit,
     val onPendingName: (String) -> Unit,
@@ -200,8 +229,16 @@ internal fun TunnelsSection(
         }?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
         if (view.configurations.isEmpty()) Text(stringResource(R.string.tunnels_none), style = MaterialTheme.typography.bodyMedium)
         view.configurations.forEachIndexed { index, configuration ->
-            ConfigurationCard(configuration, isDefault = index == 0, several = view.configurations.size > 1, actions = actions, onlyOdoh = onlyOdoh)
+            ConfigurationCard(
+                configuration,
+                isDefault = index == 0,
+                several = view.configurations.size > 1,
+                actions = actions,
+                onlyOdoh = onlyOdoh,
+                fileSaid = view.fileSaid?.takeIf { it.slot == configuration.slot }?.what,
+            )
         }
+        view.question?.let { DeleteFileDialog(it.name, actions.onFileAnswer) }
         view.defaultNote?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("tunnels-default-note")) }
         val waiting = view.waiting(leftOut).size
         if (waiting > 0) {
@@ -279,6 +316,7 @@ private fun ConfigurationCard(
     several: Boolean,
     actions: TunnelActions,
     onlyOdoh: TunnelNames,
+    fileSaid: PickedFile.Deletion?,
 ) {
     var renaming by rememberSaveable(configuration.slot) { mutableStateOf(false) }
     var removing by rememberSaveable(configuration.slot) { mutableStateOf(false) }
@@ -331,13 +369,27 @@ private fun ConfigurationCard(
                     enabled = TunnelStore.cleanName(edited).isNotEmpty(),
                 ) { Text(stringResource(R.string.tunnels_save_name)) }
             }
+            if (configuration.deletesFile) {
+                OutlinedButton(onClick = { actions.onFile(configuration.slot) }, modifier = Modifier.testTag("tunnel-file-${configuration.slot}")) {
+                    Text(stringResource(R.string.tunnel_file_delete))
+                }
+            }
+            fileSaid?.let {
+                Text(
+                    stringResource(fileWords(it)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("tunnel-file-said-${configuration.slot}"),
+                )
+            }
             // A row of buttons wraps at a large font size, a column never cuts them.
             Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 if (!isDefault) TextButton(onClick = { actions.onDefault(configuration.slot) }) { Text(stringResource(R.string.tunnels_make_default)) }
                 if (configuration.name is TunnelStore.Name.Known && !renaming) {
                     TextButton(onClick = { renaming = true }) { Text(stringResource(R.string.tunnels_rename)) }
                 }
-                TextButton(onClick = { actions.onReplace(configuration.slot) }) { Text(stringResource(R.string.tunnels_replace)) }
+                TextButton(onClick = { actions.onReplace(configuration.slot) }, modifier = Modifier.testTag("tunnel-replace-${configuration.slot}")) {
+                    Text(stringResource(R.string.tunnels_replace))
+                }
                 TextButton(onClick = { removing = true }, modifier = Modifier.testTag("tunnel-remove-${configuration.slot}")) {
                     Text(stringResource(R.string.tunnels_remove))
                 }
@@ -385,6 +437,48 @@ private fun RemoveDialog(name: String, onRemove: (Boolean) -> Unit, onCancel: ()
             }
         },
         dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(R.string.tunnels_cancel)) } },
+    )
+}
+
+/** What came of deleting a configuration's file, no more than is known of it (ADR 0072, decision 1). */
+internal fun fileWords(what: PickedFile.Deletion): Int = when (what) {
+    PickedFile.Deletion.DELETED -> R.string.tunnel_file_deleted
+    PickedFile.Deletion.ANOTHER -> R.string.tunnel_file_another
+    PickedFile.Deletion.NOT_CONFIRMED -> R.string.tunnel_file_not_confirmed
+}
+
+/**
+ * The question before a configuration's file is deleted (ADR 0072, decision 1). All of it scrolls as one, the question with the
+ * file's name among it: a long name, or a large font on a small screen, then hides neither the rest nor the two buttons.
+ */
+@Composable
+private fun DeleteFileDialog(name: String?, onAnswer: (Boolean) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onAnswer(false) },
+        text = {
+            Column(
+                Modifier.verticalScroll(rememberScrollState()).semantics { testTagsAsResourceId = true }.testTag("tunnel-file-question"),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    if (name != null) stringResource(R.string.tunnel_file_title, isolate(name)) else stringResource(R.string.tunnel_file_title_unnamed),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.semantics { heading() },
+                )
+                Text(stringResource(R.string.tunnel_file_body), style = MaterialTheme.typography.bodyMedium)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onAnswer(true) }, modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("tunnel-file-confirm")) {
+                Text(stringResource(R.string.tunnel_file_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onAnswer(false) }, modifier = Modifier.semantics { testTagsAsResourceId = true }.testTag("tunnel-file-keep")) {
+                Text(stringResource(R.string.tunnels_cancel))
+            }
+        },
     )
 }
 
@@ -483,15 +577,7 @@ internal fun ImportConfirmation(
         stringResource(R.string.import_title)
     }
     Surface(modifier = Modifier.fillMaxSize().semantics { paneTitle = paneName }, color = MaterialTheme.colorScheme.background) {
-        Column(
-            modifier = Modifier
-                .safeDrawingPadding()
-                .verticalScroll(rememberScrollState())
-                .padding(24.dp)
-                .semantics { testTagsAsResourceId = true }
-                .testTag("tunnel-confirm"),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        ConfirmationPage {
             Text(
                 if (pending.replacing != null) {
                     stringResource(R.string.import_replace_title, pending.replacingName ?: stringResource(R.string.tunnel_closed_name))
@@ -503,7 +589,11 @@ internal fun ImportConfirmation(
             )
             if (pending.replacing != null) Text(stringResource(R.string.import_replace_note), style = body)
             NameField(pending.name, { actions.onPendingName(it.take(TunnelStore.NAME_LENGTH)) }, Modifier.fillMaxWidth().testTag("tunnel-name"))
+            (pending.source as? Source.File)?.let { PickedFile.shownName(it.name) }?.let {
+                Text(stringResource(R.string.import_file_name, isolate(it)), style = body)
+            }
             Text(stringResource(R.string.import_server, isolateLtr(d.host), d.port), style = body)
+            Text(stringResource(if (pending.source is Source.File) R.string.import_compare_file else R.string.import_compare_code), style = body)
             if (d.host.any { it.isLetter() } && ':' !in d.host) {
                 Text(stringResource(R.string.import_server_name_quoted, quotedLabel("private_dns")), style = body)
                 AndroidLabelsNote("private_dns")
@@ -544,6 +634,31 @@ internal fun ImportConfirmation(
             OutlinedButton(onClick = closing(actions.onCancel), modifier = Modifier.testTag("tunnel-cancel")) {
                 Text(stringResource(R.string.tunnels_cancel))
             }
+        }
+    }
+}
+
+/**
+ * The confirmation's page, which scrolls. Its end lies below most screens, and where the fold falls between two sentences nothing
+ * else would say that more follows: a line at the foot does while there is more, and names the button to save. Not over the
+ * keyboard, which leaves too little room for both on a small screen held sideways.
+ */
+@Composable
+private fun ConfirmationPage(content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    Column(Modifier.safeDrawingPadding().semantics { testTagsAsResourceId = true }) {
+        Column(
+            modifier = Modifier.weight(1f).verticalScroll(scroll).padding(24.dp).testTag("tunnel-confirm"),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = content,
+        )
+        if (scroll.canScrollForward && WindowInsets.ime.getBottom(LocalDensity.current) == 0) {
+            HorizontalDivider()
+            Text(
+                stringResource(R.string.import_more_below),
+                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 8.dp).testTag("tunnel-more-below"),
+            )
         }
     }
 }

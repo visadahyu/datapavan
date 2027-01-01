@@ -1883,6 +1883,7 @@ class NetworkVpnService : VpnService() {
         for (gone in tunnelsSet.keys - state.order.toSet()) {
             Engine.nativeTunnelRemove(gone)
             tunnelsSet.remove(gone)
+            tunnelsTaken.remove(gone)
         }
         var locked = false
         var unavailable = false
@@ -1890,10 +1891,19 @@ class NetworkVpnService : VpnService() {
             val local = slot in state.local
             val stamp = store.stamp(slot) to local
             if (tunnelsSet[slot] == stamp) continue
+            // Read before the text: one written meanwhile is not taken for this one.
+            val mark = store.mark(slot)
             when (val opened = store.text(slot)) {
                 is org.visadahyu.datapavan.network.tunnel.Opened.Plain -> try {
+                    // Before the engine makes the tunnel, whose handshakes then all come after it.
+                    val taken = org.visadahyu.datapavan.network.tunnel.PickedFiles.Taken(mark, android.os.SystemClock.elapsedRealtime())
                     val why = Engine.nativeTunnelSet(slot, opened.bytes, local)
-                    if (why.isEmpty()) tunnelsSet[slot] = stamp else Log.w(TAG, "A configuration was refused: $why")
+                    if (why.isEmpty()) {
+                        tunnelsSet[slot] = stamp
+                        tunnelsTaken[slot] = taken
+                    } else {
+                        Log.w(TAG, "A configuration was refused: $why")
+                    }
                 } finally {
                     opened.bytes.fill(0)
                 }
@@ -3089,6 +3099,7 @@ class NetworkVpnService : VpnService() {
         exchanger.stop()
         // Stopping the engine forgot its tunnels: the next start sets them again.
         tunnelsSet.clear()
+        tunnelsTaken.clear()
         routesSet = emptyList()
         routesKnown = false
         Notices.show(this, Notices.Kind.UNLOCK, false)
@@ -4932,6 +4943,13 @@ class NetworkVpnService : VpnService() {
 
         /** The chain's settings changed: hand them to the engine (W6). */
         const val ACTION_APPLY_CHAIN = "org.visadahyu.datapavan.network.APPLY_CHAIN"
+
+        /**
+         * Which writing of each slot's configuration the engine took last, and when, on the clock that counts the phone's sleep
+         * too, as the engine's own does for a handshake's age: for the button that deletes a configuration's file
+         * ([org.visadahyu.datapavan.network.tunnel.PickedFiles]). Main thread only.
+         */
+        internal val tunnelsTaken = mutableMapOf<Int, org.visadahyu.datapavan.network.tunnel.PickedFiles.Taken>()
 
         /** From the network screen: the WireGuard configurations or their apps changed (W7, part 2). */
         const val ACTION_APPLY_TUNNELS = "org.visadahyu.datapavan.network.APPLY_TUNNELS"

@@ -8,6 +8,7 @@ import android.content.res.Configuration
 import android.graphics.Color
 import android.net.VpnService
 import android.os.Bundle
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -43,6 +44,8 @@ import org.visadahyu.datapavan.ui.isolate
 import org.visadahyu.datapavan.network.tunnel.Changes
 import org.visadahyu.datapavan.network.tunnel.DocumentRead
 import org.visadahyu.datapavan.network.tunnel.Import
+import org.visadahyu.datapavan.network.tunnel.PickedDocument
+import org.visadahyu.datapavan.network.tunnel.PickedFile
 import org.visadahyu.datapavan.network.tunnel.Refusals
 import org.visadahyu.datapavan.network.tunnel.Routes
 import org.visadahyu.datapavan.network.tunnel.TunnelStates
@@ -51,7 +54,10 @@ import org.visadahyu.datapavan.network.tunnel.qr.Capture
 import org.visadahyu.datapavan.network.tunnel.qr.QrClient
 import org.visadahyu.datapavan.network.tunnel.qr.QrDecode
 import org.visadahyu.datapavan.network.ui.ConfigurationView
+import org.visadahyu.datapavan.network.ui.FileQuestion
+import org.visadahyu.datapavan.network.ui.FileSaid
 import org.visadahyu.datapavan.network.ui.PendingView
+import org.visadahyu.datapavan.network.ui.Source
 import org.visadahyu.datapavan.network.ui.TunnelActions
 import org.visadahyu.datapavan.network.ui.TunnelsView
 import org.visadahyu.datapavan.network.chain.ChainSettings
@@ -284,6 +290,8 @@ class MainActivity : ComponentActivity(), AsksAndroid {
 
     override fun forgetAsked() {
         model.asked.forget()
+        model.files.forget()
+        tunnels.value = tunnels.value.copy(question = null, fileSaid = null)
         letGoOfPhoto()
     }
 
@@ -873,6 +881,14 @@ class MainActivity : ComponentActivity(), AsksAndroid {
         onDefault = { slot -> changeTunnels { it.setDefault(slot) } },
         onRename = { slot, name -> changeTunnels { it.rename(slot, name) } },
         onRemove = { slot, wait -> changeTunnels { it.remove(slot, appsWait = wait) } },
+        onFile = { slot ->
+            model.files.standing(slot, TunnelStore.of(this).mark(slot))?.let { tunnels.value = tunnels.value.copy(question = FileQuestion(slot, it.name), fileSaid = null) }
+        },
+        onFileAnswer = { delete ->
+            val slot = tunnels.value.question?.slot
+            tunnels.value = tunnels.value.copy(question = null)
+            if (delete && slot != null) deleteFile(slot)
+        },
         onLocal = { slot, on -> changeTunnels { it.setLocal(slot, on) } },
         onLogDestinations = { on ->
             changeChain { settings -> settings.logDestinations = on }
@@ -954,7 +970,8 @@ class MainActivity : ComponentActivity(), AsksAndroid {
             } catch (e: TunnelStore.StateLost) {
                 // Lost for good: the screen asks the user what the apps do, which every app waits for meanwhile.
                 runOnUiThread {
-                    tunnels.value = tunnels.value.copy(lost = true, configurations = emptyList(), routes = emptyMap(), pending = null)
+                    model.files.only(emptyList())
+                    tunnels.value = tunnels.value.copy(lost = true, configurations = emptyList(), routes = emptyMap(), pending = null, question = null)
                 }
                 null
             } catch (e: java.security.GeneralSecurityException) {
@@ -962,6 +979,7 @@ class MainActivity : ComponentActivity(), AsksAndroid {
             } ?: return@execute
             val (state, names, home) = read
             runOnUiThread {
+                model.files.only(state.order)
                 val shown = names.mapValues { (_, name) -> nameFor(name) }
                 tunnels.value = tunnels.value.copy(
                     lost = false,
@@ -1102,12 +1120,21 @@ class MainActivity : ComponentActivity(), AsksAndroid {
     private fun readStates() {
         val running = NetworkVpnService.running.value
         val lines = if (running) TunnelStates.read(Engine.nativeTunnelStates()) else emptyMap()
+        val now = SystemClock.elapsedRealtime()
+        val store = TunnelStore.of(this)
         val view = tunnels.value
         val configurations = view.configurations.map { c ->
             val line = lines[c.slot]
-            c.copy(shown = TunnelStates.shown(running, c.name, line), plainDns = line?.plainDns == true)
+            model.files.saw(c.slot, NetworkVpnService.tunnelsTaken[c.slot], line?.handshakeMs, now)
+            c.copy(
+                shown = TunnelStates.shown(running, c.name, line),
+                plainDns = line?.plainDns == true,
+                deletesFile = model.files.standing(c.slot, store.mark(c.slot)) != null,
+            )
         }
-        if (configurations != view.configurations) tunnels.value = view.copy(configurations = configurations)
+        // A question about a file goes with its button.
+        val question = view.question?.takeIf { asked -> configurations.any { it.slot == asked.slot && it.deletesFile } }
+        if (configurations != view.configurations || question != view.question) tunnels.value = view.copy(configurations = configurations, question = question)
         // An app's own proxy seen since the engine started draws the switch that its rows name (LogSwitch).
         // Restarted from the counters at each screen-on clear of the profile, which sets them back (W9, part 3).
         val cleared = NetworkProcess.screen.value.cleared
@@ -1170,7 +1197,8 @@ class MainActivity : ComponentActivity(), AsksAndroid {
      * review M2); then read by the engine's parser on the worker.
      */
     private fun importFile(uri: android.net.Uri) {
-        tunnels.value = tunnels.value.copy(message = null, photoDeleted = false)
+        tunnels.value = tunnels.value.copy(message = null, photoDeleted = false, fileSaid = null)
+        val era = model.files.era
         reading {
             val name = try {
                 contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
@@ -1179,12 +1207,12 @@ class MainActivity : ComponentActivity(), AsksAndroid {
             } catch (e: RuntimeException) {
                 null
             }
-            val cancel = CancellationSignal()
-            val got = DocumentRead.read(DocumentRead.LIMIT_MS, Import.MAX_TEXT, onLate = cancel::cancel) {
-                contentResolver.openFileDescriptor(uri, "r", cancel)?.let { android.os.ParcelFileDescriptor.AutoCloseInputStream(it) }
-            }
-            when (got) {
-                is DocumentRead.Result.Bytes -> worker.execute { read(got.bytes, name, fromPicture = false) }
+            when (val got = PickedDocument.read(this, uri)) {
+                is DocumentRead.Result.Bytes -> {
+                    // Remembered only where it can be deleted later; anywhere else the sentence under the ways to add one stands alone.
+                    val file = if (PickedDocument.mayDelete(this, uri)) PickedFile.of(uri.toString(), name, got.bytes, era) else null
+                    worker.execute { read(got.bytes, Source.File(name), file) }
+                }
                 DocumentRead.Result.TooLong -> say(Refusals.words(resources, Import.Refused("too-long")))
                 DocumentRead.Result.TooSlow -> say(getString(R.string.import_too_slow))
                 DocumentRead.Result.Unreadable -> say(getString(R.string.import_unreadable))
@@ -1202,7 +1230,7 @@ class MainActivity : ComponentActivity(), AsksAndroid {
      * isolated process within that one's own limit, on a thread of its own.
      */
     private fun importPicture(uri: android.net.Uri) {
-        tunnels.value = tunnels.value.copy(message = null, reading = true, photoDeleted = false)
+        tunnels.value = tunnels.value.copy(message = null, reading = true, photoDeleted = false, fileSaid = null)
         reading {
             val cancel = CancellationSignal()
             val opening = java.util.concurrent.Executors.newSingleThreadScheduledExecutor()
@@ -1231,7 +1259,7 @@ class MainActivity : ComponentActivity(), AsksAndroid {
         // Before a new file takes the place of the one the camera has (askAndroid).
         if (model.asked.out) return
         replacing = null
-        tunnels.value = tunnels.value.copy(message = null, photoDeleted = false)
+        tunnels.value = tunnels.value.copy(message = null, photoDeleted = false, fileSaid = null)
         val file = Capture.newFile(this)
         val uri = Capture.uri(this, file)
         val intent = Capture.intent(this, uri)
@@ -1275,16 +1303,17 @@ class MainActivity : ComponentActivity(), AsksAndroid {
     private fun readPicture(result: QrDecode.Result, photo: Boolean) {
         runOnUiThread { tunnels.value = tunnels.value.copy(reading = false, photoDeleted = photo) }
         when (result) {
-            is QrDecode.Result.Text -> worker.execute { read(result.bytes, null, fromPicture = true) }
+            is QrDecode.Result.Text -> worker.execute { read(result.bytes, Source.Code) }
             is QrDecode.Result.Failed -> say(getString(Refusals.of(result.why)))
         }
     }
 
     /**
      * Reads [text] with the engine's parser: a refusal in words, or the confirmation, which holds the bytes until
-     * the user saves or cancels; refused, they are zeroed at once. Worker thread.
+     * the user saves or cancels; refused, they are zeroed at once. [file] is what they were read from, where that one
+     * may be deleted later. Worker thread.
      */
-    private fun read(text: ByteArray, fileName: String?, fromPicture: Boolean) {
+    private fun read(text: ByteArray, source: Source, file: PickedFile? = null) {
         val reading = try {
             Import.read(Engine.nativeTunnelParse(text))
         } catch (e: RuntimeException) {
@@ -1322,14 +1351,14 @@ class MainActivity : ComponentActivity(), AsksAndroid {
         }
         val taken = names.values.mapNotNull { (it as? TunnelStore.Name.Known)?.name }
         val replacedName = slot?.let { (names[it] as? TunnelStore.Name.Known)?.name }
-        val name = replacedName ?: Import.defaultName(if (fromPicture) null else fileName, { getString(R.string.tunnels_default_name, it) }, taken)
+        val name = replacedName ?: Import.defaultName((source as? Source.File)?.name, { getString(R.string.tunnels_default_name, it) }, taken)
         runOnUiThread {
-            model.held.hold(Import.Pending(text, reading, name))
+            model.held.hold(Import.Pending(text, reading, name, file))
             // The screen went for good while this was read: its bytes are zeroed, and nothing is shown.
             if (model.held.now == null) return@runOnUiThread
             tunnels.value = tunnels.value.copy(
                 message = null,
-                pending = PendingView(reading, name, slot, replacedName?.let(::isolate), chosen = emptySet(), local = false),
+                pending = PendingView(reading, name, slot, replacedName?.let(::isolate), chosen = emptySet(), local = false, source = source),
             )
             if (slot == null) {
                 if (chain.value.choices.isEmpty()) loadChoices() else proposeApps()
@@ -1379,9 +1408,18 @@ class MainActivity : ComponentActivity(), AsksAndroid {
         tunnels.value = tunnels.value.copy(pending = null)
         val apps = view.chosen
         worker.execute {
-            val saved = Changes.save(TunnelStore.of(this), pending, view.name, view.replacing, view.local, apps)
+            val store = TunnelStore.of(this)
+            val saved = Changes.save(store, pending, view.name, view.replacing, view.local, apps)
+            val slot = when (saved) {
+                is Changes.Saved.Added -> saved.slot
+                is Changes.Saved.Replaced -> saved.slot
+                is Changes.Saved.Not -> null
+            }
+            // This saving's own, since only this thread writes.
+            val mark = slot?.let(store::mark)
             runOnUiThread {
                 replacing = null
+                if (slot != null) model.files.saved(slot, pending.file, mark)
                 refreshTunnels()
                 applyTunnels()
                 when (saved) {
@@ -1391,6 +1429,19 @@ class MainActivity : ComponentActivity(), AsksAndroid {
                     is Changes.Saved.Not -> say(Refusals.words(resources, saved.why))
                 }
             }
+        }
+    }
+
+    /**
+     * Deletes the file that the configuration in [slot] was added from, as the user just confirmed (ADR 0072, decision 1): on a
+     * thread of its own, since its bytes are read once more first. What came of it is said beside the configuration.
+     */
+    private fun deleteFile(slot: Int) {
+        val file = model.files.take(slot, TunnelStore.of(this).mark(slot)) ?: return
+        readStates()
+        reading {
+            val said = PickedDocument.delete(this, file)
+            runOnUiThread { tunnels.value = tunnels.value.copy(fileSaid = FileSaid(slot, said)) }
         }
     }
 

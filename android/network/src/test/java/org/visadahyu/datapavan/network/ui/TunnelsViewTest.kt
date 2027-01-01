@@ -41,7 +41,7 @@ class TunnelsViewTest {
             "ok\nendpoint 192.0.2.1 51820\naddress 10.0.0.2/32\ndns 10.0.0.1\nallowed 0.0.0.0/0\neverything 1\npreshared 0\nmtu 1420\nonly org.example.mail",
         ) as Import.Described
         val proposal = Import.Proposal(listOf("org.example.mail"), setOf("org.example.mail"), emptyList(), emptyList(), emptyList(), emptyList())
-        val opened = PendingView(described, "file", replacing = null, replacingName = null, chosen = emptySet(), local = false)
+        val opened = PendingView(described, "file", replacing = null, replacingName = null, chosen = emptySet(), local = false, source = Source.Code)
         val edited = opened.copy(name = "Work", local = true)
         val first = edited.with(proposal)
         assertEquals("Work", first.name)

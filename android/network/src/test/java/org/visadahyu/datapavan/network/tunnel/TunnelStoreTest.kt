@@ -335,6 +335,28 @@ class TunnelStoreTest {
         assertEquals(listOf(two, one), store.state().order)
     }
 
+    /** Each writing of a slot's text has a mark of its own, and a slot with no configuration none (ADR 0072, decision 1). */
+    @Test
+    fun each_writing_of_a_text_has_a_mark_of_its_own() {
+        val store = store()
+        val slot = store.add("one", text)!!
+        val added = store.mark(slot)
+        assertTrue(added != null)
+        store.rename(slot, "two")
+        store.setLocal(slot, true)
+        assertTrue("its text stayed", added === store.mark(slot))
+        store.replace(slot, text, null)
+        val replaced = store.mark(slot)
+        assertTrue("the same text written again", replaced != null && replaced !== added)
+        assertNull("another store, as another process has", store().mark(slot))
+        store.remove(slot, appsWait = true)
+        assertNull(store.mark(slot))
+        val again = store.add("three", text)!!
+        assertTrue(store.mark(again) != null)
+        store.forget()
+        assertNull(store.mark(again))
+    }
+
     @Test
     fun names_are_kept_without_control_or_direction_characters() {
         assertEquals("Work VPN", TunnelStore.cleanName("  Work‮\tVPN\n"))
