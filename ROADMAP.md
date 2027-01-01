@@ -165,16 +165,16 @@ time, and every release costs an offline signing session and texts reviewed in e
    [DESIGN.md §13.3](docs/DESIGN.md#133-v030-behaviour) (2026-12-13); what of them needs no network comes to Datapavan Basic 0.3.0 as well. Their
    feasibility spikes come first, so 0.2.0 does not wait for their results. They were planned as 0.2.1, a number that
    went to the release of 0.2.0's fix (2026-12-11).
-4. **After 0.3.0, a provider's WireGuard configuration in a few taps** (proposed on 2026-12-15; an ADR comes first).
-   Today the user makes the file on the provider's account page, downloads it and imports it into Advanced. Two steps
-   would make this nearly automatic, with Datapavan never holding the provider's password:
-   - for every provider, the tool's guide opens the provider's own download page in the user's browser, the user signs
-     in there, and the downloaded file opens straight in Advanced, which then offers to delete the downloaded copy;
-   - where a provider allows it, Advanced makes the key pair on the phone and registers only the public key, so the
-     private key never becomes a file. Mullvad's accounts, for example, are a number with no password; whether a
-     provider's terms let another app register keys is read first, provider by provider.
+4. **After 0.3.0, a provider's WireGuard configuration with fewer steps, and the downloaded copy deleted** (proposed on 2026-12-15; [ADR
+   0072](docs/decisions/0072-a-providers-wireguard-file.md), accepted on 2027-01-02). Today the user makes the file on the provider's account
+   page, downloads it and imports it into Advanced, and the file stays in Downloads with its private key in clear. What comes:
+   - once the tunnel answered, a button that deletes the downloaded file, where that is safe;
+   - the provider's own page opened in the user's browser from Advanced, where the user signs in, and the file chosen from Downloads after it.
 
-   Never: storing a provider's password, driving its sign-in page, or solving its CAPTCHAs.
+   Not built, and why, in the record: the downloaded file does not open straight in Advanced, and no provider's interface is called. A key
+   pair made on the phone, for whoever runs a server, would be a record of its own.
+
+   Never: storing a provider's password or account number, driving its sign-in page, or solving its CAPTCHAs.
 5. **The release after 0.3.0: a check of the user's own network** (proposed on 2026-12-15; made that release's main subject by
    the maintainer on 2026-12-27; research and an ADR come first). In Advanced, it says whether the network the phone is on
    blocks or tampers with connections, and how: names changed in DNS, server names refused in TLS, addresses blocked, QUIC

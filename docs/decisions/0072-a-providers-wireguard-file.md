@@ -1,0 +1,129 @@
+# 0072. A provider's WireGuard file: a shorter way in, and the copy left behind
+
+- Status: Accepted (by the maintainer on 2027-01-02: «بله، می پذیرم», "yes, I accept", with these put to them: the button that deletes comes
+  only after the first connection that works and only for a file on the phone itself, the provider's page opens from Datapavan with its
+  address fixed in the app, and the downloaded file does not open straight in Datapavan, which costs some four steps). For a release after 0.3.0.
+- Date: 2027-01-02
+- Decided by: the maintainer, on a draft made with AI help and audited once by another reader before the build (2 critical, 9 major and 11
+  minor findings, all taken in).
+- Builds on: ADRs [0035](0035-wireguard-upstream.md), [0041](0041-visibility-and-coexistence.md) (the per-tool guides),
+  [0047](0047-profile-for-phones-that-may-be-searched.md)
+- Amends: ROADMAP.md, v0.2, item 4 (decisions 3 and 4).
+
+## Context
+
+To carry apps through a provider's WireGuard tunnel, the user finds the provider's page, signs in, downloads a file, comes
+back, opens Advanced's page, taps "Add from a file" and finds the file. Android's documents screen opens wherever it stood last.
+
+**The downloaded copy stays where the browser put it, with the private key in clear.** Advanced seals its own copy under a
+Keystore key; the one beside it is open to three groups:
+
+1. **Apps.** On Android 10, every app that holds the storage permission and targets Android 9 or older, or targets 10 and
+   asked for the old storage model. On Android 11 and later, such an app that still targets 10 or older, and every app the
+   user gave "all files". On every version, the app that saved the file.
+2. **Whoever holds the unlocked phone,** by its file manager or by a computer on USB.
+3. **Copies:** a synced folder, a backup, a second download of the same file. A picture of the QR code is open to every app with
+   the photos permission and goes along with a gallery's backup.
+
+Whoever has the file can use the tunnel from anywhere. Deleting it does not undo a reading that has already happened.
+
+WireGuard's own app takes `.conf` and `.zip`, deletes nothing and says nothing of the file (its import code, read on 1 January
+2027). What other clients do after reading was not read, so nothing is claimed in comparison.
+
+## Decisions
+
+**0. One standing sentence under the ways to add a configuration** says that the file, and a picture of its QR code, holds the
+private key, and that the user may want to delete it afterwards. It reaches whoever added a file long ago, cancelled, or chose it
+from a cloud folder, which no button can. (Built; for the next release whatever else is in it.)
+
+**1. A button that deletes the chosen file, and only where that is safe.**
+- **Offered only** where the document belongs to one of Android's own local places (`com.android.providers.downloads.documents`,
+  `com.android.externalstorage.documents`, `com.android.providers.media.documents`), a system app answers for it, and its flags
+  allow deleting. A cloud folder's provider may carry the same flag and would delete the file on its server, for every device.
+  Everywhere else the sentence of decision 0 stands alone.
+- **Offered only after the configuration's first handshake,** beside that configuration, never at the saving. Until then only the
+  parser has accepted the file. Datapavan has no export, and a network that blocks plain WireGuard may leave the user needing the
+  same file for another client.
+- **Before the button:** "Delete NAME? Datapavan cannot give it back. Keep it if another device needs it, or if you could not get a
+  new one." Nothing says that the provider can always make a new one: its site may be blocked, the plan over, or the file an
+  employer's.
+- **Only the very file that was read.** Its address and a SHA-256 of its bytes are kept in memory with the configuration. The bytes
+  are read again just before, and a file that differs is left alone, with a sentence.
+- **After it:** "Deleted from where you picked it. Any other copy still opens this tunnel until whoever gave you the file cancels its
+  key." Never "gone": Android takes the grant back with the deletion, so Datapavan cannot look, and one branch of Android's own
+  provider reports success without looking either.
+- **Nothing is written down for it.** No lasting grant is taken, since Android would keep a record of the file's address for
+  Datapavan. Where the page or the process has ended before the handshake, no button comes; the sentence stands. Under "Keep nothing
+  on this phone" that is the usual case, because leaving the page ends it.
+- A picture gets no button: Android's picture picker gives no document that could be deleted.
+
+**2. The provider's own page opens from "Add a configuration".**
+- One button for each provider whose page a person has read and whose files were tried. It opens in the user's browser, with nothing
+  that says where it was opened from. Datapavan sees nothing of the sign-in.
+- **The address stands in the app** and is shown in words, to be typed or compared. A data pack never changes it: the page asks for a
+  password, so whoever held the data key could otherwise lead users to a page of their own. A wrong address waits for a release.
+- One sentence says that they are listed because their sites make these files, and that Datapavan gets nothing from them.
+- Before it opens, under "Keep nothing on this phone": the browser keeps the page and the download in its own history, and Datapavan
+  closes meanwhile.
+- "Add from a file" asks Android's documents screen to begin in Downloads (`EXTRA_INITIAL_URI`), a wish that a maker's screen may
+  ignore. Every name and type is taken, as today.
+
+**3. No "open with Datapavan" and no entry in "Share".** ROADMAP.md says that the downloaded file opens straight in Advanced; this
+decides against it.
+- **What it costs the user:** from the browser's "Open", about four steps: going back, finding the page, "Add", finding the file. For
+  somebody unpractised they are the hardest ones. strongSwan, WG Tunnel and AmneziaVPN do declare such an entry; WireGuard's own app
+  does not.
+- **Why not:** a file from Downloads reaches another app under an address without its name, and with a type that says nothing. So the
+  entry would have to take every unknown file and stand in the list for each of them, where whoever holds the phone reads it. And any
+  app could put a configuration of its own before the user without having been asked.
+- **The weaker form,** "Share" alone, ends at the same confirmation and behind the same lock, but stands in the same lists.
+- Decision 2 takes two of the four steps away. Whether the rest stops people is seen in the test with real users. If it does, "Share"
+  is looked at again first.
+
+**4. No provider's interface is called, and no account number is typed into Datapavan.** The roadmap's example, a provider whose
+account is a number with no password, goes: that number is the whole credential. Nor is a key made on the phone in this record. Proton's
+page makes the pair itself and takes no public key (its source). Mullvad's website asks for the private key, and a public one is
+registered there only with the account number. Windscribe's was not settled. Such a key can
+come back as what it is, a key pair for whoever runs a server, in a record of its own.
+
+**5. The confirmation tells the user what to compare.** Any app may put a file into Downloads under a provider's name. The
+confirmation asks the user to compare the address with the text on the page where the file was made. The server's name is no help:
+Proton's file names it in a comment alone. The file's own name is shown, and is said to prove nothing.
+
+**6. Pasting is not decided here.** Where a provider's page shows the text beside the download, pasting would leave no file at all.
+Against it stand a keyboard's own memory of the clipboard and its copy on other devices. Both are read first, for the keyboards
+people use.
+
+## Tried to break it
+
+| What could go wrong | What holds |
+|---|---|
+| A hostile app puts a provider's file into Downloads first | True today as well. Decision 5 makes it visible to whoever compares; it does not close it |
+| The file is replaced between the reading and the button | The bytes are read again, and differ |
+| Two files chosen one after the other | The address and the hash belong to the configuration saved from them, not to the last file opened |
+| The only copy is deleted, then ours is wiped | Said before the button: Datapavan cannot give it back, and not everyone can get a new one |
+| A provider's site is taken over | A typed address would reach it too. The button goes in the next release |
+| The button is taken for a recommendation | Said in one sentence; no order of merit, by name |
+
+## What is measured first
+On emulators with Android 10 to 17 and one Samsung phone, for a file saved by Chrome, by Firefox and by the maker's browser:
+1. whether the document carries the flag for deleting, and who answers for it;
+2. whether the file has left Downloads and the recent files afterwards, and whether a maker's bin holds it;
+3. how long the grant lives after the page is left;
+4. whether the documents screen begins in Downloads.
+
+If 1 or 2 fails on a version, that version has the sentence alone.
+
+## Units
+0. The sentence (built).
+1. The button that deletes (decision 1) and the line on comparing (5): Kotlin alone.
+2. The provider's page (2): the address column, its check, the buttons, the first folder.
+
+With each: its strings in eight languages by two readers, `PRIVACY.md` and its page, `docs/VPN.md`, the guide for a phone that may be
+searched, the import's check with the profile on and off, and TalkBack.
+
+## Consequences
+- A file with a key in clear goes away for those who want it, and nobody is told more than is known.
+- Adding a file stays longer than in clients that take "open with".
+- `docs/DATA-PACKS.md` said that a pack changes the tools' facts, ports and guides. Both apps read them from the APK, and it says so now.
+- ROADMAP.md, v0.2, item 4 is rewritten by decisions 1 to 4.

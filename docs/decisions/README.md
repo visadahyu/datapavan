@@ -84,6 +84,7 @@ point 5), and holds them.
 | [0069](0069-the-last-seven-days.md) | The last seven days: a page that says first what it did not see | Accepted |
 | [0070](0070-apps-installed-from-now-on.md) | Apps installed from now on: the user's choice of internet holds from an app's first packet | Accepted |
 | [0071](0071-the-verifier.md) | The Verifier: a second phone checks what this phone's hardware says | Accepted |
+| [0072](0072-a-providers-wireguard-file.md) | A provider's WireGuard file: a shorter way in, and the copy left behind | Accepted |
 
 ## Template
 
