@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: CC0-1.0
-retrieved: 2026-11-09T14:25:26Z
-release: 2026-11
-file: https://download.db-ip.com/free/dbip-asn-lite-2026-11.csv.gz
-file-sha256: 0ea3ba480ed39127fb2ff6bcbea44db14bc978f387efedc28f0411c054c4b1e4
+retrieved: 2027-01-01T09:08:44Z
+release: 2027-01
+file: https://download.db-ip.com/free/dbip-asn-lite-2027-01.csv.gz
+file-sha256: 3402ef90c4f40c735b7ebf5759617b61ca0e9646677ca3f7a44d9d702d4549a5
 licence-statement: https://db-ip.com/db/download/ip-to-asn-lite
-lines: 485292
-v4-ranges: 409312
-v6-ranges: 75978
-as-numbers: 83024
-table-bytes: 2713844
-table-sha256: 1c6676b4a32f116904e9af8a7c9cee83fd1a39093c1137aad9bbe0814d6c8c4d
+lines: 486566
+v4-ranges: 408747
+v6-ranges: 77817
+as-numbers: 83132
+table-bytes: 2727929
+table-sha256: d69f5d004c14c37951766163fc648bcd0d965590f6a8b67e45117c6e8b61620b

@@ -409,6 +409,11 @@ how to have them.
 The floor of what counts as sending in "Now" and the summary, and the grace period, come from a lab run recorded in
 `docs/spikes/` before they ship. How many days, from what amount and how far above start as choices, by ADR 0061's
 names, and are fixed by weeks on a phone in daily use, since ten apps and one night hold no weeks (amended 2026-12-23).
+**Amended 2027-01-01:** 0.3.0 ships the three as they started, chosen and not measured: 30 seconds of grace, a floor of 0
+and a window of ten minutes, as 0.2.0 to 0.2.2 did. A floor of 0 errs to one side: an app that sent anything at all is
+counted, a messenger's keep-alive too, so the view and the summary name too many and leave out none for its size. The
+ten-app session on the A40 comes before the tag and looks for what Advanced breaks and for a mark that nobody can
+explain; the idle night and the three values follow it, in `docs/spikes/`, and change in a later release.
 The lab run: W3's ten-app session and an idle night on the A40 and the emulators, the same lab W8 plans for proxy-like
 behaviour. Every flag on that session is explained in the notes.
 
@@ -546,7 +551,9 @@ On the emulators with Android 10, 11, 15 and 17, by script, with debug builds' s
    (`scripts/screenshots.sh`): labels, 48 dp targets, rows that keep their order, destinations isolated as
    left-to-right tokens in right-to-left text. The strings are translated and reviewed as ADR 0030 sets out, against
    ADR 0025's list of words.
-10. The lab run of decision 4 is recorded in `docs/spikes/`, with every flag explained, before the flags ship.
+10. The lab run of decision 4 is recorded in `docs/spikes/`, with every flag explained, before the flags ship. (Amended
+    2027-01-01: the ten-app session, with every flag of it explained, before 0.3.0 is tagged; the idle night, and the
+    values that both set, after it: decision 4.)
 11. **A test with real users gates the strings.** Before the words are final, a small comprehension test asks
     whether people understand "sent while you were not using it", the summary, the flags and the flag notice
     without fear, and without learning to ignore them. It is part of the redesign's test with real users that

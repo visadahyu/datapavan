@@ -3,6 +3,7 @@ package org.visadahyu.datapavan.safety
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -310,7 +311,7 @@ fun PanicConnectContent(
             style = MaterialTheme.typography.bodyLarge,
         )
         if (advanced && !codeSet && !profileOn) Text(stringResource(R.string.panic_connect_no_code), style = MaterialTheme.typography.bodyMedium)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedButton(onClick = onNo) { Text(stringResource(R.string.profile_cancel)) }
             OutlinedButton(onClick = onYes, modifier = Modifier.testTag("panic-connect-yes")) { Text(stringResource(R.string.panic_connect_yes)) }
         }

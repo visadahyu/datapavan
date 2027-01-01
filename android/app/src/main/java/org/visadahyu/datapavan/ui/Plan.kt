@@ -106,17 +106,19 @@ internal fun PlanEntry(
             Spacer(Modifier.height(4.dp))
             if (due != null) {
                 Text(stringResource(R.string.plan_health_question, dateText(due.start)), style = MaterialTheme.typography.bodyMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = { onAnswer(HealthAnswer.WORKS) }) { Text(stringResource(R.string.plan_health_works)) }
                     TextButton(onClick = { onAnswer(HealthAnswer.SOMETHING_WRONG) }) { Text(stringResource(R.string.plan_health_wrong)) }
                 }
             }
             if (cameBack) Text(stringResource(R.string.plan_came_back), style = MaterialTheme.typography.bodyMedium)
             Text(
-                first?.let { stringResource(R.string.plan_entry_first, title(it)) } ?: stringResource(R.string.plan_entry_none),
+                // On the overview, which whoever opens Datapavan sees first, no name of an app that may watch.
+                first?.let { stringResource(R.string.plan_entry_first, if (namedOnOverview(it)) title(it) else stringResource(R.string.filter_control)) }
+                    ?: stringResource(R.string.plan_entry_none),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = onStart) { Text(stringResource(R.string.plan_open)) }
                 if (hasJournal) TextButton(onClick = onJournal) { Text(stringResource(R.string.journal_title)) }
             }
@@ -339,6 +341,11 @@ private fun PlanCard(
             Text(stringResource(R.string.plan_card_progress, index + 1, count), style = MaterialTheme.typography.labelMedium)
             Text(title(item), style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(4.dp))
+            // Before what the card advises, since that is what is read first.
+            if (item.care == Care.CONTROL) {
+                Text(stringResource(R.string.plan_care_control), style = MaterialTheme.typography.bodyMedium)
+                Spacer(Modifier.height(4.dp))
+            }
             Text(bodyText(item, installed), style = MaterialTheme.typography.bodyMedium)
             // What Android shows the app holds, then apart what it may also hold, which Android on this phone does not
             // say; their pages follow the card's own buttons (ADR 0059, point 8).
@@ -353,7 +360,7 @@ private fun PlanCard(
             when {
                 before == null -> Text(stringResource(R.string.plan_reading), style = MaterialTheme.typography.bodyMedium)
                 !careDone -> {
-                    Text(stringResource(if (item.care == Care.CONTROL) R.string.plan_care_control else R.string.plan_care_untested), style = MaterialTheme.typography.bodyMedium)
+                    if (item.care != Care.CONTROL) Text(stringResource(R.string.plan_care_untested), style = MaterialTheme.typography.bodyMedium)
                     OutlinedButton(onClick = onAccept) { Text(stringResource(R.string.plan_care_continue)) }
                 }
                 else -> {
@@ -382,7 +389,7 @@ private fun PlanCard(
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
                 Button(onClick = onNext, enabled = before != null && !reading) {
                     Text(stringResource(if (index + 1 < count) R.string.plan_next else R.string.plan_finish))
                 }
@@ -506,7 +513,7 @@ internal fun JournalScreen(
                     TextButton(onClick = { confirming = true }) { Text(stringResource(R.string.journal_delete)) }
                 } else {
                     Text(stringResource(R.string.journal_delete_confirm), style = MaterialTheme.typography.bodyMedium)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         TextButton(onClick = { confirming = false; onDelete() }) { Text(stringResource(R.string.journal_delete_yes)) }
                         TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.journal_cancel)) }
                     }
@@ -669,6 +676,9 @@ internal fun labelKeys(item: PlanItem, sdk: Int = Build.VERSION.SDK_INT): List<S
     val devices = if (Screen.DEVICE_ADMINS in item.screens) listOf("device_admin") else emptyList()
     return quoted + devices + item.screens.filter { screenAvailable(it, sdk) }.mapNotNull(::screenLabel)
 }
+
+/** Whether the overview names [item]'s app: not one that holds access to the screen, to notifications or to manage the device. */
+internal fun namedOnOverview(item: PlanItem): Boolean = item.care != Care.CONTROL
 
 @StringRes
 private fun shortName(reason: PlanReason) = when (reason) {

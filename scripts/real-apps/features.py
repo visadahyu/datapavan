@@ -52,7 +52,10 @@ PUBLIC_SUFFIX = os.path.join(ROOT, "data", "public-suffix", "icann.dat")
 ASN_TABLE = os.path.join(ROOT, "data", "asn-table", "asn.bin")
 # PREREG-2b's pinned tables (its "Pinned tables"): the Public Suffix List and the ASN table, by SHA-256.
 PSL_SHA256 = "0ecb35ffbf03e4b303fedbcf265686ea330fe8b39dcd84bbf98605ea5b150613"
-ASN_SHA256 = "1c6676b4a32f116904e9af8a7c9cee83fd1a39093c1137aad9bbe0814d6c8c4d"
+# PREREG-2b's nights of 2026 were read with the November 2026 table, 1c6676b4a32f116904e9af8a7c9cee83fd1a39093c1137aad9bbe0814d6c8c4d
+# (commit eeffd1c of data/asn-table): to do that reading again, take that commit and that hash. From 0.3.0 the lab build
+# carries the release's table, DB-IP's of January 2027, and a session with it is held to that one.
+ASN_SHA256 = "d69f5d004c14c37951766163fc648bcd0d965590f6a8b67e45117c6e8b61620b"
 
 
 def sha256_of(data_or_path):
