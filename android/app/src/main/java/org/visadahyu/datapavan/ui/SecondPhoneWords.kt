@@ -188,9 +188,10 @@ internal object SecondPhoneWords {
 
     private fun noChange(told: Told.NoChange, today: LocalDate): List<SecondItem> = buildList {
         addAll(compared(told.phone))
-        // A day that has not come, by a clock that was wrong then, is none to count from.
-        val since = told.phone.first.takeIf { it <= today }
-        add(if (since == null) SecondItem.Line(R.string.second_no_change) else SecondItem.Line(R.string.second_no_change_since, since.toString()))
+        // The day of the check that this one was held against, and no "since": what was found in between and not accepted is not in what is remembered. And none that has not come, by a clock
+        // that was wrong then.
+        val from = told.phone.last.takeIf { it <= today }
+        add(if (from == null) SecondItem.Line(R.string.second_no_change) else SecondItem.Line(R.string.second_no_change_from, from.toString()))
         if (!told.isWritten) add(SecondItem.Line(R.string.second_not_written))
     }
 
@@ -439,7 +440,7 @@ internal object SecondPhoneWords {
         RememberedPhones.Remembering.FAILED -> R.string.second_remember_failed
     }
 
-    /** The page of a [phone] that is remembered: its days, and what is kept of it in words. */
+    /** The page of a [phone] that is remembered: since when it is, of which check the rest is, and what is kept of it in words. Nothing there speaks of what came since. */
     fun phone(phone: RememberedPhone, today: LocalDate): List<SecondItem> = buildList {
         for ((words, day) in listOf(R.string.second_phone_first to phone.first, R.string.second_phone_last to phone.last)) if (day <= today) add(SecondItem.Line(words, day.toString()))
         add(SecondItem.Heading(R.string.second_phone_kept))

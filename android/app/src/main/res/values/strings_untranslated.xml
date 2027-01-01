@@ -85,7 +85,7 @@
     <string name="second_known_title">A phone that knows this one asks again</string>
     <string name="second_known_since">It has been able to recognise this phone since %1$s.</string>
     <string name="second_known_before">Someone let it recognise this phone at an earlier check.</string>
-    <string name="second_known_go_on">If you go on, it can see that the same phone answers, and what changed since its last check.</string>
+    <string name="second_known_go_on">If you go on, it can see that the same phone answers, and what differs from what it remembers of it.</string>
     <string name="second_known_new">If you answer as a new phone, the other phone says that it does not recognise this one. It is not told that this phone could have answered as before.</string>
     <string name="second_known_nothing">Choose that too if the other phone said that it remembers nothing for these digits.</string>
 
@@ -126,8 +126,9 @@
     <!-- Where this phone keeps nothing longer. It does not say why: the phone that checks never names the setting. -->
     <string name="second_phones_short">This phone forgets them as soon as its screen turns off.</string>
     <string name="second_phone_number">Phone %1$d</string>
-    <string name="second_phone_first">No change but updates since: %1$s</string>
-    <string name="second_phone_last">Last check without a change: %1$s</string>
+    <!-- Two days. Neither may say that nothing changed since: a change that was found and not accepted is written down nowhere. -->
+    <string name="second_phone_first">Remembered, or remembered anew, on: %1$s</string>
+    <string name="second_phone_last">What stands below is of the check of: %1$s</string>
     <string name="second_phone_title">A phone that this one remembers</string>
     <string name="second_phone_kept">What is remembered of it</string>
     <string name="second_phone_key">Its public key and the numbers of its certificates are kept too. Nothing of this leaves this phone.</string>
@@ -147,27 +148,28 @@
     <!-- A later check's result. %1$s: a day. -->
     <string name="second_compared">Compared with:</string>
     <string name="second_no_change_title">No change seen</string>
-    <string name="second_no_change_since">No change seen since %1$s. The same key answered.</string>
-    <string name="second_no_change">No change seen since the last check. The same key answered.</string>
+    <!-- %1$s: the day of the check that is remembered. Not "since": a change that was found in between and not accepted is written down nowhere. -->
+    <string name="second_no_change_from">The same key answered. Nothing but updates differs from the check of %1$s.</string>
+    <string name="second_no_change">The same key answered. Nothing but updates differs from what is remembered.</string>
     <string name="second_same_key">It is the key that was recognised, not the phone in front of you. Someone who holds the remembered phone can let it answer for another one.</string>
-    <string name="second_newer">Newer than at the last check, or said for the first time. An update does this:</string>
-    <string name="second_not_written">This check could not be written down, so the next one will be compared with the one before it.</string>
+    <string name="second_newer">Newer than what is remembered, or said for the first time. An update does this:</string>
+    <string name="second_not_written">This check could not be written down, so the next one will be compared with the same as this one.</string>
     <string name="second_changed_title">Something changed</string>
-    <string name="second_changed">The same key answered, but that phone\'s hardware does not say the same as at the last check.</string>
-    <string name="second_change_lock">The lock of the bootloader is not as it was. Some people unlock it to install a system of their own, and some repair services do.</string>
-    <string name="second_change_start">Another kind of system started than at the last check. This happens when someone installs one, or a repair service does.</string>
-    <string name="second_change_key">Another key confirmed the system than at the last check. This happens when another system was installed.</string>
-    <string name="second_change_key_before">Key at the last check: %1$s</string>
+    <string name="second_changed">The same key answered, but that phone\'s hardware does not say what is remembered.</string>
+    <string name="second_change_lock">The lock of the bootloader is not as it is remembered. Some people unlock it to install a system of their own, and some repair services do.</string>
+    <string name="second_change_start">Another kind of system started than the one that is remembered. This happens when someone installs one, or a repair service does.</string>
+    <string name="second_change_key">Another key confirmed the system than the one that is remembered. This happens when another system was installed.</string>
+    <string name="second_change_key_before">Key that is remembered: %1$s</string>
     <string name="second_change_chip">Another part of the hardware answered: the secure chip before and the main processor now, or the other way round. This happens when the chip has an error.</string>
-    <string name="second_change_edition">Another edition of Datapavan answered than at the last check. Each has a key of its own.</string>
-    <string name="second_change_model">The hardware names another model than at the last check. Then another phone may have answered.</string>
-    <string name="second_change_build">The version and the patches are the same as at the last check, but the build that started is another one. A small update can cause this.</string>
-    <string name="second_older">Older than at the last check</string>
-    <string name="second_before">At the last check: %1$s</string>
+    <string name="second_change_edition">Another edition of Datapavan answered than the one that is remembered. Each has a key of its own.</string>
+    <string name="second_change_model">The hardware names another model than the one that is remembered. Then another phone may have answered.</string>
+    <string name="second_change_build">The version and the patches are the same as those that are remembered, but the build that started is another one. A small update can cause this.</string>
+    <string name="second_older">Older than what is remembered</string>
+    <string name="second_before">Remembered: %1$s</string>
     <string name="second_older_why">This happens when someone installs an older system again, for example at a repair.</string>
-    <string name="second_untold">Said at the last check, and not now</string>
+    <string name="second_untold">Remembered, and not said now</string>
     <string name="second_untold_why">An error or an update can cause this.</string>
-    <string name="second_changed_means">If nobody installed, updated or repaired anything on that phone since then, treat this as a serious warning.</string>
+    <string name="second_changed_means">If nobody installed, updated or repaired anything on that phone since the check that is remembered, treat this as a serious warning.</string>
     <string name="second_value_model">The model</string>
     <string name="second_value_android">Android\'s version</string>
     <string name="second_value_patch">Android\'s security patch</string>
@@ -196,8 +198,8 @@
     <string name="second_remember_undo">You can forget it again at any time, under \"%1$s\".</string>
     <string name="second_remember">Remember this phone</string>
     <string name="second_remember_now_title">Remember this from now on?</string>
-    <string name="second_remember_changed">The next check is then compared with what that phone answered today. What was remembered before goes, and \"no change\" will count from today.</string>
-    <string name="second_remember_anew">Choose this only if you know that it is the same phone. Its new key then takes the place of the old one, and \"no change\" will count from today. If it is another phone, leave this page and begin a new check.</string>
+    <string name="second_remember_changed">The next check is then compared with what that phone answered today. What was remembered before goes.</string>
+    <string name="second_remember_anew">Choose this only if you know that it is the same phone. Its new key then takes the place of the old one. If it is another phone, leave this page and begin a new check.</string>
     <string name="second_remember_now">Remember this from now on</string>
     <string name="second_remembered">Remembered as:</string>
     <string name="second_remember_full">This phone remembers 50 others already, and no more fit. Forget one of them first.</string>

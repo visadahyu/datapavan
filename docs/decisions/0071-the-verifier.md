@@ -99,7 +99,8 @@ Three kinds of result: no change seen, something changed, the check could not be
 
 - **First check:** "There is nothing to compare with yet. The hardware says: … At the next check, Datapavan can say whether the key or the system's state has changed."
 - **For now only:** the same, with "Nothing is kept of this check, so the next one will be a first one too."
-- **No change:** "No change seen since 12 March. The same key answered. The bootloader is locked and the maker's system started, as at the last check."
+- **No change:** "No change seen", and under it: "The same key answered. Nothing but updates differs from the check of 12 March." Not "since 12 March", as this record had it until 2027-01-01: after a change that was found and not accepted the old values stay (decision 7), so the next
+  check knows nothing of it, and no sentence may speak as if it did. For the same reason a change is told beside "what is remembered", and never beside "the last check".
 - **Not recognised:** "This phone did not answer as the one you remember. It answered for now only, was reset, had Datapavan's data deleted, or is another phone."
 - **Under each of these, always:** "This check does not find apps that spy. It looks only at the system itself and at how it was started. It also does not see a break-in that changes nothing there."
 
@@ -278,7 +279,7 @@ make a lasting key or remember a phone. **No hardware has shown any of it yet,**
 - **Told beside decision 6's list:** another model, and a value that the hardware said before and does not say now. One that it says now and did not before counts as an update's.
   The secure chip and the edition are among the differences too: after a new key nothing else would say that the phone answers from a weaker place than before, or by another app.
 - **An update that could not be written down** is told with "no change": the next check is then held against the older values, and would not tell a phone that went back to them.
-- **The first day begins anew with "Remember this from now on",** since "No change seen since 12 March" would otherwise reach over the change. It is never before the day of the list of withdrawn keys that the answer was held against, so that a clock which lost its time does not make it years.
+- **The first day begins anew with "Remember this from now on":** it is the day on which the values became what each check is held against, and no day since which nothing changed. It is never before the day of the list of withdrawn keys that the answer was held against, so that a clock which lost its time does not make it years.
 - **What is remembered is one file,** sealed with AES-256-GCM under a key of its own, and there only while a phone is remembered. It is read back once it is written, since Android's own class for such files only logs that the disk failed. Where it cannot be opened now, no check is made, rather than one that looks like a first. Where it never opens again that is said until the user has all of it forgotten. There is room for
   50 phones, and for 40 signs of a name. The digits of a new pair are never those of a phone that is remembered, so none are given while that cannot be read.
 - **That key works on an unlocked phone alone, but not on Android 12 to 14.** There Android refuses such a key on a phone without a screen lock, deletes it as the screen lock is taken off, and does not let it be used after an unlocking by a face
@@ -301,6 +302,8 @@ may not be recognised at a later check though nothing changed on them. What the 
 - **"Phones that this one remembers"** is a button on the first page of "Check another phone", and a later check begins at the page of one. Both buttons are always there, whether or not something is behind them.
 - **No check is begun while what is remembered cannot be read,** and a page says why: without it, every check would look like a first one. One that never opens again can be forgotten there.
 - **Each kind of result is a page of its own,** with a title, a tag and first words that no other has. That nothing differs is not said of a phone that was not recognised. The words of care stand above every change and every phone that was not recognised.
+- **What the two days say.** On the page of a phone that is remembered the first is "Remembered, or remembered anew, on", and the last "What stands below is of the check of". The first stays there because whoever finds a newer day than they know of learns that somebody else tapped
+  "Remember this from now on". Until the review of 3b they read as days without a change, also straight after a check that had found one.
 - **A day that has not come** is not said, on either phone.
 - **A yes is used once,** and made by the tap itself. After a failure the page with the button is asked again.
 - **What outlives a page.** In what Android keeps for a screen there is no name, no pair but in the digits, and no result that was held against what is remembered or could be remembered: where Android ends the app at such a result, the first page says that it is gone. A result for now only, and a check that was not made, come back as before. A

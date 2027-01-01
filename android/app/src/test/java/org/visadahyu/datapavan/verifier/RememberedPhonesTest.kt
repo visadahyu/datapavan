@@ -149,7 +149,7 @@ class RememberedPhonesTest {
         assertTrue(told().isWritten)
     }
 
-    /** A phone that was without power for long has a day of years ago, and "no change seen since" would reach back to it. */
+    /** A phone that was without power for long has a day of years ago, and the next result would name that as the day of the check before. */
     @Test
     fun `no first day is before the list that the answer was held against`() {
         today = LocalDate.of(2021, 5, 1)

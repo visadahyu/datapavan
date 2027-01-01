@@ -14,10 +14,12 @@ import org.visadahyu.datapavan.verifier.CheckingFlow
 import org.visadahyu.datapavan.verifier.PictureFailure
 import org.visadahyu.datapavan.verifier.PictureRead
 import org.visadahyu.datapavan.verifier.WhyNot
+import org.visadahyu.datapavan.verifier.Yes
 import org.visadahyu.datapavan.verifier.Checked
 import org.visadahyu.datapavan.verifier.Held
 import org.visadahyu.datapavan.verifier.LastingKey
 import org.visadahyu.datapavan.verifier.MayRemember
+import org.visadahyu.datapavan.verifier.PhonesPlace
 import org.visadahyu.datapavan.verifier.PhoneState
 import org.visadahyu.datapavan.verifier.Recognisers
 import org.visadahyu.datapavan.verifier.RememberedPhone
@@ -387,7 +389,7 @@ class SecondPhoneWordsTest {
     )
     private val untoldNow = same.copy(model = null, osVersion = null, osPatchLevel = null, vendorPatchLevel = null, bootPatchLevel = null)
     private val noChange = listOf(
-        beside(same), (beside(same) as Told.NoChange).copy(isWritten = true), beside(same.copy(osPatchLevel = 202_701, osVersion = 170_000, bootHash = "ee")), beside(same, phone.copy(first = today.plusDays(1))),
+        beside(same), (beside(same) as Told.NoChange).copy(isWritten = true), beside(same.copy(osPatchLevel = 202_701, osVersion = 170_000, bootHash = "ee")), beside(same, phone.copy(last = today.plusDays(1))),
     )
     private val changed = changes.values.map { beside(it) } + beside(untoldNow)
     private val notRecognised = listOf(
@@ -406,12 +408,12 @@ class SecondPhoneWordsTest {
         assertEquals(listOf("No change seen", "Something changed", "Not recognised", "What the other phone answered", "The check could not be made"), titles.map { text(it.single()) })
         assertEquals(listOf("second-no-change", "second-changed", "second-not-recognised", "second-result", "second-not-made"), kinds.map { kind -> kind.map(::resultTag).toSet().single() })
         // The words of no change stand under no other result, in no form; nor does any other say that a phone stayed as it was.
-        val none = setOf(R.string.second_no_change_title, R.string.second_no_change, R.string.second_no_change_since, R.string.second_not_written)
+        val none = setOf(R.string.second_no_change_title, R.string.second_no_change, R.string.second_no_change_from, R.string.second_not_written)
         for (told in kinds.drop(1).flatten()) {
             assertEquals("$told", emptySet<Int>(), words(result(told)).toSet() intersect none)
-            assertFalse("$told", words(result(told)).any { "No change" in text(it) || "not changed" in text(it) })
+            assertFalse("$told", words(result(told)).any { NOTHING_CHANGED.containsMatchIn(text(it)) })
         }
-        for (told in noChange) assertEquals("$told", 1, words(result(told)).count { it == R.string.second_no_change || it == R.string.second_no_change_since })
+        for (told in noChange) assertEquals("$told", 1, words(result(told)).count { it == R.string.second_no_change || it == R.string.second_no_change_from })
         // And what was not recognised says so before anything that its hardware says.
         for (told in notRecognised) {
             val page = words(result(told))
@@ -421,10 +423,88 @@ class SecondPhoneWordsTest {
         assertEquals("each way in which it was not has its own words", 5, notRecognised.mapNotNull { told -> words(result(told)).firstOrNull { "did not answer as the one" in text(it) } }.toSet().size)
     }
 
+    /** What is remembered, in this test's memory alone, and the day on this phone. */
+    private val place = object : PhonesPlace {
+        var phones = emptyList<RememberedPhone>()
+        override fun read() = Held.Phones(phones)
+        override fun write(phones: List<RememberedPhone>): Boolean {
+            this.phones = phones
+            return true
+        }
+
+        override fun forget() = write(emptyList())
+    }
+    private var now = LocalDate.of(2027, 3, 12)
+    private val memory = RememberedPhones({ place }, { now })
+
+    /** A check on the day [month]/[day] of the one phone that is remembered, or of a new one, as the pages have it told. */
+    private fun check(month: Int, day: Int, facts: CheckResult.Facts): Told {
+        now = LocalDate.of(2027, month, day)
+        return memory.told("12345", place.phones.singleOrNull(), facts)
+    }
+
+    /** [items] as they are read, with their days and values in them. */
+    private fun read(items: List<SecondItem>): List<String> = items.mapNotNull { item ->
+        when (item) {
+            is SecondItem.Line -> text(item.words).replace("%1${'$'}s", item.value.orEmpty())
+            else -> words(listOf(item)).singleOrNull()?.let(::text)
+        }
+    }
+
+    private fun phonesPage() = read(SecondPhoneWords.phone(place.phones.single(), now))
+    private val days = Regex("""\d{4}-\d{2}-\d{2}""")
+
+    /**
+     * A check that finds a change, or does not recognise the phone, writes nothing down until the user accepts it. So no later page knows of it, and none may speak as if it did: each day
+     * that is said is the one of the check that is meant, and nothing says that there was no change from one day to another (the review of 3b, 1).
+     */
     @Test
-    fun `no change says since when, whose key it was, and what it does not say`() {
+    fun `no day is said of a time in which a change may have been found`() {
+        fun days(anew: String, of: String) = listOf("Remembered, or remembered anew, on: $anew", "What stands below is of the check of: $of")
+        fun page(anew: String, of: String) {
+            val page = phonesPage()
+            assertEquals("the page's first two lines", days(anew, of), page.take(2))
+            assertTrue("and no other day: $page", page.drop(2).none(days::containsMatchIn))
+            assertFalse("$page", page.any { NOTHING_CHANGED.containsMatchIn(it) || "since" in it || "without a change" in it })
+        }
+        // After a first check, which compared nothing.
+        assertEquals(RememberedPhones.Remembering.DONE, memory.remember(check(3, 12, new), Yes.given()))
+        page("2027-03-12", "2027-03-12")
+        fun same(month: Int, day: Int, from: String) {
+            val told = check(month, day, same)
+            assertTrue("$told", told is Told.NoChange)
+            val result = read(SecondPhoneWords.result(told, now))
+            assertTrue("$result", "The same key answered. Nothing but updates differs from the check of $from." in result)
+            assertEquals("the second is the list's of withdrawn keys", listOf(from, "2026-12-30"), result.flatMap { line -> days.findAll(line).map { it.value } })
+        }
+        same(3, 15, from = "2027-03-12")
+        page("2027-03-12", "2027-03-15")
+        // A change that was not accepted, and the page straight after it.
+        assertTrue(check(3, 20, same.copy(osPatchLevel = 202_601)) is Told.Changed)
+        page("2027-03-12", "2027-03-15")
+        // A phone that was not recognised: for now only, and with a key that nobody accepted.
+        for (facts in listOf(sound, new)) assertTrue(check(3, 25, facts) is Told.NotRecognised)
+        page("2027-03-12", "2027-03-15")
+        // It was brought up to date again. The change of 20 March is known to nobody here, and no sentence reaches over it.
+        same(4, 1, from = "2027-03-15")
+        page("2027-03-12", "2027-04-01")
+        // "Remember this from now on": of the check that found the change, and so no day without one.
+        assertEquals(RememberedPhones.Remembering.DONE, memory.remember(check(4, 5, same.copy(bootKey = "cc")), Yes.given()))
+        page("2027-04-05", "2027-04-05")
+        assertTrue("the values from before are not taken back in silence", check(4, 9, same) is Told.Changed)
+        page("2027-04-05", "2027-04-05")
+    }
+
+    /** What is remembered is not the last check, where that one found a change which nobody accepted. */
+    @Test
+    fun `nothing is compared with the last check in words`() {
+        for ((name, text) in texts) if (name.startsWith("second_")) assertFalse(name, "last check" in text)
+    }
+
+    @Test
+    fun `no change says from which check, whose key it was, and what it does not say`() {
         val page = result(noChange.first())
-        assertEquals(listOf(SecondItem.Line(R.string.second_compared), SecondItem.Phone("Maryam", 3), SecondItem.Line(R.string.second_no_change_since, "2026-12-01"), SecondItem.Line(R.string.second_not_written)), page.take(4))
+        assertEquals(listOf(SecondItem.Line(R.string.second_compared), SecondItem.Phone("Maryam", 3), SecondItem.Line(R.string.second_no_change_from, "2026-12-10"), SecondItem.Line(R.string.second_not_written)), page.take(4))
         assertTrue(SecondItem.Line(R.string.second_same_key) in page)
         assertFalse("what was written down is not spoken of", R.string.second_not_written in words(result(noChange[1])))
         assertFalse("nor that nothing is newer", R.string.second_newer in words(page))
@@ -515,5 +595,10 @@ class SecondPhoneWordsTest {
     fun `a memory that cannot be read now and one that never will have words of their own`() {
         assertEquals(listOf(null, R.string.second_closed, R.string.second_lost), listOf(Held.Phones(emptyList()), Held.Closed, Held.Lost).map(SecondPhoneWords::unread))
         assertEquals(listOf(R.string.second_after, R.string.second_after_new, R.string.second_after_known), Checked.Kept.entries.map { SecondPhoneWords.after(it).words })
+    }
+
+    private companion object {
+        /** That nothing changed, in the forms that a text here has for it: of a result without a change alone. */
+        val NOTHING_CHANGED = Regex("""\b[Nn]o change\b|not changed|\b[Nn]othing (but|else|changed|differs)\b""")
     }
 }

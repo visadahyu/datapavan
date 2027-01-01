@@ -39,9 +39,12 @@ internal data class RememberedPhone(
     val name: String?,
     val key: LastingKey,
     val state: PhoneState,
-    /** The day since which nothing but an update was seen: of the first check, or of the last "Remember this from now on". Never one before the list that was held against it. */
+    /**
+     * The day on which a yes made what was said the ground of each comparison: of the first check, or of the last "Remember this from now on". Never one before the list that was held
+     * against it. **It is no day since which nothing changed:** a check that found a change, or did not recognise the phone, is written down nowhere until the user accepts it.
+     */
     val first: LocalDate,
-    /** The day of the last check that found no change. */
+    /** The day of the check that [state] is of: of that yes, or of the last check since that differed by updates alone. The next one is held against it. */
     val last: LocalDate,
 )
 

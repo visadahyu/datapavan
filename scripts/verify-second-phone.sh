@@ -1031,7 +1031,7 @@ if facts_told; then
     page second-known 30 "Advanced does not say that the phone that asks knows it"
     press second-as-known
     reads second-changed
-    scroll_to "Older than at the last check" || fail "an older patch is not told as older"
+    scroll_to "Older than what is remembered" || fail "an older patch is not told as older"
     press second-remember
     within 30 remembered_as || fail "after the tap the page says: $(said_by second-remembering)"
 
