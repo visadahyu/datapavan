@@ -87,8 +87,8 @@ private fun <T> Entries(all: List<T>, entry: @Composable (T, Modifier) -> Unit) 
 }
 
 @Composable
-private fun Entry(words: String, tag: String, enabled: Boolean, place: Modifier, onClick: () -> Unit) =
-    OutlinedButton(onClick = onClick, enabled = enabled, modifier = place.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { ButtonWords(words) }
+private fun Entry(words: String, tag: String, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) =
+    OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { ButtonWords(words) }
 
 /** What takes the whole list away, beneath it and apart from it: by its place, its look and its words nobody takes it for one more entry. */
 @Composable

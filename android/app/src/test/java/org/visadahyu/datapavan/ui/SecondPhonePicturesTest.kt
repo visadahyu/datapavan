@@ -41,7 +41,7 @@ class SecondPhonePicturesTest {
         assertTrue("internal fun ButtonWords(words: String) = Text(words, style = LocalTextStyle.current.copy(textAlign = TextAlign.Center))\n" in pages)
         // The memory's lists have two kinds of their own, as high and as wide.
         val lists = File("src/main/java/org/visadahyu/datapavan/ui/SecondPhoneMemory.kt").readText()
-        assertTrue("OutlinedButton(onClick = onClick, enabled = enabled, modifier = place.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { ButtonWords(words) }\n" in lists)
+        assertTrue("OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { ButtonWords(words) }\n" in lists)
         assertTrue("TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(\"second-forget-all\")) { ButtonWords(" in lists)
         for (cut in listOf("maxLines", "TextOverflow", "IconButton", ".height(", ".width(")) assertFalse(cut, cut in lists)
         // Digits are spelled in both places where they stand to be compared.
