@@ -5,6 +5,7 @@ import android.database.Cursor;
 import android.database.MatrixCursor;
 import android.os.CancellationSignal;
 import android.os.ParcelFileDescriptor;
+import android.provider.DocumentsContract;
 import android.provider.DocumentsContract.Document;
 import android.provider.DocumentsContract.Root;
 import android.provider.DocumentsProvider;
@@ -22,6 +23,8 @@ import java.nio.file.Files;
  * {@link WorkActivity}'s extra "document" puts the file there, and "document-there" says whether it still is.
  */
 public final class WorkDocuments extends DocumentsProvider {
+    /** As the manifest has it. */
+    private static final String AUTHORITY = "org.visadahyu.datapavan.workload.documents";
     private static final String NAME = "wg-import-own.conf";
     private static final String TITLE = "Datapavan workload files";
     private static final String DIRECTORY = "files";
@@ -43,6 +46,8 @@ public final class WorkDocuments extends DocumentsProvider {
         try {
             byte[] bytes = Base64.decode(base64, Base64.DEFAULT);
             Files.write(file(context).toPath(), bytes);
+            // The documents screen keeps the places that each provider named when it first asked, and asks again only when told.
+            context.getContentResolver().notifyChange(DocumentsContract.buildRootsUri(AUTHORITY), null);
             Log.i(WorkActivity.TAG, "document kept " + bytes.length);
         } catch (IOException | IllegalArgumentException e) {
             Log.i(WorkActivity.TAG, "document failed " + e.getClass().getSimpleName());
