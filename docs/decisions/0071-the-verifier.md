@@ -1,7 +1,7 @@
 # 0071. The Verifier: a second phone checks what this phone's hardware says
 
 - Status: Accepted (by the maintainer on 2026-12-31: «بله، ساخته شود», "yes, build it", with these put to them: begun without a camera, the QR reader new to Basic, nothing kept on the checked phone without a yes, an unlocked phone not remembered, "reported lost" not
-  read but said to be there, and the profile without a memory, which somebody who checks often can guess). For a release after 0.3.0. Built so far: unit 1, the core, which shows nothing yet ("As built", at the end).
+  read but said to be there, and the profile without a memory, which somebody who checks often can guess). For a release after 0.3.0. Built so far: units 1, 2a and 2b ("As built", at the end).
 - Date: 2026-12-31
 - Decided by: the maintainer, on a draft made with AI help and audited once by another reader before the build (no critical, 8 major and 9 minor findings, all taken in).
 - Builds on: ADRs [0040](0040-own-safety-in-an-untrusted-environment.md) (decision 6, the check from outside), [0045](0045-three-editions-of-one-app.md) (a mode of Basic; Advanced never asks for the camera), [0025](0025-guided-check-and-traffic-facts.md) (facts, no alarms),
@@ -177,6 +177,7 @@ Nothing from the audit is in it: no app, no finding, no use of the phone. A chan
 - **Accepted:** the answer cannot be typed, so somebody who cannot see and checks alone still has to point one phone at the other. A touch of the two phones (NFC) is looked at if the test shows that this fails.
 - **Accepted:** the preset dictionary knows few makers' certificates, so some phones need more codes than others.
 - Basic gets a reader and a writer of QR codes, and in 2b the camera permission.
+- **Accepted:** with 2b the photo by the camera app goes from Basic, unless the permission is held: for the codes of an answer, and on a checked phone with Basic for the digits' code, which are typed there.
 
 ## As built
 
@@ -226,3 +227,20 @@ Nothing from the audit is in it: no app, no finding, no use of the phone. A chan
 - **The answer's format** comes with the reason where it is another one, so that the page names the phone that needs the update (decision 4).
 - **A result has the line that leads to the page on Datapavan's mistakes,** as every page that judges (ADR 0039, gate 7).
 - **Size:** Basic's release APK grew by 135,480 bytes, to 5,910,360, and Advanced's by 75,876, to 18,268,902, with the words in English alone. No native library changed.
+
+**Unit 2b, the live camera** (2027-01-01), in Basic alone, from Google Play too, by Camera2 and no library (`verifier/LiveCamera.kt`, `ScanFrames.kt`, `Aiming.kt`; `ui/SecondPhoneCamera.kt`). **No real camera has read a code with it yet:** its frames were drawn by the tests, and what follows about reading is measured on those.
+
+- **The permission** stands in a manifest of its own, which the build adds to Basic's variants. Advanced's build fails where a merged manifest holds it, and Basic's where a camera would be needed to install it.
+- **It is asked for by the button "Scan" and nowhere else.** Above the button stand what the camera is for, that no picture is kept, what becomes of the permission, and from Android 12 on that Android itself notes the use, where anyone who opens the phone's settings can see it. After a no the page says how to go on with pictures, and asks nothing by itself.
+- **Given back once no check is open,** from Android 13 on, also at the next start after a process that ended in the middle of a check. Android takes it when Basic is no longer in front, and ends Basic's processes with it; given back at once, it would end the check behind a picker. On Android 10 to 12 the page says that the permission stays.
+- **The photo by the camera app** is offered only while the permission is held, and then beside "Scan". On the checked phone Basic never asks for the camera (decision 2), so there the digits are typed, unless the permission is held from a check of another phone. Advanced goes on as before.
+- **The camera is on while its page is in front,** and no longer: closed as Android pauses the screen, and where another window has the touches, as the notifications or the other half of a split screen; the page then says that it is off. It opens again with the page, and not by itself where Android had ended the app. It goes off when nothing
+  new was read for three minutes, since it keeps the screen on.
+- **A frame's way:** the brightness alone, from the camera's memory into one piece of shared memory that the isolated process may only read, one frame at a time. What comes meanwhile is let go. The memory is overwritten as the scan ends. The app's own process copies the bytes and looks at none. The process that reads the frames is the one that reads pictures, so codes from both make one answer.
+  Where it ends of a frame, the camera goes off, and the codes go to the next process.
+- **The reader knows how large our codes are.** ZXing estimates the number of modules from the corners, and an estimate that is two in a hundred off reads nothing. Of ten drawn frames of the denser code, five pixels a module and a little blurred, ZXing's own way read one and this one ten; photos and pictures still go ZXing's way.
+- **The words** are chosen from the frames of the last second. Words stand for three seconds at least, and a number, "2 of 3", is told after one. "Move closer" is said of a code that is seen and does not read, with under five pixels a module; "Hold still" from there on. They stand above the picture as text that a screen reader speaks as it changes. There is no colour, no sound and no vibration in it.
+  Beside the four of this record there are: that a code was read already, that it is not one of ours or of another answer, and that the codes did not fit together.
+- **Not known before a phone has shown it:** how near a phone has to be held, whether its camera is sharp there, stripes that a screen makes in a camera's picture, how many frames a slow phone reads in a second, and what Android's switch that turns all cameras off does to the page. Under that switch Android gives black pictures, and the page then says "No code seen".
+- **No torch:** it would shine on a screen that gives its own light.
+- **Size:** Basic's code grew by 62 KB, and its release APK is 6,120,896 bytes, with 2a's words in all eight languages and these in English alone. Advanced's has none of the live camera's code. No native library changed.
