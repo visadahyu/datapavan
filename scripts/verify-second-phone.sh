@@ -22,12 +22,12 @@
 #    over as the picker hands them, since no emulator photographs another, and Android gives no picture of a protected screen.
 # 10. The live camera, where the emulator has one: what it is for stands on the page before Android asks; a no leaves the pictures and is asked nothing more;
 #    a yes turns it on, and it says "No code seen" of a scene without one. It goes off as the page is left, behind another app, behind the notifications
-#    and with the screen, and comes back with the page alone. Once no check is open the permission is given back, from Android 13 on. On an emulator without
-#    a camera there is no "Scan".
+#    and with the screen, and comes back with the page alone. The app left at the result, and with no check open, the permission is given back from Android 13 on,
+#    and the result is still there. On an emulator without a camera there is no "Scan".
 # 11. The phone's own camera app, which Android opens for Basic only while it holds that permission: its photo is read and deleted. A photo from before a start
 #    goes under "Keep nothing on this phone", and stays without it for the page that may come back.
 # 12. With SCENE, the live camera reads a whole answer: SCENE names the file on this computer that the emulator shows its camera
-#    (`emulator -camera-back imagefile:FILE`), and the codes are laid into it one after the other. Without it no code is ever seen by a live camera here, and
+#    (`emulator -camera-back imagefile:FILE`), and the codes are laid into its middle one after the other. Without it no code is ever seen by a live camera here, and
 #    the last lines say so.
 # 13. No process of the readers' outlives its check, and neither app crashed.
 #
@@ -481,7 +481,8 @@ has_camera() { grep -qE 'Number of camera devices: [1-9]' <<<"$(adb shell dumpsy
 camera_on() { grep -q "Client Package Name: $BASIC," <<<"$(adb shell dumpsys media.camera </dev/null | tr -d '\r')"; }
 camera_off() { ! camera_on; }
 aim() { said_by second-aim; }
-sees_nothing() { [ "$(aim)" = "No code seen" ]; }
+# Of a frame that the isolated process read, and found no code in: one that it cannot look at ends the scan, with other words.
+sees_nothing() { [[ $(aim) == "No code seen"* ]]; }
 DENY=com.android.permissioncontroller:id/permission_deny_button
 # After a first no the same place holds another button, that asks Android not to ask again.
 camera_asked() { has_id "$DENY" || has_id com.android.permissioncontroller:id/permission_deny_and_dont_ask_again_button; }
@@ -552,6 +553,7 @@ if has_camera; then
     within 10 camera_off || fail "back on the page of the reading the camera is on"
     [ -z "$some" ] || within 10 some_read || fail "the live camera cost the code read before: $(said_by second-count) $(said_by second-said)"
     echo "  off behind another app, the notifications and a dark screen, and with its page"
+    echo "NOT RUN: the camera in one half of a split screen while the other is used, and its going off after three minutes with nothing new"
 else
     scroll_to_top
     ! has_id second-scan || fail "a phone without a camera offers to scan"
@@ -603,22 +605,36 @@ scroll_to "This check does not find apps that spy" || fail "the limits do not st
 # The page over it takes its place: what comes back is the result again, from what was kept of the page.
 say_wrong_and_back || fail "the result has no line on a mistake of Datapavan's, or did not come back from its page"
 page "$result" 10 "back from the page on a mistake the result was gone"
+if has_camera; then
+    # The ordinary way out of an app, with the result still on the page: Android takes the permission a minute after Basic is out of sight, and ends its processes with it.
+    camera_held || fail "Basic does not hold the camera at its result, so its giving back cannot be asked"
+    adb shell input keyevent KEYCODE_HOME </dev/null
+    if [ "$SDK" -ge 33 ]; then
+        within 150 camera_not_held || fail "left at the result, Basic keeps the camera's permission"
+        front "$BASIC"
+        page "$result" 60 "the result is gone after Android took the permission"
+        echo "  left at the result: the permission was given back, and the result is still there"
+    else
+        sleep 5
+        camera_held || fail "the permission is gone on a version of Android that has no way to give it back"
+        front "$BASIC"
+        page "$result" 30 "the result is gone after the home screen"
+        echo "NOT RUN on API level $SDK: giving the permission back, which Android has from 13 on"
+    fi
+    scroll_to_id second-leave || fail "the result has no way to end"
+fi
 press second-leave
 within 10 scroll_to_id_from_top second-check-other || fail "the result does not lead back to the phone's page"
 no_photos || fail "a photo is left in Basic's cache"
-if has_camera; then
-    # No check is open any more. Android takes the permission once Basic is not in front, and ends its processes; where it takes its time, they are ended here.
+if has_camera && [ "$SDK" -ge 33 ]; then
+    # And where no check is open at all. Android takes it at once where the processes have ended.
+    adb shell pm grant "$BASIC" "$CAMERA" </dev/null
+    front "$BASIC"
     adb shell input keyevent KEYCODE_HOME </dev/null
-    if [ "$SDK" -ge 33 ]; then
-        if within 60 camera_not_held; then echo "  the permission was given back"; else
-            adb shell am kill "$BASIC" </dev/null
-            within 60 camera_not_held || fail "the permission was not given back"
-            echo "  the permission was given back once Basic's processes had ended"
-        fi
-    else
-        camera_held || fail "the permission is gone on a version of Android that has no way to give it back"
-        echo "NOT RUN on API level $SDK: giving the permission back, which Android has from 13 on"
-    fi
+    sleep 3
+    adb shell am kill "$BASIC" </dev/null
+    within 60 camera_not_held || fail "left with no check open, Basic keeps the camera's permission"
+    echo "  left with no check open: the permission was given back"
 fi
 if [ -n "${SCENE:-}" ]; then
     echo "== The live camera reads an answer, whose codes are laid into its scene"
@@ -638,10 +654,46 @@ if [ -n "${SCENE:-}" ]; then
     page second-ask 20 "Basic did not come back to its digits"
     press second-to-reading
     page second-read 10 "the digits do not lead to the reading"
+    # The code of the picture $1 in the middle of a wider one, $2, as a phone at a hand's length has it: the scan looks at the middle half of what the camera
+    # sees. Each code is 0.45 of the scene's height.
+    in_scene() {
+        python3 -I - "$1" "$2" <<'PNG'
+import struct, sys, zlib
+data = open(sys.argv[1], "rb").read()
+at, body = 8, b""
+while at < len(data):
+    size, name = struct.unpack(">I4s", data[at:at + 8])
+    part = data[at + 8:at + 8 + size]
+    if name == b"IHDR": wide, high, bits, kind = struct.unpack(">IIBB", part[:10])
+    if name == b"IDAT": body += part
+    at += 12 + size
+step = {0: 1, 2: 3, 4: 2, 6: 4}[kind]
+assert bits == 8
+raw, rows, last = zlib.decompress(body), [], bytes(wide * step)
+for y in range(high):
+    line = raw[y * (wide * step + 1):(y + 1) * (wide * step + 1)]
+    way, now = line[0], bytearray(line[1:])
+    for x in range(len(now)):
+        a, b, c = (now[x - step] if x >= step else 0), last[x], (last[x - step] if x >= step else 0)
+        near = min((abs(b - c), 0, a), (abs(a - c), 1, b), (abs(a + b - 2 * c), 2, c))[2]
+        now[x] = (now[x] + (0, a, b, (a + b) // 2, near)[way]) & 255
+    rows.append(bytes(now[::step]))
+    last = bytes(now)
+tall = int(high / 0.45)
+broad = tall * 4 // 3
+left, top = (broad - wide) // 2, (tall - high) // 2
+grey = bytes([110]) * broad
+made = b"".join(b"\0" + (grey if not top <= y < top + high else grey[:left] + rows[y - top] + grey[left + wide:]) for y in range(tall))
+part = lambda name, data: struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
+with open(sys.argv[2], "wb") as out:
+    out.write(b"\x89PNG\r\n\x1a\n" + part(b"IHDR", struct.pack(">IIBBBBB", broad, tall, 8, 0, 0, 0, 0)) + part(b"IDAT", zlib.compress(made)) + part(b"IEND", b""))
+PNG
+    }
     # The camera is opened anew for each code: the emulator reads the file then.
     scanned() { [ "$(said_by second-count)" = "Codes read: $1 of $LARGE" ]; }
     for at in $(seq 1 "$LARGE"); do
-        adb exec-out run-as "$ADVANCED" cat "$LAB/large-$at.png" >"$SCENE" </dev/null
+        adb exec-out run-as "$ADVANCED" cat "$LAB/large-$at.png" >"$WORK/scene.png" </dev/null
+        in_scene "$WORK/scene.png" "$SCENE"
         scroll_to_top
         press second-scan
         if [ "$at" = "$LARGE" ]; then page "$result" 90 "the live camera read no whole answer"; else
