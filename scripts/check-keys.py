@@ -48,6 +48,7 @@ TRANSPARENCY = "keys/datapavan-play-transparency.pem"
 PLAY_PACKAGE, PLAY_LISTED = "org.visadahyu.datapavan.lite", "Datapavan Basic on Google Play"
 PLAY_KEYS = ("keys/google-play-basic.pem", "keys/google-play-basic-hybrid-classical.pem",
              "keys/google-play-basic-hybrid-mldsa.pem")
+RECORD_KEY = "keys/datapavan-record-1.pub"
 GROUP = re.compile(r'"((?:[0-9A-F]{2}:){7}[0-9A-F]{2})"')
 # A run of colon-separated pairs, once a line or a <br> that ends in a colon is joined to the next.
 PAIRS = re.compile(r"(?<![0-9A-Fa-f])(?:[0-9A-Fa-f]{2}:)+[0-9A-Fa-f]{2}(?![0-9A-Fa-f])")
@@ -271,8 +272,12 @@ def main():
     notes_key = public_key("keys/datapavan-notes-1.pub")
     if f"key {data_key}\n" not in text("data/PACK"):
         problems.append(f"data/PACK does not name the data-signing key {data_key}")
+    shown = [("data-signing", data_key), ("release notes", notes_key)]
+    # The public record's submit key (ADR 0062), once it is published; check-published.py holds the app's pin to it.
+    if (ROOT / RECORD_KEY).is_file():
+        shown.append(("public record's", public_key(RECORD_KEY)))
     for path in ("README.md", "keys/README.md"):
-        for key_name, key in (("data-signing", data_key), ("release notes", notes_key)):
+        for key_name, key in shown:
             if key not in text(path):
                 problems.append(f"{path} does not show the {key_name} key {key}")
 

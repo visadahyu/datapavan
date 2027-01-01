@@ -248,6 +248,9 @@ def main():
         pages = sorted(p.relative_to(after).as_posix() for p in (after / "docs/site").glob("**/index.html"))
         for page in (pages[0], pages[-1]):
             planted(after, f"{page} without Advanced's fingerprint", lambda r, p=page: edit(r, p, first_group, flipped(first_group)))
+        record = (after / "keys/datapavan-record-1.pub").read_text(encoding="utf-8").splitlines()[1]
+        for path in ("README.md", "keys/README.md"):
+            planted(after, f"{path} without the public record's key", lambda r, p=path: edit(r, p, record, record[:-4] + "AAAA"))
         planted(after, "site/hugo.toml without Advanced's fingerprint", lambda r: edit(r, "site/hugo.toml", f'"{first_group}"', f'"{flipped(first_group)}"'))
         planted(after, "Advanced's recipe with another key", lambda r: edit(r, RECIPE, digest, flipped(digest)))
         planted(after, "no recipe for Advanced", lambda r: (r / RECIPE).unlink())

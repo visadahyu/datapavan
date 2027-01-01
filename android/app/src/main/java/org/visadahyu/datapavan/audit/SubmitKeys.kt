@@ -13,8 +13,10 @@ internal class SubmitKey(val publicKey: String, val stillGoodFor: Set<String>? =
  * one, since whoever holds the data-signing key could otherwise bring a submit key of their own, which nobody watches.
  */
 internal object SubmitKeys {
-    /** The project's own, made offline (docs/RELEASE.md, "Once"): none until then. */
-    private val PROJECT: List<SubmitKey> = emptyList()
+    /** The project's own, made offline (docs/RELEASE.md, "Once"). */
+    private val PROJECT: List<SubmitKey> = listOf(
+        SubmitKey("e8a40fdc781f236decf78d81963f69f6047c7a5635c4d7367866309c98e66a08"),
+    )
 
     /** With the made-up log's in debug builds alone ([TestRecord]). */
     val ALL: List<SubmitKey> = PROJECT + TestRecord.KEYS

@@ -183,7 +183,7 @@ Datapavan Advanced adds, from 0.2.0:
 ## What comes next
 
 Each item is designed in [docs/DESIGN.md](docs/DESIGN.md) and [docs/VPN.md](docs/VPN.md), but not built
-yet. They land in Datapavan Advanced; what needs no network comes to Datapavan Basic as well. What is built for 0.3.0 stands
+yet. They land in Datapavan Advanced; what needs no network comes to Datapavan Basic as well. What came with 0.3.0 stands
 above, marked "from 0.3.0", and in the [changelog](CHANGELOG.md).
 
 - **What an app sends, beside what the lab measured** (ADR 0028). The guided check compares an app with the project's own measurements of
@@ -294,8 +294,9 @@ E2:1F:86:7E:64:C4:54:4E
 installed from Google Play against it.
 
 Data packs are signed with the key `RWSw7mCAus7/cGyV88xK46P7J51/oMhXNl/V6+25UHD888smCReEQdRB`, and release notes with
-`RWQ/vFWwVJPevJW9d5d398A2Pp/MTT0TkpvR+7gsVitHUETHkb92YCvk`. The files, and the commands that check with them, are in
-[keys/](keys/README.md).
+`RWQ/vFWwVJPevJW9d5d398A2Pp/MTT0TkpvR+7gsVitHUETHkb92YCvk`. From 0.3.0, each published file's entry in the public record
+(ADR 0062) is signed with `RWT92O+Dyq6s6eikD9x4HyNt7PeNgZY/afYEfHpWNcTXNnhmMJyY5moI`. The files, and the commands that
+check with them, are in [keys/](keys/README.md).
 
 ## Three stages
 

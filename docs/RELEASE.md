@@ -137,10 +137,12 @@ or more, written on paper, never typed on an online computer; no dice and no pri
     stick in a boot of its own after 0.2.2 is signed, never an APK key, the data key or the code transparency key; then the
     backup again with it (`ceremony.sh --backup --reformat`), compared with its public half on stick A. On the main system the
     public half goes into `keys/` as `datapavan-record-1.pub`, into `SubmitKeys.kt`, `keys/README.md` and the website, in
-    the release commit with the monitor's first place (`scripts/log-monitor.py --from-zero --write-place`). The maintainer
-    adds the TXT record of the rate-limit token's key under `_sigsum_v1.datapavan.org`, whose value `sigsum-token record`
+    the release commit with the monitor's first place (`scripts/log-monitor.py --from-zero --write-place`). The TXT
+    record of the rate-limit token's key stands under `_sigsum_v1.datapavan.org`, whose value `sigsum-token record`
     prints; its private half stays on the computer that submits and can only spend the day's share. A release build that pins
-    no submit key is no 0.3.0. Debug builds pin a made-up log's keys from `scripts/testdata` instead.
+    no submit key is no 0.3.0. Debug builds pin a made-up log's keys from `scripts/testdata` instead. *The key was made on
+    2027-01-01, and the TXT record stands since 2026-12-30. The backup is written again after 0.3.0's publication: until
+    then this key has one copy.*
 
 ## Every release
 

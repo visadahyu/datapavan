@@ -6,7 +6,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a release yet.
+## [0.3.0] - 2027-01-06
+
+"Behaviour", for both editions.
 
 ### Added
 
