@@ -691,6 +691,12 @@ class SecondPhoneWordsTest {
     fun `the list of who can recognise this phone says what can stand there`() {
         assertEquals(listOf(R.string.second_list_intro, R.string.second_list_left), words(SecondPhoneWords.recognisers()))
         assertTrue("never finished" in text(R.string.second_list_left))
+        // A list that cannot be read is never one without an entry, on either phone; and where there are entries neither is said.
+        assertEquals(listOf(R.string.second_list_unread, R.string.second_list_none, null), listOf(null, emptyList(), listOf("12345")).map(SecondPhoneWords::noRecognisers))
+        assertEquals(
+            listOf(R.string.second_closed, R.string.second_lost, R.string.second_phones_none, null),
+            listOf(Held.Closed, Held.Lost, Held.Phones(emptyList()), Held.Phones(listOf(phone))).map(SecondPhoneWords::noPhones),
+        )
         // And the other list, empty: which of the two phones has to let the other recognise it.
         assertTrue("if someone let it recognise the other phone there" in text(R.string.second_phones_none))
     }

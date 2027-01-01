@@ -516,6 +516,14 @@ internal object SecondPhoneWords {
     /** Above the list of the phones that can recognise this one: what stands there, and what does not. */
     fun recognisers(): List<SecondItem> = listOf(SecondItem.Line(R.string.second_list_intro), SecondItem.Line(R.string.second_list_left))
 
+    /** In the place of its entries, where it has none: that there is no such phone, or that the keystore does not say ([pairs] null), which is never told as none. */
+    @StringRes
+    fun noRecognisers(pairs: List<String>?): Int? = if (pairs == null) R.string.second_list_unread else R.string.second_list_none.takeIf { pairs.isEmpty() }
+
+    /** The same of the phones that this one remembers: that there is none, or why they cannot be read. */
+    @StringRes
+    fun noPhones(held: Held): Int? = unread(held) ?: R.string.second_phones_none.takeIf { (held as? Held.Phones)?.phones.isNullOrEmpty() }
+
     /** The page of a phone that can recognise this one and asks again, [known] since a day or not, on [today]: what each of the two buttons does. */
     fun known(known: Recognisers.Known, today: LocalDate): List<SecondItem> {
         val since = known.since?.takeIf { it <= today }

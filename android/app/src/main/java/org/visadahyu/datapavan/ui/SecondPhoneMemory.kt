@@ -159,9 +159,9 @@ internal fun RecognisersPage(now: Checked, flow: CheckedFlow<ParcelFileDescripto
     StepPage(R.string.second_list_title, "second-list", insets, onBack) {
         words(SecondPhoneWords.recognisers())
         if (!idle) item { Busy(R.string.second_memory_busy) }
-        item { Said(listOfNotNull(R.string.second_not_done.takeIf { now.notDone }, R.string.second_list_unread.takeIf { idle && pairs == null }), "second-said") }
+        item { Said(listOfNotNull(R.string.second_not_done.takeIf { now.notDone }, if (idle) SecondPhoneWords.noRecognisers(pairs) else null), "second-said") }
         if (idle && pairs == null) item { Buttons { Main(R.string.second_try_again, "second-try-again", onClick = flow::toList) } }
-        if (pairs != null && pairs.isEmpty() && idle) item { Words(SecondItem.Line(R.string.second_list_none)) }
+
         if (!pairs.isNullOrEmpty()) {
             item {
                 Entries(pairs) { pair, place ->
@@ -188,8 +188,7 @@ internal fun PhonesPage(now: Checking, flow: CheckingFlow<ParcelFileDescriptor>,
     StepPage(R.string.second_phones, "second-phones", insets, { flow.back() }) {
         if (isShort) item { Words(SecondItem.Line(R.string.second_phones_short)) }
         if (!idle) item { Busy(R.string.second_memory_busy) }
-        item { Said(listOfNotNull(R.string.second_not_done.takeIf { now.became == Checking.Became.NOT_DONE }, held?.takeIf { idle }?.let(SecondPhoneWords::unread)), "second-said") }
-        if (held is Held.Phones && held.phones.isEmpty() && idle) item { Words(SecondItem.Line(R.string.second_phones_none)) }
+        item { Said(listOfNotNull(R.string.second_not_done.takeIf { now.became == Checking.Became.NOT_DONE }, held?.takeIf { idle }?.let(SecondPhoneWords::noPhones)), "second-said") }
         if (held is Held.Phones && held.phones.isNotEmpty()) {
             item { Entries(held.phones) { phone, place -> Entry(phoneName(phone.name, phone.number), "second-phone-${phone.number}", idle, place) { flow.open(phone) } } }
             item { ForgetAll(idle) { all = true } }
