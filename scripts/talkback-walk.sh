@@ -19,7 +19,7 @@
 # subtitle TalkBack says (W9 part 2's S-tier verdict). WALK_ONLY=new walks only the pages since 0.2.2 (walk_new), and
 # WALK_ONLY=network the network screen alone, WALK_ONLY=rest the code, "Keep nothing on this phone", the panic app, the apps chosen one by one,
 # the import of a WireGuard configuration and the questions in windows of their own (walk_rest, which wants the project's own panic app on the emulator:
-# scripts/panic-fixture/build.sh, the fixture named a), WALK_ONLY=second the check from a second phone (walk_second, which wants Basic's debug build there); WALK_PAGES="number settings:privacy" walks those of the audit's pages. Without it every screen is walked, the first two last.
+# scripts/panic-fixture/build.sh, the fixture named a), WALK_ONLY=second the check from a second phone (walk_second, which wants Basic's debug build there), WALK_ONLY=memory what both phones remember of it (walk_memory, the same); WALK_PAGES="number settings:privacy" walks those of the audit's pages. Without it every screen is walked, the first two last.
 #
 # Needs ANDROID_SERIAL set to an emulator with TalkBack, Advanced's debug APK and build/speech-log/speech-log.apk
 # (scripts/speech-log/build.sh). Every setting it changes is put back at the end.
@@ -442,6 +442,117 @@ walk_second() {
     adb shell cmd locale set-app-locales "$BASIC" --locales en >/dev/null 2>&1 || true
     PKG=$ADVANCED
 }
+# What both phones remember of that check (ADR 0071, unit 3b), in the order of two people who check again and again: the empty lists, the choice, the offer to
+# remember, both lists, a later check with each of its results, and the questions before forgetting, which are left without an answer.
+# The digits that Basic's page says go into Advanced's field, and the codes that Advanced's page shows back to Basic, by the debug builds' dump.
+memory_says() { # app, command, the line that it has to end with
+    second_front "$1"
+    second_dump "$1" "$2" >/dev/null
+    memory_ended() { second_dump "$1" verifier-said | grep_whole -qx done; }
+    within 120 memory_ended "$1" || fail "$1 did not end $2 in $locale"
+    second_dump "$1" verifier-said | grep_whole -qx -- "$3" || fail "$1 did not say \"$3\" to $2 in $locale"
+}
+memory_opens() { # app, role: a page of the check, opened by itself and not walked
+    PKG=$1
+    adb shell am force-stop "$PKG"
+    begin; start_activity "$AUDIT" --es screen_for_tests "second:$2"; audited
+}
+# The digits that Basic's page shows, as its tree has them for TalkBack.
+memory_digits() {
+    local shown
+    tell tree
+    sleep 2
+    shown=$(adb logcat -d -s DatapavanTree:I | tr -d '\r' | grep -oE '([0-9] ){3}[0-9](, ([0-9] ){3}[0-9]){5}' || true)
+    DIGITS=$(head -1 <<<"$shown" | tr -cd 0-9)
+    [ "${#DIGITS}" = 24 ] || fail "Basic's page did not show the 24 digits in $locale: $DIGITS"
+}
+memory_types() {
+    memory_opens "$ADVANCED" checked
+    click second-go-on
+    type_in second-digits "$DIGITS"
+    begin
+}
+memory_asks_again() {
+    memory_opens "$BASIC" checking
+    click second-to-phones; click second-phone-1
+    begin; click second-again; sleep 4
+    memory_digits
+}
+# The codes of Advanced's page to Basic, whose result is walked as $1.
+memory_reads() {
+    local at count lab=files/verifier-lab
+    sleep 20
+    memory_says "$ADVANCED" verifier-shown 'shown codes=[0-9]*'
+    count=$(second_dump "$ADVANCED" verifier-said | sed -n 's/^shown codes=\([0-9]*\)$/\1/p')
+    adb shell "run-as $BASIC sh -c 'rm -f $lab/walked-*.png'" </dev/null
+    for at in $(seq 1 "${count:-0}"); do
+        adb exec-out run-as "$ADVANCED" cat "$lab/shown-$at.png" </dev/null >"$OUT/code.png"
+        adb push "$OUT/code.png" /data/local/tmp/walk-code.png >/dev/null
+        adb shell "cat /data/local/tmp/walk-code.png | run-as $BASIC sh -c 'cat > $lab/walked-$at.png'; rm -f /data/local/tmp/walk-code.png" </dev/null
+    done
+    rm -f "$OUT/code.png"
+    PKG=$BASIC
+    second_front "$BASIC"
+    begin; second_dump "$BASIC" verifier-pick walked >/dev/null; sleep 25; walk "$1"
+}
+walk_memory() {
+    local at lab=files/verifier-lab DIGITS
+    adb shell run-as "$BASIC" true </dev/null >/dev/null 2>&1 || fail "the debug build of $BASIC is not on the emulator"
+    for at in "$BASIC" "$ADVANCED"; do
+        profile_off "$at"
+        adb shell cmd locale set-app-locales "$at" --locales "$locale"
+        adb shell "run-as $at sh -c 'rm -rf $lab; mkdir -p $lab'" </dev/null
+    done
+    adb shell "run-as $BASIC touch $lab/test-answers-count $lab/unlocked-phones-count" </dev/null
+    memory_says "$BASIC" verifier-forget-remembered 'forgotten true'
+    memory_says "$ADVANCED" verifier-forget-recognisers 'forgotten true'
+    memory_opens "$ADVANCED" checked
+    begin; click second-to-list; walk second-list-none
+    memory_opens "$BASIC" checking
+    begin; click second-to-phones; walk second-phones-none
+    memory_opens "$BASIC" checking
+    begin; click second-go-on; sleep 4
+    memory_digits
+    memory_types
+    walk second-digits-typed
+    begin; click second-choose; sleep 4; walk second-choice
+    begin; click second-recognise
+    memory_reads second-result-first
+    type_in second-name Maryam
+    begin; click second-remember; sleep 4; walk second-remembered
+    PKG=$ADVANCED; second_front "$ADVANCED"
+    begin; click second-done; walk second-after-new
+    memory_opens "$ADVANCED" checked
+    begin; click second-to-list; walk second-list
+    begin; click "second-forget-${DIGITS:1:5}"; walk second-list-question
+    memory_opens "$BASIC" checking
+    begin; click second-to-phones; walk second-phones
+    begin; click second-phone-1; walk second-phone
+    begin; click second-forget; walk second-phone-question
+
+    memory_asks_again; memory_types
+    begin; click second-answer; sleep 4; walk second-known
+    begin; click second-as-known
+    memory_reads second-no-change
+    memory_asks_again; memory_types
+    click second-answer; sleep 4
+    begin; click second-as-new; walk second-new
+    begin; click second-for-now
+    memory_reads second-not-recognised
+    memory_says "$BASIC" verifier-alter 'altered 1'
+    memory_asks_again; memory_types
+    click second-answer; sleep 4
+    begin; click second-as-known
+    memory_reads second-changed
+
+    memory_says "$BASIC" verifier-forget-remembered 'forgotten true'
+    memory_says "$ADVANCED" verifier-forget-recognisers 'forgotten true'
+    for at in "$BASIC" "$ADVANCED"; do
+        adb shell "run-as $at rm -rf $lab" </dev/null
+        adb shell cmd locale set-app-locales "$at" --locales en >/dev/null 2>&1 || true
+    done
+    PKG=$ADVANCED
+}
 talkback_on
 for locale in ${WALK_LOCALES:-en fa ar}; do
     adb shell cmd locale set-app-locales "$PKG" --locales "$locale"
@@ -460,6 +571,9 @@ for locale in ${WALK_LOCALES:-en fa ar}; do
         continue
     elif [ "${WALK_ONLY:-}" = second ]; then
         walk_second
+        continue
+    elif [ "${WALK_ONLY:-}" = memory ]; then
+        walk_memory
         continue
     elif [ -n "${WALK_PAGES:-}" ]; then
         for page in $WALK_PAGES; do walk_page "$page"; done
@@ -490,6 +604,8 @@ for locale in ${WALK_LOCALES:-en fa ar}; do
     walk_setup
     walk_rest
     walk_second
+    # Its texts are in English alone until they are translated.
+    [ "$locale" != en ] || walk_memory
 done
 
 # What a reader of the record looks for first.
