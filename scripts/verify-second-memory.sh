@@ -12,9 +12,10 @@
 # 2. The pages, by taps. The way in is walked once in each role; after that a debug build opens the first page by itself, as for scripts/talkback-walk.sh.
 #    - Advanced is let be recognised from the page that says what that is, and Basic remembers it by the button under its result; neither does before the tap.
 #    - A later check begins at the phone's page in Basic's list, and Advanced says that it is known before it answers: no change. For now only, as a new phone: not recognised, and nothing
-#      changes on Advanced. Left at that result for longer than a minute, Basic keeps the camera's permission and the result.
+#      changes on Advanced.
 #    - With a new key: not recognised, and remembered by its button. Beside values that the lab moved: a change, by the new key. The page on Datapavan's mistakes leads back to that result
-#      and its offer; remembered from now on, the next check sees no change from this day's.
+#      and its offer; remembered from now on, the next check sees no change from this day's. Left at that
+#      result for longer than a minute, Basic keeps it and the camera's permission, which goes after "Done".
 #    - Each side forgets after a question, which is protected from screenshots as the lists are: one phone on either, all of them on Advanced. Its list shows the last digits that tell two apart.
 #    - With "Keep nothing on this phone" the page for the digits is the same, and the one behind its button has no choice, no yes, and names the setting after "Why?" alone.
 # 3. No process of the readers' outlives its check, and neither app crashed.
@@ -176,15 +177,24 @@ echo "NOT RUN: what becomes of the file's key as a screen lock is taken off, and
 
 # --- The pages ---
 
-# The button tagged $1, which stands at the foot of its page: the way down is flung at once, and not looked at in half screens.
-press_low() {
-    local size width height
+# The button tagged $1, tapped where it stands if it is on the screen, which costs one look at it and not three; else as press() does.
+tapped() { tap_id "$1" || press "$1"; }
+# Flings the page in front to its foot, or to its head: none of them is longer than three flings.
+flung() { # foot or head
+    local size width height from to
     size=$(adb shell wm size </dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\)$/\1 \2/p' | tail -1)
     width=${size% *}
     height=${size#* }
-    for _ in 1 2 3; do adb shell input swipe $((width / 2)) $((height * 3 / 4)) $((width / 2)) $((height / 4)) 200 </dev/null; done
+    from=$((height * 3 / 4))
+    to=$((height / 4))
+    [ "$1" = foot ] || { from=$to; to=$((height * 3 / 4)); }
+    for _ in 1 2 3; do adb shell input swipe $((width / 2)) "$from" $((width / 2)) "$to" 200 </dev/null; done
     sleep 1
-    press "$1"
+}
+# The button tagged $1, which stands at the foot of its page: the way down is flung at once, and not looked at in half screens.
+press_low() {
+    flung foot
+    tapped "$1"
 }
 # Reads the page in front, from where it is down to the element tagged $1, into READ: one walk down a page for every question on its words. A line for each text and for each thing that a
 # screen reader would say in its place, without the signs that hold a value's direction; and for each tag "#tag", with whether it can be tapped.
@@ -257,9 +267,9 @@ asks_again_by_pages() {
     opens "$BASIC" checking
     press_low second-to-phones
     page second-phones 20 "the list of the phones that Basic remembers did not open"
-    press second-phone-1
+    tapped second-phone-1
     page second-phone 10 "the phone that Basic remembers has no page"
-    press second-again
+    tapped second-again
     page second-ask 20 "from the phone's page there are no digits"
     DIGITS=$(question)
     [ "${DIGITS:1:5}" = "$PAIR" ] || fail "the phone was asked with the digits $DIGITS, and its pair is $PAIR"
@@ -297,6 +307,9 @@ ending() {
     echo "$1"
 }
 
+# Digits of another pair than the pages will have, for a second phone in Advanced's list.
+OTHERS=$DIGITS
+OTHER=${OTHERS:1:5}
 pages_begin
 for app in "$BASIC" "$ADVANCED"; do profile_off "$app"; done
 gives "$BASIC" verifier-forget-remembered 'forgotten true' || fail "Basic could not forget what it remembers"
@@ -336,13 +349,13 @@ part "Advanced is let be recognised, and Basic remembers it, each by a tap"
 types_digits
 # What the page for the digits says and has, for the same with the setting on: of the lines with a letter in them, which leaves out the digits themselves.
 digits_page() {
-    scroll_to_top
+    flung head
     read_down second-choose || fail "the page for the digits has no button that lets the other phone recognise this one"
     read_has '^#second-choose can be tapped$' || fail "the button under the digits cannot be tapped"
     grep -E '[A-Za-z]' <<<"$READ" | sort -u
 }
 digits_page >"$WORK/without-the-setting"
-press second-choose
+tapped second-choose
 page second-choice 30 "the choice did not open"
 secure "$ADVANCED"
 read_down second-recognise || fail "the page of the choice has no yes"
@@ -351,11 +364,11 @@ for words in "secure hardware makes a key for that one phone" "You can end it at
 done
 gives "$ADVANCED" verifier-recognisers 'recognisers 0' || fail "Advanced made a lasting key before the tap"
 page second-choice 10 "the choice was gone"
-press second-recognise
+tapped second-recognise
 reads second-result
 secure "$BASIC"
-scroll_to_id second-name || fail "there is no field for a name"
-screen_has "Remember this phone" || scroll_to "Remember this phone" || fail "the result does not offer to remember the phone"
+read_down second-name || fail "there is no field for a name"
+read_has '^Remember this phone\?$' || fail "the result does not offer to remember the phone"
 gives "$BASIC" verifier-remembered 'remembered 0' || fail "Basic remembered the phone before the tap"
 page second-result 10 "the result was gone"
 scroll_to_id second-name || fail "there is no field for a name"
@@ -376,7 +389,7 @@ echo "  remembered on both phones, each by a tap"
 
 part "No change"
 asks_again_by_pages
-press second-as-known
+tapped second-as-known
 reads second-no-change
 read_down say-wrong || fail "the page of no change does not end with the line on a mistake"
 read_has '^No change seen$' || fail "the page of no change has another title"
@@ -386,49 +399,27 @@ read_has "This check does not find apps that spy" || fail "the limits do not sta
 
 part "Not recognised: as a new phone, for now only"
 asks_again_by_pages
-press second-as-new
+tapped second-as-new
 page second-new 10 "\"Answer as a new phone\" opened nothing"
 within 10 screen_has "If you answer for now only, nothing changes here" || fail "the page does not say that nothing changes here"
-press second-for-now
+tapped second-for-now
 reads second-not-recognised
 read_down say-wrong || fail "the page does not end with the line on a mistake"
 read_has '^Not recognised$' || fail "the page of a phone that was not recognised has another title"
 ! read_has "No change|Nothing but updates" || fail "a phone that was not recognised is told with the words of no change"
 read_has "This check does not find apps that spy" || fail "the limits do not stand under it"
 read_has "^Until you know why, write and open nothing private on that phone" || fail "the last words are not those for a phone that nobody is known to have changed"
-if [ "$SDK" -ge 33 ]; then
-    # Android would take the permission a minute after Basic is out of sight, and end its process with this result in it: with one that cannot come back it is not given back.
-    adb shell pm grant "$BASIC" "$CAMERA" </dev/null
-    left=$SECONDS
-fi
 gives "$ADVANCED" verifier-recognisers 'recognisers 1' || fail "an answer for now only cost Advanced its lasting key"
-page second-codes 20 "Advanced's codes were gone"
-press_low second-done
-page second-after 10 "the check did not end"
-if [ "$SDK" -ge 33 ]; then
-    [ $((SECONDS - left)) -ge 80 ] || sleep $((80 - SECONDS + left))
-    camera_held || fail "left at a result that cannot come back, Basic gave the camera's permission back"
-    front "$BASIC"
-    page second-not-recognised 20 "left for more than a minute, Basic lost its result"
-    press_low second-leave
-    adb shell input keyevent KEYCODE_HOME </dev/null
-    sleep 3
-    adb shell am kill "$BASIC" </dev/null
-    within 60 camera_not_held || fail "after \"Done\" Basic keeps the camera's permission"
-    echo "  the result outlived a minute behind another app, and \"Done\" gave the camera's permission back"
-else
-    echo "NOT RUN on API level $SDK: the camera's permission at a result that cannot come back: Android can take one back from 13 on"
-fi
 
 part "Not recognised: as a new phone, with a new key, which is remembered"
 asks_again_by_pages
-press second-as-new
+tapped second-as-new
 page second-new 10 "\"Answer as a new phone\" opened nothing"
-press second-choose
+tapped second-choose
 page second-choice 30 "the choice did not open"
 read_down second-recognise || fail "the page of the choice has no yes"
 read_has "^The key by which that phone knew this one until now goes as soon as the new codes are shown" || fail "the choice does not say that the key from before goes"
-press second-recognise
+tapped second-recognise
 reads second-not-recognised
 remembers second-not-recognised
 maryam || fail "the phone lost its name: $(said_by second-phone-name)"
@@ -438,7 +429,7 @@ gives "$BASIC" verifier-remembered 'remembered 1' || fail "Basic does not rememb
 part "A change, by the new key"
 gives "$BASIC" verifier-alter 'altered 1' || fail "the lab could not move what Basic remembers"
 asks_again_by_pages
-press second-as-known
+tapped second-as-known
 reads second-changed
 read_down say-wrong || fail "the page of a change does not end with the line on a mistake"
 read_has '^Something changed$' || fail "the page of a change has another title"
@@ -452,33 +443,20 @@ remembers second-changed
 part "No change, from what was remembered from now on"
 today=$(adb shell date +%F </dev/null | tr -d '\r')
 asks_again_by_pages
-press second-as-known
+tapped second-as-known
 reads second-no-change
 within 10 screen_has "The same key answered. Nothing but updates differs from the check of .*$today" || fail "after \"Remember this from now on\" the next check was not held against this day's"
 
-part "Forgotten on both phones, each after a question"
-opens "$BASIC" checking
-press_low second-to-phones
-page second-phones 20 "the list of the phones that Basic remembers did not open"
-press second-phone-1
-page second-phone 10 "the phone has no page"
-secure "$BASIC"
-read_down second-forget || fail "the phone's page has no way to forget it"
-read_has "^Remembered, or remembered anew, on: $today\$" && read_has "^What stands below is of the check of: $today\$" || fail "the phone's page does not say of which day it is"
-read_has "the last digits ${PAIR:3}\\." || fail "the phone's page does not show the last two digits alone"
-! read_has "$PAIR" || fail "the phone's page shows the whole pair"
-press second-forget
-asked_first "$BASIC"
-! no_memory_file || fail "Basic forgot before the answer to its question"
-tap_id second-forget-yes || fail "the question has no yes"
-page second-phones 20 "after forgetting the list did not come"
-within 10 screen_has "This phone remembers no other phone" || fail "the phone is in the list still"
-no_memory_file || fail "the file is there still"
+if [ "$SDK" -ge 33 ]; then
+    # Android would take the permission a minute after Basic is out of sight, and end its process with this result in it: of one that cannot come back it is not given back.
+    # Basic stays behind Advanced from here on, for what is asked of that one alone.
+    adb shell pm grant "$BASIC" "$CAMERA" </dev/null
+    left=$SECONDS
+fi
 
-# A second phone that can recognise Advanced, by the lab: with one entry alone nothing would be told apart, and "Forget all of them" would be one more "Forget".
-ask
-OTHER=${DIGITS:1:5}
-tell "$ADVANCED" verifier-recognise "$DIGITS"
+part "Forgotten in Advanced, after a question"
+# A second phone that can recognise Advanced, by the lab: its digits are of the part before. With one entry alone nothing would be told apart, and "Forget all of them" would be one more "Forget".
+tell "$ADVANCED" verifier-recognise "$OTHERS"
 gives "$ADVANCED" verifier-recognisers 'recognisers 2' || fail "Advanced has not two lasting keys for two pairs"
 opens "$ADVANCED" checked
 press_low second-to-list
@@ -502,7 +480,6 @@ asked_first "$ADVANCED"
 tap_id second-forget-yes || fail "the question has no yes"
 within 30 screen_has "No phone can recognise this one" || fail "a phone is in the list still: $(said_by second-list)"
 gives "$ADVANCED" verifier-recognisers 'recognisers 0' || fail "Advanced has a key still"
-echo "  forgotten on both phones, each after a question"
 
 part "With \"Keep nothing on this phone\""
 tell "$ADVANCED" verifier-keep-nothing on
@@ -510,17 +487,53 @@ opens "$ADVANCED" checked
 types_digits
 digits_page >"$WORK/with-the-setting"
 diff "$WORK/without-the-setting" "$WORK/with-the-setting" >"$WORK/differs" || { SAID=$(cat "$WORK/differs"); fail "the page for the digits is another one with the setting on"; }
-press second-choose
+tapped second-choose
 page second-no-choice 30 "with the setting on the button leads to no page that says that there is no choice"
 secure "$ADVANCED"
 read_down second-why || fail "the page without a choice has no \"Why?\""
 read_has "^On this phone, no other phone can be let recognise it" && read_has '^#second-for-now can be tapped$' || fail "the page without a choice does not say so, or has no way on"
 ! read_has '^#second-recognise$|Keep nothing' || fail "the page without a choice has a yes, or names the setting before anybody asked"
-press second-why
+tapped second-why
 within 10 screen_has "With .*Keep nothing on this phone.* that phone cannot recognise this one" || fail "asked why, the page does not say it"
-press second-for-now
+tapped second-for-now
 page second-codes 120 "the way on from there gives no codes"
 gives "$ADVANCED" verifier-recognisers 'recognisers 0' || fail "with the setting on Advanced made a lasting key"
+
+part "Basic's result after all that"
+if [ "$SDK" -ge 33 ]; then
+    [ $((SECONDS - left)) -ge 80 ] || sleep $((80 - SECONDS + left))
+    camera_held || fail "left at a result that cannot come back, Basic gave the camera's permission back"
+    front "$BASIC"
+    page second-no-change 20 "left for more than a minute, Basic lost its result"
+    press_low second-leave
+    adb shell input keyevent KEYCODE_HOME </dev/null
+    sleep 3
+    adb shell am kill "$BASIC" </dev/null
+    within 60 camera_not_held || fail "after \"Done\" Basic keeps the camera's permission"
+    echo "  it outlived $((SECONDS - left)) s behind another app, and \"Done\" gave the camera's permission back"
+else
+    echo "NOT RUN on API level $SDK: the camera's permission at a result that cannot come back: Android can take one back from 13 on"
+fi
+
+part "Forgotten in Basic, after a question"
+opens "$BASIC" checking
+press_low second-to-phones
+page second-phones 20 "the list of the phones that Basic remembers did not open"
+tapped second-phone-1
+page second-phone 10 "the phone has no page"
+secure "$BASIC"
+read_down second-forget || fail "the phone's page has no way to forget it"
+read_has "^Remembered, or remembered anew, on: $today\$" && read_has "^What stands below is of the check of: $today\$" || fail "the phone's page does not say of which day it is"
+read_has "the last digits ${PAIR:3}\\." || fail "the phone's page does not show the last two digits alone"
+! read_has "$PAIR" || fail "the phone's page shows the whole pair"
+press second-forget
+asked_first "$BASIC"
+! no_memory_file || fail "Basic forgot before the answer to its question"
+tap_id second-forget-yes || fail "the question has no yes"
+page second-phones 20 "after forgetting the list did not come"
+within 10 screen_has "This phone remembers no other phone" || fail "the phone is in the list still"
+no_memory_file || fail "the file is there still"
+
 start_audit "$BASIC" || fail "Basic did not open"
 tap_id settings || fail "Basic has no settings"
 press profile-switch
