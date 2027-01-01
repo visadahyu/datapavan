@@ -76,6 +76,7 @@ class PickedFilesTest {
                 "/storage/1A2B-3C4D/Download/wg.conf", "/mnt/user/0/1A2B-3C4D/Download/wg.conf", "/mnt/media_rw/1A2B-3C4D/Download/wg.conf", "/mnt/runtime/write/1A2B-3C4D/wg.conf",
                 // A folder of the same name on a stick.
                 "/mnt/media_rw/1A2B-3C4D/emulated/0/wg.conf", "/storage/1A2B-3C4D/emulated/0/wg.conf", "/mnt/user/0/1A2B-3C4D/emulated/0/wg.conf", "/storage/1A2B-3C4D/data/media/0/wg.conf",
+                "/storage/1A2B-3C4D/storage/emulated/0/wg.conf", "/mnt/media_rw/1A2B-3C4D/mnt/user/0/emulated/0/wg.conf",
                 // Nothing that says where it lies.
                 null, "", "pipe:[4711]", "/memfd:wg.conf (deleted)", "/mnt/appfuse/10123_2/7", "/storage/emulated", "/storage/emulated-not/0/wg.conf",
             )) assertFalse("$other", may(downloads, id = id, link = other))
