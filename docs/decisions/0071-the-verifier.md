@@ -1,7 +1,7 @@
 # 0071. The Verifier: a second phone checks what this phone's hardware says
 
 - Status: Accepted (by the maintainer on 2026-12-31: «بله، ساخته شود», "yes, build it", with these put to them: begun without a camera, the QR reader new to Basic, nothing kept on the checked phone without a yes, an unlocked phone not remembered, "reported lost" not
-  read but said to be there, and the profile without a memory, which somebody who checks often can guess). For a release after 0.3.0. Built so far: units 1, 2a and 2b ("As built", at the end).
+  read but said to be there, and the profile without a memory, which somebody who checks often can guess). For a release after 0.3.0. Built so far: units 1, 2a and 2b, and of unit 3 what lies under its pages ("As built", at the end).
 - Date: 2026-12-31
 - Decided by: the maintainer, on a draft made with AI help and audited once by another reader before the build (no critical, 8 major and 9 minor findings, all taken in).
 - Builds on: ADRs [0040](0040-own-safety-in-an-untrusted-environment.md) (decision 6, the check from outside), [0045](0045-three-editions-of-one-app.md) (a mode of Basic; Advanced never asks for the camera), [0025](0025-guided-check-and-traffic-facts.md) (facts, no alarms),
@@ -164,7 +164,7 @@ Nothing from the audit is in it: no app, no finding, no use of the phone. A chan
 1. **The core,** nothing to see: the format, the parser's new fields, the check of a chain whose key was made elsewhere, the answer "for now only".
 2. **2a. One check, nothing kept:** digits typed or photographed, codes read from pictures, both editions, no camera permission. With the words in all languages, the TalkBack walk, the help page, PRIVACY.md and the test with people. The first useful thing.
    **2b. The live camera** in Basic, with spoken aiming: "No code seen", "Move closer", "Hold still", "2 of 3".
-3. **The memory:** the lasting keys, the changes, the list, the rows in ADR 0047's table. Until it is out, the release notes do not say that Datapavan sees a change.
+3. **The memory:** the lasting keys, the changes, the list, the rows in ADR 0047's table. Until it is out, the release notes do not say that Datapavan sees a change. In two parts: **3a**, all of it as data, and **3b**, its pages and words.
 4. **Boot keys that projects publish** (ADR 0040, decision 7), so that a system can be named.
 
 **Before 2a goes out** about five people try it, one who uses a screen reader among them, with this question: "Would this check tell you if somebody had put a spying app on this phone?" The right answer is no. Unless most say so, it does not ship. The same again before unit 3, with "No change seen".
@@ -254,3 +254,28 @@ Nothing from the audit is in it: no app, no finding, no use of the phone. A chan
 - **Android's own note of the camera's use** is named in the app under "What it cannot hide", among the limits of "Keep nothing on this phone" (ADR 0047), in Basic from Android 12 on.
 - **What no test asks:** that Android closes, gives back, zooms and focuses as the lines say that ask it to, for the tests read those lines and no more, and the emulator's check sees closing and giving back alone; the live camera in one half of a split screen; its going off after three minutes on a screen; and whether a screen reader speaks the reason why the camera went off, which stands on its page as that opens.
 - **Size:** Basic's code grew by 62 KB, and its release APK is 6,121,428 bytes, with 2a's words in all eight languages and these in English alone. Advanced's has none of the live camera's code. No native library changed.
+
+**Unit 3a, what lies under the memory's pages** (2027-01-01), in `verifier/Recognisers.kt` (the checked phone's lasting keys), `RememberedPhones.kt`, `SealedPhones.kt` and `Told.kt` (the phone that checks), `AnswerCheck.kt` and `answer.rs`. **No page has it and no word of it is in front of a user:** only the debug builds' commands
+make a lasting key or remember a phone. **No hardware has shown any of it yet,** neither kind of lasting key: what follows is held by tests with keys of their own, and `scripts/verify-second-phone.sh` is written to ask emulators, whose keys are in software under a test root.
+
+- **The format** is still the first. The two kinds of answer that it had named and refused are read now: how the lasting key vouches, the fresh key's certificates, in a first answer the lasting key's, and behind all of it, where the lasting key signs, its signature. A Datapavan with units 1 and 2 alone says of such an answer that the other phone's is newer. **So they may go into format 1 only as long as
+  no release has it** (decision 4): if 2a goes out before this, they become format 2, and then the checked phone also knows from the digits whether the other one can remember it.
+- **Until 3b the pages read an answer for now only, as before.** One with a lasting key is told there as a newer version's, and what only a memory can give has no words yet.
+- **The order of the keys** is the kind first and then the place: an attest key in the secure chip, one in the trusted environment, a signing key in the chip, one in the trusted environment. Each is tried with a fresh key and all, and leaves nothing where the two together fail. The fresh key asks for the model first, and is made without it where the phone refuses.
+- **What the checked phone keeps is the key alone,** in Android's keystore. Its name there holds the kind, the place and the five digits. The day that decision 5's question names is the one that the keystore has for the key; no file has it, but whoever can run code as Datapavan can ask for it. The list is given in the order of the digits.
+- **Where the lasting key works no more,** as Android has it after a change of how the system is started, the phone does not answer as a new one by itself: it says so to its owner, who can. Nor is the key deleted for one failure.
+- **"Answer as a new phone" with a yes** puts a new key in the old one's place, once the answer with it is made. With "Only now" the old one stays, until it is forgotten in the list.
+- **A lasting key can stay whose answer nobody read:** where the app was ended just then, or the page left. It stands in the list, and is of no use to anybody.
+- **Without "Let that phone recognise this one next time" nothing makes a lasting key,** and the yes is a thing that is handed over, in both roles. It holds no more once everything was forgotten, so that a wipe is not followed by what was under way.
+- **The two statements of a first answer are held against each other where the lasting key signs too,** and not only where it attests: there the fresh key could be another phone's. And in every answer with a lasting key both have to be made in the hardware, each for its one purpose.
+- **The signature of a lasting key that signs** is over the digits too, and not only over the answer.
+- **The app that has to be the same** is the edition. Which of its genuine signers Android named is compared within one answer and not remembered: Google Play's copy has more than one, and an update of Android may name another.
+- **Not remembered is also a phone that is locked and whose system the hardware calls unverified,** for the reason that decision 7 gives for an unlocked one.
+- **Told beside decision 6's list:** another model, and a value that the hardware said before and does not say now. One that it says now and did not before counts as an update's.
+- **The first day begins anew with "Remember this from now on",** since "No change seen since 12 March" would otherwise reach over the change.
+- **What is remembered is one file,** sealed with AES-256-GCM under a key of its own that works on an unlocked phone alone (by the keystore from Android 12 on), and there only while a phone is remembered. Where it cannot be opened now, no check is made, rather than one that looks like a first. Where it never opens again that is said until the user has all of it forgotten. There is room for
+  50 phones, and for 40 signs of a name. The digits of a new pair are never those of a phone that is remembered.
+- **Under "Keep nothing on this phone"** the same is in memory until the screen turns off. Turning it on deletes the file, its key and the lasting keys, and the next start finishes what was cut short; a wipe takes them too, and "Forgot the code" without that setting does not, as it takes nothing of the audit's (ADR 0047).
+- **Emulators are unlocked phones,** which nothing remembers. A second switch in the lab's folder lets a debug build remember one, and only a test's. The script asks for the refusal first.
+- **Not known before a phone has shown it,** beside what "Checks" names: whether a phone that offers attest keys makes them in its chip; whether Android still has the lasting key after an update of the system or of Datapavan; and how long a first answer takes, with two keys in an old chip.
+- **Size:** Basic's release APK grew by 18,816 bytes, to 6,140,244. Advanced's is not measured yet.

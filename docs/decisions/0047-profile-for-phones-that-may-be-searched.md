@@ -30,6 +30,8 @@
   clear forgets of the first; decision 8, what Android 10 and 11 show of the sensors (the maintainer, 2026-12-23).
 - Amended on 2026-12-28 with DESIGN §13.3's BH11: decision 3 gains the row on the page "If Datapavan is wrong" (ADR 0039, gate
   7), and decision 11 its check.
+- Amended on 2027-01-01 by [ADR 0071](0071-the-verifier.md), decision 8 (accepted by the maintainer on 2026-12-31), as its unit 3a was built: decision 3 gains the
+  two rows on a check from a second phone, the phones that Basic remembers and the lasting keys by which others recognise this one, and decision 11 their check.
 - Date: 2026-11-14
 
 ## Context
@@ -166,7 +168,9 @@ asks the question and keeps its own switch; each says that the other edition has
 | The strict sensor review | Kept on disk | In memory only, cleared in the same way |
 | The tracker scan's results | Kept on disk | In memory only: each audit scans every app again. In Advanced the network part keeps a copy in its own memory for tracker blocking's grades, never on disk, behind Advanced's lock, for the apps installed now at the version they were scanned at, wiped by a wipe (W9, part 3): it outlives the audit's screen-off clear, so that a screen-off does not quietly weaken blocking, and it names only installed apps, which the phone shows anyway, while this row's reason for keeping nothing is an app since removed |
 | Data packs, appearance, language | Kept | Kept: they say nothing about the user. This includes the signed public list of keys that ships with the app |
-| Keys specific to the user: those the user pinned or confirmed, such as the Verifier's pins (ADR 0040, decision 6) and a tool's key the user confirmed | Kept | Not kept, since they show which tools and phones the user has. Wiped by the panic answer and the in-app wipe (the maintainer, 2026-11-14) |
+| The other phones that this one remembers from a check from a second phone (Basic, ADR 0071, decision 7): of each the lasting key's public half and its certificates' serial numbers, what its hardware said at the last check, its model where confirmed, the first and the last day, five digits, and a name if the user gave one. A searcher would learn whose phones its owner looked after, and when | Kept, each after a yes: one file, `noBackupFilesDir/remembered-phones`, sealed under a Keystore key of its own that from Android 12 on works only while the phone is unlocked. There only while one is remembered, and "Forget" takes one or all | In memory only, until the screen turns off. Turning the profile on deletes the file and its key; a wipe does too |
+| The lasting keys by which another phone recognises this one (both editions, ADR 0071, decision 5), one for each pair of phones. A searcher who can run code as Datapavan would learn how often its owner let another phone do so, and on which days | Kept in the phone's Keystore, each after a yes, and nothing beside them: a key's name there holds five digits, and its day is the Keystore's own. Listed without dates or names, with "Forget" for each and for all | Never made: this phone answers for now only, and does not offer the other choice. Turning the profile on deletes them; a wipe does too |
+| Keys specific to the user: those the user pinned or confirmed, such as a tool's key the user confirmed; the Verifier's have the two rows above | Kept | Not kept, since they show which tools and phones the user has. Wiped by the panic answer and the in-app wipe (the maintainer, 2026-11-14) |
 | Recents | The app's card shows, blank (FLAG_SECURE) | The app's tasks are excluded from Recents (decision 5) |
 | Text fields | As the keyboard decides | `IME_FLAG_NO_PERSONALIZED_LEARNING` on every field, as Signal's "Incognito keyboard" does; keyboards may ignore it, and the apps say so |
 | Copying a value (a fingerprint, a password) | Plain copy | Marked sensitive (`ClipDescription.EXTRA_IS_SENSITIVE`, Android 13 and later), so the clipboard's preview does not show it |
@@ -508,6 +512,8 @@ On the Android 10, 15 and 17 emulators and the Galaxy A40, with debug builds whe
     the clipboard, and is in no card in Recents (`scripts/verify-profile.sh`, step 3a);
   - `dumpsys activity recents` lists no visible task of either app once the user has left it;
   - the plan's round trip to Settings and back still works.
+- **The check from a second phone** (`scripts/verify-second-phone.sh`, by the debug builds' commands until its memory has pages): under the profile a yes makes no lasting key,
+  what is remembered is in no file and is gone once the screen was off; turning the profile on, and a wipe, take the file and the lasting keys.
 - **Turning the profile on** deletes, at once, what it would not have kept; **turning it off** restores nothing.
 - **PanicKit:** a test trigger app connected to the responder makes it wipe everything decision 7 names; the same
   trigger from an app that is not connected only locks Advanced and clears nothing, the flows in memory included
@@ -560,7 +566,7 @@ No frontier research is needed. One piece of lab work is: measuring what Android
   first run and nothing else changes for them.
 - **Costs under the profile:** the plan's undo and its check that a change came back last only one session; each
   audit is a full scan; Recents no longer brings the app back; after a wipe, the chained apps are chosen again;
-  with no pins kept, each check of a phone through the Verifier starts as a first check.
+  each check of a phone through the Verifier starts as a first check once the screen was off.
 - **Build:** a PanicKit responder in each edition, added to the allowlists of exported components; the switch read
   by the journal, the review, the scan, the log, the chain, ADR 0046's views and the activities' task setup.
 - **Documents to change when it is built:** PRIVACY.md (what each edition keeps, Advanced's items included), DESIGN.md
