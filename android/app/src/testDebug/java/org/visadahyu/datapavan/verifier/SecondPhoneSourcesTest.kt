@@ -167,7 +167,8 @@ class SecondPhoneSourcesTest {
         assertEquals("nothing of the check is logged", emptyList<String>(), naming("""\b(Log\.\w+|println|printStackTrace)\(""").filter { it in File("src/main/java/org/visadahyu/datapavan/verifier").list().orEmpty().toSet() })
         stands("the process's own copy is overwritten, whatever came of it", "                brightness.fill(0)\n            }\n        }\n", sources.getValue("SecondPhoneService.kt"))
         // The one reader of frames runs in the isolated process, and nothing but the copy takes a byte of one.
-        assertEquals(listOf("SecondPhoneService.kt"), naming("""\bQrFrames\.read\("""))
+        assertEquals("a photo's reader goes the same way, in the same process", listOf("QrPixels.kt", "SecondPhoneService.kt"), naming("""\bQrFrames\.read\("""))
+        assertEquals(listOf("SecondPhoneService.kt"), naming("""\bQrPixels\.read\("""))
         assertEquals("the audit's parsers have one of their own", listOf("Parsers.kt", "ScanFrames.kt"), naming("""\bmapReadWrite\("""))
         assertEquals(listOf("LiveCamera.kt"), naming("""\bacquire(Latest|Next)Image\("""))
         val camera = sources.getValue("LiveCamera.kt")

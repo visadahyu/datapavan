@@ -49,14 +49,14 @@ class SecondPhoneService : Service() {
 
     override fun onBind(intent: Intent): IBinder = object : ISecondPhone.Stub() {
         override fun readQuestion(picture: ParcelFileDescriptor, failure: IntArray): ByteArray? {
-            val read = found(picture)
+            val read = found(picture, listOf(DrawnCodes.QUESTION_SIDE))
             val question = (read as? Found.Code)?.let { Question.read(it.code.text) }
             if (question == null && failure.isNotEmpty()) failure[0] = ((read as? Found.No)?.why ?: PictureFailure.NOT_OURS).ordinal
             return question?.digits?.toByteArray(Charsets.US_ASCII)
         }
 
         override fun addPicture(picture: ParcelFileDescriptor): IntArray = PictureRead.encode(
-            when (val found = found(picture)) {
+            when (val found = found(picture, SIDES)) {
                 is Found.No -> PictureRead.Failed(found.why)
                 is Found.Code -> gathered(gathering, found.code)
             },
@@ -92,8 +92,8 @@ class SecondPhoneService : Service() {
         }
     }
 
-    private fun found(picture: ParcelFileDescriptor): Found =
-        inTime({ Found.No(PictureFailure.TOO_SLOW) }, { Found.No(PictureFailure.NOT_A_PICTURE) }) { picture.use(::find) }
+    private fun found(picture: ParcelFileDescriptor, sides: List<Int>): Found =
+        inTime({ Found.No(PictureFailure.TOO_SLOW) }, { Found.No(PictureFailure.NOT_A_PICTURE) }) { picture.use { find(it, sides) } }
 
     private fun parse(extension: ByteArray): AttestationFields? = try {
         AttestationFields.decode(NativeCore.parseAttestation(extension))
@@ -118,9 +118,10 @@ class SecondPhoneService : Service() {
 
     /**
      * The code in [picture], read with Android's image decoder in one pass from the descriptor as it comes (a file or a pipe): its
-     * size from its header first, refused when it is too large, else brought down by a power of two to fit [QrPixels.TARGET].
+     * size from its header first, refused when it is too large, else brought down by a power of two to fit [QrPixels.TARGET]. [sides] are
+     * the codes' that are looked for, in modules.
      */
-    private fun find(picture: ParcelFileDescriptor): Found {
+    private fun find(picture: ParcelFileDescriptor, sides: List<Int>): Found {
         val source = ImageDecoder.createSource { AssetFileDescriptor(picture, 0, AssetFileDescriptor.UNKNOWN_LENGTH) }
         val bitmap = try {
             ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
@@ -140,7 +141,7 @@ class SecondPhoneService : Service() {
             if (width.toLong() * height > QrPixels.MAX_PIXELS) return Found.No(PictureFailure.TOO_LARGE)
             val pixels = IntArray(width * height)
             bitmap.getPixels(pixels, 0, width, 0, 0, width, height)
-            return QrPixels.read(pixels, width, height)?.let(Found::Code) ?: Found.No(PictureFailure.NO_CODE)
+            return QrPixels.read(pixels, width, height, sides)?.let(Found::Code) ?: Found.No(PictureFailure.NO_CODE)
         } finally {
             bitmap.recycle()
         }
@@ -161,7 +162,7 @@ class SecondPhoneService : Service() {
         const val TIME_LIMIT_MS = 10_000L
         private const val END_DELAY_MS = 500L
 
-        /** The sizes of an answer's codes, in modules, for the frames' reader. */
+        /** The sizes of an answer's codes, in modules, for their readers. */
         private val SIDES = DrawnCodes.Size.entries.map { it.side }
 
         /** What [code] is to the answer that [gathering] holds the codes of. */

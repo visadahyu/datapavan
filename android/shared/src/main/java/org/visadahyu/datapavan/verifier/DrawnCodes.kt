@@ -16,6 +16,9 @@ object DrawnCodes {
         val side: Int get() = 17 + 4 * version
     }
 
+    /** How many modules a side the question's code has: 24 digits always fit into the smallest there is. */
+    const val QUESTION_SIDE = 21
+
     /** The question's digits, as they stand on the screen beside it. */
     fun of(question: Question): QrModules = QrModules.text(question.digits)
 

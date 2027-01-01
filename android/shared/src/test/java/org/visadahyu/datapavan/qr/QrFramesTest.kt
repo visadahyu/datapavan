@@ -96,6 +96,26 @@ class QrFramesTest {
         assertEquals(address, (seen(MadeFrames.of(QrModules.text(address), 9.0, 10.0, random = random)) as QrFrames.Seen.Read).code.text)
     }
 
+    /** A photo's reader tries its own ways first and then the codes' sides, where it is told them: an import of anything else tells it none. */
+    @Test
+    fun aPhotoIsReadByTheSidesToo() {
+        val photos = (1..6).map { at ->
+            val written = bytes(AnswerCodes.MEDIUM)
+            written to MadeFrames.of(code(Size.MEDIUM, written), 5.0, at * 41.0, blur = 1.5, random = random)
+        }
+        fun read(sides: List<Int>) = photos.count { (written, frame) -> photo(frame, sides)?.bytes?.contentEquals(written) == true }
+        assertEquals(6, read(sides))
+        assertEquals(true, read(emptyList()) < 4)
+        val digits = photo(MadeFrames.of(DrawnCodes.of(Question.ask()), 6.0, 20.0, blur = 2.0, random = random), listOf(DrawnCodes.QUESTION_SIDE))
+        assertEquals(DrawnCodes.QUESTION_SIDE, DrawnCodes.of(Question.ask()).size)
+        assertEquals(24, digits?.text?.length)
+        // A picture that holds no code holds none by its sides either.
+        for (frame in MadeFrames.textures(7, random) + MadeFrames.plain(90)) assertNull(photo(frame, sides + DrawnCodes.QUESTION_SIDE))
+    }
+
+    private fun photo(frame: MadeFrames.Made, sides: List<Int>) =
+        QrPixels.read(IntArray(frame.width * frame.height) { (frame.brightness[it].toInt() and 0xff) * 0x010101 or (0xff shl 24) }, frame.width, frame.height, sides)
+
     /** What the camera leaves between two rows is no part of the picture. */
     @Test
     fun aRowMayBeLongerThanThePicture() {

@@ -3,6 +3,7 @@ package org.visadahyu.datapavan.qr
 import com.google.zxing.Binarizer
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
+import com.google.zxing.LuminanceSource
 import com.google.zxing.NotFoundException
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.ReaderException
@@ -69,6 +70,10 @@ object QrFrames {
             middle.fill(0)
         }
     }
+
+    /** The code in a [picture] by the [sides] that it may have, or null: for a photo, which [QrPixels] tried in its own ways before. */
+    internal fun read(picture: LuminanceSource, sides: List<Int>): QrPixels.Code? =
+        (seen(listOf(HybridBinarizer(picture), GlobalHistogramBinarizer(picture)), sides, drawn = 1) as? Seen.Read)?.code
 
     /** What stands in a picture by each of the [ways] to part its light from its dark, in turn; it is [drawn] so many times larger than the frame is. */
     private fun seen(ways: List<Binarizer>, sides: List<Int>, drawn: Int): Seen {

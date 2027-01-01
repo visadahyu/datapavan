@@ -52,9 +52,10 @@ object QrPixels {
 
     /**
      * The QR code in [pixels], [width] by [height], as Android's `Bitmap.getPixels` gives them (ARGB), or null where there is
-     * none that reads. The picture [fits]: the caller has looked.
+     * none that reads. The picture [fits]: the caller has looked. Where the caller knows how many modules a side the codes have that it
+     * is there for, [sides] are they: a picture that none of the ways here reads is then tried by them too ([QrFrames]).
      */
-    fun read(pixels: IntArray, width: Int, height: Int): Code? {
+    fun read(pixels: IntArray, width: Int, height: Int, sides: List<Int> = emptyList()): Code? {
         require(fits(pixels, width, height))
         val source = RGBLuminanceSource(width, height, pixels)
         // The usual way first, then for a code drawn light on dark (a screen in dark mode), then with the binarizer
@@ -83,7 +84,7 @@ object QrPixels {
             val segments = found.resultMetadata?.get(ResultMetadataType.BYTE_SEGMENTS) as? Iterable<*>
             return Code(found.text, segments?.filterIsInstance<ByteArray>()?.reduceOrNull(ByteArray::plus))
         }
-        return null
+        return if (sides.isEmpty()) null else QrFrames.read(source, sides)
     }
 
     private val HINTS = mapOf<DecodeHintType, Any>(
