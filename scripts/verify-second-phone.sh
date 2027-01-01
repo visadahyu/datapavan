@@ -507,9 +507,9 @@ scans_again() {
 echo "== The live camera"
 if has_camera; then
     scroll_to "Android first asks you to allow the camera" || fail "the page does not say what the camera is for before it is asked for"
-    scroll_to "Datapavan keeps no picture of it" || fail "the page does not say that no picture is kept"
-    if [ "$SDK" -ge 33 ]; then scroll_to "Datapavan gives the permission back" || fail "the page does not say what becomes of the permission"
-    else scroll_to "Datapavan cannot give the permission back" || fail "the page does not say that the permission stays"; fi
+    scroll_to "The camera is on only while you scan. Datapavan keeps no picture of it" || fail "the page does not say that no picture is kept"
+    if [ "$SDK" -ge 33 ]; then scroll_to "After the check, Datapavan gives the permission back" || fail "the page does not say what becomes of the permission"
+    else scroll_to "On this version of Android, Datapavan cannot give the permission back" || fail "the page does not say that the permission stays"; fi
     scroll_to_id second-read-pick || fail "the page has no way to choose pictures"
     ! has_id second-read-photo || fail "the page offers the camera app, which Android does not open for an app without the permission"
     camera_off || fail "the camera is on before anybody asked for it"
