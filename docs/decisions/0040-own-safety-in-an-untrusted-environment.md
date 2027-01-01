@@ -424,7 +424,7 @@ the last guarded screen left (at once under the profile), by "Lock now" and on a
 the moment the last guarded screen leaves also ends screens, so that none's saved state outlives the lock: when the
 user went back from them into the audit, which opens them in its own task, only the network part's own guarded screens
 end and the audit's task stays; when the user left the app, every task of the app ends (`lock/LockGate.kt`, review N3
-of part 1), but for a leave for the screen of Android's on which the user chooses a file the page asked for (ADR 0047, "How a file is added under the
+of part 1), but for a leave for the screen of Android's on which the user chooses a file, a picture or a photo that the page asked for (ADR 0047, "How a file is added under the
 profile"). The screen turning off, a wipe and, with a code set, a PanicKit lock under the profile end every task
 too, and since W9's part 3 the audit's own screen-off receiver does so in both editions, with or without a code. A
 PanicKit `CONNECT` locks Advanced first whenever a code is set, so that the connection's screen always asks for the

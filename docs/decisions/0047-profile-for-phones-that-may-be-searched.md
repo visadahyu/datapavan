@@ -219,7 +219,9 @@ What it costs:
 - on some launchers the card stays until another app is opened;
 - while a screen of Android's stands on the app's task, for a file, a picture or a photo that Datapavan asked for, that task is the one in front or
   lies behind, so that the list of recent apps can show Datapavan, and whoever takes the unlocked phone then sees that a file is being
-  chosen for it (the maintainer, 2027-01-01);
+  chosen for it (the maintainer, 2027-01-01). Its card is then not blank: FLAG_SECURE is each window's own, and the one on top is Android's, so that the card can
+  show the folder's file names or the camera's picture of the code. Android also keeps such a picture on its own disk until the task ends (from memory of its
+  code, not seen on a phone);
 - the round trip of the plan (the app opens a Settings screen, the user comes back with Back) has to keep
   working: tested on each Android version (decision 11).
 
@@ -849,9 +851,9 @@ R3 and R10), apps' own proxies (R9), tracker blocking (ADR 0053, decision 8 (c))
 
 ## How a file is added under the profile (2027-01-01)
 
-**What was wrong.** From 0.2.0 on, no WireGuard configuration could be added with the profile on. Android's documents screen stands
-in Advanced's own task, the lock closed as the network screen left for it, and the ending of every task that follows took the
-documents screen along, some seconds after it had opened (seen on emulators with Android 12 and 15). Nothing leaked and nothing kept
+**What was wrong.** From 0.2.0 on, no WireGuard configuration could be added from a file with the profile on, nor by a picture or a photo of its QR code
+where Android's screen for it covered the network screen whole. Android's documents screen stands in Advanced's own task, the lock closed as the network screen left for it, and the ending of every task that follows took the
+documents screen along, some seconds after it had opened (the file: seen on emulators with Android 12 and 15). Nothing leaked and nothing kept
 was lost. The way round it is the switch: off, the configuration added, on again.
 
 **As built** (`lock/Asked.kt`, `LockGate.stopped`, the network screen's three ways in):
@@ -861,6 +863,9 @@ was lost. The way round it is the switch: off, the configuration added, on again
   stands on top of the page's own task; that task is on the screen; and the phone's screen is on. All of it is read from Android at
   the leave, and where one of them does not hold, the tasks end as before. A screen of
   Android's that the page opened and asked nothing of (its settings) is no request.
+- **The photo picker's sheet** covers the page in part. The page has not left then, so that the lock stays open beneath it, as before this, until the
+  user leaves; what is picked there is taken with no code asked between.
+- **One request at a time.** A second tap before Android's screen has come does nothing, since of two answers one would be lost.
 - **Put off, not waived.** The ending is due at the next leave of any guarded screen, also where the lock was still closed then, which
   ended nothing before: Home from the code, or "Now" opened by the tile and left, ends everything. Back from the code goes into the
   audit, and ends the network part's own screens, as before.
@@ -868,36 +873,42 @@ was lost. The way round it is the switch: off, the configuration added, on again
   The camera's leave to write its file ends with its answer, before the code; the photo is read after it and deleted. No lasting
   permission for a document is taken.
 - **The screen's turning off ends everything,** with Android's screen on top or with a choice waiting: the request and the choice are
-  forgotten first, so that an answer that still comes is refused, then the photo's file goes, then the tasks. A wipe and a PanicKit lock end every
+  forgotten first, so that an answer that still comes is refused, then every photo left, also one of a page that Android had ended, then the tasks. A request is
+  known by a count of these forgettings beside its process, so that a page made anew since does not take it up. A wipe and a PanicKit lock end every
   task as before. The switch turned on while such a screen stands, asked for before it, ends that screen with its task; where the user
   turns it on above that screen in the same task, the page ends at once and the rest as they leave.
 - **A configuration whose reading ends after its page is gone** is zeroed as it comes, instead of lying in the dead page's memory.
 - **Home from Android's screen.** No part of the page is on the screen by then, so no leave of its own tells Advanced. The task lies behind,
-  the lock closed, until the screen turns off or the user comes back to it. It is not ended sooner, since that would be a guess: Android tells an app nothing when a
+  the lock closed, until the screen turns off or the user comes back to it; Android itself may end it before, since it drops a hidden task that is left out of Recents
+  once another task is added (seen on Android 15). It is not ended sooner, since that would be a guess: Android tells an app nothing when a
   screen of another app is left, and says whether a task is on the screen only when asked, so Advanced would have to stay awake and ask again and
   again; and a task that is not on the screen is also that of a user who answers a call, or looks up in another app which file to take. Android's
   flag that finishes a screen once it is left (`FLAG_ACTIVITY_NO_HISTORY`) would do it in the same cases, and is not used for the same reason.
-  One case needs no guess: the photo picker's sheet covers the page only in part, so the page leaves at Home itself, and everything ends then,
-  from Android 12L on. Android 10 to 12 do not say whether a task is on the screen; there it lies behind as well.
+  One case needs no guess: beneath the photo picker's sheet the page leaves at Home itself, and everything ends then, from Android 12L on. Android 10 to 12 do not say whether a task is on the screen; there it lies behind as well.
 - **Android ended the process meanwhile.** The page is made anew and the answer comes to it, but nobody saw whether the screen had turned off in
   between. Of two ways the careful one is taken: under the profile the choice is not kept, and the page says so after the right code
-  (`import_not_kept`); a photo's file goes at the process's start. The process is known by a random number of its own in the page's saved state, which
+  (`import_not_kept`). A photo's file goes once the network part begins its work again, by a screen, the tunnel or a tile; the camera's writing alone, which also starts
+  its process, does not begin it, and then the page made anew lets go of the file. The process is known by a random number of its own in the page's saved state, which
   Android holds in memory with the task. While the VPN runs, Android has little reason to end it. Without the profile the choice waits for the lock, as before.
-- **A limit, on Android 14 and later with the VPN off.** Android holds the screen-off for a process it keeps cached (the note under decision 3), as the
-  network part's can be once another app's screen has stood on its page for a while. Android's screen then still stands when the phone is unlocked again, with the lock closed. As
-  soon as Advanced's process runs, at the latest as the answer comes, the held screen-off lands: the request is forgotten and the page ends, so that nothing chosen is
-  taken. The same where Android had ended the process. While the VPN runs, the process is never cached, and everything ends at once.
+- **Two limits of the screen's turning off, by reading: no run has shown either yet.** In both, Android's screen can still stand, with the lock closed, when the phone is unlocked again.
+  - On Android 14 and later with the VPN off, Android holds the screen-off for a process it keeps cached (the note under decision 3), as the network part's can be once another
+    app's screen has stood on its page for a while. It hands it over once the process is active again, as when the answer comes: the request is then forgotten and the page ends.
+    That can take a while (on Android 14 some 20 s were seen for the audit's process, docs/ci-flakes.md, 2026-12-15). A right code given before it lands would bring what was chosen.
+  - On every version, where Android has ended both of Advanced's processes meanwhile, nobody hears that the screen turned off. An answer then comes to a new process, and is dropped as above.
+  - While the VPN runs, the network part's process is never cached, and everything ends at once.
 - **The audit's own two requests,** a data pack and the file for the public record, in both editions, never had the fault, as read in the code: the
   audit's screens are behind no lock, and under the profile only the screen's turning off, a wipe and the connected panic app end their task.
   Where Android ended the audit's process meanwhile, the audit begins anew on its summary, as decision 3 has it, and the file, which is public, is to be picked again.
 - **A phone with no screen lock, on Android 12 to 14:** under the profile a configuration is kept under a key that needs an unlocked phone, which those versions do not
-  make without a screen lock ([ci-flakes.md](../ci-flakes.md), "Known failures of Android"). The confirmation comes there, and saving it answers that the phone's key store did not answer. Not changed here.
+  make without a screen lock ([ci-flakes.md](../ci-flakes.md), "Known failures of Android"). The confirmation comes there, and saving it says that the phone needs a screen lock first
+  (`tunnels_not_saved_no_lock`), where it said before that the phone's key store did not answer and to try again. It is said only where key B fails while key A wraps and the phone has no screen lock.
 
 **Checked by** JVM tests (`AskedTest`: the lock closed by the leave, what ends at each way out, what is due, the code before the choice, the screen's
-turning off, another process; 26 mutants of the rule, each failed by a test) and, *not run yet*, `scripts/verify-wireguard-import.sh`, step 9, in the
-`wireguard` shard on Android 10, 12, 14 and 15: the three ways in with the profile on, Home from Android's screen, a wrong code first, the screen turned off with
-Android's screen on top and with a file waiting, Home from the code, the process ended, and the switch turned on meanwhile. It also prints what `dumpsys activity recents`
-says of Advanced's task while Android's screen stands on it.
+turning off, another process; 38 mutants of the rule, each failed by a test; `AskedWiringTest`, which reads in the sources that the page, the screen's turning off and the switch
+are tied to it) and, *not run yet*, `scripts/verify-wireguard-import.sh`, step 9, in the `wireguard` shard on Android 10, 12, 14 and 15: with the profile on, two of the three ways in,
+a file and a picture, since CI's emulators have no camera and the photo is checked only where one has it; Home from Android's screen, the phone turned at the code, a wrong code first, the screen turned off with
+Android's screen on top and with a file waiting, Home from the code, the process ended, and the switch turned on meanwhile; and, on Android 14 and 15, the screen turned off with the VPN off, of which it says what it
+sees and fails only where a file picked after it is taken. It also prints what `dumpsys activity recents` says of Advanced's task while Android's screen stands on it.
 
 ## Settled by the maintainer on 2026-11-14
 

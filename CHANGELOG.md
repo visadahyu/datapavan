@@ -8,13 +8,18 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- Advanced: **a WireGuard configuration can be added with "Keep nothing on this phone" on.** Since 0.2.0, Android's screen for choosing a file closed by
-  itself within seconds there, and the same held for a picture or a photo of a QR code where Android's screen covered Datapavan's. Now Datapavan locks at once
-  as before when you go to Android's screen, and keeps that screen open. When you come back it asks for its code, and only then shows what you chose.
-  - If the screen turns off, or you leave Datapavan another way, everything closes as before, and what you chose is not kept.
-  - While you choose, the phone's list of recent apps can show Datapavan. If you leave Android's screen with Home, it stays open behind until the screen turns off.
-  - On Android 14 and later, while Datapavan's VPN is off, Android can tell Datapavan late that the screen turned off. Android's screen can then still be
-    open when you unlock the phone. Datapavan stays locked, and takes nothing that is chosen there.
+- Advanced: **a WireGuard configuration can be added from a file with "Keep nothing on this phone" on.** Since 0.2.0, Android's screen for choosing the
+  file closed by itself within seconds there, and so could its screen for a picture or a photo of a QR code. Now it stays open. Where it covers all of Datapavan's
+  screen, Datapavan locks at once, as before. When you come back it asks for its code, and only then shows what you chose.
+  - **Android's picture picker can cover only a part of the screen. Datapavan is then still open beneath it, without its code, until you leave.** So do not hand
+    over the phone there.
+  - If you leave Datapavan another way, or the phone's screen turns off, everything closes as before, and what you chose is not kept.
+  - In two cases Android's screen can still be open when you unlock the phone again: on Android 14 and later while Datapavan's VPN is off, and on any Android that has
+    closed Datapavan meanwhile to free memory. Datapavan stays locked then. This is not tested on a phone yet.
+  - While you choose, the phone's list of recent apps can show Datapavan, with the names of your files. If you leave Android's screen with Home, it stays open behind until
+    the phone's screen turns off.
+- Advanced: on Android 12 to 14, a phone without a screen lock cannot keep a WireGuard configuration with "Keep nothing on this phone" on. Datapavan now says so, where
+  it only asked you to try again.
 
 ### Changed
 

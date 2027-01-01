@@ -6,7 +6,7 @@
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!-- Shown under the three buttons that add a WireGuard configuration: from a file, by a photo of a QR code, from a picture of one. -->
-    <string name="tunnels_key_note">A configuration file, or a picture of its QR code, holds the private key. After you add it, you may want to delete it.</string>
+    <string name="tunnels_key_note">A configuration file, or a picture of its QR code, holds the private key. After you add it, you may want to delete the file or the picture.</string>
     <!-- On the network screen, in the place of other messages on adding a configuration: the user chose a file, a picture or a photo for it on a screen of
          Android's with "Keep nothing on this phone" on, and Android had ended the app meanwhile. Shown only after Advanced's own code. -->
     <string name="import_not_kept">Android closed Datapavan while you were choosing, so your choice was not kept. Nothing was added. Please choose again.</string>
