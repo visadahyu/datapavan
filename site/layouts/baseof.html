@@ -16,7 +16,7 @@
 <meta name="referrer" content="no-referrer">
 {{- /* For search engines and the AI assistants that answer from them (site/README.md, "Search engines"): each page's
 own title and description, its one address, its translations, and a link preview. Nothing here loads anything. */ -}}
-{{- $title := cond $is404 (printf "%s · Datapavan" $t.notfound_title) (cond $isHome (printf "%sDatapavan · %s" (cond (ne $t.name_native "") (printf "%s · " $t.name_native) "") $t.home_title) (printf "%s · %sDatapavan" (.Params.head | default .Title) (cond (ne $t.name_native "") (printf "%s · " $t.name_native) ""))) -}}
+{{- $title := cond $is404 (printf "%s · Datapavan" $t.notfound_title) (cond $isHome (printf "%sDatapavan · %s" (cond (ne $t.name_native "") (printf "%s · " $t.name_native) "") $t.home_title) (printf "%s · %sDatapavan" (.Params.head | default (cond (hasSuffix .RelPermalink "/your-number/") $t.number.head .Title)) (cond (ne $t.name_native "") (printf "%s · " $t.name_native) ""))) -}}
 {{- /* A news item whose headline is longer than search results show has a shorter one for this title alone, `head` in its front
 matter (site/README.md, "News"); its page and the lists keep the whole headline. */ -}}
 {{- /* A news category's page says in its title that it is news ("Malware · News · Datapavan"): the category's name alone does not. */ -}}

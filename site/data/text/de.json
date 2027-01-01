@@ -652,6 +652,7 @@
   "comma": ","
  },
  "number": {
+  "head": "SIM-Swap und SMS-Codes: Ihre Nummer und Ihre SIM",
   "desc": "Was ein Code per SMS beweist und was Sie stattdessen nutzen können, der zweite Schritt jedes Messengers, eine PIN für Ihre SIM und was Mobilfunkanbieter und SIM können und was nicht.",
   "sources": "Quellen:"
  },
