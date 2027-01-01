@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.Clipboard
 import androidx.compose.ui.platform.InterceptPlatformTextInput
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 
 /**
@@ -48,16 +49,19 @@ fun NeverLearned(content: @Composable () -> Unit) = Learning({ false }, content)
 /** The keyboard may learn from what is typed beneath this only where it [may], asked as each field opens it. */
 @OptIn(ExperimentalComposeUiApi::class)
 @Composable
-private fun Learning(may: () -> Boolean, content: @Composable () -> Unit) = InterceptPlatformTextInput(
-    interceptor = { request, nextHandler ->
-        val quiet = object : PlatformTextInputMethodRequest by request {
-            override fun createInputConnection(outAttributes: EditorInfo): InputConnection =
-                request.createInputConnection(outAttributes).also { if (!may()) noLearning(outAttributes) }
+private fun Learning(may: () -> Boolean, content: @Composable () -> Unit) {
+    // One and the same for as long as it stands: Compose begins the keyboard's session anew where another one comes while somebody types.
+    val interceptor = remember(may) {
+        PlatformTextInputInterceptor { request, nextHandler ->
+            val quiet = object : PlatformTextInputMethodRequest by request {
+                override fun createInputConnection(outAttributes: EditorInfo): InputConnection =
+                    request.createInputConnection(outAttributes).also { if (!may()) noLearning(outAttributes) }
+            }
+            nextHandler.startInputMethod(quiet)
         }
-        nextHandler.startInputMethod(quiet)
-    },
-    content = content,
-)
+    }
+    InterceptPlatformTextInput(interceptor, content)
+}
 
 /**
  * Compose's clipboard for [ProtectedContent]: read as the platform's, written only through [SensitiveCopy]. It is an
