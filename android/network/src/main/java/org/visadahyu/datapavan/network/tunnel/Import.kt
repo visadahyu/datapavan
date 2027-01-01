@@ -173,10 +173,11 @@ object Import {
      * Where the network screen keeps the configuration on its way while the confirmation is open (fix round, screens
      * review M1): it survives the screen's recreation for a rotation, a dark-mode switch or a font change, and its
      * bytes are zeroed when another takes its place, when it is dropped (cancel, or the screen finishing), and by
-     * whoever [take]s it to save it.
+     * whoever [take]s it to save it. One whose reading ends after the screen is gone is zeroed as it comes ([end]).
      */
     class Held {
         private var pending: Pending? = null
+        private var ended = false
 
         /** The configuration held, if any. */
         val now: Pending? get() = pending
@@ -185,6 +186,7 @@ object Import {
         fun hold(next: Pending) {
             if (pending !== next) pending?.close()
             pending = next
+            if (ended) drop()
         }
 
         /** Hands the configuration over to be saved, which zeroes it once done; nothing is held after. */
@@ -194,6 +196,12 @@ object Import {
         fun drop() {
             pending?.close()
             pending = null
+        }
+
+        /** The screen is gone for good: zeroes the configuration held, and every one that still comes. */
+        fun end() {
+            ended = true
+            drop()
         }
     }
 }

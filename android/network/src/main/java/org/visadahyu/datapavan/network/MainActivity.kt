@@ -31,6 +31,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.visadahyu.datapavan.network.activity.DayMarks
+import org.visadahyu.datapavan.network.lock.AppLock
+import org.visadahyu.datapavan.network.lock.Asked
+import org.visadahyu.datapavan.network.lock.AsksAndroid
 import org.visadahyu.datapavan.network.lock.Guarded
 import org.visadahyu.datapavan.network.lock.LockGate
 import org.visadahyu.datapavan.safety.ProtectedContent
@@ -64,7 +67,7 @@ import org.visadahyu.datapavan.network.ui.LogSwitch
 import org.visadahyu.datapavan.network.ui.NetworkScreen
 import org.visadahyu.datapavan.network.ui.NetworkTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : ComponentActivity(), AsksAndroid {
     /** Android refused the VPN consent the last time the network part asked. */
     private val refused = mutableStateOf(false)
 
@@ -240,22 +243,78 @@ class MainActivity : ComponentActivity() {
     /** The camera's photo under way, and its URI, while the camera has it. */
     private var capture: File? = null
 
+    /** Whether [opened] has run: the code was right, or none is asked. */
+    private var ready = false
+
+    /** What this screen asked Android for, and the answer that waits for the code (lock/Asked.kt). */
+    override val asked: Asked<*> get() = model.asked
+
+    override fun forgetAsked() {
+        model.asked.forget()
+        letGoOfPhoto()
+    }
+
     /** A configuration's file, from the documents screen: no storage permission. */
     private val openFile = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        // Arriving while the lock is closed: held until it opens, or dropped under the profile (W9, part 1).
-        uri?.let { LockGate.afterUnlock(this) { importFile(it) } }
+        answered(uri?.let(TunnelModel.Choice::Document))
     }
 
     /** A picture of a QR code, from the photo picker (the documents screen where there is none): no permission. */
     private val pickPicture = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-        uri?.let { LockGate.afterUnlock(this) { importPicture(it) } }
+        answered(uri?.let(TunnelModel.Choice::Picture))
     }
 
     /** A photo of a QR code, taken by the phone's own camera for the network part, which never holds CAMERA. */
     private val takePhoto = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        // A photo left behind under the profile goes at the next start (Capture.deleteLeftovers).
-        val taken = result.resultCode == RESULT_OK
-        LockGate.afterUnlock(this) { photoTaken(taken) }
+        // The camera's leave to write the file ends with its answer, whenever the code comes.
+        capture?.let { Capture.revoke(this, Capture.uri(this, it)) }
+        answered(TunnelModel.Choice.Photo.takeIf { result.resultCode == RESULT_OK })
+    }
+
+    /** Asks Android for what the user chooses on its own screen, which [launch] opens; the page's leave for it ends no task. */
+    private fun askAndroid(launch: () -> Unit) {
+        model.asked.ask()
+        try {
+            launch()
+        } catch (e: RuntimeException) {
+            model.asked.over()
+            throw e
+        }
+    }
+
+    /**
+     * This screen is the one in front again. Not read from `onResume`, which also runs for a moment where the screen is made
+     * anew beneath the photo picker's sheet (a rotation, dark mode), with Android's answer still to come.
+     */
+    override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
+        super.onTopResumedActivityChanged(isTopResumedActivity)
+        if (isTopResumedActivity) model.asked.over()
+    }
+
+    /** The documents screen, for a configuration's file. */
+    private fun askForFile() = askAndroid { openFile.launch(arrayOf("*/*")) }
+
+    /**
+     * Android's answer: taken at once where the lock is open; while it is closed, as it always is under ADR 0047's profile once
+     * Android's screen covered this one, it waits for the right code, and nothing says so before.
+     */
+    private fun answered(choice: TunnelModel.Choice?) {
+        // A photo with nothing to read it for (none taken, or an answer refused) goes now.
+        if (!model.asked.answered(choice, org.visadahyu.datapavan.safety.Profile.on(this))) letGoOfPhoto()
+        takeAnswer()
+    }
+
+    /** Takes what the user chose, once the lock is open and this screen is set up ([opened]). */
+    private fun takeAnswer() {
+        if (!ready) return
+        val open = AppLock.isOpen(this)
+        if (model.asked.tellLost(open)) say(getString(R.string.import_not_kept))
+        when (val choice = model.asked.take(open)) {
+            is TunnelModel.Choice.Document -> importFile(choice.uri)
+            is TunnelModel.Choice.Picture -> importPicture(choice.uri)
+            TunnelModel.Choice.Photo -> readPhoto()
+            null -> Unit
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -287,6 +346,13 @@ class MainActivity : ComponentActivity() {
             finish()
             return
         }
+        // What was under way as this screen was made anew, before the lock: Android's answer can come before the code, and the
+        // photo's file goes with the screen also where no code is given. The import's slot comes back with it; a pending
+        // configuration's bytes stay in this process alone (TunnelModel), never in the saved state.
+        savedInstanceState?.getInt(SAVED_REPLACING, 0)?.takeIf { it > 0 }?.let { if (replacing == null) replacing = it }
+        capture = savedInstanceState?.getString(SAVED_CAPTURE)?.let { File(it) }
+        capture?.let { pendingCapture = it.name }
+        model.asked.restore(savedInstanceState?.getString(SAVED_ASKED))
         // Behind Advanced's own lock (W9, part 1, decision 6): nothing below is read until it is open.
         LockGate.guard(this) { opened(savedInstanceState) }
     }
@@ -307,10 +373,7 @@ class MainActivity : ComponentActivity() {
         val asked = savedInstanceState?.getBoolean(SAVED_LOG_SWITCH) ?: intent.getBooleanExtra(EXTRA_LOG_SWITCH, false)
         if (asked) logSwitch.value = logSwitch.value.copy(asked = true, asks = if (savedInstanceState == null) 1 else 0)
         // A camera's photo this screen asked for before it was recreated is read when the camera answers; any other
-        // left is deleted (W7, part 2). The import's slot comes back with it; a pending configuration's bytes stay
-        // in this process alone (TunnelModel), never in the saved state.
-        savedInstanceState?.getInt(SAVED_REPLACING, 0)?.takeIf { it > 0 }?.let { if (replacing == null) replacing = it }
-        capture = savedInstanceState?.getString(SAVED_CAPTURE)?.let { File(it) }
+        // left is deleted (W7, part 2).
         pendingCapture = capture?.name
         Capture.deleteLeftovers(this, keep = capture?.name)
         refreshTunnels()
@@ -440,6 +503,9 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) askedFromTile(intent)
         val debuggable = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
         if (debuggable) openNow(intent)
+        // What the user chose on Android's screen, each time the lock opens: now, where it came before this screen was set up.
+        ready = true
+        lifecycleScope.launch { AppLock.gate.collect { if (it == AppLock.Gate.OPEN) takeAnswer() } }
     }
 
     /**
@@ -724,6 +790,7 @@ class MainActivity : ComponentActivity() {
         replacing?.let { outState.putInt(SAVED_REPLACING, it) }
         capture?.let { outState.putString(SAVED_CAPTURE, it.path) }
         outState.putBoolean(SAVED_LOG_SWITCH, logSwitch.value.asked)
+        model.asked.by?.let { outState.putString(SAVED_ASKED, it) }
     }
 
     override fun onDestroy() {
@@ -731,30 +798,34 @@ class MainActivity : ComponentActivity() {
         // A configuration not yet saved stays in the model for the screen that comes back, which zeroes it when the
         // screen finishes (TunnelModel.onCleared). A photo the camera never answered for goes now, its write grant
         // taken back first, so that the camera cannot write it again (fix round, security review m7).
-        if (isFinishing) {
-            // A second screen opened above "Now" by a row's link (LogSwitch.LINK_FLAGS) may finish while the first still
-            // waits for the camera: only the screen whose photo it is lets go of it.
-            capture?.let { file ->
-                Capture.abandon(file) { Capture.revoke(this, Capture.uri(this, file)) }
-                if (pendingCapture == file.name) pendingCapture = null
-            }
-            capture = null
-        }
+        if (isFinishing) letGoOfPhoto()
+    }
+
+    /**
+     * Deletes the photo's file, the camera's leave to write it taken back first. A second screen opened above "Now" by a row's
+     * link (LogSwitch.LINK_FLAGS) may finish while the first still waits for the camera: only the screen whose photo it is
+     * lets go of it.
+     */
+    private fun letGoOfPhoto() {
+        val file = capture ?: return
+        capture = null
+        if (pendingCapture == file.name) pendingCapture = null
+        Capture.abandon(file) { Capture.revoke(this, Capture.uri(this, file)) }
     }
 
     private val tunnelActions = TunnelActions(
         onAddFile = {
             replacing = null
-            openFile.launch(arrayOf("*/*"))
+            askForFile()
         },
         onAddCamera = ::takeQrPhoto,
         onAddPicture = {
             replacing = null
-            pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            askAndroid { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
         },
         onReplace = { slot ->
             replacing = slot
-            openFile.launch(arrayOf("*/*"))
+            askForFile()
         },
         onDefault = { slot -> changeTunnels { it.setDefault(slot) } },
         onRename = { slot, name -> changeTunnels { it.rename(slot, name) } },
@@ -796,7 +867,7 @@ class MainActivity : ComponentActivity() {
                     say(Refusals.words(resources, failed))
                 } else if (again) {
                     replacing = null
-                    openFile.launch(arrayOf("*/*"))
+                    askForFile()
                 }
             }
         }
@@ -1128,7 +1199,7 @@ class MainActivity : ComponentActivity() {
         capture = file
         pendingCapture = file.name
         try {
-            takePhoto.launch(intent)
+            askAndroid { takePhoto.launch(intent) }
         } catch (e: ActivityNotFoundException) {
             Capture.revoke(this, uri)
             file.delete()
@@ -1138,19 +1209,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** The camera answered: the grant is taken back, the photo read and deleted on every path. */
-    private fun photoTaken(taken: Boolean) {
+    /** The camera took the photo, and its leave to write was taken back: the photo is read, and deleted on every path. */
+    private fun readPhoto() {
         val file = capture ?: return
         capture = null
-        Capture.revoke(this, Capture.uri(this, file))
-        tunnels.value = tunnels.value.copy(reading = taken)
+        tunnels.value = tunnels.value.copy(reading = true)
         reading {
-            val result = Capture.finish(file, taken) {
+            val result = Capture.finish(file, taken = true) {
                 android.os.ParcelFileDescriptor.open(it, android.os.ParcelFileDescriptor.MODE_READ_ONLY).let { picture -> QrClient.decode(this, picture) }
             }
             pendingCapture = null
             if (result == null) {
-                runOnUiThread { tunnels.value = tunnels.value.copy(reading = false, photoDeleted = taken) }
+                runOnUiThread { tunnels.value = tunnels.value.copy(reading = false, photoDeleted = true) }
             } else {
                 readPicture(result, photo = true)
             }
@@ -1211,6 +1281,8 @@ class MainActivity : ComponentActivity() {
         val name = replacedName ?: Import.defaultName(if (fromPicture) null else fileName, { getString(R.string.tunnels_default_name, it) }, taken)
         runOnUiThread {
             model.held.hold(Import.Pending(text, reading, name))
+            // The screen went for good while this was read: its bytes are zeroed, and nothing is shown.
+            if (model.held.now == null) return@runOnUiThread
             tunnels.value = tunnels.value.copy(
                 message = null,
                 pending = PendingView(reading, name, slot, replacedName?.let(::isolate), chosen = emptySet(), local = false),
@@ -1367,6 +1439,9 @@ class MainActivity : ComponentActivity() {
         private const val SAVED_REPLACING = "tunnel_replacing"
         private const val SAVED_CAPTURE = "tunnel_capture"
         private const val SAVED_LOG_SWITCH = "log_switch"
+
+        /** The process that asked Android for a file, a picture or a photo, while the answer is out ([Asked.by]). */
+        private const val SAVED_ASKED = "asked"
 
         /** A row of "Now" or the history that the switch "Log where apps connect ..." leaves out links to it. */
         private const val EXTRA_LOG_SWITCH = "log_switch"
