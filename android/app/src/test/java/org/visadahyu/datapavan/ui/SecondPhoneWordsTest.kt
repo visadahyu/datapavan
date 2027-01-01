@@ -350,7 +350,7 @@ class SecondPhoneWordsTest {
         val pages = listOf(SecondPhoneWords.beforeAnswering(), SecondPhoneWords.beforeAsking(), listOf(SecondPhoneWords.gone()), SecondPhoneWords.beforeScanning(false, 29), SecondPhoneWords.beforeScanning(false, 37)) +
             (states + notMade).map { result(it) } + later.map { result(it) } +
             later.flatMap { told -> listOf(true, false).map { SecondPhoneWords.offer(told, it) } } + listOf(true, false).map(SecondPhoneWords::choice) +
-            listOf(today, null).map { SecondPhoneWords.known(Recognisers.Known(it), today) } + listOf(SecondPhoneWords.phone(phone, today), Checked.Kept.entries.map(SecondPhoneWords::after)) +
+            listOf(today, null).map { SecondPhoneWords.known(Recognisers.Known(it), today) } + listOf(SecondPhoneWords.phone(phone, listOf(phone), today), Checked.Kept.entries.map(SecondPhoneWords::after)) +
             listOf(listOf(true, false).map(SecondPhoneWords::asNew), Checked.Kept.entries.mapNotNull(SecondPhoneWords::showing), SecondPhoneWords.recognisers())
         for (item in pages.flatten().distinct()) {
             val (words, values) = when (item) {
@@ -493,7 +493,7 @@ class SecondPhoneWordsTest {
         }
     }
 
-    private fun phonesPage() = read(SecondPhoneWords.phone(place.phones.single(), now))
+    private fun phonesPage() = read(SecondPhoneWords.phone(place.phones.single(), place.phones, now))
     private val days = Regex("""\d{4}-\d{2}-\d{2}""")
 
     /**
@@ -686,10 +686,32 @@ class SecondPhoneWordsTest {
         fun first(since: LocalDate?) = SecondPhoneWords.known(Recognisers.Known(since), today).first()
         assertEquals(SecondItem.Line(R.string.second_known_since, "2026-12-01"), first(day))
         for (none in listOf(null, today.plusDays(1))) assertEquals(SecondItem.Line(R.string.second_known_before), first(none))
-        fun days(phone: RememberedPhone) = SecondPhoneWords.phone(phone, today).filterIsInstance<SecondItem.Line>().filter { it.words == R.string.second_phone_first || it.words == R.string.second_phone_last }.map { it.value }
+        fun days(phone: RememberedPhone) = SecondPhoneWords.phone(phone, listOf(phone), today).filterIsInstance<SecondItem.Line>().filter { it.words == R.string.second_phone_first || it.words == R.string.second_phone_last }.map { it.value }
         assertEquals(listOf("2026-12-01", "2026-12-10"), days(phone))
         assertEquals(listOf("2026-12-01"), days(phone.copy(last = today.plusDays(3))))
-        assertEquals("spelled by a screen reader, and no number", listOf(SecondItem.Digits(R.string.second_phone_digits, "12345")), SecondPhoneWords.phone(phone, today).filterIsInstance<SecondItem.Digits>())
+    }
+
+    /**
+     * All five digits are the pair, by which anybody who has the phone open could compose a question, and the page of a phone that is known tells the day. So two stand in either list, and
+     * more only where two entries of that list would be the same (the review of 3b, 10).
+     */
+    @Test
+    fun `either list shows as few digits as tell its entries apart`() {
+        fun shown(vararg pairs: String) = pairs.map { SecondPhoneWords.ending(it, pairs.toList()) }
+        assertEquals(listOf("45"), shown("12345"))
+        assertEquals(listOf("45", "46", "00"), shown("12345", "12346", "00000"))
+        assertEquals("the two that end the same, and no other", listOf("345", "745", "46"), shown("12345", "12745", "12346"))
+        assertEquals(listOf("2345", "0345", "745"), shown("12345", "10345", "12745"))
+        assertEquals(listOf("12345", "22345"), shown("12345", "22345"))
+        // On the phone that remembers, among its own; and spelled by a screen reader, for which they would be a number.
+        fun on(vararg others: String) = SecondPhoneWords.phone(phone, listOf(phone) + others.map { phone.copy(pair = it) }, today).filterIsInstance<SecondItem.Digits>()
+        assertEquals(listOf(SecondItem.Digits(R.string.second_phone_digits, "45")), on("54321"))
+        assertEquals(listOf(SecondItem.Digits(R.string.second_phone_digits, "345")), on("54321", "00045"))
+        // The two phones may show one more than the other, and the words say what to do then.
+        assertTrue("compare their ends" in text(R.string.second_phone_digits) && "the same ending" in text(R.string.second_list_intro))
+        // Whoever can open the other phone too can compare.
+        assertTrue("this list alone does not tell whom you asked" in text(R.string.second_list_intro))
+        for (page in listOf(read(SecondPhoneWords.phone(phone, listOf(phone), today)), read(SecondPhoneWords.recognisers()))) assertTrue("$page", page.none { phone.pair in it })
     }
 
     @Test

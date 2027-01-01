@@ -57,7 +57,7 @@ reads and writes all formats released before it, until a record of its own ends 
 The secure chip is tried first, then the trusted environment.
 
 **When a known pair is asked for,** the checked phone says so before it answers: "A phone that checked this one on 12 March asks again", with "Go on" and "Answer as a new phone". The second answers as if there were no such key, and the verifying phone is not told that there is one.
-**The list** "Phones that can recognise this one" stands without dates or names, with "Forget" for each and for all: a list with dates would show whom its owner asked for help.
+**The list** "Phones that can recognise this one" stands without dates or names, by the last digits of each pair ("As built", unit 3b), with "Forget" for each and for all: a list with dates would show whom its owner asked for help.
 
 ### 6. What the verifying phone checks
 
@@ -300,7 +300,10 @@ may not be recognised at a later check though nothing changed on them. What the 
 - **Whether the phone that asks can recognise this one** is looked up once the digits are there, by both ways on. Where it can, that is said before anything is answered. Where the keystore does not say, nothing is answered either, by neither way, and the page says so with "Try again": taken for a no,
   this phone would answer as a new one, which the other tells as a serious warning, and nobody would have chosen it. "Answer as a new phone" leads to the same two ways, for now only and a new key, and the page says that the other phone is not told of the old one.
 - **Under "Keep nothing on this phone"** the sentence of decision 8 stands in the place of the choice, on the page for the digits. What an answer leaves on the phone is told by the answer and not by what was tapped.
-- **"Phones that can recognise this one"** is a button at the end of the first page of "Have this phone checked", in both editions, and nowhere else. Each entry is its five digits, which the other phone shows on its page of this one: without them nobody could tell which to forget. No name and no date stands there.
+- **"Phones that can recognise this one"** is a button at the end of the first page of "Have this phone checked", in both editions, and nowhere else. No name and no date stands there.
+- **The last two digits of a pair stand in either list,** and more only where two entries of that list end the same, up to all five. Without any nobody could tell which to forget, and whoever compares the two phones compares the endings. Until the review of 3b all five stood there. They are the pair itself: whoever had the
+  phone open could compose a question for it, and was told the day that the list leaves out. A screen reader spells the digits on both phones, and the tags of the entries hold no more of them. **What is left:** whoever knows a pair from elsewhere, or tries the thousand that end as the list shows, and has the phone open, is
+  told that day by the page of a phone that is known; and whoever can open both phones can tell that one was let recognise the other. Signing keys on Android 12 and later have no day to be told.
 - **What agreeing costs is said before the yes:** that ending it shows on the other phone, which then says that it does not recognise this one; and both lists of what is kept, whole. Here that is the key, with the five digits in its name and the day that Android notes; there also the public half of the key, the numbers of
   the certificates and the five digits.
 - **As what this phone answers** stands under the codes too, with a new key and as the one that is known: a tap meant for the page before may have chosen it.

@@ -106,7 +106,7 @@
 
     <!-- The list, from the first page of the phone that is checked. Each entry is five digits. -->
     <string name="second_list_title">Phones that can recognise this one</string>
-    <string name="second_list_intro">Each has a key of its own on this phone, shown here by five digits. The other phone shows the same digits for this one. No name and no date stands here, so this list does not tell whom you asked.</string>
+    <string name="second_list_intro">Each has a key of its own on this phone. It stands here by the last digits of a number that the two phones share, and the other phone shows the same ending for this one. No name and no date stands here: this list alone does not tell whom you asked.</string>
     <string name="second_list_left">A phone can also stand here from a check that was never finished.</string>
     <string name="second_list_none">No phone can recognise this one.</string>
     <string name="second_list_unread">This phone\'s keystore does not say just now which phones can recognise this one. Try again.</string>
@@ -137,7 +137,8 @@
     <string name="second_phone_title">A phone that this one remembers</string>
     <string name="second_phone_kept">What is remembered of it</string>
     <string name="second_phone_key">Its public key and the numbers of its certificates are kept too. Nothing of this leaves this phone.</string>
-    <string name="second_phone_digits">In that phone\'s own list, this one stands under the digits %1$s.</string>
+    <!-- %1$s: two digits, or up to five where two phones would have the same. -->
+    <string name="second_phone_digits">In that phone\'s own list, this one stands under the last digits %1$s. If one of the two shows more digits, compare their ends.</string>
     <string name="second_name">Name (can stay empty)</string>
     <string name="second_name_save">Save the name</string>
     <string name="second_name_saved">The name was saved.</string>

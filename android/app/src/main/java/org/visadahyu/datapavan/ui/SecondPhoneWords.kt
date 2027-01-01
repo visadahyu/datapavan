@@ -460,8 +460,18 @@ internal object SecondPhoneWords {
         RememberedPhones.Remembering.FAILED -> R.string.second_remember_failed
     }
 
-    /** The page of a [phone] that is remembered: since when it is, of which check the rest is, and what is kept of it in words. Nothing there speaks of what came since. */
-    fun phone(phone: RememberedPhone, today: LocalDate): List<SecondItem> = buildList {
+    /**
+     * The last digits by which [pair] is told from every other of [all], the entries of one list: two, and more only where another one ends the same. All five are the pair itself, by which
+     * anybody at the open phone can compose a question, and be told the day that the list of who can recognise this phone leaves out (the review of 3b, 10).
+     */
+    fun ending(pair: String, all: Collection<String>): String = (LEAST until pair.length).map(pair::takeLast).firstOrNull { end -> all.none { it != pair && it.endsWith(end) } } ?: pair
+
+    private const val LEAST = 2
+
+    /**
+     * The page of a [phone] that is remembered, one of [all]: since when it is, of which check the rest is, and what is kept of it in words. Nothing there speaks of what came since.
+     */
+    fun phone(phone: RememberedPhone, all: List<RememberedPhone>, today: LocalDate): List<SecondItem> = buildList {
         for ((words, day) in listOf(R.string.second_phone_first to phone.first, R.string.second_phone_last to phone.last)) if (day <= today) add(SecondItem.Line(words, day.toString()))
         add(SecondItem.Heading(R.string.second_phone_kept))
         phone.state.model?.let { add(SecondItem.Model("${shownValue(it.manufacturer)} ${shownValue(it.name)}")) }
@@ -469,7 +479,7 @@ internal object SecondPhoneWords {
         addAll(NUMBERS.mapNotNull { number(it, phone.state) })
         add(SecondItem.Line(R.string.second_answered_by, edition(phone.state.edition).words))
         add(SecondItem.Line(R.string.second_phone_key))
-        add(SecondItem.Digits(R.string.second_phone_digits, phone.pair))
+        add(SecondItem.Digits(R.string.second_phone_digits, ending(phone.pair, all.map { it.pair })))
     }
 
     /** Why what is remembered cannot be read, where it cannot. */

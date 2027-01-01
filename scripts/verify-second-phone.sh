@@ -1050,7 +1050,7 @@ if facts_told; then
     checked_begins
     press second-to-list
     page second-list 20 "the list did not open"
-    press "second-forget-$PAIR"
+    press "second-forget-${PAIR:3}"
     within 10 has_id second-forget-yes || fail "Advanced forgets without a question"
     tap_id second-forget-yes || fail "the question has no yes"
     within 30 scroll_to "No phone can recognise this one" || fail "the phone is in the list still: $(said_by second-said)"

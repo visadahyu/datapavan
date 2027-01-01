@@ -130,7 +130,7 @@ internal fun AsNewPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, in
     }
 }
 
-/** The phones that can recognise this one: five digits each, which the other phone shows too, and no name or date (ADR 0071, decision 5). */
+/** The phones that can recognise this one: the last digits of each pair, which the other phone shows too, and no name or date (ADR 0071, decision 5). */
 @Composable
 internal fun RecognisersPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, insets: PaddingValues, onBack: () -> Unit) {
     var one by remember { mutableStateOf<String?>(null) }
@@ -146,8 +146,10 @@ internal fun RecognisersPage(now: Checked, flow: CheckedFlow<ParcelFileDescripto
         if (!pairs.isNullOrEmpty()) {
             item {
                 Entries(pairs) { pair, place ->
-                    val spoken = stringResource(R.string.second_forget_one, spokenDigits(pair))
-                    Entry(stringResource(R.string.second_forget_one, isolateLtr(pair)), "second-forget-$pair", idle, place.semantics { contentDescription = spoken }) { one = pair }
+                    // The tag too, which every accessibility service can read.
+                    val digits = SecondPhoneWords.ending(pair, pairs)
+                    val spoken = stringResource(R.string.second_forget_one, spokenDigits(digits))
+                    Entry(stringResource(R.string.second_forget_one, isolateLtr(digits)), "second-forget-$digits", idle, place.semantics { contentDescription = spoken }) { one = pair }
                 }
             }
             item { ForgetAll(idle) { all = true } }
@@ -195,7 +197,7 @@ internal fun PhonePage(phone: RememberedPhone, now: Checking, flow: CheckingFlow
                 Main(R.string.second_again, "second-again", enabled = idle, onClick = flow::checkAgain)
             }
         }
-        words(SecondPhoneWords.phone(phone, LocalDate.now()))
+        words(SecondPhoneWords.phone(phone, (now.held as? Held.Phones)?.phones.orEmpty(), LocalDate.now()))
         item { NameField(name, idle) }
         if (!idle) item { Busy(if (now.work == Checking.Work.ASKING) R.string.second_asking else R.string.second_memory_busy) }
         item { Said(listOfNotNull(now.became?.let { if (it == Checking.Became.NAMED) R.string.second_name_saved else R.string.second_not_done }), "second-said") }

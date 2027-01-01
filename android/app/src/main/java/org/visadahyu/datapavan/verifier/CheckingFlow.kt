@@ -45,7 +45,7 @@ internal data class Checking(
     val remembering: RememberedPhones.Remembering? = null,
     /** The phone that the page is about: whose digits these are, whose page is open, or the one that was just remembered. Null for one that nothing is remembered of. */
     val phone: RememberedPhone? = null,
-    /** What this phone remembers, on the pages that show it; null before it was read. */
+    /** What this phone remembers, on the pages that show it, and on that of one of them, whose digits are told from the others'; null before it was read. */
     val held: Held? = null,
     /** What became of a name that was to be kept or of a phone that was to be forgotten. */
     val became: Became? = null,
@@ -197,7 +197,7 @@ internal class CheckingFlow<P>(
     @Synchronized
     fun open(phone: RememberedPhone) {
         val now = shown.value
-        if (now.step == Checking.Step.PHONES && now.work == null && now.held.let { it is Held.Phones && phone in it.phones }) shown.value = Checking(Checking.Step.PHONE, phone = phone)
+        if (now.step == Checking.Step.PHONES && now.work == null && now.held.let { it is Held.Phones && phone in it.phones }) shown.value = Checking(Checking.Step.PHONE, phone = phone, held = now.held)
     }
 
     /** One page back from a page of what is remembered; whether it was one. */
@@ -224,8 +224,11 @@ internal class CheckingFlow<P>(
         val turn = turn
         worker.execute {
             val isDone = done { memory.rename(phone.pair, name) }
-            val named = held().of(phone.pair)
-            change(turn) { it.copy(work = null, phone = named ?: phone, became = if (isDone && named != null) Checking.Became.NAMED else Checking.Became.NOT_DONE) }
+            val held = held()
+            val named = held.of(phone.pair)
+            change(turn) {
+                it.copy(work = null, phone = named ?: phone, held = if (named == null) it.held else held, became = if (isDone && named != null) Checking.Became.NAMED else Checking.Became.NOT_DONE)
+            }
         }
     }
 

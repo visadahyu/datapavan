@@ -95,6 +95,10 @@ class SecondPhoneSourcesTest {
         stands("whatever the setting says", "fun NeverLearned(content: @Composable () -> Unit) = Learning({ false }, content)\n", protected)
         stands("as every other field under it", "        Learning({ !Profile.state.value }, content)\n", protected)
         stands("asked as the field opens", "request.createInputConnection(outAttributes).also { if (!may()) noLearning(outAttributes) }", protected)
+        // The pair itself stands nowhere on a page, nor in a tag, which accessibility services read: the last digits that tell it from the others.
+        stands("in its tag too", "Entry(stringResource(R.string.second_forget_one, isolateLtr(digits)), \"second-forget-\$digits\", idle, place.semantics { contentDescription = spoken }) { one = pair }\n", pages)
+        stands("spoken", "val spoken = stringResource(R.string.second_forget_one, spokenDigits(digits))\n", pages)
+        stands("the last ones", "val digits = SecondPhoneWords.ending(pair, pairs)\n", pages)
         assertEquals("beneath both lists", 2, Regex("""\n {12}item \{ ForgetAll\(idle\) \{ all = true } }\n""").findAll(pages).count())
         stands("apart from them", "= Column(Modifier.fillMaxWidth().padding(top = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {\n    HorizontalDivider()\n    TextButton(onClick = onClick,", pages)
         assertEquals("each list is one, with its entries alone", 2, Regex("""\bEntries\(\w+(\.phones)?\) \{ \w+, place ->""").findAll(pages).count())

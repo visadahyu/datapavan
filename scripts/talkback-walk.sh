@@ -524,7 +524,7 @@ walk_memory() {
     begin; click second-done; walk second-after-new
     memory_opens "$ADVANCED" checked
     begin; click second-to-list; walk second-list
-    begin; click "second-forget-${DIGITS:1:5}"; walk second-list-question
+    begin; click "second-forget-${DIGITS:4:2}"; walk second-list-question
     memory_opens "$BASIC" checking
     begin; click second-to-phones; walk second-phones
     begin; click second-phone-1; walk second-phone
