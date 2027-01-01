@@ -79,7 +79,7 @@ class SecondPhoneWordsTest {
             WhyNot.LEAKED_SIGNER to setOf(R.string.second_why_leaked_signer),
             WhyNot.STATE_NOT_TOLD to setOf(R.string.second_why_state_not_told),
             WhyNot.FAILED_HERE to setOf(R.string.second_why_failed_here),
-        )
+        ) + ofALastingKey.associateWith { setOf(R.string.second_why_unreadable) }
         assertEquals("a reason was added: give it its words", WhyNot.entries.toSet(), expected.keys)
         assertEquals(expected, notMade.groupBy({ it.why }, { SecondPhoneWords.why(it).words }).mapValues { it.value.toSet() })
         for (result in notMade) {
@@ -88,9 +88,15 @@ class SecondPhoneWordsTest {
             val means = words(result(result)).filter { names.getValue(it).startsWith("second_not_made_") }
             assertEquals("$result: and one sentence on what it means", 1, means.size)
         }
-        // Two reasons share a text only where the way on is the same.
-        assertEquals(listOf(R.string.second_why_newer), notMade.distinctBy { it.why to SecondPhoneWords.why(it).words }.groupBy { SecondPhoneWords.why(it).words }.filter { it.value.size > 1 }.keys.toList())
+        // Two reasons share a text only where the way on is the same; and those of a lasting key, which no page is told yet.
+        assertEquals(listOf(R.string.second_why_newer), notMade.filter { it.why !in ofALastingKey }.distinctBy { it.why to SecondPhoneWords.why(it).words }.groupBy { SecondPhoneWords.why(it).words }.filter { it.value.size > 1 }.keys.toList())
     }
+
+    /**
+     * What only a check beside a memory gives, and no page has one yet (ADR 0071, unit 3): an answer with a lasting key is told there as one of a newer version (LastingKeysCheckTest, and
+     * that the pages ask for no more, SecondPhoneTest). Words of their own come with the pages that remember.
+     */
+    private val ofALastingKey = setOf(WhyNot.KEY_UNFIT, WhyNot.NOT_TIED, WhyNot.TWO_STATEMENTS, WhyNot.NOTHING_REMEMBERED, WhyNot.ANOTHER_KEY, WhyNot.MEMORY_CLOSED)
 
     @Test
     fun `the phone with the older version is the one that needs the update`() {

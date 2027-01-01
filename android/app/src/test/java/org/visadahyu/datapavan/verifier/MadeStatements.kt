@@ -20,6 +20,26 @@ internal object MadeStatements {
     private const val BASIC = "org.visadahyu.datapavan"
     private const val ANOTHER_KEY = "0101010101010101010101010101010101010101010101010101010101010101"
 
+    private val lasting = Statement(QUESTION.challenge(Question.Role.LASTING))
+    private val attests = lasting.withHardware(Statement.purpose(7))
+
+    /**
+     * An attest key whose statement has one value of decision 6 otherwise than "basic" has it, and is sound in all else: by that value. In a first answer beside "basic" each makes two
+     * statements that one phone does not give.
+     */
+    val OTHERWISE: Map<String, Statement> = linkedMapOf(
+        "level" to attests.copy(level = 2),
+        "lock state" to attests.withHardware(Statement.ROOT_OF_TRUST to Statement.rootOfTrust(locked = false, boot = 0)),
+        "boot state" to attests.withHardware(Statement.ROOT_OF_TRUST to Statement.rootOfTrust(locked = true, boot = 1)),
+        "boot key" to attests.withHardware(Statement.ROOT_OF_TRUST to Statement.rootOfTrust(locked = true, boot = 0, key = 0xcc)),
+        "boot hash" to attests.withHardware(Statement.ROOT_OF_TRUST to Statement.rootOfTrust(locked = true, boot = 0, hash = 0xdd)),
+        "state" to attests.withoutHardware(Statement.ROOT_OF_TRUST),
+        "version" to attests.withHardware(Statement.OS_VERSION to Der.integer(150_000)),
+        "system patch" to attests.withHardware(Statement.OS_PATCH_LEVEL to Der.integer(202_609)),
+        "vendor patch" to attests.withHardware(Statement.VENDOR_PATCH_LEVEL to Der.integer(20_260_905)),
+        "boot patch" to attests.withHardware(Statement.BOOT_PATCH_LEVEL to Der.integer(20_260_901)),
+    )
+
     val ALL: Map<String, Statement> = linkedMapOf(
         "basic" to asked,
         "play" to app("org.visadahyu.datapavan.lite", Statement.PLAY_KEY),
@@ -46,7 +66,34 @@ internal object MadeStatements {
         "the rest by the system alone" to asked.toldBySystemAlone(
             Statement.OS_VERSION, Statement.OS_PATCH_LEVEL, Statement.VENDOR_PATCH_LEVEL, Statement.BOOT_PATCH_LEVEL, Statement.MANUFACTURER, Statement.MODEL,
         ),
-    )
+        // The lasting keys of a first answer: one that attests, and above, "the lasting key's challenge", one that signs.
+        "an attest key" to attests,
+        "an attest key in the chip" to attests.copy(level = 2),
+        "a signing key in the chip" to lasting.copy(level = 2),
+        "an attest key in software" to attests.copy(level = 0, software = attests.software + attests.hardware, hardware = emptyMap()),
+        "an attest key that signs too" to lasting.withHardware(Statement.purpose(2, 7)),
+        "an attest key by the system's word" to attests.toldBySystemAlone(Statement.PURPOSE),
+        "an attest key that was brought in" to attests.withHardware(Statement.ORIGIN to Der.integer(2)),
+        "an attest key of no told origin" to attests.toldBySystemAlone(Statement.ORIGIN),
+        "a signing key that was brought in" to lasting.withHardware(Statement.ORIGIN to Der.integer(2)),
+        "an attest key of a fresh key's challenge" to asked.withHardware(Statement.purpose(7)),
+        "another app's attest key" to attests.copy(software = Statement.asked("org.example.app", ANOTHER_KEY)),
+        "Play's attest key" to attests.copy(software = Statement.asked("org.visadahyu.datapavan.lite", Statement.PLAY_KEY)),
+        "Play's attest key by its other signer" to attests.copy(software = Statement.asked("org.visadahyu.datapavan.lite", Statement.PLAYS_OTHER_KEY)),
+        // And the fresh ones beside them.
+        "a fresh key that signs and attests" to asked.withHardware(Statement.purpose(2, 7)),
+        "a fresh key that was brought in" to asked.withHardware(Statement.ORIGIN to Der.integer(2)),
+        // At a later check.
+        "another question, in the chip" to Statement(OTHER_QUESTION.challenge(Question.Role.FRESH), level = 2),
+        "another question, in software" to Statement(OTHER_QUESTION.challenge(Question.Role.FRESH)).let { it.copy(level = 0, software = it.software + it.hardware, hardware = emptyMap()) },
+        "another question, unlocked" to Statement(OTHER_QUESTION.challenge(Question.Role.FRESH)).withHardware(Statement.ROOT_OF_TRUST to Statement.rootOfTrust(locked = false, boot = 2, key = 0)),
+        "another question, after an update" to Statement(OTHER_QUESTION.challenge(Question.Role.FRESH)).withHardware(
+            Statement.ROOT_OF_TRUST to Statement.rootOfTrust(locked = true, boot = 0, hash = 0xdd), Statement.OS_PATCH_LEVEL to Der.integer(202_701),
+        ),
+        "another question, by a fresh key that attests" to Statement(OTHER_QUESTION.challenge(Question.Role.FRESH)).withHardware(Statement.purpose(7)),
+        "another question, in Advanced" to Statement(OTHER_QUESTION.challenge(Question.Role.FRESH), software = Statement.asked("org.visadahyu.datapavan.advanced", Statement.ADVANCED_KEY)),
+        "another question's attest key" to Statement(OTHER_QUESTION.challenge(Question.Role.LASTING)).withHardware(Statement.purpose(7)),
+    ) + OTHERWISE.mapKeys { (value, _) -> "an attest key, with another $value" }
 
     fun of(name: String): Statement = ALL.getValue(name)
 

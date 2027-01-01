@@ -15,18 +15,35 @@ enum class AnswerEdition(val number: Int, val packageName: String) {
     }
 }
 
+/** How a lasting key vouches for the fresh one of an answer (ADR 0071, decision 5), by its [number] in the format. */
+enum class Way(val number: Int) {
+    /** It signs the hardware's statement about the fresh key, and can sign nothing else: an attest key, of Android 12 and later. */
+    ATTESTS(1),
+
+    /** It signs the whole answer, whose fresh key has certificates of its own. */
+    SIGNS(2),
+}
+
 /**
- * The inside of an answer "for now only" (ADR 0071, decision 3), in format 1: which edition gave it, and the certificates of
- * the key that it made for the question, leaf first and without the root. `core/engine`'s `answer.rs` holds the layout and
+ * The inside of an answer (ADR 0071, decision 3), in format 1: which edition gave it, the [certificates] of the key that it made for the question, leaf
+ * first and without the root, and the [tie] to a lasting key, which an answer "for now only" has not. `core/engine`'s `answer.rs` holds the layout and
  * reads it, since it comes from a stranger's phone; the phone that answers writes it here.
  */
-class AnswerInside(val edition: AnswerEdition, val certificates: List<ByteArray>) {
+class AnswerInside(val edition: AnswerEdition, val certificates: List<ByteArray>, val tie: Tie? = null) {
+    /** What an answer shows of a lasting key. */
+    class Tie(
+        val way: Way,
+        /** The lasting key's certificates, leaf first and without the root, in a first answer; null in a later one, which the other phone holds against the key that it remembers. */
+        val lasting: List<ByteArray>?,
+        /** All of the answer that stands before the [signature]. */
+        val signed: ByteArray,
+        /** The lasting key's, over [signed] and the question ([Question.signed]), where it [Way.SIGNS]; else null. */
+        val signature: ByteArray?,
+    )
+
     /** What the engine says of the bytes of an answer. */
     sealed interface Read {
         class Whole(val inside: AnswerInside) : Read
-
-        /** An answer of a phone that wants to be recognised, which the format names and this version does not read yet. */
-        data object KindToCome : Read
 
         /** Anything else that is not the layout. */
         data object Refused : Read
@@ -34,36 +51,63 @@ class AnswerInside(val edition: AnswerEdition, val certificates: List<ByteArray>
 
     companion object {
         private const val FOR_NOW_ONLY = 1
+        private const val FIRST = 2
+        private const val LATER = 3
 
         /** `answer.rs`'s bounds, each with its reason there. */
         const val LONGEST = 8 * 1024
         const val MOST_CERTIFICATES = 4
         const val LONGEST_CERTIFICATE = 4 * 1024
-
-        /** `answer.rs`'s `Error::KindToCome`. */
-        private const val KIND_TO_COME = 3
+        const val LONGEST_SIGNATURE = 72
 
         /** The inside of an answer "for now only", or null where [certificates] do not fit into the format. */
         fun write(edition: AnswerEdition, certificates: List<ByteArray>): ByteArray? {
-            if (certificates.size !in 1..MOST_CERTIFICATES || certificates.any { it.size !in 1..LONGEST_CERTIFICATE }) return null
-            val head = byteArrayOf(FOR_NOW_ONLY.toByte(), edition.number.toByte(), certificates.size.toByte())
+            if (certificates.size !in 1..MOST_CERTIFICATES) return null
+            return write(byteArrayOf(FOR_NOW_ONLY.toByte(), edition.number.toByte(), certificates.size.toByte()), certificates)?.takeIf { it.size <= LONGEST }
+        }
+
+        /**
+         * The inside of an answer whose [fresh] key a lasting one vouches for in its [way]: a first answer with the [lasting] key's certificates, a later one
+         * where they are null. Null too where they do not fit into the format. [sign] is asked for the lasting key's signature where it [Way.SIGNS] alone.
+         */
+        fun write(edition: AnswerEdition, way: Way, fresh: List<ByteArray>, lasting: List<ByteArray>?, sign: (ByteArray) -> ByteArray): ByteArray? {
+            if (fresh.size !in 1..(if (way == Way.ATTESTS) 1 else MOST_CERTIFICATES) || lasting != null && lasting.size !in 1..MOST_CERTIFICATES) return null
+            val head = listOfNotNull(if (lasting != null) FIRST else LATER, edition.number, way.number, fresh.size, lasting?.size)
+            val signed = write(head.map(Int::toByte).toByteArray(), fresh + lasting.orEmpty()) ?: return null
+            val signature = if (way == Way.SIGNS) sign(signed).also { if (it.size !in 1..LONGEST_SIGNATURE) return null } else ByteArray(0)
+            return (signed + signature).takeIf { it.size <= LONGEST }
+        }
+
+        private fun write(head: ByteArray, certificates: List<ByteArray>): ByteArray? {
+            if (certificates.any { it.size !in 1..LONGEST_CERTIFICATE }) return null
             val lengths = certificates.flatMap { listOf((it.size shr 8).toByte(), it.size.toByte()) }.toByteArray()
-            return certificates.fold(head + lengths, ByteArray::plus).takeIf { it.size <= LONGEST }
+            return certificates.fold(head + lengths, ByteArray::plus)
         }
 
         /**
          * What [numbers] say of [inside]: the engine's answer for it (`answer::layout`), either an error's code alone, or the
-         * kind, the edition, and where each certificate starts and ends.
+         * kind, the edition, with a lasting key its way and how many certificates are the fresh key's, and where each certificate starts and ends.
          */
         fun read(inside: ByteArray, numbers: IntArray): Read {
-            if (numbers.contentEquals(intArrayOf(KIND_TO_COME))) return Read.KindToCome
-            if (numbers.size < 4 || numbers.size % 2 != 0 || numbers[0] != FOR_NOW_ONLY) return Read.Refused
+            val isTied = numbers.isNotEmpty() && numbers[0] in FIRST..LATER
+            val head = if (isTied) 4 else 2
+            if (numbers.size < head + 2 || numbers.size % 2 != 0 || !isTied && numbers[0] != FOR_NOW_ONLY) return Read.Refused
             val edition = AnswerEdition.entries.firstOrNull { it.number == numbers[1] } ?: return Read.Refused
-            val certificates = numbers.drop(2).chunked(2).map { (start, end) ->
+            val certificates = numbers.drop(head).chunked(2).map { (start, end) ->
                 if (start !in 0..end || end > inside.size) return Read.Refused
                 inside.copyOfRange(start, end)
             }
-            return Read.Whole(AnswerInside(edition, certificates))
+            if (!isTied) return Read.Whole(AnswerInside(edition, certificates))
+            val way = Way.entries.firstOrNull { it.number == numbers[2] } ?: return Read.Refused
+            val fresh = numbers[3]
+            // A first answer has certificates of both keys, a later one of the fresh key alone.
+            if (fresh !in 1..certificates.size || (fresh < certificates.size) != (numbers[0] == FIRST)) return Read.Refused
+            val end = numbers.last()
+            if ((way == Way.SIGNS) != (end < inside.size)) return Read.Refused
+            val tie = Tie(
+                way, certificates.drop(fresh).takeIf { numbers[0] == FIRST }, inside.copyOf(end), if (way == Way.SIGNS) inside.copyOfRange(end, inside.size) else null,
+            )
+            return Read.Whole(AnswerInside(edition, certificates.take(fresh), tie))
         }
     }
 }

@@ -36,8 +36,9 @@ interface ISecondPhone {
 
     /**
      * Checks an answer against the question of these digits, with this phone's lists (the data pack's files) and date: the record that
-     * ResultRecord.decode reads. testAnswersCount is for the emulators' checks; only a debug build's process heeds it.
+     * ResultRecord.decode reads. testAnswersCount is for the emulators' checks; only a debug build's process heeds it. recognises says whether the app can
+     * remember the other phone at all, and known is the lasting key that it remembers for these digits, as RecordParts.decodeKey reads it, or null.
      */
     byte[] check(in byte[] answer, String digits, in byte[] roots, in byte[] withdrawn, in byte[] source, in byte[] apps,
-        in byte[] signers, long now, boolean testAnswersCount);
+        in byte[] signers, long now, boolean testAnswersCount, boolean recognises, in byte[] known);
 }

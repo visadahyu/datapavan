@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: CC0-1.0
 # The inside of the Verifier's answers (ADR 0071; core/engine/src/answer.rs), and what the engine tells the app of each: for an answer
-# its kind, its edition, and where each certificate starts and ends; otherwise an error's code. Written by hand; the engine's test and
+# its kind, its edition, with a lasting key its way and how many certificates are the fresh key's, and where each certificate starts and
+# ends; otherwise an error's code. A signature is whatever follows the last certificate. Written by hand; the engine's test and
 # the app's (AnswerInsideTest) hold both sides to it.
 # Columns: name, the bytes in hex, the numbers.
 basic	0101030004000600036c6561666d6964646c65746f70	1 1 9 13 13 19 19 22
@@ -11,8 +12,19 @@ four certificates	01010400040006000300016c6561666d6964646c65746f7078	1 1 11 15 1
 nothing		2
 cut in the lengths	0101030004000600	2
 cut in the last certificate	0101030004000600036c6561666d6964646c65746f	2
-a first answer, to come	0201030004000600036c6561666d6964646c65746f70	3
-a later answer, to come	0301030004000600036c6561666d6964646c65746f70	3
+a first answer, attested	02010101020004000700036c6561666c617374696e67746f70	2 1 1 1 11 15 15 22 22 25
+a first answer, signed	0203020302000400060003000700036c6561666d6964646c65746f706c617374696e67746f707369676e6174757265	2 3 2 3 15 19 19 25 25 28 28 35 35 38
+a later answer, attested	0302010100046c656166	3 2 1 1 6 10
+a later answer, signed	030102030004000600036c6561666d6964646c65746f707369676e6174757265	3 1 2 3 10 14 14 20 20 23
+a first answer without the lasting key	0201010100046c656166	6
+a later answer with two certificates attested	03010102000400036c656166746f70	6
+a way that is none	0301000100046c656166	9
+a way of no number	0301030100046c656166	9
+a later answer, cut before its way	0301	2
+a first answer, cut before its second count	02010101	2
+a later answer, signed by nothing	0301020100046c656166	10
+a later answer, signed at too great a length	0301020100046c65616600000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000	10
+a later answer, attested, and a byte more	0301010100046c65616600	8
 kind 0	0001030004000600036c6561666d6964646c65746f70	4
 kind 4	0401030004000600036c6561666d6964646c65746f70	4
 edition 0	0100030004000600036c6561666d6964646c65746f70	5

@@ -229,6 +229,8 @@ internal object SecondPhoneWords {
             WhyNot.ANOTHER_SIGNER -> SecondItem.Line(R.string.second_why_another_signer)
             WhyNot.LEAKED_SIGNER -> SecondItem.Line(R.string.second_why_leaked_signer)
             WhyNot.STATE_NOT_TOLD -> SecondItem.Line(R.string.second_why_state_not_told)
+            // No page is told one of these yet, since none remembers a phone: an answer with a lasting key is KIND_TO_COME there. They get words of their own with the pages that do.
+            WhyNot.KEY_UNFIT, WhyNot.NOT_TIED, WhyNot.TWO_STATEMENTS, WhyNot.NOTHING_REMEMBERED, WhyNot.ANOTHER_KEY, WhyNot.MEMORY_CLOSED -> SecondItem.Line(R.string.second_why_unreadable)
             WhyNot.FAILED_HERE -> SecondItem.Line(R.string.second_why_failed_here)
         }
     }
@@ -237,11 +239,11 @@ internal object SecondPhoneWords {
     @StringRes
     private fun after(why: WhyNot): Int = when (why) {
         WhyNot.UNREADABLE, WhyNot.OTHER_FORMAT, WhyNot.KIND_TO_COME, WhyNot.ANOTHER_QUESTION, WhyNot.ANSWERED_ALREADY, WhyNot.TOO_LATE, WhyNot.OUT_OF_DATE,
-        WhyNot.APP_NOT_TOLD, WhyNot.LEAKED_SIGNER, WhyNot.FAILED_HERE,
+        WhyNot.APP_NOT_TOLD, WhyNot.LEAKED_SIGNER, WhyNot.FAILED_HERE, WhyNot.NOTHING_REMEMBERED, WhyNot.ANOTHER_KEY, WhyNot.MEMORY_CLOSED,
         -> R.string.second_not_made_means
         WhyNot.READER_STOPPED, WhyNot.BROKEN_CHAIN, WhyNot.WITHDRAWN, WhyNot.OTHER_ROOT, WhyNot.TEST_KEY, WhyNot.NO_HARDWARE, WhyNot.STATE_NOT_TOLD,
         -> R.string.second_not_made_open
-        WhyNot.FORGED -> R.string.second_not_made_warns
+        WhyNot.FORGED, WhyNot.KEY_UNFIT, WhyNot.NOT_TIED, WhyNot.TWO_STATEMENTS -> R.string.second_not_made_warns
         WhyNot.ANOTHER_APP, WhyNot.ANOTHER_SIGNER -> R.string.second_not_made_app
     }
 

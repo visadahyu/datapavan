@@ -56,7 +56,8 @@ import javax.security.auth.x500.X500Principal
  *
  * A chain that another phone sent (ADR 0071) is judged by the same rules ([trustWithoutRoot]), but for two things. It comes
  * without its root, which is completed from the pack's own. And nothing here knows the key it is for: whoever asks holds the
- * leaf against what they know, for a fresh key the challenge that they set.
+ * leaf against what they know, for a fresh key the challenge that they set. Of a key that is remembered its chain's [serials] are
+ * kept, which a later list may name ([withdrawn]).
  */
 class AttestationChain(
     /** The trusted roots: their keys are what is trusted, and with their certificates a chain that came without its root is completed ([trustWithoutRoot]). */
@@ -123,7 +124,17 @@ class AttestationChain(
         certificate.issuerX500Principal == issuer.subjectX500Principal && signedBy(certificate, issuer.publicKey)
     }
 
-    private fun revoked(chain: List<X509Certificate>): Boolean = chain.any { serial(it.serialNumber) in revokedSerials }
+    private fun revoked(chain: List<X509Certificate>): Boolean = withdrawn(chain.map { serial(it.serialNumber) })
+
+    /** Whether this list of withdrawn keys names one of [serials]. */
+    fun withdrawn(serials: Collection<String>): Boolean = serials.any { it in revokedSerials }
+
+    /** The serial numbers of [chain], which came without its root, and of the trusted root that signed its last, as the list has them. */
+    fun serials(chain: List<X509Certificate>): List<String> {
+        val last = chain.last()
+        val root = roots.firstOrNull { it.subjectX500Principal == last.issuerX500Principal && signedBy(last, it.publicKey) }
+        return (chain + listOfNotNull(root)).map { serial(it.serialNumber) }
+    }
 
     /** The verdict on a whole [chain], root included, whose leaf alone carries the extension. */
     private fun trustOfWhole(chain: List<X509Certificate>, now: Date): AttestationTrust {

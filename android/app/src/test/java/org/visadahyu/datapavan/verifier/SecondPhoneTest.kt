@@ -65,6 +65,9 @@ class SecondPhoneTest {
     private inner class Processes(private val reads: List<PictureRead?>, private val answer: ByteArray?, private val record: () -> ByteArray?) {
         val began = mutableListOf<String>()
         val ended = mutableListOf<String>()
+
+        /** What each check was told of lasting keys: whether the app remembers phones at all, and the key that it remembers. */
+        val asked = mutableListOf<Pair<Boolean, LastingKey?>>()
         private var next = 0
 
         fun reading(asked: Asked, testAnswersCount: Boolean = false, lists: () -> PhoneLists = { PhoneLists(AttestationChain.Files(ByteArray(1), ByteArray(2), null), ByteArray(3), ByteArray(4)) }) =
@@ -84,7 +87,9 @@ class SecondPhoneTest {
 
                 override fun check(
                     answer: ByteArray?, digits: String?, roots: ByteArray?, withdrawn: ByteArray?, source: ByteArray?, apps: ByteArray?, signers: ByteArray?, now: Long, testAnswersCount: Boolean,
+                    recognises: Boolean, known: ByteArray?,
                 ): ByteArray? {
+                    asked += recognises to known?.let(RecordParts::decodeKey)
                     assertEquals(AnswerReading.CHECK, instance)
                     assertEquals(listOf(1, 2, null, 3, 4), listOf(roots, withdrawn, source, apps, signers).map { it?.size })
                     assertEquals(MadeStatements.QUESTION.digits to 7L, digits to now)
@@ -283,7 +288,9 @@ class SecondPhoneTest {
             edition = AnswerEdition.ADVANCED, chip = false, deviceLocked = false, verifiedBoot = 2, bootKey = "", bootHash = null, osVersion = null, osPatchLevel = null,
             vendorPatchLevel = null, bootPatchLevel = null, model = null, withdrawnKeysOf = null,
         )
-        val results = listOf(facts, untold) + WhyNot.entries.map { CheckResult.NotMade(it, format = if (it == WhyNot.OTHER_FORMAT) 2 else null) } +
+        val lasting = Way.entries.map { LastingKey(it, MadeStatements.hex(MadeCertificates.newKeys().public.encoded), listOf("1", "-7f", "a0"), test = false) }
+        val tied = (lasting.map { CheckResult.Tied.New(it) } + CheckResult.Tied.Known).map { untold.copy(tied = it) }
+        val results = listOf(facts, untold) + tied + WhyNot.entries.map { CheckResult.NotMade(it, format = if (it == WhyNot.OTHER_FORMAT) 2 else null) } +
             CheckResult.NotMade(WhyNot.OTHER_ROOT, LocalDate.of(2026, 12, 30))
         for (result in results) assertEquals(result, ResultRecord.decode(ResultRecord.encode(result), testAnswersCount = false))
     }
@@ -297,12 +304,14 @@ class SecondPhoneTest {
         assertNull(ResultRecord.decode(record + 0, true))
         assertNull(ResultRecord.decode(record.copyOf().also { it[0] = 3 }, true))
         // Each number out of its bounds: the edition, the three flags, the boot state, the version, the patch levels, the day.
-        for ((at, number) in listOf(0 to 0, 0 to 4, 1 to 2, 1 to -1, 2 to 2, 3 to 4, 3 to -1, 4 to -2, 5 to 202_613, 5 to 0, 6 to 99, 7 to 1_000_000, 8 to -2, 8 to 100_001, 9 to 2)) {
+        // And how it is tied to a lasting key, which this one is not: to one without a key, to none that there is, and a test's without one.
+        for ((at, number) in listOf(10 to 1, 10 to 2, 10 to 4, 10 to -1, 11 to 1, 11 to 2, 0 to 0, 0 to 4, 1 to 2, 1 to -1, 2 to 2, 3 to 4, 3 to -1, 4 to -2, 5 to 202_613, 5 to 0, 6 to 99, 7 to 1_000_000, 8 to -2, 8 to 100_001, 9 to 2)) {
             assertNull("$at $number", ResultRecord.decode(with(at, number), true))
         }
         // The strings: a digest and a name past their bounds, a name of nothing, one that is not UTF-8, and a maker without a model.
-        val head = record.copyOf(1 + 10 * 4)
-        fun strings(vararg strings: ByteArray?) = strings.fold(head) { made, bytes -> made + ByteBuffer.allocate(4).putInt(bytes?.size ?: -1).array() + (bytes ?: ByteArray(0)) }
+        fun strings(head: ByteArray, strings: List<ByteArray?>) = strings.fold(head) { made, bytes -> made + ByteBuffer.allocate(4).putInt(bytes?.size ?: -1).array() + (bytes ?: ByteArray(0)) }
+        val head = record.copyOf(1 + 12 * 4)
+        fun strings(vararg strings: ByteArray?) = strings(head, strings.toList() + null + null)
         val key = ByteArray(32)
         val name = "x".toByteArray()
         assertTrue(ResultRecord.decode(strings(key, null, name, ByteArray(256) { 'x'.code.toByte() }), false) is CheckResult.Facts)
@@ -310,6 +319,21 @@ class SecondPhoneTest {
             strings(ByteArray(65), null, name, name), strings(key, ByteArray(65), name, name), strings(null, null, name, name), strings(key, null, name, ByteArray(257) { 'x'.code.toByte() }),
             strings(key, null, ByteArray(0), name), strings(key, null, byteArrayOf(-1), name), strings(key, null, name, null), strings(key, null, null, name),
         )) assertNull(ResultRecord.decode(bad, true))
+        // A lasting key that is not of Datapavan's form, or whose certificates have no numbers.
+        val publicKey = MadeCertificates.newKeys().public.encoded
+        fun tied(publicKey: ByteArray?, serials: String?, number: Int = 1) =
+            ResultRecord.decode(strings(head.copyOf().also { ByteBuffer.wrap(it).putInt(1 + 4 * 10, number) }, listOf(key, null, null, null, publicKey, serials?.toByteArray())), true)
+        val serials = List(LastingKey.MOST_SERIALS) { "f".repeat(64) }
+        assertEquals(LastingKey(Way.ATTESTS, MadeStatements.hex(publicKey), serials, test = false), ((tied(publicKey, serials.joinToString(" ")) as CheckResult.Facts).tied as CheckResult.Tied.New).key)
+        for ((bad, numbers) in listOf(
+            null to "1", publicKey to null, publicKey.copyOf(90) to "1", publicKey + 0 to "1", ByteArray(0) to "1", ByteArray(91) to "1", publicKey to "", publicKey to "1 ", publicKey to "1,2",
+            publicKey to "F", publicKey to (serials + "1").joinToString(" "), publicKey to "1".repeat(65),
+        )) assertNull("$numbers", tied(bad, numbers))
+        for (number in listOf(0, 3)) assertNull("a key beside an answer that brings none", tied(publicKey, "1", number))
+        // What a test's key vouches for is a test's: one beside facts that are none is no record.
+        val testKey = CheckResult.Tied.New(LastingKey(Way.ATTESTS, MadeStatements.hex(publicKey), listOf("1"), test = true))
+        assertEquals(testKey, (ResultRecord.decode(ResultRecord.encode(facts.copy(test = true, tied = testKey)), true) as CheckResult.Facts).tied)
+        assertNull(ResultRecord.decode(ResultRecord.encode(facts.copy(tied = testKey)), true))
         val notMade = ResultRecord.encode(CheckResult.NotMade(WhyNot.FORGED))
         assertNull(ResultRecord.decode(notMade.copyOf().also { ByteBuffer.wrap(it).putInt(1, WhyNot.entries.size) }, true))
         assertNull(ResultRecord.decode(notMade + 0, true))
@@ -317,6 +341,26 @@ class SecondPhoneTest {
         val otherFormat = ResultRecord.encode(CheckResult.NotMade(WhyNot.OTHER_FORMAT, format = 2))
         for (format in listOf(-1, -2, 256)) assertNull(ResultRecord.decode(otherFormat.copyOf().also { ByteBuffer.wrap(it).putInt(1 + 2 * 4, format) }, true))
         assertNull(ResultRecord.decode(ResultRecord.encode(CheckResult.NotMade(WhyNot.FORGED, format = 2)), true))
+    }
+
+    @Test
+    fun `the key that is remembered crosses to the process as it is`() {
+        val publicKey = MadeStatements.hex(MadeCertificates.newKeys().public.encoded)
+        for (key in listOf(LastingKey(Way.ATTESTS, publicKey, listOf("1", "ab"), test = false), LastingKey(Way.SIGNS, publicKey, listOf("-1"), test = true))) {
+            assertEquals(key, RecordParts.decodeKey(RecordParts.encode(key)))
+        }
+    }
+
+    private val known = LastingKey(Way.ATTESTS, MadeStatements.hex(MadeCertificates.newKeys().public.encoded), listOf("1"), test = false)
+
+    /** What a process says of a lasting key that it was not asked about is no result: it read a stranger's answer. */
+    @Test
+    fun `a process that speaks of a lasting key that it was not asked for is not believed`() {
+        for (tied in listOf(CheckResult.Tied.Known, CheckResult.Tied.New(known))) {
+            val processes = Processes(emptyList(), byteArrayOf(1)) { ResultRecord.encode(facts.copy(tied = tied)) }
+            assertEquals(CheckResult.NotMade(WhyNot.READER_STOPPED), processes.reading(asked()).result())
+            assertEquals(listOf(false to null), processes.asked)
+        }
     }
 
     /** A release build is not told of a test phone, whatever the process says. */

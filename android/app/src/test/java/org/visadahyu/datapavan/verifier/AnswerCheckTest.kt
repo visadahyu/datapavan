@@ -260,7 +260,6 @@ class AnswerCheckTest {
         for (format in listOf(0, 2, 255)) assertEquals(CheckResult.NotMade(WhyNot.OTHER_FORMAT, format = format), notMade(answer.copyOf().also { it[0] = format.toByte() }))
         val inside = (AnswerPacking.unpack(answer) as AnswerPacking.Unpacked.Inside).bytes
         fun with(at: Int, value: Int) = AnswerPacking.pack(inside.copyOf().also { it[at] = value.toByte() })
-        for (kind in listOf(2, 3)) assertEquals(WhyNot.KIND_TO_COME, why(with(0, kind)))
         for (kind in listOf(0, 4)) assertEquals(WhyNot.UNREADABLE, why(with(0, kind)))
         assertEquals(WhyNot.UNREADABLE, why(with(1, 9)))
         assertEquals(WhyNot.UNREADABLE, why(AnswerPacking.pack(inside + 0)))

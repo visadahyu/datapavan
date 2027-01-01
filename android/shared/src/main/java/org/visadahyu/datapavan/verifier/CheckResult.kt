@@ -35,7 +35,18 @@ sealed interface CheckResult {
         val withdrawnKeysOf: LocalDate?,
         /** Only ever true in a debug build: an answer that a release build refuses, from a test build or under a test root. */
         val test: Boolean,
+        /** How the answer is tied to a lasting key (decision 5); null for one "for now only". */
+        val tied: Tied? = null,
     ) : CheckResult
+
+    /** What an answer that is no "for now only" showed of a lasting key, once its signatures were checked. */
+    sealed interface Tied {
+        /** A first answer: the [key] that this phone may remember, after a yes. */
+        data class New(val key: LastingKey) : Tied
+
+        /** A later answer, of the key that this phone remembers and had given to the check. */
+        data object Known : Tied
+    }
 
     data class Model(val manufacturer: String, val name: String)
 
@@ -49,6 +60,37 @@ sealed interface CheckResult {
         /** For [WhyNot.OTHER_FORMAT] alone, the answer's format: a higher one than [AnswerPacking.FORMAT] says that this phone needs the update, a lower one the other. */
         val format: Int? = null,
     ) : CheckResult
+}
+
+/** What is remembered of a lasting key of another phone (ADR 0071, decision 7): enough to know it again, and to hold its certificates against a newer list. */
+data class LastingKey(
+    val way: Way,
+    /** Its public half, a P-256 key's SubjectPublicKeyInfo in lowercase hex. */
+    val publicKey: String,
+    /** The serial numbers of its certificates, the root's among them, in lowercase hex as Google's list of withdrawn keys has them. */
+    val serials: List<String>,
+    /** Only ever true in a debug build: its certificates lead to a test root, so what it vouches for is a test's too. */
+    val test: Boolean,
+) {
+    companion object {
+        /** The most certificates whose serial numbers are held: a chain's with its root. */
+        const val MOST_SERIALS = AnswerInside.MOST_CERTIFICATES + 1
+
+        /** Of a serial number, which has 20 bytes at the most (RFC 5280), and some room: no rule keeps a maker to it. */
+        const val LONGEST_SERIAL = 64
+
+        /** What a P-256 key's SubjectPublicKeyInfo begins with, in hex, up to the point itself. */
+        private const val P256 = "3059301306072a8648ce3d020106082a8648ce3d03010703420004"
+        private const val P256_DIGITS = 2 * 91
+
+        /** Whether [hex] is a P-256 key as Datapavan makes its lasting ones, by its form: no other is remembered, or given to Android's cryptography later. */
+        fun isP256(hex: String): Boolean = hex.length == P256_DIGITS && hex.startsWith(P256) && isHex(hex)
+
+        /** A serial number as `BigInteger` writes it; some makers' are negative, since nothing fills their first byte. */
+        fun isSerial(hex: String): Boolean = hex.length <= LONGEST_SERIAL && hex.removePrefix("-").let { it.isNotEmpty() && isHex(it) }
+
+        private fun isHex(text: String) = text.all { it in '0'..'9' || it in 'a'..'f' }
+    }
 }
 
 /**
@@ -65,7 +107,7 @@ enum class WhyNot {
     /** An answer in a format that this version does not know: one of the two phones needs the update, and [CheckResult.NotMade.format] says which. */
     OTHER_FORMAT,
 
-    /** An answer of a phone that wants to be recognised, which this version does not read yet. */
+    /** An answer of a phone that wants to be recognised, where nothing can be remembered of it: on the pages until they offer that. */
     KIND_TO_COME,
 
     /** The answer to other digits: an older one, or another phone's. */
@@ -79,6 +121,18 @@ enum class WhyNot {
 
     /** A certificate stands below the attested key, or an attestation above it: something other than the hardware made the statement. */
     FORGED,
+
+    /**
+     * The lasting key or the fresh one may do more than the one thing it is for, or the hardware does not say that it made it. What such a lasting key signs
+     * could hold any words.
+     */
+    KEY_UNFIT,
+
+    /** The lasting key that a first answer brings did not vouch for its fresh one. */
+    NOT_TIED,
+
+    /** The two statements of a first answer differ in something that one phone says the same of both its keys. */
+    TWO_STATEMENTS,
 
     /** The certificates do not lead from one to the next. */
     BROKEN_CHAIN,
@@ -118,6 +172,15 @@ enum class WhyNot {
 
     /** The hardware does not say how the system was started, whatever the system says of it. */
     STATE_NOT_TOLD,
+
+    /** A later answer, whose lasting key this phone does not remember: nothing here can tell whose it is. */
+    NOTHING_REMEMBERED,
+
+    /** A later answer that the lasting key which this phone remembers did not vouch for. Beside what is remembered it is no failure but a phone that was not recognised (`Told`). */
+    ANOTHER_KEY,
+
+    /** What this phone remembers could not be opened, so nothing can be held against it: never told as a first check. */
+    MEMORY_CLOSED,
 
     /** This phone could not read its own list of roots, withdrawn keys or signers, or its copy of the app is damaged. */
     FAILED_HERE,

@@ -80,14 +80,19 @@ internal class AnswerReading(
 
     override fun keep(kept: ByteArray): PictureRead = add { it.keep(kept) }
 
-    /** What the answer says, once [PictureRead.Code.isWhole]; before, that it cannot be read. */
+    /**
+     * What the answer says, once [PictureRead.Code.isWhole]; before, that it cannot be read. Nothing of it can be remembered: an answer with a lasting key is one of a kind to come
+     * ([WhyNot.KIND_TO_COME]), for a page that has no memory.
+     */
     @Synchronized
-    override fun result(): CheckResult = asked.take { question ->
+    override fun result(): CheckResult = taken(recognises = false, known = null)
+
+    private fun taken(recognises: Boolean, known: LastingKey?): CheckResult = asked.take { question ->
         val answer = pictures.call { it.answer() }
-        if (answer == null || answer.size > AnswerCodes.LONGEST) CheckResult.NotMade(WhyNot.UNREADABLE) else check(question, answer)
+        if (answer == null || answer.size > AnswerCodes.LONGEST) CheckResult.NotMade(WhyNot.UNREADABLE) else check(question, answer, recognises, known)
     }
 
-    private fun check(question: Question, answer: ByteArray): CheckResult {
+    private fun check(question: Question, answer: ByteArray, recognises: Boolean, known: LastingKey?): CheckResult {
         val lists = try {
             lists()
         } catch (_: Exception) {
@@ -97,12 +102,19 @@ internal class AnswerReading(
         val record = process(CHECK).use { reader ->
             reader.call {
                 it.check(
-                    answer, question.digits, lists.attestation.roots, lists.attestation.revoked, lists.attestation.source, lists.apps, lists.signers, now(), test,
+                    answer, question.digits, lists.attestation.roots, lists.attestation.revoked, lists.attestation.source, lists.apps, lists.signers, now(), test, recognises,
+                    known?.let(RecordParts::encode),
                 )
             }
         }
-        // Whatever is no result is a reader that did not do its work.
-        return ResultRecord.decode(record, test) ?: CheckResult.NotMade(WhyNot.READER_STOPPED)
+        // Whatever is no result is a reader that did not do its work, and so is one that speaks of a lasting key which it was not asked about.
+        return ResultRecord.decode(record, test)?.takeIf { result ->
+            when ((result as? CheckResult.Facts)?.tied) {
+                null -> true
+                is CheckResult.Tied.New -> recognises
+                CheckResult.Tied.Known -> known != null
+            }
+        } ?: CheckResult.NotMade(WhyNot.READER_STOPPED)
     }
 
     @Synchronized
@@ -115,7 +127,7 @@ internal class AnswerReading(
     }
 }
 
-/** The page of the phone that checks, on this phone, with everything that blocks on [worker]. */
+/** The page of the phone that checks, on this phone, with everything that blocks on [worker]. It remembers nothing yet: no page offers that. */
 internal fun checkingOnThisPhone(context: Context, worker: Executor): CheckingFlow<ParcelFileDescriptor> =
     CheckingFlow(Asked::ask, Asked::again, { AnswerReading(context, it) }, { ResultRecord.decode(it, VerifierLab.testAnswersCount(context)) }, worker, SystemClock::elapsedRealtime)
 

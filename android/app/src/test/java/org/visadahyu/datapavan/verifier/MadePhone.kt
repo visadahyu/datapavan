@@ -101,10 +101,14 @@ internal data class Statement(
         /** Datapavan's own signers, as `data/app-signers` has them. */
         const val BASIC_KEY = "fa6a24042abcac8bd0090110f704ffefe7dad3adf5db38fb073890ab4cb1fa84"
         const val PLAY_KEY = "1ce6f5d444d8273505eae30bcee0d1e3e52adc0f792623503a6d65b4c9d4ba57"
+        const val PLAYS_OTHER_KEY = "4bee65b0722c7228c6277eec9f389d7c005e952b6054fc3872774adf9abd00fc"
         const val ADVANCED_KEY = "73d9d08a38263ddc0a9c7cb2f113bd28f74be2f11476bebc58e4cc51f2ba9403"
 
-        fun rootOfTrust(locked: Boolean, boot: Int, key: Int = 0xaa) =
-            Der.sequence(Der.octets(ByteArray(32) { key.toByte() }), Der.boolean(locked), Der.enumerated(boot), Der.octets(ByteArray(32) { 0xbb.toByte() }))
+        fun rootOfTrust(locked: Boolean, boot: Int, key: Int = 0xaa, hash: Int = 0xbb) =
+            Der.sequence(Der.octets(ByteArray(32) { key.toByte() }), Der.boolean(locked), Der.enumerated(boot), Der.octets(ByteArray(32) { hash.toByte() }))
+
+        /** What a key may do, by KeyMint's numbers: 2 signs, 7 attests. */
+        fun purpose(vararg numbers: Long) = PURPOSE to Der.set(*numbers.map(Der::integer).toTypedArray())
 
         /** A locked phone that started its maker's system: Android 16, a Pixel 9 Pro. Each patch level is of a month of its own, so that none passes for another. */
         val HARDWARE: Map<Int, ByteArray> = mapOf(
@@ -204,6 +208,12 @@ internal object MadeCertificates {
         /** The chain of a key that this hardware made and states [statement] about, root last. */
         fun attest(statement: Statement, key: KeyPair = newKeys()): List<X509Certificate> =
             listOf(leaf(statement.extension(), key, above.first())) + above.map { it.certificate }
+
+        /** A lasting key that this hardware made and states [statement] about, as what signs the certificates of others: its own name is Android's for every key. */
+        fun lasting(statement: Statement, key: KeyPair = newKeys()): Authority = Authority(KEY, key, attest(statement, key).first())
+
+        /** The certificates of [lasting], root last. */
+        fun chain(lasting: Authority): List<X509Certificate> = listOf(lasting.certificate) + above.map { it.certificate }
     }
 
     fun leaf(extension: ByteArray?, key: KeyPair, signer: Authority): X509Certificate =

@@ -31,8 +31,15 @@ class Question private constructor(
     enum class Role(internal val label: String) { FRESH("fresh"), LASTING("lasting") }
 
     /** What the checked phone's keystore is given as the challenge of the key of [role], and the verifying phone expects. */
-    fun challenge(role: Role): ByteArray =
-        MessageDigest.getInstance("SHA-256").digest("Datapavan Verifier\u0000${role.label}\u0000$digits".toByteArray(Charsets.US_ASCII))
+    fun challenge(role: Role): ByteArray = MessageDigest.getInstance("SHA-256").digest(labelled(role.label))
+
+    /**
+     * What a lasting key that signs puts its name to (ADR 0071, decision 5): the whole [answer], for this question alone. The label keeps it from passing
+     * for anything else that such a key might ever sign.
+     */
+    fun signed(answer: ByteArray): ByteArray = labelled("answer") + 0 + answer
+
+    private fun labelled(label: String) = "Datapavan Verifier\u0000$label\u0000$digits".toByteArray(Charsets.US_ASCII)
 
     override fun equals(other: Any?) = other is Question && other.digits == digits
     override fun hashCode() = digits.hashCode()
@@ -48,7 +55,7 @@ class Question private constructor(
 
     companion object {
         const val DIGITS = 24
-        private const val PAIR = 5
+        const val PAIR = 5
         private const val RANDOM = 16
 
         /**
@@ -56,10 +63,13 @@ class Question private constructor(
          * asking in a later one would promise what it cannot keep.
          */
         fun ask(pair: String? = null, random: SecureRandom = SecureRandom()): Question {
-            require(pair == null || pair.length == PAIR && pair.all { it in '0'..'9' }) { "a pair of five digits" }
+            require(pair == null || isPair(pair)) { "a pair of five digits" }
             val body = "${AnswerPacking.FORMAT}" + (pair ?: some(PAIR, random)) + some(RANDOM, random)
             return Question(body + check(body))
         }
+
+        /** Whether [text] is the five digits of a pair, as they stand in a question, in an alias and in what is remembered. */
+        fun isPair(text: String): Boolean = text.length == PAIR && text.all { it in '0'..'9' }
 
         /**
          * The question in [text], typed or read from a code, or null where it is none. Spaces and hyphens may stand anywhere,

@@ -84,11 +84,11 @@ class SecondPhoneService : Service() {
 
         override fun check(
             answer: ByteArray, digits: String, roots: ByteArray, withdrawn: ByteArray, source: ByteArray?, apps: ByteArray, signers: ByteArray,
-            now: Long, testAnswersCount: Boolean,
+            now: Long, testAnswersCount: Boolean, recognises: Boolean, known: ByteArray?,
         ): ByteArray = inTime({ ResultRecord.encode(CheckResult.NotMade(WhyNot.READER_STOPPED)) }, { throw IllegalStateException(it) }) {
             val lists = PhoneLists(AttestationChain.Files(roots, withdrawn, source), apps, signers)
             // Never by the caller's word alone: a release build has no such switch.
-            checked(answer, digits, lists, now, testAnswersCount && VerifierLab.TEST_ANSWERS_COUNT, NativeCore::readAnswer, ::parse)
+            checked(answer, digits, lists, now, testAnswersCount && VerifierLab.TEST_ANSWERS_COUNT, NativeCore::readAnswer, ::parse, recognises, known?.let(RecordParts::decodeKey))
         }
     }
 
@@ -190,10 +190,13 @@ class SecondPhoneService : Service() {
             }
         }
 
-        /** The record of the check of [answer] against the question of [digits], with the phone's [lists]; [read] and [parse] are the engine's. */
+        /**
+         * The record of the check of [answer] against the question of [digits], with the phone's [lists]; [read] and [parse] are the engine's. Nothing is said of a lasting
+         * key but where the app [recognises] phones, and of one that it remembers only with that key, [known].
+         */
         internal fun checked(
             answer: ByteArray, digits: String, lists: PhoneLists, now: Long, testAnswersCount: Boolean,
-            read: (ByteArray) -> IntArray, parse: (ByteArray) -> AttestationFields?,
+            read: (ByteArray) -> IntArray, parse: (ByteArray) -> AttestationFields?, recognises: Boolean = false, known: LastingKey? = null,
         ): ByteArray {
             val attestation = lists.attestation
             val check = AnswerCheck(
@@ -204,7 +207,7 @@ class SecondPhoneService : Service() {
                 now = { Date(now) },
                 testAnswersCount = testAnswersCount,
             )
-            return ResultRecord.encode(check.check(requireNotNull(Question.read(digits)), answer))
+            return ResultRecord.encode(check.check(requireNotNull(Question.read(digits)), answer, recognises, known))
         }
     }
 }
