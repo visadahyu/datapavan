@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    In English only until ADR 0030's next round translates it into the seven other languages; it then moves into strings.xml. Until then the plain-language gate
+    holds this file (scripts/check.sh), and lint's check for missing translations is lifted for it alone. A release needs it gone (docs/RELEASE.md, "Strings").
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Under profile_limit_title, "What it cannot hide", after profile_limit_found: in Datapavan Basic, from Android 12 on, whose privacy dashboard shows it (ADR 0071, unit 2b). -->
+    <string name="profile_limit_camera">If you scan another phone\'s codes to check it, Android notes for a while that Datapavan used the camera. Anyone who opens this phone\'s settings can see that.</string>
+</resources>

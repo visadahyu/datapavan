@@ -200,6 +200,8 @@ fun ProfileLimits(advanced: Boolean) {
         )
         Text(stringResource(R.string.profile_limit_found), style = MaterialTheme.typography.bodyMedium)
         if (advanced) Text(stringResource(R.string.profile_limit_found_advanced), style = MaterialTheme.typography.bodyMedium)
+        // Basic alone has a live camera (ADR 0071, unit 2b), and Android's dashboard is there from 12 on.
+        if (!advanced && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Text(stringResource(R.string.profile_limit_camera), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.profile_limit_aim), style = MaterialTheme.typography.bodyMedium)
         // Only Advanced has a sensor log; Android's own dashboard is there from Android 12 on.
         if (advanced) {
