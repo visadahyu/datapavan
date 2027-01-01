@@ -6,16 +6,17 @@ package org.visadahyu.datapavan.network.lock
  * leaves for Android's, as at every leave, and only the ending of the app's tasks is put off ([atLeave]). Main thread only.
  *
  * - An answer waits here until the right code opened the lock ([take]); nothing says before that something was chosen.
- * - The screen's turning off, a wipe, a PanicKit trigger and the profile turned on forget the request and the answer
- *   ([forget]), so that an answer that comes after one of them is refused.
- * - A request whose process Android ended meanwhile is known by the id of the process that made it. Nobody saw then
- *   whether the screen turned off, so under the profile its answer is dropped, and the screen says so once the lock is open
- *   ([tellLost]).
+ * - The screen's turning off, a PanicKit trigger and the profile turned on forget the request and the answer ([forget]), so
+ *   that an answer that comes after one of them is refused. A wipe ends the screen, and this with it.
+ * - A request is known by its [session]: the process that made it, and how often such a forgetting came before it
+ *   ([forgotten]). Where Android ended that process, or the screen alone, and made the screen anew, an answer to a request of
+ *   another session is dropped under the profile: the phone's screen turned off since, or nobody saw whether it did. The
+ *   screen says so once the lock is open ([tellLost]).
  *
  * Without the profile an answer waits for the lock whatever came between, as it did before this.
  */
-class Asked<C : Any>(private val process: String = THIS_PROCESS) {
-    /** The process that made the request Android has not answered yet, or null while none is out; kept in the saved state. */
+class Asked<C : Any>(private val session: () -> String = { thisSession() }) {
+    /** The session of the request Android has not answered yet, or null while none is out; kept in the saved state. */
     var by: String? = null
         private set
 
@@ -24,6 +25,9 @@ class Asked<C : Any>(private val process: String = THIS_PROCESS) {
 
     /** Whether this screen asked, answered or forgot anything since it was made: an older saved state then says nothing new. */
     private var known = false
+
+    /** Whether the screen was not the one in front for a moment since it asked: Android's screen came over it. */
+    private var covered = false
 
     /**
      * Whether the ending of the tasks was put off once for this screen: it is due at the next leave, whether or not the
@@ -41,19 +45,21 @@ class Asked<C : Any>(private val process: String = THIS_PROCESS) {
     /** The screen asks Android now, just before it starts Android's screen. */
     fun ask() {
         known = true
-        by = process
+        by = session()
+        covered = false
         chosen = null
         lost = false
     }
 
     /**
-     * The screen was made anew, its saved state naming the process that made the request ([by]). One of another process had
-     * its screen away from the front as that process ended, its tasks still there: their ending is due.
+     * The screen was made anew, its saved state naming the session of the request ([by]). It was away from the front as
+     * Android ended it or its process, its tasks still there: their ending is due.
      */
     fun restore(savedBy: String?) {
         if (known || savedBy == null) return
         known = true
         by = savedBy
+        covered = true
         putOff = true
     }
 
@@ -71,7 +77,7 @@ class Asked<C : Any>(private val process: String = THIS_PROCESS) {
         known = true
         by = null
         if (choice == null) return false
-        if (profile && asker != process) {
+        if (profile && asker != session()) {
             lost = asker != null
             return false
         }
@@ -85,12 +91,21 @@ class Asked<C : Any>(private val process: String = THIS_PROCESS) {
     /** Whether to say that what was chosen was dropped, once, and only while the lock is [open]. */
     fun tellLost(open: Boolean): Boolean = (open && lost).also { if (it) lost = false }
 
-    /** No request is out any more: the screen is the one in front again (Android's answer came before), or none could be made. */
-    fun over() {
+    /**
+     * The screen became the one in front, or no longer is ([inFront]). In front again, no request is out: Android's answer
+     * came before. Only again: in split screen, Android can say that the screen came to the front after the tap by which it did,
+     * and that tap may have asked already.
+     */
+    fun front(inFront: Boolean) {
+        if (!inFront) covered = true else if (covered) by = null
+    }
+
+    /** No request could be made. */
+    fun failed() {
         by = null
     }
 
-    /** The screen turned off, a wipe, a PanicKit trigger, or the profile turned on: nothing asked or chosen before counts. */
+    /** The screen turned off, a PanicKit trigger, or the profile turned on: nothing asked or chosen before counts. */
     fun forget() {
         known = true
         by = null
@@ -101,6 +116,16 @@ class Asked<C : Any>(private val process: String = THIS_PROCESS) {
     companion object {
         /** An id of this process alone, drawn at random and written nowhere but in a request's saved state. */
         private val THIS_PROCESS = java.util.UUID.randomUUID().toString()
+
+        private var forgettings = 0
+
+        /** The session now ([Asked]). */
+        internal fun thisSession(): String = "$THIS_PROCESS-$forgettings"
+
+        /** What was asked before counts no more, also for a screen that Android ended and may make anew: a new session. */
+        fun forgotten() {
+            forgettings++
+        }
     }
 }
 

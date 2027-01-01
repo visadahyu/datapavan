@@ -240,8 +240,14 @@ object LockGate {
     /** This process's screens that ask Android for what the user chooses on a screen of its own. */
     private fun pages(): List<AsksAndroid> = screens.filterIsInstance<AsksAndroid>()
 
-    /** The screen turned off or a PanicKit trigger came, under ADR 0047's profile: what was asked and chosen before is forgotten. */
-    fun forgetAsked() = pages().forEach { it.forgetAsked() }
+    /**
+     * The screen turned off, a PanicKit trigger came or ADR 0047's profile was turned on: what was asked and chosen before is
+     * forgotten, by the pages alive and for one that Android ended and may make anew.
+     */
+    fun forgetAsked() {
+        Asked.forgotten()
+        pages().forEach { it.forgetAsked() }
+    }
 
     /**
      * ADR 0047's profile was turned on: what a screen asked Android for before that is forgotten and the screen ends, with
@@ -250,11 +256,19 @@ object LockGate {
      */
     fun profileOn(context: android.content.Context) {
         val asking = screens.filter { (it as? AsksAndroid)?.asked?.open == true }
-        forgetAsked()
+        NetworkProcess.forgetAsked(context)
         for (screen in asking) {
             val task = appTasks(context).firstOrNull { (_, info) -> info.taskId == screen.taskId }
             val top = task?.second?.topActivity
-            if (top != null && top.packageName != context.packageName) task.first.finishAndRemoveTask() else screen.finish()
+            if (top == null || top.packageName == context.packageName) {
+                screen.finish()
+                continue
+            }
+            try {
+                task.first.finishAndRemoveTask()
+            } catch (e: IllegalArgumentException) {
+                // The task ended meanwhile.
+            }
         }
     }
 

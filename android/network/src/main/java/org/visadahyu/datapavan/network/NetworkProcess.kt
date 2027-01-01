@@ -154,7 +154,7 @@ object NetworkProcess {
                 AppLock.lock(context)
                 // What a page asked Android for, and what was chosen for it, goes with the screen, before the tasks end: an
                 // answer that comes after is refused (lock/Asked.kt).
-                if (profile) LockGate.forgetAsked()
+                if (profile) forgetAsked(context)
                 // Once the screen is on again (a screen-off held or missed), the tasks of before end, the audit's among
                 // them, never a screen opened since (BH1; ScreenProtection.finishTasksAtScreenOff).
                 if (profile && AppLock.of(context).hasCode) ScreenProtection.finishTasksAtScreenOff(context, "network")
@@ -173,6 +173,16 @@ object NetworkProcess {
             org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()
             if (on) Widget.again(context)
         }
+    }
+
+    /**
+     * What a page asked Android for and what was chosen for it is forgotten (lock/Asked.kt), under ADR 0047's profile; with it every photo of
+     * a QR code left, also where Android ended the page that waited for it. Main thread.
+     */
+    internal fun forgetAsked(context: Context) {
+        LockGate.forgetAsked()
+        MainActivity.pendingCapture = null
+        Capture.deleteLeftovers(context)
     }
 
     /**
@@ -445,7 +455,7 @@ class ProfileReceiver : BroadcastReceiver() {
         if (action == Profile.ACTION_LOCK) {
             // Any PanicKit trigger: lock, and clear nothing (ADR 0047, decision 7 as amended on 2026-11-24).
             AppLock.lock(app)
-            if (Profile.on(app)) LockGate.forgetAsked()
+            if (Profile.on(app)) NetworkProcess.forgetAsked(app)
             if (Profile.on(app) && AppLock.of(app).hasCode) ScreenProtection.finishTasks(app)
             return
         }

@@ -271,36 +271,43 @@ class MainActivity : ComponentActivity(), AsksAndroid {
         answered(TunnelModel.Choice.Photo.takeIf { result.resultCode == RESULT_OK })
     }
 
-    /** Asks Android for what the user chooses on its own screen, which [launch] opens; the page's leave for it ends no task. */
+    /**
+     * Asks Android for what the user chooses on its own screen, which [launch] opens; the page's leave for it ends no task.
+     * One request at a time: a second tap before Android's screen came does nothing, since of two answers one would be lost.
+     */
     private fun askAndroid(launch: () -> Unit) {
+        if (model.asked.out) return
         model.asked.ask()
         try {
             launch()
         } catch (e: RuntimeException) {
-            model.asked.over()
+            model.asked.failed()
             throw e
         }
     }
 
     /**
-     * This screen is the one in front again. Not read from `onResume`, which also runs for a moment where the screen is made
+     * Whether this screen is the one in front. Not read from `onResume`, which also runs for a moment where the screen is made
      * anew beneath the photo picker's sheet (a rotation, dark mode), with Android's answer still to come.
      */
     override fun onTopResumedActivityChanged(isTopResumedActivity: Boolean) {
         super.onTopResumedActivityChanged(isTopResumedActivity)
-        if (isTopResumedActivity) model.asked.over()
+        model.asked.front(isTopResumedActivity)
     }
 
-    /** The documents screen, for a configuration's file. */
-    private fun askForFile() = askAndroid { openFile.launch(arrayOf("*/*")) }
+    /** The documents screen, for a configuration's file, in place of the one in [slot] or as a new one. */
+    private fun askForFile(slot: Int? = null) = askAndroid {
+        replacing = slot
+        openFile.launch(arrayOf("*/*"))
+    }
 
     /**
      * Android's answer: taken at once where the lock is open; while it is closed, as it always is under ADR 0047's profile once
      * Android's screen covered this one, it waits for the right code, and nothing says so before.
      */
     private fun answered(choice: TunnelModel.Choice?) {
-        // A photo with nothing to read it for (none taken, or an answer refused) goes now.
-        if (!model.asked.answered(choice, org.visadahyu.datapavan.safety.Profile.on(this))) letGoOfPhoto()
+        // A photo with nothing to read it for (none taken, or an answer refused) goes now; not one that waits for the code.
+        if (!model.asked.answered(choice, org.visadahyu.datapavan.safety.Profile.on(this)) && !model.asked.open) letGoOfPhoto()
         takeAnswer()
     }
 
@@ -814,19 +821,15 @@ class MainActivity : ComponentActivity(), AsksAndroid {
     }
 
     private val tunnelActions = TunnelActions(
-        onAddFile = {
-            replacing = null
-            askForFile()
-        },
+        onAddFile = { askForFile() },
         onAddCamera = ::takeQrPhoto,
         onAddPicture = {
-            replacing = null
-            askAndroid { pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+            askAndroid {
+                replacing = null
+                pickPicture.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+            }
         },
-        onReplace = { slot ->
-            replacing = slot
-            askForFile()
-        },
+        onReplace = ::askForFile,
         onDefault = { slot -> changeTunnels { it.setDefault(slot) } },
         onRename = { slot, name -> changeTunnels { it.rename(slot, name) } },
         onRemove = { slot, wait -> changeTunnels { it.remove(slot, appsWait = wait) } },
@@ -866,7 +869,6 @@ class MainActivity : ComponentActivity(), AsksAndroid {
                 if (failed != null) {
                     say(Refusals.words(resources, failed))
                 } else if (again) {
-                    replacing = null
                     askForFile()
                 }
             }
@@ -1186,6 +1188,8 @@ class MainActivity : ComponentActivity(), AsksAndroid {
 
     /** Asks the phone's own camera for a photo of a QR code, written to a file of the network part's own. */
     private fun takeQrPhoto() {
+        // Before a new file takes the place of the one the camera has (askAndroid).
+        if (model.asked.out) return
         replacing = null
         tunnels.value = tunnels.value.copy(message = null, photoDeleted = false)
         val file = Capture.newFile(this)
@@ -1218,7 +1222,7 @@ class MainActivity : ComponentActivity(), AsksAndroid {
             val result = Capture.finish(file, taken = true) {
                 android.os.ParcelFileDescriptor.open(it, android.os.ParcelFileDescriptor.MODE_READ_ONLY).let { picture -> QrClient.decode(this, picture) }
             }
-            pendingCapture = null
+            if (pendingCapture == file.name) pendingCapture = null
             if (result == null) {
                 runOnUiThread { tunnels.value = tunnels.value.copy(reading = false, photoDeleted = true) }
             } else {
@@ -1440,7 +1444,7 @@ class MainActivity : ComponentActivity(), AsksAndroid {
         private const val SAVED_CAPTURE = "tunnel_capture"
         private const val SAVED_LOG_SWITCH = "log_switch"
 
-        /** The process that asked Android for a file, a picture or a photo, while the answer is out ([Asked.by]). */
+        /** The session in which Android was asked for a file, a picture or a photo, while the answer is out ([Asked.by]). */
         private const val SAVED_ASKED = "asked"
 
         /** A row of "Now" or the history that the switch "Log where apps connect ..." leaves out links to it. */

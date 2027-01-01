@@ -51,7 +51,7 @@ class AskedTest {
     }
 
     /** One guarded page, which asks; and the rest of the process's, for what is due. */
-    private val page = Asked<String>("this process")
+    private val page = Asked<String> { "this process" }
     private val count = LockGate.Count(lock)
     private var gateTold = 0
 
@@ -127,7 +127,6 @@ class AskedTest {
         // Back from Android's screen with nothing chosen, the code not given, then Home.
         comes()
         page.answered(null, profile = true)
-        page.over()
         assertEquals(AtLeave.TASKS, leaves(HOME))
         // The code given: as at every leave.
         comes()
@@ -224,7 +223,7 @@ class AskedTest {
 
     @Test
     fun an_answer_to_a_process_that_ended_is_dropped_and_said_after_the_code() {
-        val anew = Asked<String>("the next process")
+        val anew = Asked<String> { "the next process" }
         anew.restore("this process")
         assertTrue("the ending is due", anew.putOff)
         assertFalse(anew.answered("provider.conf", profile = true))
@@ -233,12 +232,12 @@ class AskedTest {
         assertFalse("once alone", anew.tellLost(open = true))
         assertNull(anew.take(open = true))
         // Nothing was chosen: nothing to say.
-        val cancelled = Asked<String>("the next process")
+        val cancelled = Asked<String> { "the next process" }
         cancelled.restore("this process")
         assertFalse(cancelled.answered(null, profile = true))
         assertFalse(cancelled.tellLost(open = true))
         // Without the profile it waits for the lock, as before.
-        val off = Asked<String>("the next process")
+        val off = Asked<String> { "the next process" }
         off.restore("this process")
         assertTrue(off.answered("provider.conf", profile = false))
         assertNull(off.take(open = false))
@@ -247,7 +246,7 @@ class AskedTest {
 
     @Test
     fun a_screen_made_anew_in_the_same_process_goes_on_and_an_old_saved_state_says_nothing_new() {
-        val anew = Asked<String>("this process")
+        val anew = Asked<String> { "this process" }
         anew.restore("this process")
         assertTrue(anew.answered("provider.conf", profile = true))
         assertEquals("provider.conf", anew.take(open = true))
@@ -263,9 +262,102 @@ class AskedTest {
     fun a_request_is_over_once_the_page_is_in_front_again() {
         comes()
         page.ask()
-        page.over()
+        page.front(false)
+        page.front(true)
         // Left then for Android's Settings, which the page opens in its own task: no request is out.
         assertEquals(AtLeave.TASKS, leaves(ANDROIDS))
+        // Nor where none could be made.
+        comes()
+        code(RIGHT)
+        page.ask()
+        page.failed()
+        assertEquals(AtLeave.TASKS, leaves(ANDROIDS))
+    }
+
+    @Test
+    fun a_late_word_that_the_page_is_in_front_ends_no_request_of_the_same_tap() {
+        // Split screen: the tap brought the page to the front and asked; Android says the first of it afterwards.
+        comes()
+        page.ask()
+        page.front(true)
+        assertEquals(AtLeave.PUT_OFF, leaves(ANDROIDS))
+        // The next request starts anew: what came over the page before it does not count for it.
+        val other = Asked<String> { "this process" }
+        other.ask()
+        other.front(false)
+        other.answered(null, profile = true)
+        other.front(true)
+        other.ask()
+        other.front(true)
+        assertTrue(other.out)
+        // A page made anew was away: in front, its request is over.
+        val anew = Asked<String> { "this process" }
+        anew.restore("this process")
+        anew.front(true)
+        assertFalse(anew.out)
+    }
+
+    @Test
+    fun a_new_request_leaves_nothing_of_the_one_before() {
+        page.ask()
+        assertTrue(page.answered("provider.conf", profile = true))
+        assertFalse("answered", page.out)
+        page.ask()
+        assertFalse(page.answered(null, profile = true))
+        assertNull(page.take(open = true))
+        // Nor the word that a choice was not kept.
+        val anew = Asked<String> { "the next process" }
+        anew.restore("this process")
+        anew.answered("provider.conf", profile = true)
+        anew.ask()
+        assertFalse(anew.tellLost(open = true))
+    }
+
+    @Test
+    fun a_request_from_before_a_forgetting_counts_no_more_though_the_screen_was_made_anew_since() {
+        val before = Asked<String>()
+        before.ask()
+        val kept = Asked<String>()
+        kept.restore(before.by)
+        assertTrue("with no forgetting between", kept.answered("provider.conf", profile = true))
+        // Android ended the screen alone, and the phone's screen turned off before it was made anew.
+        val anew = Asked<String>()
+        anew.restore(before.by)
+        Asked.forgotten()
+        assertFalse(anew.answered("provider.conf", profile = true))
+        assertTrue("said after the code", anew.tellLost(open = true))
+        val next = Asked<String>()
+        next.ask()
+        assertTrue(next.answered("provider.conf", profile = true))
+    }
+
+    @Test
+    fun an_old_saved_state_says_nothing_new_to_a_screen_that_knows() {
+        // Its request was answered, and the screen made anew with the state of before.
+        val answered = Asked<String> { "this process" }
+        answered.answered(null, profile = true)
+        answered.restore("this process")
+        assertFalse("after an answer", answered.out)
+        // Forgotten.
+        val forgotten = Asked<String> { "this process" }
+        forgotten.forget()
+        forgotten.restore("this process")
+        assertFalse("after a forgetting", forgotten.out)
+        // Restored once, and over since.
+        val restored = Asked<String> { "this process" }
+        restored.restore("this process")
+        restored.front(true)
+        restored.restore("this process")
+        assertFalse("after an earlier restore", restored.out)
+    }
+
+    @Test
+    fun a_forgetting_takes_the_word_of_a_lost_choice_too() {
+        val anew = Asked<String> { "the next process" }
+        anew.restore("this process")
+        anew.answered("provider.conf", profile = true)
+        anew.forget()
+        assertFalse(anew.tellLost(open = true))
     }
 
     @Test
