@@ -159,7 +159,7 @@ wireguard_path() {
         scripts/emulator-image.sh | scripts/emulator-images.tsv) return 0 ;;
         core/net/* | core/engine/* | core/network-jni/* | core/Cargo.toml | core/Cargo.lock | rust-toolchain.toml) return 0 ;;
         android/* | spikes/wireguard-core/peer/*) return 0 ;;
-        scripts/wglab.sh | scripts/verify-wireguard.sh | scripts/verify-wireguard-import.sh | scripts/workload-app/*) return 0 ;;
+        scripts/wglab.sh | scripts/verify-wireguard.sh | scripts/verify-wireguard-import.sh | scripts/import-ui.sh | scripts/workload-app/*) return 0 ;;
         scripts/adb-ui.sh | scripts/host-ports.sh | scripts/emulator-networks.sh) return 0 ;;
         *) return 1 ;;
     esac
@@ -515,6 +515,8 @@ yes spikes/wireguard-core/peer/Dockerfile
 yes scripts/wglab.sh
 yes scripts/verify-wireguard.sh
 yes scripts/verify-wireguard-import.sh
+yes scripts/import-ui.sh
+no scripts/verify-import-locked.sh
 yes scripts/workload-app/src/Work.java
 yes scripts/adb-ui.sh
 yes scripts/check.sh

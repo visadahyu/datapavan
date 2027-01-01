@@ -8,7 +8,7 @@ import org.junit.Test
 /**
  * Where the rule for what a page asks Android for ([org.visadahyu.datapavan.network.lock.Asked], held by AskedTest) is tied to the
  * page, the screen's turning off and the switch, read in the sources: those run on a phone alone.
- * `scripts/verify-wireguard-import.sh`, step 9, shows it done.
+ * `scripts/verify-import-locked.sh` shows it done.
  */
 class AskedWiringTest {
     private fun source(name: String) = File("src/main/java/org/visadahyu/datapavan/network/$name").readLines()

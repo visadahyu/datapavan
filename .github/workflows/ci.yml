@@ -391,8 +391,8 @@ jobs:
 
       # The import check draws its QR code with the ZXing jar the app is built with, checked against the verification
       # metadata's SHA-256; the emulator's runner has no Gradle cache, so the build hands it over.
-      - name: Keep ZXing's jar for the wireguard shard
-        if: matrix.part == 'advanced' && (needs.scope.outputs.wireguard == 'true' || needs.scope.outputs['wireguard-versions'] == 'true')
+      - name: Keep ZXing's jar for the wireguard and blocking shards
+        if: matrix.part == 'advanced' && (needs.scope.outputs.emulator == 'true' || needs.scope.outputs.wireguard == 'true' || needs.scope.outputs.versions == 'true' || needs.scope.outputs['wireguard-versions'] == 'true')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: zxing
@@ -472,7 +472,9 @@ jobs:
   #   scripts/verify-sim.sh), out of the audit shard so that each fits the emulator step's 35 minutes;
   # - screens: screenshots in every language with an accessibility check (scripts/screenshots.sh);
   # - blocking: tracker blocking and its undo (W8, part 3a, ADR 0053), the project's blocking fixture against the
-  #   blocking lab on the runner's loopback (scripts/verify-blocking.sh, scripts/blocklab.py), a skip failing;
+  #   blocking lab on the runner's loopback (scripts/verify-blocking.sh, scripts/blocklab.py), a skip failing; and, for
+  #   the time it has left, the import of a WireGuard configuration with "Keep nothing on this phone" on (ADR 0047,
+  #   scripts/verify-import-locked.sh), which needs no WireGuard server;
   # - dns: the network part's encrypted resolver for the apps that go directly, against the DNS lab's resolvers on the
   #   runner (W8, part 1, ADR 0042, scripts/verify-dns.sh), a skip failing;
   # - proxies: apps' built-in proxies named, against the proxy lab's SOCKS5, HTTP and MTProto proxies on the runner (W8,
@@ -677,8 +679,8 @@ jobs:
           cache-from: type=gha,scope=proxylab
           cache-to: type=gha,mode=max,scope=proxylab
 
-      - name: ZXing's jar for the import check
-        if: matrix.shard == 'wireguard'
+      - name: ZXing's jar for the import checks
+        if: matrix.shard == 'wireguard' || matrix.shard == 'blocking'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: zxing

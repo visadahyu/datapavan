@@ -908,7 +908,7 @@ was lost. The way round it is the switch: off, the configuration added, on again
 
 **Checked by** JVM tests (`AskedTest`: the lock closed by the leave, what ends at each way out, what is due, the code before the choice, the screen's
 turning off, another process; 38 mutants of the rule, each failed by a test; `AskedWiringTest`, which reads in the sources that the page, the screen's turning off and the switch
-are tied to it) and `scripts/verify-wireguard-import.sh`, step 9, in the `wireguard` shard on Android 10, 12, 14 and 15: with the profile on, two of the three ways in,
+are tied to it) and `scripts/verify-import-locked.sh`, in the `blocking` shard on Android 10, 12, 14 and 15: with the profile on, two of the three ways in,
 a file and a picture, since CI's emulators have no camera and the photo is checked only where one has it; Home from Android's screen, the phone turned at the code, a wrong code first, the screen turned off with
 Android's screen on top and with a file waiting, Home from the code, the process ended, and the switch turned on meanwhile; and, on Android 14 and 15, the screen turned off with the VPN off, of which it says what it
 sees and fails only where a file picked after it is taken. It also prints what `dumpsys activity recents` says of Advanced's task while Android's screen stands on it.
