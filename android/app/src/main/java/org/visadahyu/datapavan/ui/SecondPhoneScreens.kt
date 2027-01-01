@@ -472,7 +472,7 @@ private fun CheckingPage(insets: PaddingValues, onLeave: () -> Unit, onWrong: ()
         // One page for both, so that the camera's and the picker's answers find who waits for them.
         Checking.Step.READ -> ReadPage(now, flow, insets)
         Checking.Step.SCAN -> ScanPage(now, flow, insets)
-        Checking.Step.RESULT -> now.told?.let { ResultPage(it, now, flow, remember(it) { model.nameOf(it, "") }, insets, onLeave, onWrong) }
+        Checking.Step.RESULT -> now.told?.let { ResultPage(it, now, flow, remember(it) { model.nameOf(it, it.nameBefore.orEmpty()) }, insets, onLeave, onWrong) }
     }
 }
 

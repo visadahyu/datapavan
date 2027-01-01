@@ -271,7 +271,7 @@ internal class CheckingFlow<P>(
         false
     }
 
-    /** Remembers the phone of the result that is shown, by the [yes] of the button under it, under [name] where that is not empty. What came of it is said there. */
+    /** Remembers the phone of the result that is shown, by the [yes] of the button under it, under [name], or by its number where that is empty. What came of it is said there. */
     @Synchronized
     fun remember(yes: Yes, name: String) {
         val now = shown.value

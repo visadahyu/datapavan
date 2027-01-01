@@ -70,7 +70,7 @@
 
     <!-- Behind the button second_choice_open, with the setting profile_switch on: no choice, and the reason after a tap on second_why alone, since somebody else may be looking on. Only the
         phone that is checked names the setting, and only there. -->
-    <string name="second_no_choice">On this phone, no other phone can be let recognise it. The check gives the same result without that.</string>
+    <string name="second_no_choice">This phone cannot let another phone recognise it. The check gives the same result without that.</string>
     <string name="second_why">Why?</string>
     <string name="second_here_setting">With \"Keep nothing on this phone\" that phone cannot recognise this one next time. Somebody who checks often, or asks you to let it, can guess that this is on.</string>
 
@@ -129,7 +129,7 @@
     <string name="second_asking">Getting new digits…</string>
     <string name="second_memory_busy">One moment…</string>
     <string name="second_phones">Phones that this one remembers</string>
-    <string name="second_phones_none">This phone remembers no other phone. It offers to after a check, if someone let it recognise the other phone there.</string>
+    <string name="second_phones_none">This phone remembers no other phone. After a check, it offers to remember the phone it checked, if that was allowed on that phone.</string>
 
     <!-- Where this phone keeps nothing longer. It does not say why: the phone that checks never names the setting. -->
     <string name="second_phones_short">This phone forgets them as soon as its screen turns off.</string>

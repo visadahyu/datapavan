@@ -182,6 +182,21 @@ class RememberedPhonesTest {
         assertEquals(1, place.phones.size)
     }
 
+    /** The field for the name begins with the one that the phone has, so what stands in it at the yes is what the user wants, also nothing. */
+    @Test
+    fun `with a change remembered the phone has the name that stood in the field`() {
+        val phone = remembered("Maryam")
+        assertNull(memory.told("99999", null, facts).nameBefore)
+        for ((typed, name) in listOf(null to "Maryam", "Maryam" to "Maryam", " Reza" to "Reza", "" to null, "  " to null)) {
+            place.write(listOf(phone))
+            val told = memory.told(phone.pair, phone, facts.copy(bootKey = "cc".repeat(32), verifiedBoot = 1))
+            assertEquals("Maryam", told.nameBefore)
+            assertEquals(Remembering.DONE, memory.remember(told, Yes.given(), typed))
+            assertEquals("\"$typed\"", name to phone.number, place.phones.single().run { this.name to number })
+        }
+        assertEquals("Maryam", memory.told(phone.pair, phone, facts.copy(tied = CheckResult.Tied.New(key()))).nameBefore)
+    }
+
     @Test
     fun `a phone that does not answer as the one that is remembered is none of the other results`() {
         val phone = remembered()

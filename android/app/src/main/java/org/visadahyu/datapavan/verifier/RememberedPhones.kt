@@ -107,7 +107,7 @@ internal class RememberedPhones(
 
     /**
      * "Remember this phone", under the name [name] if the user gives one, and after a change "Remember this from now on": [told]'s values stand in the place of
-     * those before, and its days begin anew, since both are days of those values. The phone keeps its number and its name.
+     * those before, and its days begin anew, since both are days of those values. The phone keeps its number, and its name too where no [name] is given; an empty one takes it away.
      */
     fun remember(told: Told, yes: Yes, name: String? = null): Remembering {
         val (before, facts) = when (told) {
@@ -128,7 +128,7 @@ internal class RememberedPhones(
             // A clock that lost its time gives a day of years ago, and the next result would name that. It is no day before that of the list which the answer was held against.
             val day = maxOf(today(), facts.withdrawnKeysOf ?: LocalDate.MIN)
             val next = RememberedPhone(
-                pair, before?.number ?: generateSequence(1) { it + 1 }.first { number -> phones.none { it.number == number } }, name?.let(::named) ?: before?.name, key,
+                pair, before?.number ?: generateSequence(1) { it + 1 }.first { number -> phones.none { it.number == number } }, if (name == null) before?.name else named(name), key,
                 PhoneState(facts), day, day,
             )
             when {

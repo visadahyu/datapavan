@@ -267,7 +267,7 @@ internal fun LazyListScope.rememberPart(told: Told, now: Checking, flow: Checkin
         val isShort by Profile.state.collectAsState()
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { for (words in SecondPhoneWords.offer(told, isShort)) Words(words) }
     }
-    // A phone that is remembered already keeps its name, unless another is typed here.
+    // For a phone that is remembered already the field holds its name, which stays unless it is changed here.
     if (!isDone && SecondPhoneWords.isOffered(told)) item { NameField(name, now.work == null) }
     now.remembering?.let { became ->
         item {

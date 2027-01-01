@@ -133,6 +133,14 @@ internal enum class Unrecognised {
  * not be made is none of the others, and above all not [NoChange].
  */
 internal sealed interface Told {
+    /** The name of the remembered phone that the offer under this result would change, and which stays with it: null where it has none, or nothing is offered for a phone from before. */
+    val nameBefore: String?
+        get() = when (this) {
+            is Changed -> phone.name
+            is NotRecognised -> phone.name
+            is NoChange, is First, is NotMade -> null
+        }
+
     /** Nothing is known of a change, neither that there is one nor that there is none. */
     data class NotMade(val result: CheckResult.NotMade) : Told
 

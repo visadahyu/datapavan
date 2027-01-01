@@ -680,7 +680,7 @@ class SecondPhoneWordsTest {
     fun `that there is no choice is said without the reason, and with nothing false`() {
         assertEquals(listOf(R.string.second_now_only, R.string.second_choice_help), words(SecondPhoneWords.underTheDigits()))
         val said = text(SecondPhoneWords.noChoice().words)
-        assertEquals("On this phone, no other phone can be let recognise it. The check gives the same result without that.", said)
+        assertEquals("This phone cannot let another phone recognise it. The check gives the same result without that.", said)
         // No cause that is none, and no other try: neither would help.
         for (words in listOf(said, text(R.string.second_why), text(R.string.second_here_setting))) assertFalse(words, Regex("""\b(again|error|restart|cannot be read|just now|setting)\b""", RegexOption.IGNORE_CASE).containsMatchIn(words))
         assertTrue("can guess that this is on" in text(R.string.second_here_setting))
@@ -698,7 +698,7 @@ class SecondPhoneWordsTest {
             listOf(Held.Closed, Held.Lost, Held.Phones(emptyList()), Held.Phones(listOf(phone))).map(SecondPhoneWords::noPhones),
         )
         // And the other list, empty: which of the two phones has to let the other recognise it.
-        assertTrue("if someone let it recognise the other phone there" in text(R.string.second_phones_none))
+        assertTrue("if that was allowed on that phone" in text(R.string.second_phones_none))
     }
 
     @Test

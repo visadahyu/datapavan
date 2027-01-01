@@ -491,7 +491,7 @@ tapped second-choose
 page second-no-choice 30 "with the setting on the button leads to no page that says that there is no choice"
 secure "$ADVANCED"
 read_down second-why || fail "the page without a choice has no \"Why?\""
-read_has "^On this phone, no other phone can be let recognise it" && read_has '^#second-for-now can be tapped$' || fail "the page without a choice does not say so, or has no way on"
+read_has "^This phone cannot let another phone recognise it" && read_has '^#second-for-now can be tapped$' || fail "the page without a choice does not say so, or has no way on"
 ! read_has '^#second-recognise$|Keep nothing' || fail "the page without a choice has a yes, or names the setting before anybody asked"
 tapped second-why
 within 10 screen_has "With .*Keep nothing on this phone.* that phone cannot recognise this one" || fail "asked why, the page does not say it"

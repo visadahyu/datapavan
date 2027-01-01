@@ -92,7 +92,7 @@ Nothing is remembered on the checked phone but its key, since unlocking the boot
 Both roles are there. The checked phone answers "for now only", as every phone does until its owner chooses otherwise, and does not offer the other choice. The verifying phone remembers until its screen turns off. Turning the setting on, a wipe and the panic answer delete the memory and the lasting keys.
 
 The verifying phone's words never name the setting. **On the checked phone it stands behind a tap of its own** (decided by the maintainer on 2027-01-01, in the place of a sentence on the page for the digits that named it). Two people look at that page, one who reads the digits out and one who types them, so it is the
-same with the setting on and off: the same words, and the button "Let that phone recognise this one" always there. With the setting on, the page behind that button says: "On this phone, no other phone can be let recognise it. The check gives the same result without that." It has "Answer for now only" and no yes. Only a tap on
+same with the setting on and off: the same words, and the button "Let that phone recognise this one" always there. With the setting on, the page behind that button says: "This phone cannot let another phone recognise it. The check gives the same result without that." It has "Answer for now only" and no yes. Only a tap on
 "Why?" there says: "With 'Keep nothing on this phone' that phone cannot recognise this one next time. Somebody who checks often, or asks you to let it, can guess that this is on." A screen reader says nothing of it before that tap.
 
 ### 9. The words
