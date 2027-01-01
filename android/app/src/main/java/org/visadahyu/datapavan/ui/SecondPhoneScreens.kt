@@ -327,6 +327,13 @@ internal class SecondPhoneModel : ViewModel() {
 
     val typed = mutableStateOf("")
 
+    /** Whether the camera has nothing left to do for the check that is open on this phone as [second], or none is. A phone that is checked may be behind its camera app. */
+    fun isOver(second: SecondRole?): Boolean = when (second) {
+        null -> true
+        SecondRole.CHECKING -> checking?.isOver != false
+        SecondRole.CHECKED -> false
+    }
+
     fun begin(flow: CheckedFlow<ParcelFileDescriptor>): CheckedFlow<ParcelFileDescriptor> {
         end()
         checked = flow
@@ -441,7 +448,32 @@ private fun ReadPage(now: Checking, flow: CheckingFlow<ParcelFileDescriptor>, in
     var noPicker by remember { mutableStateOf(false) }
     val picker = rememberCodePicker(flow::pictures, onNone = { noPicker = true })
     val idle = now.work == null
-    StepPage(R.string.second_read_title, "second-read", insets, flow::toQuestion) {
+    val said = listOfNotNull(R.string.second_no_camera.takeIf { noCamera }, R.string.second_no_picker.takeIf { noPicker }) + SecondPhoneWords.read(now.reads, now.lost)
+    val isRefused = refused && !held
+    // What is new stands above all else, and the buttons that bring it further down.
+    val list = rememberLazyListState()
+    LaunchedEffect(said, isRefused, now.off, now.have) { if (said.isNotEmpty() || isRefused || now.off != null || now.have > 0) list.scrollToItem(0) }
+    StepPage(R.string.second_read_title, "second-read", insets, flow::toQuestion, list) {
+        // One place that a screen reader hears change: why the camera went off, how many were read, and what the last picture came to.
+        item {
+            Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
+                now.off?.let { off ->
+                    Text(
+                        stringResource(SecondPhoneWords.off(off), stringResource(R.string.second_larger), stringResource(R.string.second_read_pick)),
+                        style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("second-off"),
+                    )
+                }
+                if (now.count > 0) {
+                    Text(stringResource(R.string.second_read_count, now.have, now.count), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("second-count"))
+                }
+                Said(said, "second-said", live = false)
+                if (isRefused) Text(
+                    stringResource(R.string.second_scan_refused, stringResource(R.string.second_read_pick), stringResource(R.string.second_scan)),
+                    style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("second-refused"),
+                )
+            }
+        }
+        if (!idle) item { Busy(if (now.work == Checking.Work.CHECKING) R.string.second_checking else R.string.second_reading) }
         if (scans) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (words in SecondPhoneWords.beforeScanning(held, Build.VERSION.SDK_INT)) {
@@ -449,24 +481,6 @@ private fun ReadPage(now: Checking, flow: CheckingFlow<ParcelFileDescriptor>, in
                 }
             }
         }
-        // One place that a screen reader hears change: how many were read, and what the last picture came to.
-        item {
-            Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
-                if (now.count > 0) {
-                    Text(stringResource(R.string.second_read_count, now.have, now.count), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("second-count"))
-                }
-                Said(
-                    listOfNotNull(R.string.second_no_camera.takeIf { noCamera }, R.string.second_no_picker.takeIf { noPicker }, now.off?.let(SecondPhoneWords::off)) +
-                        SecondPhoneWords.read(now.reads, now.lost),
-                    "second-said", live = false,
-                )
-                if (refused && !held) Text(
-                    stringResource(R.string.second_scan_refused, stringResource(R.string.second_read_pick), stringResource(R.string.second_scan)),
-                    style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("second-refused"),
-                )
-            }
-        }
-        if (!idle) item { Busy(if (now.work == Checking.Work.CHECKING) R.string.second_checking else R.string.second_reading) }
         if (scans || now.count > 0) item {
             Buttons {
                 if (scans) Main(R.string.second_scan, "second-scan", enabled = idle, onClick = scan)
@@ -542,6 +556,7 @@ private fun ResultPage(result: CheckResult, flow: CheckingFlow<ParcelFileDescrip
     val items = remember(result) { SecondPhoneWords.result(result, LocalDate.now()) }
     StepPage(SecondPhoneWords.title(result), if (result is CheckResult.Facts) "second-result" else "second-not-made", insets, onLeave) {
         words(items)
+        item { Words(SecondItem.Line(R.string.second_result_stays)) }
         item {
             Buttons {
                 if (result is CheckResult.NotMade) Main(R.string.second_new_code, "second-new-code", onClick = flow::newQuestion)

@@ -65,6 +65,17 @@ class SecondPhoneModelTest {
         assertEquals("" to Checked(Checked.Step.BEFORE), model.typed.value to answering.state.value)
     }
 
+    /** Whose leaving gives the camera back: the phone that checks as its check is over, the one that is checked only once its page is closed. */
+    @Test
+    fun `the camera may go where no check needs it`() {
+        val model = SecondPhoneModel()
+        assertEquals(listOf(true, true, false), listOf(null, SecondRole.CHECKING, SecondRole.CHECKED).map(model::isOver))
+        val asking = model.begin(checking())
+        assertEquals("the digits are shown", listOf(true, false, false), listOf(null, SecondRole.CHECKING, SecondRole.CHECKED).map(model::isOver))
+        asking.end()
+        assertEquals(true, model.isOver(SecondRole.CHECKING))
+    }
+
     @Test
     fun `nothing outlives the screen`() {
         for (end in listOf(SecondPhoneModel::end, SecondPhoneModel::onCleared)) {

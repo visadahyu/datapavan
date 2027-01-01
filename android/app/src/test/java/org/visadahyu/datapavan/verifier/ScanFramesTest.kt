@@ -5,6 +5,8 @@ import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.visadahyu.datapavan.qr.QrFrames
+import org.visadahyu.datapavan.qr.QrModules
 import java.nio.ByteBuffer
 
 /** The one place of a scan's frames: never written while it is read, and wiped as the scan ends. */
@@ -105,10 +107,46 @@ class ScanFramesTest {
         }
     }
 
+    /**
+     * "Start about a hand's length above them", the page says: 18 cm. There the denser code, on a display 70 mm wide, has well over the pixels from which on it reads
+     * when it is a little blurred, whichever of the usual main cameras looks at it, and is whole in the frame; and so it is from 14 cm to 24.
+     */
+    @Test
+    fun `at the distance that the page names the denser code is large enough and whole`() {
+        val frame = Sides(1_440, 1_080)
+        val sensor = Sides(4_000, 3_000)
+        val part = ScanCamera.part(sensor, frame, most = 8f)
+        assertEquals("half of it each way", Sides(2_000, 1_500), part)
+        // Nine pixels of a display that has 1,080 of them on its 70 mm.
+        val module = 9 / 1_080.0 * 70
+        val code = module * (DrawnCodes.Size.MEDIUM.side + 2 * QrModules.MARGIN)
+        // The whole width of a picture in the proportions of 4 to 3 at so many millimetres, by the focal length that makers name.
+        for (lens in 23..28) {
+            fun wide(away: Int) = 43.27 * 0.8 / lens * away * part.width / sensor.width
+            fun pixels(away: Int) = frame.width / wide(away) * module
+            assertTrue("$lens mm: ${pixels(180)}", pixels(180) >= 1.2 * QrFrames.SMALL)
+            assertTrue("$lens mm", wide(180) * 3 / 4 >= 1.1 * code)
+            for (away in listOf(140, 220)) assertTrue("$lens mm at $away", pixels(away) >= QrFrames.SMALL && wide(away) * 3 / 4 >= code * 0.95)
+        }
+        // Without it, no main camera had them there.
+        assertTrue((23..28).none { 1_440 / (43.27 * 0.8 / it * 180) * module >= QrFrames.SMALL })
+    }
+
+    @Test
+    fun `the scan looks no nearer than the camera can, nor than its sensor has points for`() {
+        val frame = Sides(1_440, 1_080)
+        assertEquals("a camera without a zoom", Sides(4_000, 3_000), ScanCamera.part(Sides(4_000, 3_000), frame, most = 1f))
+        assertEquals(Sides(2_667, 2_000), ScanCamera.part(Sides(4_000, 3_000), frame, most = 1.5f))
+        assertEquals("two million points: nearer would be drawn and not seen", Sides(1_440, 1_080), ScanCamera.part(Sides(1_600, 1_200), frame, most = 4f))
+        assertEquals("fewer than the frame has", Sides(1_280, 960), ScanCamera.part(Sides(1_280, 960), frame, most = 4f))
+        assertEquals("a sensor that stands upright", Sides(1_500, 2_000), ScanCamera.part(Sides(3_000, 4_000), Sides(1_080, 1_440), most = 4f))
+        assertEquals("a wide frame", Sides(2_000, 1_500), ScanCamera.part(Sides(4_000, 3_000), Sides(1_280, 720), most = 4f))
+    }
+
     @Test
     fun `the picture has the shape on the screen that it has in the hand`() {
         // A phone's sensor lies on its side in it; a laptop's stands upright.
-        val phone = ScanCamera("0", Sides(1_440, 1_080), sides(1_440 to 1_080), turned = 90, focuses = null)
+        val phone = ScanCamera("0", Sides(1_440, 1_080), sides(1_440 to 1_080), turned = 90, focuses = null, middle = null)
         assertEquals(listOf(.75f, 4 / 3f, .75f, 4 / 3f), listOf(0, 90, 180, 270).map(phone::aspect))
         assertEquals(listOf(4 / 3f, .75f), listOf(0, 90).map(phone.copy(turned = 0)::aspect))
         assertEquals(.75f, phone.copy(turned = 270).aspect(0))

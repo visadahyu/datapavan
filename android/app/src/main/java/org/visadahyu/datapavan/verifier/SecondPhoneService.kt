@@ -175,12 +175,17 @@ class SecondPhoneService : Service() {
             val length = QrFrames.length(width, height, stride)
             if (memory == null || length == null || length > memory.capacity()) return PictureRead.Failed(PictureFailure.NOT_A_PICTURE)
             val brightness = ByteArray(length)
-            memory.duplicate().apply { clear() }.get(brightness)
-            return when (val seen = QrFrames.read(brightness, width, height, stride, SIDES)) {
-                is QrFrames.Seen.Read -> gathered(gathering, seen.code)
-                QrFrames.Seen.Nothing -> PictureRead.Failed(PictureFailure.NO_CODE)
-                QrFrames.Seen.Small -> PictureRead.Failed(PictureFailure.TOO_SMALL)
-                QrFrames.Seen.Unsteady -> PictureRead.Failed(PictureFailure.NOT_STEADY)
+            try {
+                memory.duplicate().apply { clear() }.get(brightness)
+                return when (val seen = QrFrames.read(brightness, width, height, stride, SIDES)) {
+                    is QrFrames.Seen.Read -> gathered(gathering, seen.code)
+                    QrFrames.Seen.Nothing -> PictureRead.Failed(PictureFailure.NO_CODE)
+                    QrFrames.Seen.Small -> PictureRead.Failed(PictureFailure.TOO_SMALL)
+                    QrFrames.Seen.Unsteady -> PictureRead.Failed(PictureFailure.NOT_STEADY)
+                }
+            } finally {
+                // This process reads a stranger's pictures later too.
+                brightness.fill(0)
             }
         }
 

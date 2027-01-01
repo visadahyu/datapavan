@@ -468,6 +468,46 @@ class CheckingFlowTest {
         }
     }
 
+    /** Nothing was seen of such a frame, so nobody is told that there is no code in it (the review of 2027-01-01, 4). */
+    @Test
+    fun `a frame that could not be looked at ends the scan, and every other goes on with it`() {
+        for (failure in PictureFailure.entries) {
+            val flow = scanning()
+            flow.see("0", failure.name)
+            val looked = failure in listOf(PictureFailure.NO_CODE, PictureFailure.TOO_SMALL, PictureFailure.NOT_STEADY)
+            assertEquals("$failure", if (looked) Step.SCAN to null else Step.READ to Off.STOPPED, flow.now.step to flow.now.off)
+            assertEquals("$failure", 1, flow.now.have)
+            next = 0
+        }
+    }
+
+    /** When the camera's permission may go: never while a picker or a camera app may be over the page, and always once nothing is left to read. */
+    @Test
+    fun `the check is over for the camera before the digits, with the last code and with their time`() {
+        val flow = flow()
+        assertTrue(flow.isOver)
+        flow.newQuestion()
+        assertEquals("the digits are shown", false, flow.isOver)
+        flow.toReading()
+        assertEquals(false, flow.isOver)
+        flow.read("0")
+        assertEquals("a picture is read", false, flow.isOver)
+        worker.run()
+        flow.toScan()
+        assertEquals(false, flow.isOver)
+        var over: Boolean? = null
+        onChecked = { over = flow.isOver }
+        flow.see("1", "2")
+        assertEquals("the answer is checked", true, over)
+        assertTrue("a result", flow.isOver)
+        next = 0
+        val late = reading()
+        clock += Asked.HOLDS_MILLIS + 1
+        assertTrue("digits that hold no more, before the page says so", late.isOver && late.now.step == Step.READ)
+        late.end()
+        assertTrue(late.isOver)
+    }
+
     @Test
     fun `a reader that breaks ends the scan, and leaves the codes`() {
         val flow = scanning()

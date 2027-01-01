@@ -24,7 +24,7 @@
     <string name="second_scan_asks">Android first asks you to allow the camera. Datapavan needs it only to read these codes.</string>
     <string name="second_scan_uses">The camera is on only while you scan. Datapavan keeps no picture of it.</string>
     <!-- Android 13 and later. -->
-    <string name="second_scan_back">After the check, Datapavan gives the permission back. Android takes it once you leave Datapavan.</string>
+    <string name="second_scan_back">After the check, Datapavan gives the permission back. Android takes it soon after you leave Datapavan.</string>
     <!-- Android 10 to 12, in its place. -->
     <string name="second_scan_stays">On this version of Android, Datapavan cannot give the permission back. You can take it back in Android\'s settings after the check.</string>
     <!-- Android 12 and later: its privacy dashboard. -->
@@ -40,7 +40,8 @@
     -->
     <string name="second_scan_title">Scan the codes</string>
     <string name="second_scan_begins">The camera is starting…</string>
-    <string name="second_scan_none">No code seen</string>
+    <!-- A code that is too small or cut off looks like none at all, so this says what to do about both. -->
+    <string name="second_scan_none">No code seen. Try closer, then farther away.</string>
     <string name="second_scan_closer">Move closer</string>
     <string name="second_scan_still">Hold still</string>
     <!-- How many of the codes were read: 2 of 3. -->
@@ -50,8 +51,11 @@
     <!-- A button: back to the page before. -->
     <string name="second_scan_end">Stop scanning</string>
 
-    <!-- On the page before, where the camera was turned off and not by the user. -->
-    <string name="second_scan_idle">Nothing new was read for 3 minutes, so the camera was turned off. You can scan again.</string>
+    <!-- On the page before, where the camera was turned off and not by the user. In the first, %1$s: the button second_larger, on the other phone; %2$s: the button second_read_pick, on this one. -->
+    <string name="second_scan_idle">Nothing new was read for 3 minutes, so the camera was turned off. You can scan again. If it is hard to hold the phone still, tap \"%1$s\" on the other phone first. Or tap \"%2$s\" here.</string>
     <string name="second_scan_stopped">Reading stopped, so the camera was turned off. You can scan again.</string>
     <string name="second_scan_no_camera">The camera could not be used. Another app may be using it, or this phone does not allow it now.</string>
+
+    <!-- Under every result, above its buttons. -->
+    <string name="second_result_stays">Read this before you leave Datapavan. It may be gone when you come back.</string>
 </resources>

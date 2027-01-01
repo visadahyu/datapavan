@@ -142,7 +142,9 @@ class SecondPhoneWordsTest {
     fun `the live camera says what to do in few words`() {
         fun code(read: AnswerCodes.Read) = PictureRead.Code(read, 2, 3)
         val aims = mapOf(
-            PictureRead.Failed(PictureFailure.NO_CODE) to "No code seen", PictureRead.Failed(PictureFailure.TOO_SMALL) to "Move closer", PictureRead.Failed(PictureFailure.NOT_STEADY) to "Hold still",
+            // A code that is too far away or too near may look like none, so these words help with both.
+            PictureRead.Failed(PictureFailure.NO_CODE) to "No code seen. Try closer, then farther away.", PictureRead.Failed(PictureFailure.TOO_SMALL) to "Move closer",
+            PictureRead.Failed(PictureFailure.NOT_STEADY) to "Hold still",
         )
         for ((read, words) in aims) assertEquals(words, text(SecondPhoneWords.aim(read)))
         assertEquals("%1${'$'}d of %2${'$'}d", text(R.string.second_scan_count))
@@ -158,7 +160,11 @@ class SecondPhoneWordsTest {
             mapOf(Checking.Off.IDLE to R.string.second_scan_idle, Checking.Off.STOPPED to R.string.second_scan_stopped, Checking.Off.NO_CAMERA to R.string.second_scan_no_camera),
             Checking.Off.entries.associateWith(SecondPhoneWords::off),
         )
-        assertTrue("the words name the time that the page counts", "${CheckingFlow.SCANS_MS / 60_000} minutes" in text(R.string.second_scan_idle))
+        val idle = text(R.string.second_scan_idle)
+        assertTrue("the words name the time that the page counts", "${CheckingFlow.SCANS_MS / 60_000} minutes" in idle)
+        assertTrue("and what helps a hand that is not still: the larger codes of the other phone, and pictures", "hold the phone still" in idle && "%1${'$'}s" in idle && "%2${'$'}s" in idle)
+        // What was not looked at is never told as a frame without a code.
+        for (why in listOf(PictureFailure.NOT_A_PICTURE, PictureFailure.TOO_LARGE, PictureFailure.TOO_SLOW, PictureFailure.STOPPED)) assertEquals(R.string.second_scan_stopped, SecondPhoneWords.aim(PictureRead.Failed(why)))
     }
 
     /** What the camera is for stands above the button, before Android asks; and what becomes of it afterwards, as this version of Android has it. */

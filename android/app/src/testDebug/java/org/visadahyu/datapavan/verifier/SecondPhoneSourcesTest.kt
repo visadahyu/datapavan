@@ -104,7 +104,15 @@ class SecondPhoneSourcesTest {
         stands("one button asks", "Main(R.string.second_scan, \"second-scan\", enabled = idle, onClick = scan)", pages)
         assertEquals("and nothing else", 2, Regex("""(?<!-)\bscan\b""").findAll(pages.substringAfter("private fun ReadPage(").substringBefore("\n}\n")).count())
         stands("a yes alone turns the camera on", "flow.toScan()", pages)
-        stands("given back once no check is open", "LaunchedEffect(second == null) { if (second == null) org.visadahyu.datapavan.verifier.CameraRight.giveBack(context) }", sources.getValue("AuditScreens.kt"))
+        // When it may go is CheckingFlowTest's and SecondPhoneModelTest's; that it goes as the app is left, and not at a drawing, stands here alone.
+        stands("the app gives it back", "    GivesCameraBack(second)\n", sources.getValue("AuditScreens.kt"))
+        stands(
+            "as it is left, but for a rotation",
+            "        if (!activity.isChangingConfigurations && (activity.isFinishing || ViewModelProvider(activity)[SecondPhoneModel::class.java].isOver(second))) CameraRight.giveBack(context)\n    }\n",
+            sources.getValue("SecondPhoneCamera.kt"),
+        )
+        stands("told by Android and not by a drawing", "    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {\n", sources.getValue("SecondPhoneCamera.kt"))
+        assertEquals("and nowhere else", listOf("LiveCamera.kt", "SecondPhoneCamera.kt"), naming("""\bgiveBack\("""))
         stands("as Android has it from 13 on", "if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && isDeclared && isHeld(context)) context.revokeSelfPermissionOnKill(NAME)", sources.getValue("LiveCamera.kt"))
     }
 
@@ -138,6 +146,8 @@ class SecondPhoneSourcesTest {
         stands("the way back turns it off", "Checking.Step.SCAN -> flow.endScan()", pages)
         val camera = sources.getValue("LiveCamera.kt")
         for (line in listOf("            device?.close()\n", "if (isClosed) return device.close()", "            slot.close()\n", "            pictures?.close()\n")) stands(line, line, camera)
+        for (line in listOf("request.addTarget(screen)", "request.addTarget(pictures.surface)", "request[CaptureRequest.CONTROL_AF_MODE] = it", "request[CaptureRequest.SCALER_CROP_REGION] = it")) stands(line, line, camera)
+        stands("one camera without an answer does not stand for the others", "told { cameras.cameraIdList }.orEmpty().mapNotNull { id -> told { id to cameras.getCameraCharacteristics(id) } }", camera)
         stands("a size that the camera does not give beside the screen's is not the end", "            if (!isClosed) begin(session.device)\n", camera)
     }
 
@@ -147,6 +157,15 @@ class SecondPhoneSourcesTest {
         val own = listOf("LiveCamera.kt", "ScanFrames.kt", "Aiming.kt", "SecondPhoneCamera.kt")
         val keeps = Regex("""\b(File|FileOutputStream|openFileOutput|FileDescriptor|Bitmap|BitmapFactory|MediaStore|MediaRecorder|Log|println|printStackTrace|Trace|Stores|QrFrames|QrPixels|JPEG|TEMPLATE_STILL_CAPTURE|PixelCopy)\b""")
         for (name in own) assertEquals(name, null, keeps.find(sources.getValue(name))?.value)
+        // Three more places see every frame, in files that have pictures and results beside them: these functions alone.
+        fun function(file: String, head: String) = sources.getValue(file).substringAfter(head).substringBefore("\n    }\n").also { assertTrue("$file: $head", it.length in 100..3_000) }
+        val seeing = mapOf(
+            "the isolated process" to function("SecondPhoneService.kt", "internal fun inFrame(").substringBefore("\n        }\n"), "the app's reader" to function("AnswerReading.kt", "override fun frame(frame: Frame)"),
+            "the page's steps" to function("CheckingFlow.kt", "fun frame(frame: Frame, done: () -> Unit)"),
+        )
+        for ((where, body) in seeing) assertEquals(where, null, Regex(keeps.pattern.replace("|QrFrames|QrPixels", "") + "|\\b(add|addLast|addFirst|plusAssign|put|mutable\\w+)\\(|\\+=").find(body)?.value)
+        assertEquals("nothing of the check is logged", emptyList<String>(), naming("""\b(Log\.\w+|println|printStackTrace)\(""").filter { it in File("src/main/java/org/visadahyu/datapavan/verifier").list().orEmpty().toSet() })
+        stands("the process's own copy is overwritten, whatever came of it", "                brightness.fill(0)\n            }\n        }\n", sources.getValue("SecondPhoneService.kt"))
         // The one reader of frames runs in the isolated process, and nothing but the copy takes a byte of one.
         assertEquals(listOf("SecondPhoneService.kt"), naming("""\bQrFrames\.read\("""))
         assertEquals("the audit's parsers have one of their own", listOf("Parsers.kt", "ScanFrames.kt"), naming("""\bmapReadWrite\("""))
@@ -157,6 +176,17 @@ class SecondPhoneSourcesTest {
         stands("the reader's process may not write it", "check(memory.setProtect(OsConstants.PROT_READ))", memory)
         stands("wiped before it goes", "        seen.clear()\n        seen.put(ByteArray(room))\n        SharedMemory.unmap(seen)\n        memory.close()\n", memory)
         assertEquals("nothing is read back", 0, Regex("""\bseen\.(get|asReadOnlyBuffer|duplicate|array)\b|\brows\.get""").findAll(memory).count())
+    }
+
+    /** Why the camera went off, and what the last picture came to, stand above all else, and the page goes there (the review of 2027-01-01, 6). */
+    @Test
+    fun whatIsNewStandsFirst() {
+        val page = sources.getValue("SecondPhoneScreens.kt").substringAfter("private fun ReadPage(").substringBefore("\n}\n")
+        val items = page.substringAfter("insets, flow::toQuestion, list) {")
+        val places = listOf("\"second-off\"", "\"second-count\"", "\"second-said\"", "\"second-refused\"", "SecondPhoneWords.beforeScanning(", "R.string.second_scan, \"second-scan\"", "R.string.second_read_how,", "\"second-read-pick\"").map(items::indexOf)
+        assertEquals(places.sorted(), places)
+        assertTrue("$places", places.first() > 0)
+        stands("the page goes there", "if (said.isNotEmpty() || isRefused || now.off != null || now.have > 0) list.scrollToItem(0)", page)
     }
 
     /** What to do stands in words, which a screen reader speaks as they change, and in nothing else: no colour of its own, no sound, no shaking. */

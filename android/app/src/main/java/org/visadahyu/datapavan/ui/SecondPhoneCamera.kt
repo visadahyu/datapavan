@@ -3,6 +3,8 @@ package org.visadahyu.datapavan.ui
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -22,6 +24,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import org.visadahyu.datapavan.verifier.CameraRight
 import org.visadahyu.datapavan.verifier.Frame
@@ -46,6 +51,21 @@ internal fun cameraIsHeld(): Boolean {
 internal fun rememberCameraQuestion(onYes: () -> Unit, onNo: () -> Unit): () -> Unit {
     val question = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { given -> if (given) onYes() else onNo() }
     return { question.launch(CameraRight.NAME) }
+}
+
+/**
+ * Gives the camera's permission back as the app is left, by whichever way, where the check on its page ([second]) is over or there is none: the home screen over
+ * a result is the ordinary way out (ADR 0071, decision 11; the review of 2027-01-01, 2). Not sooner, since Android ends the app's processes once it takes it, a
+ * minute after the app is out of sight: behind Android's picker that would end the next check. What is on the page then is a result, which comes back from what was kept for it.
+ */
+@Composable
+internal fun GivesCameraBack(second: SecondRole?) {
+    val context = LocalContext.current.applicationContext
+    val activity = LocalActivity.current as ComponentActivity
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        // A rotation is no leaving.
+        if (!activity.isChangingConfigurations && (activity.isFinishing || ViewModelProvider(activity)[SecondPhoneModel::class.java].isOver(second))) CameraRight.giveBack(context)
+    }
 }
 
 /**

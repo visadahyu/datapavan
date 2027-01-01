@@ -50,7 +50,7 @@ internal data class Checking(
         /** Nothing new was read for [CheckingFlow.SCANS_MS]. */
         IDLE,
 
-        /** The reader's process ended with a frame. */
+        /** The reader's process ended with a frame, or could not look at it. */
         STOPPED,
 
         /** No camera could be opened, or it was taken away. */
@@ -92,6 +92,10 @@ internal class CheckingFlow<P>(
 
     /** When the live camera last read something new, or began. */
     private var newAt = 0L
+
+    /** Whether nothing is left that a camera could read: before there are digits, once every code was read, and once the digits hold no more. */
+    val isOver: Boolean
+        @Synchronized get() = shown.value.let { it.step == Checking.Step.START || it.step == Checking.Step.RESULT || it.work == Checking.Work.CHECKING } || asked?.holds == false
 
     /** New digits, and a reader that has read nothing: from the first page, or after a result. */
     @Synchronized
@@ -150,8 +154,9 @@ internal class CheckingFlow<P>(
     /** The page after a frame that came to [read]. The camera may have been left meanwhile: then the count alone is the frame's. */
     private fun Checking.scanned(read: PictureRead): Checking = when {
         step != Checking.Step.SCAN -> this
-        // A process that ends of what the camera sees would end of it again: the user looks first, and begins anew.
-        read is PictureRead.Failed && read.why.losesCodes -> copy(step = Checking.Step.READ, aim = null, off = Checking.Off.STOPPED)
+        // A process that ends of what the camera sees would end of it again: the user looks first, and begins anew. And one that could not look at a frame at all,
+        // since it has no memory of it or the camera's sizes are out of bounds, has not seen that there is no code.
+        read is PictureRead.Failed && read.why !in SEEN -> copy(step = Checking.Step.READ, aim = null, off = Checking.Off.STOPPED)
         else -> {
             if (read is PictureRead.Code && read.read == AnswerCodes.Read.NEW) newAt = clock()
             copy(aim = aiming.heard(read))
@@ -335,5 +340,8 @@ internal class CheckingFlow<P>(
         /** How long the live camera stays on with nothing new to read: long enough to find a code by words alone. */
         const val SCANS_MS = 3 * 60 * 1000L
         private val NONE = ByteArray(0)
+
+        /** What a frame came to that was looked at. */
+        private val SEEN = setOf(PictureFailure.NO_CODE, PictureFailure.TOO_SMALL, PictureFailure.NOT_STEADY)
     }
 }

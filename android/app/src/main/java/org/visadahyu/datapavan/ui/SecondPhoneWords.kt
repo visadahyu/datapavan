@@ -102,14 +102,16 @@ internal object SecondPhoneWords {
     fun aim(read: PictureRead?): Int = when (read) {
         null -> R.string.second_scan_begins
         is PictureRead.Failed -> when (read.why) {
+            PictureFailure.NO_CODE -> R.string.second_scan_none
             PictureFailure.TOO_SMALL -> R.string.second_scan_closer
             PictureFailure.NOT_STEADY -> R.string.second_scan_still
-            else -> R.string.second_scan_none
+            // No frame that was looked at comes to one of these, and the scan ends with it ([CheckingFlow]).
+            PictureFailure.NOT_A_PICTURE, PictureFailure.TOO_LARGE, PictureFailure.NOT_OURS, PictureFailure.TOO_SLOW, PictureFailure.STOPPED -> R.string.second_scan_stopped
         }
         is PictureRead.Code -> if (read.read == AnswerCodes.Read.NOT_OURS) R.string.second_scan_not_ours else read(read) ?: R.string.second_scan_still
     }
 
-    /** Why the live camera was turned off, where it was not the user. */
+    /** Why the live camera was turned off, where it was not the user. Each is given the names of two buttons, "Larger codes" and "Choose pictures", for the one that needs them. */
     @StringRes
     fun off(off: Checking.Off): Int = when (off) {
         Checking.Off.IDLE -> R.string.second_scan_idle

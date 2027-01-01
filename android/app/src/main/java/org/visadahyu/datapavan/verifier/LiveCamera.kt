@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.ImageFormat
+import android.graphics.Rect
 import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
@@ -26,10 +27,11 @@ import android.view.Display
 import android.view.Surface
 import android.view.SurfaceHolder
 import org.visadahyu.datapavan.BuildConfig
+import kotlin.math.roundToInt
 
 /**
  * Android's permission for the camera, which Basic alone declares (src/camera/AndroidManifest.xml; ADR 0071, decision 11). It is asked for at "Scan" and nowhere
- * else, and given back once no check is open.
+ * else, and given back as the app is left once a check is over.
  */
 internal object CameraRight {
     const val NAME = Manifest.permission.CAMERA
@@ -58,9 +60,9 @@ internal data class Sides(val width: Int, val height: Int) {
 
 /**
  * The camera that a scan uses: its [id], the size of its picture on the [screen], those of its [frames] in the order in which they are tried, by how much it is
- * [turned] in the phone, and how it [focuses].
+ * [turned] in the phone, how it [focuses], and the [middle] of its sensor that it looks at, null where it does not tell how large that is.
  */
-internal data class ScanCamera(val id: String, val screen: Sides, val frames: List<Sides>, val turned: Int, val focuses: Int?) {
+internal data class ScanCamera(val id: String, val screen: Sides, val frames: List<Sides>, val turned: Int, val focuses: Int?, val middle: Rect?) {
     /** Width over height of the picture as it stands on a screen that is turned by [turn] degrees. */
     fun aspect(turn: Int): Float = if ((turned + turn) % 180 == 0) screen.width.toFloat() / screen.height else screen.height.toFloat() / screen.width
 
@@ -84,21 +86,36 @@ internal data class ScanCamera(val id: String, val screen: Sides, val frames: Li
             return small to listOfNotNull(larger, small)
         }
 
+        /** So much nearer the scan looks than the camera does by itself. */
+        private const val NEARER = 2f
+
+        /**
+         * The part of a [sensor] that the scan looks at, about its middle, for frames of the size [frame]: half of it in each direction. A phone camera sees wide:
+         * at a hand's length a module of our denser code has some three pixels of the whole picture, and reads only where it is sharp; of this part it has six or
+         * seven, and the code still fits into it from some 13 cm on. No more than the camera can ([most]), nor than its sensor has points for.
+         */
+        fun part(sensor: Sides, frame: Sides, most: Float): Sides {
+            val nearer = minOf(NEARER, most, minOf(sensor.longer.toFloat() / frame.longer, sensor.shorter.toFloat() / frame.shorter)).coerceAtLeast(1f)
+            return Sides((sensor.width / nearer).roundToInt(), (sensor.height / nearer).roundToInt())
+        }
+
         /** The camera on this phone's back, else one that is plugged in, else the one on its front; null on a phone without any that gives both the pictures. */
         fun of(context: Context): ScanCamera? {
             val cameras = context.getSystemService(CameraManager::class.java)
             val mode = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)?.mode
             val display = if (mode == null) MOST else Sides(mode.physicalWidth, mode.physicalHeight)
-            return try {
-                cameras.cameraIdList.map { it to cameras.getCameraCharacteristics(it) }
-                    .sortedBy { (_, about) -> ORDER.indexOf(about[CameraCharacteristics.LENS_FACING]).let { if (it < 0) ORDER.size else it } }
-                    .firstNotNullOfOrNull { (id, about) -> of(id, about, display) }
-            } catch (_: CameraAccessException) {
-                null
-            } catch (_: IllegalArgumentException) {
-                // One that was unplugged just now.
-                null
-            }
+            return told { cameras.cameraIdList }.orEmpty().mapNotNull { id -> told { id to cameras.getCameraCharacteristics(id) } }
+                .sortedBy { (_, about) -> ORDER.indexOf(about[CameraCharacteristics.LENS_FACING]).let { if (it < 0) ORDER.size else it } }
+                .firstNotNullOfOrNull { (id, about) -> of(id, about, display) }
+        }
+
+        /** What Android tells of its cameras, or null: one that gives no answer, as one that was unplugged just now, does not stand for the others. */
+        private fun <T> told(ask: () -> T): T? = try {
+            ask()
+        } catch (_: CameraAccessException) {
+            null
+        } catch (_: IllegalArgumentException) {
+            null
         }
 
         private val ORDER = listOf(CameraMetadata.LENS_FACING_BACK, CameraMetadata.LENS_FACING_EXTERNAL, CameraMetadata.LENS_FACING_FRONT)
@@ -108,7 +125,13 @@ internal data class ScanCamera(val id: String, val screen: Sides, val frames: Li
             fun sides(all: Array<Size>?) = all.orEmpty().map { Sides(it.width, it.height) }
             val (screen, frames) = sizes(sides(map.getOutputSizes(SurfaceHolder::class.java)), sides(map.getOutputSizes(ImageFormat.YUV_420_888)), display) ?: return null
             val focus = about[CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES]?.firstOrNull { it == CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_PICTURE }
-            return ScanCamera(id, screen, frames, about[CameraCharacteristics.SENSOR_ORIENTATION] ?: 0, focus)
+            val middle = about[CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE]?.let { whole ->
+                val sensor = Sides(whole.width(), whole.height())
+                val (width, height) = part(sensor, frames.first(), about[CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM] ?: 1f)
+                val (left, top) = (sensor.width - width) / 2 to (sensor.height - height) / 2
+                Rect(left, top, left + width, top + height)
+            }
+            return ScanCamera(id, screen, frames, about[CameraCharacteristics.SENSOR_ORIENTATION] ?: 0, focus, middle)
         }
     }
 }
@@ -181,6 +204,8 @@ internal class LiveCamera(
                 request.addTarget(screen)
                 request.addTarget(pictures.surface)
                 camera.focuses?.let { request[CaptureRequest.CONTROL_AF_MODE] = it }
+                // Of both pictures, so that whoever aims sees what is read.
+                camera.middle?.let { request[CaptureRequest.SCALER_CROP_REGION] = it }
                 session.setRepeatingRequest(request.build(), null, THREAD)
             }
         }
