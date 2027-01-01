@@ -214,6 +214,7 @@ data_gates() {
     # that writes in two parts.
     "$ROOT/scripts/screen-has-test.sh" || red "$LINENO"
     "$ROOT/scripts/in-recents-test.sh" || red "$LINENO"
+    "$ROOT/scripts/process-over-test.sh" || red "$LINENO"
     # The steps of "Only Oblivious DoH" that the review of 2026-12-26 found no phone had seen fail on a phone that says nothing, or
     # too much, or that cannot be read: with a phone made up for the test and a fault of its own each time. Half a minute.
     "$ROOT/scripts/only-odoh-test.sh" || red "$LINENO"

@@ -333,8 +333,7 @@ within 20 activity_stopped "$BASIC/$SCREEN" || fail "Basic's screen was not stop
 pid=$(adb shell pidof "$BASIC" </dev/null | tr -d '\r')
 [ -n "$pid" ] || fail "Basic has no process beneath the picker"
 kill_app_process "$BASIC" "$pid" || fail "Basic's process $pid could not be killed"
-ended_there() { [ "$(adb shell pidof "$BASIC" </dev/null | tr -d '\r')" != "$pid" ]; }
-within 20 ended_there || fail "Basic's process $pid is still there"
+within 20 process_over "$BASIC" "$pid" || fail "Basic's process $pid is still there, or Android still counts it"
 front "$BASIC"
 page second-read 60 "Basic began anew in the place of coming back to its reading"
 [ "$(adb shell pidof "$BASIC" </dev/null | tr -d '\r')" != "$pid" ] || fail "Basic runs in the process that was killed"
