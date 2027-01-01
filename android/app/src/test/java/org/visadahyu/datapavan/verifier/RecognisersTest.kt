@@ -122,7 +122,7 @@ class RecognisersTest {
         for ((way, chip) in listOf(Way.ATTESTS to true, Way.ATTESTS to false, Way.SIGNS to true, Way.SIGNS to false)) {
             val keys = MadeKeystore(phone, hasChip = chip, hasAttestKeys = way == Way.ATTESTS)
             val recognisers = recognisers(keys)
-            assertNull(recognisers.known(both))
+            assertEquals(Recognisers.Whether.No, recognisers.known(both))
             assertEquals(Answered.NotAsKnown, recognisers.later(question))
             val known = key(recognisers.first(question, Yes.given()))
             assertEquals(way, known.way)
@@ -187,7 +187,10 @@ class RecognisersTest {
         keepsNothing = false
         recognisers(keys).first(question, Yes.given())
         keepsNothing = true
-        assertNull(recognisers(keys).known(both))
+        assertEquals(Recognisers.Whether.No, recognisers(keys).known(both))
+        keys.silent = true
+        assertEquals("nor is the keystore asked", Recognisers.Whether.No, recognisers(keys).known(both))
+        keys.silent = false
         assertEquals(Answered.NotAsKnown, recognisers(keys).later(later))
     }
 
@@ -306,12 +309,38 @@ class RecognisersTest {
         keys.leave("datapavan-recognised-at-90000-1")
         keys.silent = true
         assertNull(recognisers.pairs())
+        for (pair in listOf("90000", "12345")) assertEquals("nor one that says no", Recognisers.Whether.NotTold, recognisers.known(pair))
         assertFalse(recognisers.forgetAll())
         assertFalse(recognisers.forget("90000"))
         assertEquals(Answered.NotMade(IntegrityFailure.FAILED), recognisers.first(question, Yes.given()))
     }
 
-    /** A process that was killed after it made the second key of a pair and before it deleted the first: nobody has seen an answer with the second. */
+    /** The other phone knows this one by the key that there was until the new answer is on the screen, and by nothing else if it never is. */
+    @Test
+    fun `the key that there was goes once the answer is shown, and the new one where it is not`() {
+        val keys = MadeKeystore(phone)
+        val recognisers = recognisers(keys)
+        val known = key(recognisers.first(question, Yes.given()))
+        val before = keys.aliases()
+        fun both(): Boolean = keys.lasting().size == 2 && keys.lasting().containsAll(before)
+        var had = false
+        for (shows in listOf<(Answered.Answer) -> Boolean>({ had = both(); false }, { had = both(); throw IllegalStateException("no codes") })) {
+            had = false
+            val answered = try {
+                recognisers.first(question, Yes.given(), shows)
+            } catch (_: IllegalStateException) {
+                null
+            }
+            assertTrue(had)
+            assertTrue("$answered", answered == null || answered == Answered.NotMade(IntegrityFailure.FAILED))
+            assertEquals(before, keys.aliases())
+            facts(recognisers.later(later), later, known)
+        }
+        assertTrue(recognisers.first(question, Yes.given()) { had = both(); true } is Answered.Answer)
+        assertTrue(had && keys.lasting().size == 1 && before.single() !in keys.lasting())
+    }
+
+    /** A process that was killed after it made the second key of a pair and before it deleted the first: nobody has read an answer with the second. */
     @Test
     fun `what a killed process left goes, and the key that the other phone knows stays`() {
         val keys = MadeKeystore(phone)

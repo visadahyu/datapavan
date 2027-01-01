@@ -71,7 +71,7 @@ object VerifierDump {
             "verifier-again" -> begin {
                 answer(app, args.getOrNull(1)) { question ->
                     recognisersOnThisPhone(app).run {
-                        say("known ${known(question.pair)}")
+                        say("known ${known(question.pair).let { if (it == Recognisers.Whether.No) null else it }}")
                         later(question)
                     }
                 }

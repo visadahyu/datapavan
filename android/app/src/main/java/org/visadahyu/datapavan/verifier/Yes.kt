@@ -9,14 +9,19 @@ import java.util.concurrent.atomic.AtomicInteger
  * place that does (SecondPhoneSourcesTest).
  *
  * It does not outlive what it was said to: once everything was forgotten, by a wipe, the setting "Keep nothing on this phone", a screen that went dark
- * under it or the user, a yes from before holds no more, so that nothing that was under way then is written after it.
+ * under it or the user, a yes from before holds no more, so that nothing that was under way then is written after it. Nor does it outlive the page that it was given on, where
+ * what was said yes to is not there yet as that is left ([end]).
  */
 internal class Yes private constructor(private val turn: Int) {
-    val holds: Boolean get() = turn == turns.get()
+    val holds: Boolean get() = turn == turns.get() && !ended.get()
     private val used = AtomicBoolean()
+    private val ended = AtomicBoolean()
 
     /** Whether it may be acted on now: it holds, and nobody acted on it before. One tap is a yes to one thing. */
     fun use(): Boolean = holds && used.compareAndSet(false, true)
+
+    /** Takes this one back: whoever gave it has left before anything came of it. */
+    fun end() = ended.set(true)
 
     companion object {
         private val turns = AtomicInteger()

@@ -60,6 +60,8 @@ internal data class Checked(
     val codes: ShownCodes? = null,
     /** Why there is no answer. */
     val why: IntegrityFailure? = null,
+    /** There is none, since the keystore did not say whether the phone that asks can recognise this one: nothing was asked of the hardware. */
+    val untold: Boolean = false,
     /** What this phone has of the check for a later one, with the codes and after them. */
     val kept: Kept = Kept.NOTHING,
     /** The five digits of each phone that can recognise this one, in the order of the digits; null before they were read, and where the keystore does not say. */
@@ -68,7 +70,7 @@ internal data class Checked(
     val notDone: Boolean = false,
 ) {
     /**
-     * [KNOWN] says that the phone that asks can recognise this one, before anything is answered. [AS_NEW] and [NOT_AS_KNOWN], where its lasting key does not work, have the same two ways on: for
+     * [NO_ANSWER] says why there is none, with another try. [KNOWN] says that the phone that asks can recognise this one, before anything is answered. [AS_NEW] and [NOT_AS_KNOWN], where its lasting key does not work, have the same two ways on: for
      * now only, and over [CHOICE] to a new lasting key. [LIST] is that of the phones that can recognise this one.
      */
     enum class Step { BEFORE, DIGITS, KNOWN, AS_NEW, NOT_AS_KNOWN, CHOICE, MAKING, CODES, NO_ANSWER, AFTER, LIST }
@@ -110,6 +112,15 @@ internal class CheckedFlow<P>(
     /** The question under way, and how it was answered last, for another try at the same. */
     private var question: Question? = null
     private var way = Way.FOR_NOW
+
+    /** Which of the two ways on from the digits was taken: for now only, or to the page of [Checked.Step.CHOICE]. */
+    private var opens = false
+
+    /** Whether the new key that was last asked for is to take the place of one that there is, which its page says. */
+    private var renews = false
+
+    /** The yes to the lasting key that is being made, which ends as the page is left. */
+    private var yes: Yes? = null
 
     /** Moves whenever what is under way is given up, so that what it brings later is dropped. */
     private var turn = 0
@@ -169,25 +180,34 @@ internal class CheckedFlow<P>(
     }
 
     /** Answers [question] for now only; but where its phone can recognise this one, that is said first. */
-    fun answer(question: Question) = look(question) { make(Way.FOR_NOW) }
+    fun answer(question: Question) = look(question, opens = false)
 
     /** Opens what it means to let the phone of [question] recognise this one; but where it can already, that is said first. */
-    fun choose(question: Question) = look(question) { shown.value = Checked(Checked.Step.CHOICE) }
+    fun choose(question: Question) = look(question, opens = true)
 
-    /** Looks whether the phone of [question] can recognise this one, and does [other] where it cannot, or where the keystore does not say. */
     @Synchronized
-    private fun look(question: Question, other: () -> Unit) {
+    private fun look(question: Question, opens: Boolean) {
         val now = shown.value
         if (now.step != Checked.Step.DIGITS || now.work != null) return
         this.question = question
+        this.opens = opens
+        look(question)
+    }
+
+    /** Looks whether the phone of [question] can recognise this one, and goes on where it cannot. Where the keystore does not say, nothing goes on, and the page says so. */
+    private fun look(question: Question) {
         shown.value = Checked(Checked.Step.DIGITS, work = Checked.Work.LOOKING)
         val turn = ++turn
         worker.execute {
             if (!goesOn(turn)) return@execute
-            val known = told { it.known(question.pair) }
+            val known = told { it.known(question.pair) } ?: Recognisers.Whether.NotTold
             synchronized(this) {
                 if (!goesOn(turn)) return@execute
-                if (known != null) shown.value = Checked(Checked.Step.KNOWN, known = known) else other()
+                when (known) {
+                    is Recognisers.Known -> shown.value = Checked(Checked.Step.KNOWN, known = known)
+                    Recognisers.Whether.NotTold -> shown.value = Checked(Checked.Step.NO_ANSWER, untold = true)
+                    Recognisers.Whether.No -> if (opens) shown.value = Checked(Checked.Step.CHOICE) else make(Way.FOR_NOW)
+                }
             }
         }
     }
@@ -219,12 +239,16 @@ internal class CheckedFlow<P>(
     /** Lets the other phone recognise this one from now on, by the [yes] of the page that says what that is. */
     @Synchronized
     fun recognise(yes: Yes) {
-        if (shown.value.step == Checked.Step.CHOICE) make(Way.FIRST, yes)
+        val now = shown.value
+        if (now.step != Checked.Step.CHOICE) return
+        renews = now.kept == Checked.Kept.AS_BEFORE
+        make(Way.FIRST, yes)
     }
 
     private fun make(way: Way, yes: Yes? = null) {
         val question = question ?: return
         this.way = way
+        this.yes = yes
         shown.value = Checked(Checked.Step.MAKING)
         val turn = ++turn
         worker.execute {
@@ -232,22 +256,32 @@ internal class CheckedFlow<P>(
             val answered = told { answers ->
                 when (way) {
                     Way.FOR_NOW -> answers.forNowOnly(question)
-                    Way.FIRST -> answers.first(question, requireNotNull(yes))
+                    Way.FIRST -> answers.first(question, requireNotNull(yes)) { shows(turn, way, it) }
                     Way.LATER -> answers.later(question)
                 }
             } ?: Answered.NotMade(IntegrityFailure.FAILED)
-            val codes = (answered as? Answered.Answer)?.let { ShownCodes.of(it.bytes, heldAtFirst()) }
+            // A first one is on the page already, or was made for now only.
+            if (answered is Answered.Answer && shows(turn, way, answered)) return@execute
             synchronized(this) {
                 if (!goesOn(turn)) return@execute
-                shown.value = when {
-                    // What is kept is the answer's word, and not that of the way that was asked for: under "Keep nothing on this phone" each is for now only.
-                    codes != null -> Checked(Checked.Step.CODES, codes = codes, kept = kept(way, answered))
-                    answered == Answered.NotAsKnown -> Checked(Checked.Step.NOT_AS_KNOWN)
-                    else -> Checked(Checked.Step.NO_ANSWER, why = (answered as? Answered.NotMade)?.why ?: IntegrityFailure.FAILED)
-                }
+                shown.value = if (answered == Answered.NotAsKnown) Checked(Checked.Step.NOT_AS_KNOWN)
+                else Checked(Checked.Step.NO_ANSWER, why = (answered as? Answered.NotMade)?.why ?: IntegrityFailure.FAILED)
             }
         }
     }
+
+    /** Puts the codes of [answer] on the page; whether they stand there: not once that was left, and not where the answer fits into none. */
+    private fun shows(turn: Int, way: Way, answer: Answered.Answer): Boolean {
+        if (isShown(turn)) return true
+        val codes = ShownCodes.of(answer.bytes, heldAtFirst()) ?: return false
+        return synchronized(this) {
+            // What is kept is the answer's word, and not that of the way that was asked for: under "Keep nothing on this phone" each is for now only.
+            goesOn(turn).also { if (it) shown.value = Checked(Checked.Step.CODES, codes = codes, kept = kept(way, answer)) }
+        }
+    }
+
+    @Synchronized
+    private fun isShown(turn: Int) = goesOn(turn) && shown.value.step == Checked.Step.CODES
 
     private fun kept(way: Way, answer: Answered.Answer): Checked.Kept = when {
         !answer.isTied -> Checked.Kept.NOTHING
@@ -255,13 +289,19 @@ internal class CheckedFlow<P>(
         else -> Checked.Kept.AS_BEFORE
     }
 
-    /** Once more after no answer: to the same digits, or to the digits where the page was drawn anew since. A yes was to one answer alone, so that is asked for again. */
+    /**
+     * Once more after no answer: to the same digits, or to the digits where the page was drawn anew since. A yes was to one answer alone, so that is asked for again, on a page that still
+     * says what it is to. Where the keystore did not say who can recognise this phone, that is asked first again.
+     */
     @Synchronized
     fun again() {
-        if (shown.value.step != Checked.Step.NO_ANSWER) return
+        val now = shown.value
+        if (now.step != Checked.Step.NO_ANSWER) return
+        val question = question
         when {
             question == null -> shown.value = Checked(Checked.Step.DIGITS)
-            way == Way.FIRST -> shown.value = Checked(Checked.Step.CHOICE)
+            now.untold -> look(question)
+            way == Way.FIRST -> shown.value = Checked(Checked.Step.CHOICE, kept = if (renews) Checked.Kept.AS_BEFORE else Checked.Kept.NOTHING)
             else -> make(way)
         }
     }
@@ -316,13 +356,15 @@ internal class CheckedFlow<P>(
         null
     }
 
-    /** The page is left: the answer goes, and what is still under way brings nothing. */
+    /** The page is left: the answer goes, and what is still under way brings nothing. A yes to a lasting key whose answer does not stand there yet is taken back with it ([Recognisers.first]). */
     @Synchronized
     fun end() = forget(Checked.Step.BEFORE)
 
     private fun forget(step: Checked.Step) {
         turn++
         question = null
+        yes?.end()
+        yes = null
         shown.value = Checked(step)
     }
 

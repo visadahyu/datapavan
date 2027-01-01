@@ -175,7 +175,7 @@ private fun CheckedPage(insets: PaddingValues, onLeave: () -> Unit) {
         Checked.Step.MAKING -> StepPage(R.string.second_showing_title, "second-making", insets, onLeave) { item { Busy(R.string.second_making) } }
         Checked.Step.CODES -> CodesPage(now, flow, insets, onLeave)
         Checked.Step.NO_ANSWER -> StepPage(R.string.second_no_answer_title, "second-no-answer", insets, onLeave) {
-            now.why?.let { why -> item { Words(SecondItem.Line(SecondPhoneWords.noAnswer(why))) } }
+            SecondPhoneWords.noAnswer(now)?.let { why -> item { Words(SecondItem.Line(why)) } }
             item { Buttons { Main(R.string.second_try_again, "second-try-again", onClick = flow::again); Other(R.string.second_stop, "second-stop", onClick = onLeave) } }
         }
         Checked.Step.AFTER -> StepPage(R.string.second_title, "second-after", insets, onLeave) {

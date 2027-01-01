@@ -88,6 +88,10 @@ internal object SecondPhoneWords {
         R.string.second_learns_when,
     )
 
+    /** Why there is none on the page that says so: the hardware's reason, or that nobody could say yet whether the phone that asks can recognise this one. */
+    @StringRes
+    fun noAnswer(now: Checked): Int? = if (now.untold) R.string.second_list_unread else now.why?.let(::noAnswer)
+
     /** Why the phone that is checked has no answer. */
     @StringRes
     fun noAnswer(why: IntegrityFailure): Int = when (why) {

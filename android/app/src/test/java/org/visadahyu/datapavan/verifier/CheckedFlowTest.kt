@@ -40,7 +40,7 @@ class CheckedFlowTest {
 
 
     /** What the keystore's side of this phone gives, each in place of a real one: who is known, and what comes of each way. */
-    private var known: Recognisers.Known? = null
+    private var known: Recognisers.Whether = Recognisers.Whether.No
     private var pairs: List<String>? = listOf("00001", "12345")
     private var forgets = true
     private val calls = mutableListOf<String>()
@@ -52,8 +52,8 @@ class CheckedFlowTest {
         }
 
         override fun forNowOnly(question: Question) = answer("for now", question)
-        override fun known(pair: String): Recognisers.Known? = known.also { calls += "known $pair" }
-        override fun first(question: Question, yes: Yes) = answer("first ${yes.use()}", question)
+        override fun known(pair: String): Recognisers.Whether = known.also { calls += "known $pair" }
+        override fun first(question: Question, yes: Yes, shows: (Answered.Answer) -> Boolean) = answer("first ${yes.use()}", question)
         override fun later(question: Question) = answer("later", question)
         override fun pairs(): List<String>? = pairs
         override fun forget(pair: String): Boolean = forgets.also { calls += "forget $pair"; if (it) pairs = pairs?.minus(pair) }
@@ -330,6 +330,117 @@ class CheckedFlowTest {
         assertEquals("the page with the yes, and nothing made", Checked(Step.CHOICE) to 1, flow.state.value to asked.size)
     }
 
+    /** Else the page would say no more that the old key goes, and the yes there deletes it all the same (the review of 3b, 4). */
+    @Test
+    fun `another try says again that the key that there was goes`() {
+        known = Recognisers.Known(null)
+        answered = { Answered.NotMade(IntegrityFailure.KEYS_UNAVAILABLE) }
+        val flow = atDigits().apply { answer(question) }
+        worker.run()
+        flow.asNew()
+        flow.choose()
+        repeat(2) {
+            assertEquals(Checked(Step.CHOICE, kept = Kept.AS_BEFORE), flow.state.value)
+            flow.recognise(Yes.given())
+            worker.run()
+            assertEquals(Checked(Step.NO_ANSWER, why = IntegrityFailure.KEYS_UNAVAILABLE), flow.state.value)
+            flow.again()
+        }
+        // A phone that none could recognise is told nothing of a key that goes, also after one where there was.
+        flow.back()
+        known = Recognisers.Whether.No
+        flow.choose(question)
+        worker.run()
+        flow.recognise(Yes.given())
+        worker.run()
+        flow.again()
+        assertEquals(Checked(Step.CHOICE), flow.state.value)
+    }
+
+    /**
+     * Else this phone would answer as a new one, by either way, and the other would say that it is not recognised, with a serious warning: nobody chose that (the review of 3b, 3).
+     */
+    @Test
+    fun `a keystore that does not say who can recognise this phone stops both ways`() {
+        for ((way, goesOn) in listOf<Pair<CheckedFlow<String>.() -> Unit, Step>>(Pair({ answer(question) }, Step.CODES), Pair({ choose(question) }, Step.CHOICE))) {
+            for (fails in listOf(false, true)) {
+                calls.clear()
+                asked.clear()
+                known = Recognisers.Whether.NotTold
+                val flow = (if (fails) CheckedFlow<String>({ read }, { throw KeyStoreException("keystore") }, worker, {}, { false }) else flow()).apply { goOn(); way() }
+                worker.run()
+                assertEquals(Checked(Step.NO_ANSWER, untold = true), flow.state.value)
+                flow.again()
+                assertEquals("it is asked again, before anything else", Checked(Step.DIGITS, work = Work.LOOKING), flow.state.value)
+                worker.run()
+                assertEquals(Checked(Step.NO_ANSWER, untold = true) to emptyList<Question>(), flow.state.value to asked.toList())
+                assertEquals("nothing of it is saved but that the digits are asked for", Checked(Step.DIGITS), flow(flow.saved()).state.value)
+                if (fails) continue
+                // It says so now: the same way goes on, and a phone that is known is named first.
+                known = Recognisers.Known(null)
+                flow.again()
+                worker.run()
+                assertEquals(Checked(Step.KNOWN, known = known as Recognisers.Known), flow.state.value)
+                flow.back()
+                known = Recognisers.Whether.NotTold
+                flow.way()
+                worker.run()
+                known = Recognisers.Whether.No
+                flow.again()
+                worker.run()
+                assertEquals(goesOn, flow.step)
+            }
+        }
+    }
+
+    /**
+     * Whoever taps "Let it recognise this phone" and goes back before the codes are there has changed nothing: no new key, and the one that there was. Over the keystore's own side, left
+     * as each key is made, and as the answer is there and not shown yet (the review of 3b, 5).
+     */
+    @Test
+    fun `leaving before the answer is shown takes the yes back`() {
+        val phone = MadeCertificates.factoryPhone(MadeCertificates.root())
+        fun recognisers(keys: MadeKeystore) = Recognisers(keys, AnswerEdition.BASIC, 36, { false }, { IntegrityFailure.FAILED })
+        for (isKnown in listOf(false, true)) for (leavesAt in 1..4) {
+            val keys = MadeKeystore(phone)
+            if (isKnown) recognisers(keys).first(question, Yes.given())
+            val before = keys.aliases()
+            assertEquals(if (isKnown) 1 else 0, before.size)
+            keys.made.clear()
+            lateinit var flow: CheckedFlow<String>
+            var seen: List<String>? = null
+            flow = CheckedFlow({ read }, { recognisers(keys) }, worker, {}, {
+                // As the codes are drawn, which is the last moment before they stand there.
+                seen = keys.aliases()
+                if (leavesAt == 3) flow.end()
+                false
+            })
+            keys.meanwhile = { if (keys.made.size == leavesAt) flow.end() }
+            flow.goOn()
+            if (isKnown) {
+                flow.answer(question)
+                worker.run()
+                flow.asNew()
+                flow.choose()
+            } else {
+                flow.choose(question)
+                worker.run()
+            }
+            flow.recognise(Yes.given())
+            worker.run()
+            if (leavesAt < 4) {
+                assertEquals("$isKnown $leavesAt", Checked(Step.BEFORE), flow.state.value)
+                assertEquals("$isKnown $leavesAt: nothing changed", before, keys.aliases())
+            } else {
+                assertEquals(Checked.Kept.NEW_KEY, flow.state.value.kept)
+                assertTrue("the key that there was is there until the answer is shown", requireNotNull(seen).containsAll(before))
+                assertEquals("and then the new one alone", 1, keys.aliases().size)
+                assertTrue(keys.aliases().none { it in before })
+            }
+            assertEquals("no other key was made", minOf(leavesAt, 2), keys.made.size)
+        }
+    }
+
     /** Said before anything is answered, by both ways from the digits; and each way on is a tap of its own. */
     @Test
     fun `a phone that can recognise this one is named before it is answered`() {
@@ -338,7 +449,7 @@ class CheckedFlowTest {
         for (way in listOf<CheckedFlow<String>.() -> Unit>({ answer(question) }, { choose(question) })) {
             val flow = atDigits().apply(way)
             worker.run()
-            assertEquals(Checked(Step.KNOWN, known = known) to emptyList<Question>(), flow.state.value to asked)
+            assertEquals(Checked(Step.KNOWN, known = known as Recognisers.Known) to emptyList<Question>(), flow.state.value to asked)
             assertEquals("nothing of it outlives the page", "DIGITS", flow.saved())
         }
         val flow = atDigits().apply { answer(question) }

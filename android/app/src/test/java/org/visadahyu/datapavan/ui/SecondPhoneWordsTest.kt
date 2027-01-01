@@ -146,6 +146,9 @@ class SecondPhoneWordsTest {
         assertEquals("a failure was added: give it its words", IntegrityFailure.entries.toSet(), answers.keys)
         assertEquals(answers, IntegrityFailure.entries.associateWith(SecondPhoneWords::noAnswer))
         for (words in checked.values + checking.values + answers.values) assertTrue(text(words).isNotBlank())
+        // And where the keystore did not say whether the phone that asks can recognise this one, which is no failure of an answer.
+        assertEquals(R.string.second_list_unread, SecondPhoneWords.noAnswer(Checked(Checked.Step.NO_ANSWER, untold = true)))
+        assertEquals(R.string.second_refused, SecondPhoneWords.noAnswer(Checked(Checked.Step.NO_ANSWER, why = IntegrityFailure.KEYS_REFUSED)))
     }
 
     @Test
