@@ -27,6 +27,7 @@ import org.visadahyu.datapavan.verifier.CameraRight
 import org.visadahyu.datapavan.verifier.Frame
 import org.visadahyu.datapavan.verifier.LiveCamera
 import org.visadahyu.datapavan.verifier.ScanCamera
+import org.visadahyu.datapavan.verifier.Sides
 
 /** Whether this app may use the camera now ([CameraRight.isHeld]), looked at anew each time its screen comes to the front: Android's settings may have changed it. */
 @Composable
@@ -67,12 +68,12 @@ internal fun CameraPicture(camera: ScanCamera, isFront: Boolean, onFrame: (Frame
             factory = {
                 SurfaceView(it).apply {
                     setSecure(true)
-                    holder.setFixedSize(camera.width, camera.height)
+                    holder.setFixedSize(camera.screen.width, camera.screen.height)
                     holder.addCallback(object : SurfaceHolder.Callback {
                         override fun surfaceCreated(holder: SurfaceHolder) = Unit
                         override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
                             // Of another size, as its place on the screen has, it is none that the camera gives pictures for.
-                            screen = if (width == camera.width && height == camera.height) Screen(holder.surface) else null
+                            screen = if (Sides(width, height) == camera.screen) Screen(holder.surface) else null
                         }
 
                         override fun surfaceDestroyed(holder: SurfaceHolder) {

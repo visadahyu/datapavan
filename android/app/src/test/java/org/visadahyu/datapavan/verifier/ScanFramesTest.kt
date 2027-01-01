@@ -76,21 +76,39 @@ class ScanFramesTest {
         FrameSlot { throw AssertionError("no frame came") }.close()
     }
 
+    private fun sides(vararg all: Pair<Int, Int>) = all.map { Sides(it.first, it.second) }
+    private val usual = sides(4_000 to 3_000, 1_920 to 1_440, 1_920 to 1_080, 1_440 to 1_080, 1_280 to 960, 1_280 to 720, 960 to 720, 640 to 480, 176 to 144)
+
     @Test
-    fun `the camera's size is the best for a square code that every camera gives`() {
-        val phone = listOf(4_000 to 3_000, 1_920 to 1_440, 1_920 to 1_080, 1_440 to 1_080, 1_280 to 960, 1_280 to 720, 640 to 480, 176 to 144)
-        assertEquals("as high as the widest, and no wider than it has to be", 1_440 to 1_080, ScanCamera.best(phone))
-        assertEquals(1_080 to 1_080, ScanCamera.best(phone + (1_080 to 1_080)))
-        assertEquals(1_920 to 1_080, ScanCamera.best(listOf(1_920 to 1_080, 640 to 480)))
-        assertEquals("a sensor that stands upright", 1_080 to 1_440, ScanCamera.best(listOf(1_080 to 1_440, 480 to 640)))
-        assertEquals(null, ScanCamera.best(listOf(4_000 to 3_000, 0 to 0)))
-        assertEquals(null, ScanCamera.best(emptyList()))
+    fun `a frame is as high as a code needs, no wider than it has to be, and what stands on the screen`() {
+        val display = Sides(1_080, 2_340)
+        fun size(all: List<Sides>, on: Sides = display) = ScanCamera.sizes(all, all, on)
+        assertEquals(Sides(1_440, 1_080) to sides(1_440 to 1_080), size(usual))
+        assertEquals("one that is square", Sides(1_080, 1_080) to sides(1_080 to 1_080), size(usual + Sides(1_080, 1_080)))
+        assertEquals(Sides(1_920, 1_080) to sides(1_920 to 1_080), size(sides(1_920 to 1_080, 640 to 480)))
+        assertEquals("a sensor that stands upright", Sides(1_080, 1_440) to sides(1_080 to 1_440), size(sides(1_080 to 1_440, 480 to 640)))
+        assertEquals("a larger display asks for no larger frame", Sides(1_440, 1_080) to sides(1_440 to 1_080), size(usual, Sides(1_440, 3_200)))
+        for (none in listOf(emptyList(), sides(4_000 to 3_000), sides(0 to 0))) assertEquals(null, size(none))
+        assertEquals("nothing that both have", null, ScanCamera.sizes(sides(640 to 480), sides(1_280 to 960), display))
+    }
+
+    /** Android promises two pictures at once only as large as the display: a cheap phone's camera may refuse the larger frame, and then gives the smaller. */
+    @Test
+    fun `a phone with a small display tries the larger frame first, and has the one that it must give`() {
+        val small = Sides(720, 1_600)
+        assertEquals(Sides(960, 720) to sides(1_440 to 1_080, 960 to 720), ScanCamera.sizes(usual, usual, small))
+        assertEquals("of the same shape alone", Sides(1_280, 720) to sides(1_920 to 1_080, 1_280 to 720), ScanCamera.sizes(usual - Sides(960, 720), usual, small))
+        assertEquals("and none where there is none", Sides(960, 720) to sides(960 to 720), ScanCamera.sizes(usual, sides(960 to 720, 1_920 to 1_080), small))
+        for ((screen, frames) in listOf(small, Sides(480, 800), Sides(1_080, 2_340)).mapNotNull { ScanCamera.sizes(usual, usual, it) }) {
+            assertEquals("the last is the screen's own", screen, frames.last())
+            for (frame in frames) assertEquals(0, frame.width * screen.height - frame.height * screen.width)
+        }
     }
 
     @Test
     fun `the picture has the shape on the screen that it has in the hand`() {
         // A phone's sensor lies on its side in it; a laptop's stands upright.
-        val phone = ScanCamera("0", 1_440, 1_080, turned = 90, focuses = null)
+        val phone = ScanCamera("0", Sides(1_440, 1_080), sides(1_440 to 1_080), turned = 90, focuses = null)
         assertEquals(listOf(.75f, 4 / 3f, .75f, 4 / 3f), listOf(0, 90, 180, 270).map(phone::aspect))
         assertEquals(listOf(4 / 3f, .75f), listOf(0, 90).map(phone.copy(turned = 0)::aspect))
         assertEquals(.75f, phone.copy(turned = 270).aspect(0))

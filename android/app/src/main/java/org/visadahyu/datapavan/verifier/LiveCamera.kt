@@ -14,12 +14,15 @@ import android.hardware.camera2.CameraMetadata
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.params.OutputConfiguration
 import android.hardware.camera2.params.SessionConfiguration
+import android.hardware.display.DisplayManager
 import android.media.Image
 import android.media.ImageReader
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.system.ErrnoException
+import android.util.Size
+import android.view.Display
 import android.view.Surface
 import android.view.SurfaceHolder
 import org.visadahyu.datapavan.BuildConfig
@@ -47,27 +50,49 @@ internal object CameraRight {
     }
 }
 
-/** The camera that a scan uses: its [id], the size of its pictures as the sensor gives them, by how much it is [turned] in the phone, and how it [focuses]. */
-internal data class ScanCamera(val id: String, val width: Int, val height: Int, val turned: Int, val focuses: Int?) {
-    /** Width over height of the picture as it stands on a screen that is turned by [screen] degrees. */
-    fun aspect(screen: Int): Float = if ((turned + screen) % 180 == 0) width.toFloat() / height else height.toFloat() / width
+/** Width and height of a camera's picture, as its sensor gives it. */
+internal data class Sides(val width: Int, val height: Int) {
+    val longer get() = maxOf(width, height)
+    val shorter get() = minOf(width, height)
+}
+
+/**
+ * The camera that a scan uses: its [id], the size of its picture on the [screen], those of its [frames] in the order in which they are tried, by how much it is
+ * [turned] in the phone, and how it [focuses].
+ */
+internal data class ScanCamera(val id: String, val screen: Sides, val frames: List<Sides>, val turned: Int, val focuses: Int?) {
+    /** Width over height of the picture as it stands on a screen that is turned by [turn] degrees. */
+    fun aspect(turn: Int): Float = if ((turned + turn) % 180 == 0) screen.width.toFloat() / screen.height else screen.height.toFloat() / screen.width
 
     companion object {
-        /** The longest and the shortest side of a frame: what every camera gives beside a picture on the screen, and a code of 97 modules with 8 pixels each. */
-        private const val LONG = 1_920
-        private const val SHORT = 1_080
+        /** No frame is larger: a code of 97 modules that fills it then has ten pixels each, and more would take longer to read. */
+        private val MOST = Sides(1_920, 1_080)
 
-        /** The best of [sizes], widths and heights, for a code, which is square: the longest shorter side within the bounds, and no more beside it than has to be. */
-        fun best(sizes: List<Pair<Int, Int>>): Pair<Int, Int>? = sizes.filter { (width, height) -> maxOf(width, height) <= LONG && minOf(width, height) in 1..SHORT }
-            .maxWithOrNull(compareBy({ minOf(it.first, it.second) }, { -maxOf(it.first, it.second) }))
+        /** The best of [sizes] within [bound] for a code, which is square: the longest shorter side, and no more beside it than has to be. */
+        private fun best(sizes: List<Sides>, bound: Sides): Sides? = sizes.filter { it.shorter in 1..minOf(bound.shorter, MOST.shorter) && it.longer <= minOf(bound.longer, MOST.longer) }
+            .maxWithOrNull(compareBy({ it.shorter }, { -it.longer }))
+
+        /**
+         * The size on the screen, and those of the frames, of a camera that gives [onScreen] to a screen and [read] to a reader, on a phone whose [display] has so
+         * many pixels. Every camera gives two pictures at once that are no larger than the display (Android's table of guaranteed combinations); most give a
+         * larger frame beside the smaller picture, which a small display's phone needs to read a dense code, so that is tried first. All are of one shape:
+         * whoever aims sees just what is read. Null where the two have no size in common.
+         */
+        fun sizes(onScreen: List<Sides>, read: List<Sides>, display: Sides): Pair<Sides, List<Sides>>? {
+            val small = best(read.filter { it in onScreen }, display) ?: return null
+            val larger = best(read.filter { it.width * small.height == it.height * small.width && it.shorter > small.shorter }, MOST)
+            return small to listOfNotNull(larger, small)
+        }
 
         /** The camera on this phone's back, else one that is plugged in, else the one on its front; null on a phone without any that gives both the pictures. */
         fun of(context: Context): ScanCamera? {
             val cameras = context.getSystemService(CameraManager::class.java)
+            val mode = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)?.mode
+            val display = if (mode == null) MOST else Sides(mode.physicalWidth, mode.physicalHeight)
             return try {
                 cameras.cameraIdList.map { it to cameras.getCameraCharacteristics(it) }
                     .sortedBy { (_, about) -> ORDER.indexOf(about[CameraCharacteristics.LENS_FACING]).let { if (it < 0) ORDER.size else it } }
-                    .firstNotNullOfOrNull { (id, about) -> of(id, about) }
+                    .firstNotNullOfOrNull { (id, about) -> of(id, about, display) }
             } catch (_: CameraAccessException) {
                 null
             } catch (_: IllegalArgumentException) {
@@ -78,14 +103,12 @@ internal data class ScanCamera(val id: String, val width: Int, val height: Int, 
 
         private val ORDER = listOf(CameraMetadata.LENS_FACING_BACK, CameraMetadata.LENS_FACING_EXTERNAL, CameraMetadata.LENS_FACING_FRONT)
 
-        private fun of(id: String, about: CameraCharacteristics): ScanCamera? {
+        private fun of(id: String, about: CameraCharacteristics, display: Sides): ScanCamera? {
             val map = about[CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP] ?: return null
-            val onScreen = map.getOutputSizes(SurfaceHolder::class.java).orEmpty().toSet()
-            // One size for the screen and the reader, so that whoever aims sees just what is read.
-            val sizes = map.getOutputSizes(ImageFormat.YUV_420_888).orEmpty().filter { it in onScreen }
-            val (width, height) = best(sizes.map { it.width to it.height }) ?: return null
+            fun sides(all: Array<Size>?) = all.orEmpty().map { Sides(it.width, it.height) }
+            val (screen, frames) = sizes(sides(map.getOutputSizes(SurfaceHolder::class.java)), sides(map.getOutputSizes(ImageFormat.YUV_420_888)), display) ?: return null
             val focus = about[CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES]?.firstOrNull { it == CameraMetadata.CONTROL_AF_MODE_CONTINUOUS_PICTURE }
-            return ScanCamera(id, width, height, about[CameraCharacteristics.SENSOR_ORIENTATION] ?: 0, focus)
+            return ScanCamera(id, screen, frames, about[CameraCharacteristics.SENSOR_ORIENTATION] ?: 0, focus)
         }
     }
 }
@@ -100,13 +123,14 @@ internal class LiveCamera(
     private val onEnd: () -> Unit,
 ) : AutoCloseable {
     private val slot = FrameSlot()
-    private val pictures = ImageReader.newInstance(camera.width, camera.height, ImageFormat.YUV_420_888, 2)
 
     /** Set as the page lets go, so that what fails of it after that is no failure. */
     @Volatile
     private var isLeft = false
 
-    // These two on the cameras' thread alone.
+    // These on the cameras' thread alone.
+    private val sizes = camera.frames.iterator()
+    private var pictures: ImageReader? = null
     private var device: CameraDevice? = null
     private var isClosed = false
 
@@ -123,8 +147,7 @@ internal class LiveCamera(
             // The scan ended while it opened.
             if (isClosed) return device.close()
             this@LiveCamera.device = device
-            val outputs = listOf(OutputConfiguration(screen), OutputConfiguration(pictures.surface))
-            tried { device.createCaptureSession(SessionConfiguration(SessionConfiguration.SESSION_REGULAR, outputs, { THREAD.post(it) }, begun)) }
+            begin(device)
         }
 
         override fun onDisconnected(device: CameraDevice) = lost(device)
@@ -137,9 +160,22 @@ internal class LiveCamera(
         }
     }
 
+    /** Has [device] give both pictures, the frames in the next of the sizes: the first, or after one that this camera could not give beside the screen's. */
+    private fun begin(device: CameraDevice): Unit = tried {
+        pictures?.close()
+        if (!sizes.hasNext()) return@tried end()
+        val size = sizes.next()
+        val next = ImageReader.newInstance(size.width, size.height, ImageFormat.YUV_420_888, 2)
+        pictures = next
+        next.setOnImageAvailableListener({ tried { it.acquireLatestImage()?.use(::took) } }, THREAD)
+        val outputs = listOf(OutputConfiguration(screen), OutputConfiguration(next.surface))
+        device.createCaptureSession(SessionConfiguration(SessionConfiguration.SESSION_REGULAR, outputs, { THREAD.post(it) }, begun))
+    }
+
     private val begun = object : CameraCaptureSession.StateCallback() {
         override fun onConfigured(session: CameraCaptureSession) {
-            if (isClosed) return
+            val pictures = pictures
+            if (isClosed || pictures == null) return
             tried {
                 val request = session.device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
                 request.addTarget(screen)
@@ -149,12 +185,13 @@ internal class LiveCamera(
             }
         }
 
-        override fun onConfigureFailed(session: CameraCaptureSession) = end()
+        override fun onConfigureFailed(session: CameraCaptureSession) {
+            if (!isClosed) begin(session.device)
+        }
     }
 
     // After everything that the other thread asks for.
     init {
-        pictures.setOnImageAvailableListener({ tried { it.acquireLatestImage()?.use(::took) } }, THREAD)
         THREAD.post(::open)
     }
 
@@ -191,7 +228,7 @@ internal class LiveCamera(
         THREAD.post {
             isClosed = true
             device?.close()
-            pictures.close()
+            pictures?.close()
             slot.close()
         }
     }

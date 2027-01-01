@@ -137,7 +137,8 @@ class SecondPhoneSourcesTest {
         stands("the picture is given it", "CameraPicture(camera, isFront, flow::frame)", pages)
         stands("the way back turns it off", "Checking.Step.SCAN -> flow.endScan()", pages)
         val camera = sources.getValue("LiveCamera.kt")
-        for (line in listOf("            device?.close()\n", "if (isClosed) return device.close()", "            slot.close()\n", "            pictures.close()\n")) stands(line, line, camera)
+        for (line in listOf("            device?.close()\n", "if (isClosed) return device.close()", "            slot.close()\n", "            pictures?.close()\n")) stands(line, line, camera)
+        stands("a size that the camera does not give beside the screen's is not the end", "            if (!isClosed) begin(session.device)\n", camera)
     }
 
     /** No frame is kept, written or logged, and the app's own process looks at none: it goes from the camera's memory into the shared one, and its place is told. */
