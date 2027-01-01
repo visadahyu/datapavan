@@ -565,7 +565,7 @@ class TunnelStore(
          * sentence around it), spaces made one, at most [NAME_LENGTH] characters.
          */
         fun cleanName(name: String): String {
-            val kept = name.replace(Regex("\\s+"), " ")
+            val kept = name.replace(Regex("[\\s\\p{Z}]+"), " ")
                 .filterNot { Character.isISOControl(it) || Character.getType(it) == Character.FORMAT.toInt() }
                 .replace(Regex(" +"), " ")
                 .trim()

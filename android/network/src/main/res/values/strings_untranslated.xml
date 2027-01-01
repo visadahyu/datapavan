@@ -16,23 +16,25 @@
     <!-- ADR 0072, decision 1. A button on a WireGuard configuration, once its server answered for the first time: it deletes the file that the user had chosen
          to add the configuration from, usually one in Downloads. Not the configuration itself, which stays: "Remove" is the button for that one. -->
     <string name="tunnel_file_delete">Delete the file it came from</string>
-    <!-- The question after that button. %1$s: the file's name, such as "wg-nl-12.conf". -->
-    <string name="tunnel_file_title">Delete %1$s?</string>
-    <!-- The same question where the file has no name that can be shown. -->
+    <!-- The question after that button. The file's name stands beneath it, on a line of its own. -->
+    <string name="tunnel_file_title">Delete this file?</string>
+    <!-- The same question where the file has no name that can be shown, so that nothing stands beneath it. -->
     <string name="tunnel_file_title_unnamed">Delete the file you chose?</string>
-    <!-- Under either question. "It" is the file. The last sentence is for a folder that a program such as a cloud app keeps the same on several devices. -->
-    <string name="tunnel_file_body">Datapavan cannot give it back. Keep it if another device needs it, or if you could not get a new one. If an app keeps this folder the same on your other devices, it may be deleted there too.</string>
+    <!-- Under either question. What stays is the configuration, and its tunnel goes on. From "Keep it" on, "it" is the file. The last sentence is for a folder that a program such as a cloud app keeps the same on several devices. -->
+    <string name="tunnel_file_body">The configuration stays in Datapavan. Datapavan cannot give the file back. Keep it if another device needs it, or if you could not get a new one. If an app keeps this folder the same on your other devices, it may be deleted there too.</string>
     <!-- The button that answers yes. The other one is "Cancel". -->
     <string name="tunnel_file_confirm">Delete the file</string>
     <!-- Three sentences for what came of it, shown on the configuration. This one: Android said that it deleted the file. Datapavan cannot look again, so please
-         say no more than this: not "gone", and nothing of other copies but what stands here. "Its key": the private key in the file. -->
-    <string name="tunnel_file_deleted">Deleted from where you picked it. Any other copy still opens this tunnel until whoever gave you the file cancels its key.</string>
+         say no more than this: that Android says so, not "gone", and nothing of other copies but what stands here. "Its key": the private key in the file. -->
+    <string name="tunnel_file_deleted">Android says it deleted the file from where you picked it. Any other copy still opens this tunnel until whoever gave you the file cancels its key.</string>
     <!-- The second: the file was changed, or another one took its place, since the configuration was added. -->
     <string name="tunnel_file_another">Not deleted. The file is no longer the one you added, so Datapavan left it alone.</string>
     <!-- The third: the file could not be read again, or Android gave no clear answer. It may be there still, or not. -->
     <string name="tunnel_file_not_confirmed">Android did not confirm that the file is deleted. Look for it where you picked it, in your phone\'s file manager. If it is still there, you can delete it there.</string>
-    <!-- ADR 0072, decision 5: on the page "Check this configuration", above the server's address. %1$s: the file's name. Any app may have put the file there. -->
-    <string name="import_file_name">The file is named %1$s. Any app can save a file under any name, so the name proves nothing.</string>
+    <!-- ADR 0072, decision 5: on the page "Check this configuration", above the server's address. The file's name stands beneath this line, on a line of its own, and
+         the next sentence under it. Any app may have put the file there. -->
+    <string name="import_file_name">The file\'s name:</string>
+    <string name="import_file_name_note">Any app can save a file under any name, so the name proves nothing.</string>
     <!-- On that page, just under "Server: ...": the user should hold that address against what the provider's own page shows. This one is for a file. -->
     <string name="import_compare_file">Compare the server\'s address with the text on the page where this file was made, or ask whoever gave it to you.</string>
     <!-- The same for a QR code, from a picture or a photo: the page that showed the code does not always show the address too. -->

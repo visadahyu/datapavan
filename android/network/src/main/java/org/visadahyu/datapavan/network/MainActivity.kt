@@ -881,14 +881,8 @@ class MainActivity : ComponentActivity(), AsksAndroid {
         onDefault = { slot -> changeTunnels { it.setDefault(slot) } },
         onRename = { slot, name -> changeTunnels { it.rename(slot, name) } },
         onRemove = { slot, wait -> changeTunnels { it.remove(slot, appsWait = wait) } },
-        onFile = { slot ->
-            model.files.standing(slot, TunnelStore.of(this).mark(slot))?.let { tunnels.value = tunnels.value.copy(question = FileQuestion(slot, it.name), fileSaid = null) }
-        },
-        onFileAnswer = { delete ->
-            val slot = tunnels.value.question?.slot
-            tunnels.value = tunnels.value.copy(question = null)
-            if (delete && slot != null) deleteFile(slot)
-        },
+        onFile = ::askAboutFile,
+        onFileAnswer = ::answerAboutFile,
         onLocal = { slot, on -> changeTunnels { it.setLocal(slot, on) } },
         onLogDestinations = { on ->
             changeChain { settings -> settings.logDestinations = on }
@@ -1132,8 +1126,8 @@ class MainActivity : ComponentActivity(), AsksAndroid {
                 deletesFile = model.files.standing(c.slot, store.mark(c.slot)) != null,
             )
         }
-        // A question about a file goes with its button.
-        val question = view.question?.takeIf { asked -> configurations.any { it.slot == asked.slot && it.deletesFile } }
+        // A question about a file goes with that file's button: one saved for the same configuration since has a button of its own.
+        val question = view.question?.takeIf { asked -> model.files.standing(asked.slot, store.mark(asked.slot)) === asked.file }
         if (configurations != view.configurations || question != view.question) tunnels.value = view.copy(configurations = configurations, question = question)
         // An app's own proxy seen since the engine started draws the switch that its rows name (LogSwitch).
         // Restarted from the counters at each screen-on clear of the profile, which sets them back (W9, part 3).
@@ -1432,16 +1426,29 @@ class MainActivity : ComponentActivity(), AsksAndroid {
         }
     }
 
+    /** The button for the file that the configuration in [slot] was added from: it asks, and deletes nothing. */
+    private fun askAboutFile(slot: Int) {
+        val file = model.files.standing(slot, TunnelStore.of(this).mark(slot)) ?: return
+        tunnels.value = tunnels.value.copy(question = FileQuestion(slot, file), fileSaid = null)
+    }
+
+    /** The question's answer: yes deletes, and nothing else does. */
+    private fun answerAboutFile(delete: Boolean) {
+        val question = tunnels.value.question ?: return
+        tunnels.value = tunnels.value.copy(question = null)
+        if (delete) deleteFile(question)
+    }
+
     /**
-     * Deletes the file that the configuration in [slot] was added from, as the user just confirmed (ADR 0072, decision 1): on a
-     * thread of its own, since its bytes are read once more first. What came of it is said beside the configuration.
+     * Deletes the file that the user just confirmed, that one alone (ADR 0072, decision 1): on a thread of its own, since its
+     * bytes are read once more first. What came of it is said beside the configuration.
      */
-    private fun deleteFile(slot: Int) {
-        val file = model.files.take(slot, TunnelStore.of(this).mark(slot)) ?: return
+    private fun deleteFile(asked: FileQuestion) {
+        val file = model.files.take(asked.slot, TunnelStore.of(this).mark(asked.slot), asked.file) ?: return
         readStates()
         reading {
             val said = PickedDocument.delete(this, file)
-            runOnUiThread { tunnels.value = tunnels.value.copy(fileSaid = FileSaid(slot, said)) }
+            runOnUiThread { tunnels.value = tunnels.value.copy(fileSaid = FileSaid(asked.slot, said)) }
         }
     }
 

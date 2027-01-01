@@ -360,6 +360,7 @@ class TunnelStoreTest {
     @Test
     fun names_are_kept_without_control_or_direction_characters() {
         assertEquals("Work VPN", TunnelStore.cleanName("  Work‮\tVPN\n"))
+        assertEquals("no line or paragraph of its own", "a b c d", TunnelStore.cleanName("a\u2028b\u2029c\u00A0d\u3000"))
         assertEquals("a".repeat(TunnelStore.NAME_LENGTH), TunnelStore.cleanName("a".repeat(100)))
         val emoji = "a".repeat(TunnelStore.NAME_LENGTH - 1) + "😀"
         assertEquals("never half a character", "a".repeat(TunnelStore.NAME_LENGTH - 1), TunnelStore.cleanName(emoji))

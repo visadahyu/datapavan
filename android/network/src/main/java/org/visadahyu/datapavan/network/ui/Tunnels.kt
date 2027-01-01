@@ -1,7 +1,9 @@
 package org.visadahyu.datapavan.network.ui
 
+import android.os.Build
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -89,8 +92,8 @@ internal sealed interface Source {
     data object Code : Source
 }
 
-/** The question before the file that the configuration in [slot] was added from is deleted, by its [name] as shown, if it has one. */
-internal data class FileQuestion(val slot: Int, val name: String?)
+/** The question before the [file] that the configuration in [slot] was added from is deleted: its yes is for that file alone. */
+internal data class FileQuestion(val slot: Int, val file: PickedFile)
 
 /** What came of it, said beside the configuration. */
 internal data class FileSaid(val slot: Int, val what: PickedFile.Deletion)
@@ -238,7 +241,7 @@ internal fun TunnelsSection(
                 fileSaid = view.fileSaid?.takeIf { it.slot == configuration.slot }?.what,
             )
         }
-        view.question?.let { DeleteFileDialog(it.name, actions.onFileAnswer) }
+        view.question?.let { DeleteFileDialog(it.file.name, actions.onFileAnswer) }
         view.defaultNote?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("tunnels-default-note")) }
         val waiting = view.waiting(leftOut).size
         if (waiting > 0) {
@@ -448,24 +451,46 @@ internal fun fileWords(what: PickedFile.Deletion): Int = when (what) {
 }
 
 /**
- * The question before a configuration's file is deleted (ADR 0072, decision 1). All of it scrolls as one, the question with the
- * file's name among it: a long name, or a large font on a small screen, then hides neither the rest nor the two buttons.
+ * A file's own name, which whoever wrote the file chose: never within a sentence of Datapavan's, which it could go on in
+ * Datapavan's voice, but on a line of its own with an edge around it.
+ */
+@Composable
+private fun FileName(name: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+    ) {
+        Text(isolate(name), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).testTag("tunnel-file-name"))
+    }
+}
+
+/**
+ * The question before a configuration's file is deleted (ADR 0072, decision 1). All of it scrolls as one, the file's name among
+ * it: a long name, or a large font on a small screen, then hides neither the rest nor the two buttons.
  */
 @Composable
 private fun DeleteFileDialog(name: String?, onAnswer: (Boolean) -> Unit) {
     AlertDialog(
         onDismissRequest = { onAnswer(false) },
         text = {
+            // Android 10 and 11 cannot hide other apps' windows: no touch counts where one lies over this dialog, which is a window of
+            // its own. Set on the window's root, since Compose's view hands a touch on without asking for the filter.
+            val view = LocalView.current
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) LaunchedEffect(view) { view.rootView.filterTouchesWhenObscured = true }
             Column(
                 Modifier.verticalScroll(rememberScrollState()).semantics { testTagsAsResourceId = true }.testTag("tunnel-file-question"),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Text(
-                    if (name != null) stringResource(R.string.tunnel_file_title, isolate(name)) else stringResource(R.string.tunnel_file_title_unnamed),
+                    stringResource(if (name != null) R.string.tunnel_file_title else R.string.tunnel_file_title_unnamed),
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.semantics { heading() },
                 )
+                name?.let { FileName(it) }
                 Text(stringResource(R.string.tunnel_file_body), style = MaterialTheme.typography.bodyMedium)
             }
         },
@@ -590,7 +615,9 @@ internal fun ImportConfirmation(
             if (pending.replacing != null) Text(stringResource(R.string.import_replace_note), style = body)
             NameField(pending.name, { actions.onPendingName(it.take(TunnelStore.NAME_LENGTH)) }, Modifier.fillMaxWidth().testTag("tunnel-name"))
             (pending.source as? Source.File)?.let { PickedFile.shownName(it.name) }?.let {
-                Text(stringResource(R.string.import_file_name, isolate(it)), style = body)
+                Text(stringResource(R.string.import_file_name), style = body)
+                FileName(it)
+                Text(stringResource(R.string.import_file_name_note), style = body)
             }
             Text(stringResource(R.string.import_server, isolateLtr(d.host), d.port), style = body)
             Text(stringResource(if (pending.source is Source.File) R.string.import_compare_file else R.string.import_compare_code), style = body)

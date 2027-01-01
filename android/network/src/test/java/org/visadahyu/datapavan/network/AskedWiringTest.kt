@@ -2,6 +2,7 @@ package org.visadahyu.datapavan.network
 
 import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -78,12 +79,66 @@ class AskedWiringTest {
         page.body("private fun savePending()").has("worker.execute {", "Changes.save(store, pending,", "is Changes.Saved.Not -> null", "store::mark", "if (slot != null) model.files.saved(slot, pending.file, mark)", "refreshTunnels()")
         page.body("private fun refreshTunnels()").has("TunnelStore.StateLost", "model.files.only(emptyList())", "model.files.only(state.order)")
         page.body("private fun readStates()").has("model.files.saw(c.slot, NetworkVpnService.tunnelsTaken[c.slot], line?.handshakeMs, now)", "model.files.standing(c.slot, store.mark(c.slot)) != null")
-        page.body("private fun deleteFile(").has("model.files.take(", "?: return", "reading {", "PickedDocument.delete(this, file)")
         page.body("override fun forgetAsked()").has("model.files.forget()", "question = null")
         source("TunnelModel.kt").body("public override fun onCleared()").has("files.end()")
         assertTrue("never in the saved state", "files" !in page.body("override fun onSaveInstanceState("))
         // The service reads which writing it takes before the text, and the time before the engine has the tunnel.
         source("NetworkVpnService.kt").body("private fun applyTunnels()").has("store.mark(slot)", "store.text(slot)", "PickedFiles.Taken(mark,", "Engine.nativeTunnelSet(", "tunnelsTaken[slot] = taken")
+    }
+
+    /** The one act that cannot be undone: only after a yes, of the file that the question named, and of no other. */
+    @Test
+    fun aFileIsDeletedOnlyByTheYesOfItsOwnQuestion() {
+        val page = source("MainActivity.kt")
+        fun count(text: String, part: String) = text.split(part).size - 1
+        // The button asks, and the answer alone deletes, where it is yes.
+        assertEquals(
+            "private fun askAboutFile(slot: Int) { val file = model.files.standing(slot, TunnelStore.of(this).mark(slot)) ?: return " +
+                "tunnels.value = tunnels.value.copy(question = FileQuestion(slot, file), fileSaid = null)",
+            page.body("private fun askAboutFile("),
+        )
+        assertEquals(
+            "private fun answerAboutFile(delete: Boolean) { val question = tunnels.value.question ?: return " +
+                "tunnels.value = tunnels.value.copy(question = null) if (delete) deleteFile(question)",
+            page.body("private fun answerAboutFile("),
+        )
+        assertEquals("the answer alone deletes", 2, page.count { "deleteFile(" in it })
+        assertEquals("the button asks", 1, page.count { it.trim() == "onFile = ::askAboutFile," })
+        assertEquals("the question answers", 1, page.count { it.trim() == "onFileAnswer = ::answerAboutFile," })
+        page.body("private fun deleteFile(asked: FileQuestion)").has("model.files.take(asked.slot, TunnelStore.of(this).mark(asked.slot), asked.file) ?: return", "reading {", "PickedDocument.delete(this, file)")
+        assertEquals("one place deletes", 1, page.count { "PickedDocument.delete(" in it })
+        // The question goes with that very file's button.
+        page.body("private fun readStates()").has("view.question?.takeIf { asked -> model.files.standing(asked.slot, store.mark(asked.slot)) === asked.file }", "question = question")
+        // Its three answers: a tap beside it and "Cancel" keep the file, the one other button deletes it.
+        val dialog = source("ui/Tunnels.kt").body("private fun DeleteFileDialog(")
+        dialog.has("onDismissRequest = { onAnswer(false) },", "confirmButton = {", "onClick = { onAnswer(true) }", "R.string.tunnel_file_confirm", "dismissButton = {", "onClick = { onAnswer(false) }", "R.string.tunnels_cancel")
+        assertEquals("one yes", 1, count(dialog, "onAnswer(true)"))
+        assertEquals("no other answer", 3, count(dialog, "onAnswer("))
+        // On Android 10 and 11, no touch where another app's window lies over it, asked of its window's root.
+        dialog.has("if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) LaunchedEffect(view) { view.rootView.filterTouchesWhenObscured = true }")
+        // A name that whoever wrote the file chose is in none of Datapavan's sentences.
+        val screen = source("ui/Tunnels.kt").joinToString(" ")
+        for (words in listOf("tunnel_file_title", "tunnel_file_title_unnamed", "import_file_name", "import_file_name_note")) assertFalse(words, Regex("R\\.string\\.$words,").containsMatchIn(screen))
+    }
+
+    /** What Android is asked for the rule (PickedFile.mayDelete, held by PickedFilesTest), which answers on a phone alone. */
+    @Test
+    fun whatTheRuleAsksOfAndroidIsAskedOfIt() {
+        val document = source("tunnel/PickedDocument.kt")
+        document.body("fun mayDelete(").has(
+            "PickedFile.mayDelete( uri.authority,",
+            "document = { if (DocumentsContract.isDocumentUri(context, uri)) DocumentsContract.getDocumentId(uri) else null },",
+            "context.packageManager.resolveContentProvider(authority, 0)?.applicationInfo app != null && app.flags and ApplicationInfo.FLAG_SYSTEM != 0 },",
+            "supportsDelete = { flags(context, uri) and DocumentsContract.Document.FLAG_SUPPORTS_DELETE != 0 },",
+            "link = { link(context, uri) }, ) } catch (e: Exception) { false",
+        )
+        document.body("private fun flags(").has("DocumentsContract.Document.COLUMN_FLAGS", "if (cursor.moveToFirst()) cursor.getInt(0) else 0 } ?: 0")
+        document.joinToString(" ") { it.trim() }.has("private fun link(context: Context, uri: Uri): String? = context.contentResolver.openFileDescriptor(uri, \"r\")?.use { Os.readlink(\"/proc/self/fd/\${it.fd}\") }")
+        // Asked again just before the deletion, and the bytes read again.
+        document.body("fun delete(").has("return file.delete( mayDelete = { mayDelete(context, uri) }, read = { read(context, uri) }, delete = { DocumentsContract.deleteDocument(context.contentResolver, uri) }, )")
+        for (name in listOf("tunnel/PickedDocument.kt", "tunnel/PickedFiles.kt")) {
+            assertEquals("nothing of a file is logged or printed", emptyList<String>(), source(name).filter { Regex("\\bLog\\b|println|Trace\\b|Slog\\b").containsMatchIn(it) })
+        }
     }
 
     @Test

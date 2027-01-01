@@ -10,7 +10,7 @@ import java.security.MessageDigest
 class PickedFile private constructor(
     /** The document's address, as Android's documents screen gave it. */
     val address: String,
-    /** Its name for a sentence ([shownName]), or null where it has none to show. */
+    /** Its name as shown ([shownName]), or null where it has none to show. */
     val name: String?,
     private val hash: ByteArray,
     /** What it was picked in ([PickedFiles.era]): once that is over, it is not remembered any more. */
@@ -51,57 +51,94 @@ class PickedFile private constructor(
         }
     }
 
+    /** Whether [other] is the same file: the same bytes at the same place. */
+    internal fun sameAs(other: PickedFile): Boolean = address == other.address && MessageDigest.isEqual(hash, other.hash)
+
     override fun toString(): String = "PickedFile"
 
     companion object {
-        /** The longest name shown, in characters: the start and the end of a longer one. */
+        /** The longest name shown, in characters as a reader counts them: the start and the end of a longer one. */
         const val NAME_LENGTH = 64
         private const val NAME_END = 16
 
+        /** Android's own two places whose documents say where their file lies. */
+        private const val DOWNLOADS = "com.android.providers.downloads.documents"
+        private const val STORAGE = "com.android.externalstorage.documents"
+
+        /** How the ids of [STORAGE]'s documents begin on the phone's own volume; a card's or a stick's begin with its number. */
+        private val OWN_VOLUME = listOf("primary:", "home:")
+
         /**
-         * Android's own places for files on the phone itself. A cloud folder's provider may say of its files that they can be
-         * deleted, and would delete them on its server, for every device (ADR 0072, decision 1).
+         * Where an opened file lies in the phone's own storage, by each name that Android's providers open it under: the apps' own,
+         * the views of it that Android mounts for its processes (MediaProvider opens under `/mnt/user/0/`), and the folder beneath.
+         * A card or a stick stands there by its number in the place of `emulated`, or under `/mnt/media_rw/`.
          */
-        private val LOCAL = setOf(
-            "com.android.providers.downloads.documents",
-            "com.android.externalstorage.documents",
-            "com.android.providers.media.documents",
-        )
+        private val OWN_STORAGE = Regex("^/(storage|mnt/(user|runtime|pass_through|installer|androidwritable)/[^/]+)/emulated/|^/data/media/")
 
         /** The file at [address], read as [bytes], which stay the caller's; [era] is [PickedFiles.era] as it was picked. */
         fun of(address: String, name: String?, bytes: ByteArray, era: Any?) = PickedFile(address, shownName(name), sha256(bytes), era)
 
         /**
-         * Whether a chosen document may be deleted: its [authority] is exactly one of Android's own three, so that one with
-         * another user's number before it ("10@...", as of a work profile) is none; its address is a [document]'s; a
-         * [systemApp] answers for that authority; and the document's own flags allow it ([supportsDelete]). Asked in this
-         * order, so that nothing is asked of any other place.
+         * Whether a chosen document may be deleted: it lies in the phone's own storage, and Android's own provider answers for it.
+         * - Its [authority] is exactly one of Android's two, so that one with another user's number before it ("10@...", as of a
+         *   work profile) is none. A cloud folder's provider may say of its files that they can be deleted, and would delete them on
+         *   its server, for every device. Android's provider for media is left out, since its ids do not say which volume holds a file.
+         * - It is a [document], known by its id, or null where the address is no document's; a [systemApp] answers for that
+         *   authority; and the document's own flags allow it ([supportsDelete]).
+         * - It is on no card and no stick: [STORAGE]'s ids name the volume, and [DOWNLOADS], which lists a card's files too, is
+         *   asked for the file itself, whose [link] says where it lies. Where that cannot be read, or names a place not known
+         *   here, the file counts as elsewhere.
+         *
+         * Asked in this order, so that nothing is asked of any other place (ADR 0072, decision 1).
          */
-        fun mayDelete(authority: String?, document: () -> Boolean, systemApp: (String) -> Boolean, supportsDelete: () -> Boolean): Boolean =
-            authority != null && authority in LOCAL && document() && systemApp(authority) && supportsDelete()
+        fun mayDelete(authority: String?, document: () -> String?, systemApp: (String) -> Boolean, supportsDelete: () -> Boolean, link: () -> String?): Boolean {
+            val place = authority?.takeIf { it == DOWNLOADS || it == STORAGE } ?: return false
+            val id = document() ?: return false
+            if (!systemApp(place) || !supportsDelete()) return false
+            return if (place == STORAGE) OWN_VOLUME.any(id::startsWith) else link()?.let(OWN_STORAGE::containsMatchIn) == true
+        }
+
+        /** Letters and signs that show as nothing: the Hangul fillers and the empty Braille pattern. */
+        private val BLANK = setOf(0x115F, 0x1160, 0x3164, 0xFFA0, 0x2800)
+
+        /** What shows as nothing, moves the letters around it, or has no shape that every phone knows. */
+        private val UNSEEN = setOf(Character.CONTROL, Character.FORMAT, Character.SURROGATE, Character.PRIVATE_USE, Character.UNASSIGNED)
+
+        /** What is drawn onto the letter before it. Many in a row would reach into the lines above and below. */
+        private val MARKS = setOf(Character.NON_SPACING_MARK, Character.ENCLOSING_MARK, Character.COMBINING_SPACING_MARK)
+        private const val MARKS_IN_A_ROW = 2
 
         /**
-         * A file's own name for a sentence: what whoever wrote the file chose, so no line break, control or direction mark
-         * stays in it, spaces are made one, and of one longer than [NAME_LENGTH] its start and its end are shown; null where
-         * nothing is left of it.
+         * A file's own name as shown, on a line of its own: what whoever wrote the file chose. No line break, control or direction
+         * mark and nothing unseen stays in it, spaces are made one, a letter keeps [MARKS_IN_A_ROW] marks, and of a name longer
+         * than [NAME_LENGTH] its start and its end are shown; null where no letter, digit or sign is left.
          */
         fun shownName(name: String?): String? {
-            val kept = buildString {
-                for (c in name.orEmpty()) {
-                    when {
-                        c.isWhitespace() || Character.isSpaceChar(c) -> if (isNotEmpty() && last() != ' ') append(' ')
-                        Character.isISOControl(c) || Character.getType(c) == Character.FORMAT.toInt() -> Unit
-                        else -> append(c)
+            val space = ' '.code
+            val kept = mutableListOf<Int>()
+            var marks = 0
+            for (c in name.orEmpty().codePoints().toArray()) {
+                val type = Character.getType(c).toByte()
+                when {
+                    Character.isWhitespace(c) || Character.isSpaceChar(c) || c in BLANK -> if (kept.isNotEmpty() && kept.last() != space) kept += space
+                    type in UNSEEN -> Unit
+                    type in MARKS -> if (kept.isNotEmpty() && kept.last() != space && marks < MARKS_IN_A_ROW) {
+                        kept += c
+                        marks++
+                    }
+                    else -> {
+                        kept += c
+                        marks = 0
                     }
                 }
-            }.trim()
-            if (kept.length <= NAME_LENGTH) return kept.ifEmpty { null }
-            // Not between the two halves of a character outside the basic plane.
-            var start = NAME_LENGTH - NAME_END - 1
-            if (Character.isHighSurrogate(kept[start - 1])) start--
-            var end = kept.length - NAME_END
-            if (Character.isLowSurrogate(kept[end])) end++
-            return kept.substring(0, start) + "…" + kept.substring(end)
+            }
+            if (kept.lastOrNull() == space) kept.removeAt(kept.lastIndex)
+            if (kept.isEmpty()) return null
+            val shown = if (kept.size <= NAME_LENGTH) kept else {
+                // No mark of the end part is left to be drawn onto the "…".
+                kept.take(NAME_LENGTH - NAME_END - 1) + '…'.code + kept.takeLast(NAME_END).dropWhile { Character.getType(it).toByte() in MARKS }
+            }
+            return shown.toIntArray().let { String(it, 0, it.size) }
         }
 
         private fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
@@ -154,8 +191,12 @@ class PickedFiles {
      */
     fun standing(slot: Int, mark: Any?): PickedFile? = kept[slot]?.takeIf { it.answered && it.mark === mark }?.file
 
-    /** [standing], to be deleted now: remembered no more, for any slot, whatever comes of it. */
-    fun take(slot: Int, mark: Any?): PickedFile? = standing(slot, mark)?.also { file -> kept.values.removeIf { it.file.address == file.address } }
+    /**
+     * [file], to be deleted now, as the user answered of that one: null where the button of [slot] is another file's by now, or
+     * none's. It is remembered no more, for any slot, whatever comes of it; another file at the same place still is.
+     */
+    fun take(slot: Int, mark: Any?, file: PickedFile): PickedFile? =
+        standing(slot, mark)?.takeIf { it === file }?.also { kept.values.removeIf { of -> of.file.sameAs(file) } }
 
     /** The configurations there are: a file of any other is forgotten. */
     fun only(slots: Collection<Int>) {

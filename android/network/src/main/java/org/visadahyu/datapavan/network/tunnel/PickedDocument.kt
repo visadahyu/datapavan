@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.CancellationSignal
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
+import android.system.Os
 import androidx.core.net.toUri
 
 /**
@@ -22,22 +23,27 @@ internal object PickedDocument {
         }
     }
 
-    /** Whether Android lets it be deleted, and it stands on the phone itself. */
+    /** Whether Android lets it be deleted, and it lies in the phone's own storage. */
     fun mayDelete(context: Context, uri: Uri): Boolean = try {
         PickedFile.mayDelete(
             uri.authority,
-            document = { DocumentsContract.isDocumentUri(context, uri) },
-            // Android 11 and later tell of it because Advanced may see every app (QUERY_ALL_PACKAGES, ADR 0014): no <queries> entry names the three.
+            document = { if (DocumentsContract.isDocumentUri(context, uri)) DocumentsContract.getDocumentId(uri) else null },
+            // Android 11 and later tell of it because Advanced may see every app (QUERY_ALL_PACKAGES, ADR 0014): no <queries> entry names the two.
             systemApp = { authority ->
                 val app = context.packageManager.resolveContentProvider(authority, 0)?.applicationInfo
                 app != null && app.flags and ApplicationInfo.FLAG_SYSTEM != 0
             },
             supportsDelete = { flags(context, uri) and DocumentsContract.Document.FLAG_SUPPORTS_DELETE != 0 },
+            link = { link(context, uri) },
         )
-    } catch (e: RuntimeException) {
-        // A document that its provider no longer has, or refuses.
+    } catch (e: Exception) {
+        // A document that its provider no longer has, or refuses, or whose place cannot be read.
         false
     }
+
+    /** Where the file itself lies, as Linux says of it once its provider opened it for this process. */
+    private fun link(context: Context, uri: Uri): String? =
+        context.contentResolver.openFileDescriptor(uri, "r")?.use { Os.readlink("/proc/self/fd/${it.fd}") }
 
     private fun flags(context: Context, uri: Uri): Int =
         context.contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_FLAGS), null, null, null)?.use { cursor ->
