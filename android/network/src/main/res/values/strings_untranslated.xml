@@ -10,4 +10,7 @@
     <!-- On the network screen, in the place of other messages on adding a configuration: the user chose a file, a picture or a photo for it on a screen of
          Android's with "Keep nothing on this phone" on, and Android had ended the app meanwhile. Shown only after Advanced's own code. -->
     <string name="import_not_kept">Android closed Datapavan while you were choosing, so your choice was not kept. Nothing was added. Please choose again.</string>
+    <!-- In the same place: the phone has no screen lock, and its Android (12 to 14) then makes no key of the kind that "Keep nothing on this phone" asks
+         for. Said in place of "The phone's key store did not answer", which asks to try again. The quoted words are the setting's label. -->
+    <string name="tunnels_not_saved_no_lock">Not saved. This phone has no screen lock. With \"Keep nothing on this phone\" on, Datapavan cannot keep a configuration on this phone without one. Set a PIN, a pattern or a password in the phone\'s settings, then add the configuration again.</string>
 </resources>

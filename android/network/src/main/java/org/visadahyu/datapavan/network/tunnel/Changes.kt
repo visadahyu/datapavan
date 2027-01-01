@@ -21,6 +21,9 @@ object Changes {
         /** The Keystore did not wrap. */
         KEYSTORE,
 
+        /** Under ADR 0047's profile, on a phone that has no screen lock and keeps none without one ([TunnelStore.NeedsScreenLock]). */
+        NO_SCREEN_LOCK,
+
         /** The configuration the change names was removed meanwhile. */
         GONE,
 
@@ -42,6 +45,7 @@ object Changes {
     fun why(e: Exception): NotSaved = when (e) {
         is TunnelStore.SlotGone -> NotSaved.GONE
         is IOException -> NotSaved.STORAGE
+        is TunnelStore.NeedsScreenLock -> NotSaved.NO_SCREEN_LOCK
         is GeneralSecurityException, is ProviderException -> NotSaved.KEYSTORE
         else -> NotSaved.OTHER
     }

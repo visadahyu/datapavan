@@ -65,6 +65,7 @@ object Refusals {
     fun of(why: Changes.NotSaved): Int = when (why) {
         Changes.NotSaved.STORAGE -> R.string.tunnels_not_saved_storage
         Changes.NotSaved.KEYSTORE -> R.string.tunnels_not_saved_keystore
+        Changes.NotSaved.NO_SCREEN_LOCK -> R.string.tunnels_not_saved_no_lock
         Changes.NotSaved.GONE -> R.string.tunnels_not_saved_gone
         Changes.NotSaved.FULL -> R.plurals.refused_too_many
         Changes.NotSaved.OTHER -> R.string.tunnels_not_saved_other

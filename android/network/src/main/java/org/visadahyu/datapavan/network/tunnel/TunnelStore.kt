@@ -43,6 +43,13 @@ class TunnelStore(
     @Volatile
     var profileOn: () -> Boolean = { false }
 
+    /**
+     * Whether this phone makes no key that needs an unlocked phone, as key B does, because it has no screen lock: Android 12 to 14 without one
+     * (docs/ci-flakes.md, "Known failures of Android").
+     */
+    @Volatile
+    var screenLockMissing: () -> Boolean = { false }
+
     /** Writes a file's bytes to the disk, flushed; the tests' own fills up. */
     fun interface Disk {
         fun write(file: File, bytes: ByteArray)
@@ -74,6 +81,9 @@ class TunnelStore(
      * an empty store instead (the maintainer's word of 2026-11-20).
      */
     class StateLost : java.security.GeneralSecurityException("The configurations' state can no longer be opened")
+
+    /** Key B wraps nothing on this phone until it has a screen lock ([screenLockMissing]): trying again does not help. */
+    class NeedsScreenLock(cause: Exception) : java.security.GeneralSecurityException("No key that needs an unlocked phone without a screen lock", cause)
 
     /** Which of the two keys wrapped a file, by its first byte. */
     enum class Key(val mark: Byte) { A('a'.code.toByte()), B('b'.code.toByte()) }
@@ -334,8 +344,29 @@ class TunnelStore(
     }
 
     /** [plain] wrapped under [key], with the key's mark first. */
-    private fun sealed(key: Key, slot: Int, part: Wrap.Part, plain: ByteArray): ByteArray =
-        byteArrayOf(key.mark) + wrapOf(key).wrap(slot, part, plain)
+    private fun sealed(key: Key, slot: Int, part: Wrap.Part, plain: ByteArray): ByteArray = byteArrayOf(key.mark) + try {
+        wrapOf(key).wrap(slot, part, plain)
+    } catch (e: java.security.GeneralSecurityException) {
+        throw refused(key, e)
+    } catch (e: java.security.ProviderException) {
+        throw refused(key, e)
+    }
+
+    /**
+     * Why [key] did not wrap: [NeedsScreenLock] only where it is key B, the phone has no screen lock and makes no such key without one, and the Keystore
+     * answers all the same, since key A wraps at that moment; anything else, a busy Keystore among it, as it came ([e]).
+     */
+    private fun refused(key: Key, e: Exception): Exception {
+        if (key != Key.B || !screenLockMissing()) return e
+        return try {
+            wrap.wrap(0, Wrap.Part.STATE, ByteArray(0))
+            NeedsScreenLock(e)
+        } catch (busy: java.security.GeneralSecurityException) {
+            e
+        } catch (busy: java.security.ProviderException) {
+            e
+        }
+    }
 
     private fun wrapOf(key: Key): Wrap = if (key == Key.B) unlockedWrap else wrap
 
@@ -546,6 +577,10 @@ class TunnelStore(
                     KeystoreWrap(Stores.TUNNELS_KEY_B.name, unlockedOnly = true),
                 ).also {
                     it.profileOn = { Profile.on(app) }
+                    it.screenLockMissing = {
+                        android.os.Build.VERSION.SDK_INT in android.os.Build.VERSION_CODES.S..android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                            app.getSystemService(android.app.KeyguardManager::class.java)?.isDeviceSecure == false
+                    }
                     store = it
                 }
             }
