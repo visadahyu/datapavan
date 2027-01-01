@@ -130,10 +130,11 @@ carry_codes() {
 # What the check says of the answer of the edition $1, which was read whole. Android 10's emulator keeps no state of the start in its
 # keys' certificate, and the check then says that and no fact; it asks for the state last, after the root, the question, the app and
 # its signer, so that this word too tells that all of them were right.
+# Every answer that is judged here is for now only, so it is tied to no lasting key.
 SDK=$(adb shell getprop ro.build.version.sdk </dev/null | tr -d '\r')
 facts_told() { [ "$SDK" -ge 30 ]; }
 judged() {
-    if facts_told; then says "^result Facts\\(edition=$1, .*test=true\\)\$"; else says '^result NotMade\(why=STATE_NOT_TOLD,'; fi
+    if facts_told; then says "^result Facts\\(edition=$1, .*test=true, tied=null\\)\$"; else says '^result NotMade\(why=STATE_NOT_TOLD,'; fi
 }
 codes_of() { sed -n "s/^$1 codes=\([0-9]*\) .*/\1/p" <<<"$SAID"; }
 ask() {
