@@ -10,6 +10,10 @@ object DrawnCodes {
 
         /** For a dim or cracked screen: "larger codes, more of them". */
         LARGE(AnswerCodes.LARGE, 15),
+        ;
+
+        /** How many modules a side the codes of this size have. */
+        val side: Int get() = 17 + 4 * version
     }
 
     /** The question's digits, as they stand on the screen beside it. */
