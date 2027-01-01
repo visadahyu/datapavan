@@ -326,11 +326,12 @@ old_screens_gone() {
 # Whether Android lists a task of the package $1 in Recents that is not excluded.
 in_recents() {
     local line flags
-    # Each task's base intent, "intent={flg=0x... cmp=PACKAGE/...}" on Android 10 to 17: a task of the package counts
-    # unless its flags hold FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS (0x00800000), which setExcludeFromRecents sets.
+    # Each task's base intent, "intent={flg=0x... cmp=PACKAGE/...}" on Android 10 to 17, with "act=... cat=[...]" before the flags
+    # where the launcher's icon began the task: a task of the package counts unless its flags hold
+    # FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS (0x00800000), which setExcludeFromRecents sets (scripts/in-recents-test.sh).
     while IFS= read -r line; do
         case $line in *"intent={"*"cmp=$1/"*) ;; *) continue ;; esac
-        flags=$(sed -n 's/.*intent={flg=\(0x[0-9a-f]*\).*/\1/p' <<<"$line")
+        flags=$(sed -n 's/.*intent={\([^}]* \)\{0,1\}flg=\(0x[0-9a-f]*\) .*/\2/p' <<<"$line")
         [ -z "$flags" ] && return 0
         [ $((flags & 0x00800000)) -eq 0 ] && return 0
     done < <(adb shell dumpsys activity recents </dev/null | tr -d '\r')
