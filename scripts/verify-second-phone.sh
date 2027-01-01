@@ -14,22 +14,27 @@
 # 6. Basic answers its own question, with AndroidFreshKeys as Advanced did. Its codes are read as frames of the live camera: through the memory that the
 #    app shares with the isolated process.
 # 7. No key of an answer is left in either app. One that a killed process left is gone soon after the next start, in each edition.
-# 8. The pages of the phone that is checked, in Advanced, from its settings: the words of care first; the digits typed; the codes held, stepped
+# 8. The memory of both phones, which no page has yet, by the dump's commands. With "Keep nothing on this phone" a yes gives an answer for now only, and no lasting key. Without it
+#    Advanced answers as a phone that wants to be recognised: an unlocked phone, as every emulator is, is not remembered, and is where the lab's second switch lets it. At the next
+#    check, after both apps were ended, no change is seen. Without its lasting key Advanced says that it cannot answer as known, and its answer for now only is not
+#    recognised; nor is one with a new key, until Basic is told to remember that, nor those of another phone, in whose place Basic stands: with a key of its own and as if it were known.
+#    All of it goes as the setting is turned on, with a wipe, and under the setting as the screen goes dark. Android 10's emulator makes no result to remember.
+# 9. The pages of the phone that is checked, in Advanced, from its settings: the words of care first; the digits typed; the codes held, stepped
 #    and made larger; a rotation leaves the answer; the end.
-# 9. The pages of the phone that checks, in Basic, from the phone's page: the words of care first; the digits; a code read, and Android's
+# 10. The pages of the phone that checks, in Basic, from the phone's page: the words of care first; the digits; a code read, and Android's
 #    picker opened. Basic's process is killed there, as Android does for memory: back from the picker the digits and the code read are still
 #    there. The other codes make the result, with the limits under it, which a rotation leaves. The codes come from the lab's folder, handed
 #    over as the picker hands them, since no emulator photographs another, and Android gives no picture of a protected screen.
-# 10. The live camera, where the emulator has one: what it is for stands on the page before Android asks; a no leaves the pictures and is asked nothing more;
+# 11. The live camera, where the emulator has one: what it is for stands on the page before Android asks; a no leaves the pictures and is asked nothing more;
 #    a yes turns it on, and it says "No code seen" of a scene without one. It goes off as the page is left, behind another app, behind the notifications
 #    and with the screen, and comes back with the page alone. The app left at the result, and with no check open, the permission is given back from Android 13 on,
 #    and the result is still there. On an emulator without a camera there is no "Scan".
-# 11. The phone's own camera app, which Android opens for Basic only while it holds that permission: its photo is read and deleted. A photo from before a start
+# 12. The phone's own camera app, which Android opens for Basic only while it holds that permission: its photo is read and deleted. A photo from before a start
 #    goes under "Keep nothing on this phone", and stays without it for the page that may come back.
-# 12. With SCENE, the live camera reads a whole answer: SCENE names the file on this computer that the emulator shows its camera
+# 13. With SCENE, the live camera reads a whole answer: SCENE names the file on this computer that the emulator shows its camera
 #    (`emulator -camera-back imagefile:FILE`), and the codes are laid into its middle one after the other. Without it no code is ever seen by a live camera here, and
 #    the last lines say so.
-# 13. No process of the readers' outlives its check, and neither app crashed.
+# 14. No process of the readers' outlives its check, and neither app crashed.
 #
 # Only for emulators. It puts no app there: both editions' debug builds of this tree have to be on it already, Basic's as smoke.sh leaves
 # it and Advanced's as smoke-network.sh does (the proxies shard, scripts/emulator-shard.sh).
@@ -223,6 +228,129 @@ for app in "$BASIC" "$ADVANCED"; do
     adb shell am force-stop "$app" </dev/null
     within 30 no_keys "$app" || fail "$app's start left the key"
 done
+
+echo "== The memory of both phones, by the lab's commands: no page has it yet"
+# Basic asks again the phone that it remembers under the number $1, with the digits of their pair.
+ask_again() {
+    tell "$BASIC" verifier-ask-again "$1"
+    DIGITS=$(sed -n 's/^question \([0-9]\{24\}\)$/\1/p' <<<"$SAID")
+    [ "${DIGITS:1:5}" = "$PAIR" ] || fail "Basic asked phone $1 with the digits $DIGITS, and their pair is $PAIR"
+}
+# $1 answers Basic's question by its command $2, and Basic says what the answer says beside what it remembers.
+compares() {
+    carry "$BASIC" question "$1" question-in
+    tell "$1" "$2"
+    says "^question $DIGITS\$" || fail "$1 did not read the question from its code"
+    MEDIUM=$(codes_of answer)
+    [ "${MEDIUM:-0}" -ge 1 ] || fail "$1 did not answer to $2"
+    carry_codes "$1" answer "$MEDIUM" memory
+    tell "$BASIC" verifier-compare memory
+    echo "  $1, $2: $(sed -n 's/^told //p' <<<"$SAID")"
+}
+told() { says "^told $1" || fail "$2"; }
+# The app $1 says $3 to its command $2.
+gives() {
+    tell "$1" "$2"
+    says "^$3\$"
+}
+REMEMBERED=no_backup/remembered-phones
+no_memory_file() { [ -z "$(adb shell "run-as $BASIC ls $REMEMBERED 2>/dev/null" </dev/null | tr -d '\r')" ]; }
+if facts_told; then
+    ask
+    profile_off "$ADVANCED"
+    tell "$ADVANCED" verifier-keep-nothing on
+    compares "$ADVANCED" verifier-recognise
+    told 'First mayRemember=NO_LASTING_KEY$' "with \"Keep nothing on this phone\" a yes did not give an answer for now only"
+    gives "$ADVANCED" verifier-recognisers 'recognisers 0' || fail "with \"Keep nothing on this phone\" Advanced made a lasting key"
+    profile_off "$ADVANCED"
+    profile_off "$BASIC"
+
+    ask
+    PAIR=${DIGITS:1:5}
+    compares "$ADVANCED" verifier-recognise
+    told 'First mayRemember=NOT_VOUCHED_FOR$' "an unlocked phone is not told as one that cannot be remembered"
+    gives "$BASIC" verifier-remember 'remembering REFUSED' || fail "an unlocked phone was remembered"
+    no_memory_file || fail "Basic wrote a file for a phone that it may not remember"
+    gives "$ADVANCED" verifier-recognisers 'recognisers 1' || fail "Advanced has not one lasting key after one yes"
+    adb shell "run-as $BASIC touch $LAB/unlocked-phones-count" </dev/null
+    gives "$BASIC" verifier-remember 'remembering DONE' || fail "after a yes Basic did not remember the phone"
+    gives "$BASIC" verifier-remembered 'remembered 1' || fail "Basic does not remember one phone"
+    echo "  $(sed -n 's/^phone //p' <<<"$SAID" | cut -c1-110)"
+    ! no_memory_file || fail "what Basic remembers is in no file"
+    [ "$(adb exec-out run-as "$BASIC" cat "$REMEMBERED" </dev/null | grep -acE "$PAIR|[Gg]oogle|[0-9a-f]{20}")" = 0 ] || fail "what Basic remembers can be read in its file"
+
+    for app in "$BASIC" "$ADVANCED"; do adb shell am force-stop "$app" </dev/null; done
+    ask_again 1
+    compares "$ADVANCED" verifier-again
+    told 'NoChange newer=\[\]$' "the same phone at the next check is not told as unchanged"
+    no_keys "$ADVANCED" || fail "Advanced holds a fresh key of an answer"
+
+    echo "  the lasting key is gone"
+    gives "$ADVANCED" verifier-forget-recognisers 'forgotten true' || fail "Advanced could not forget who recognises it"
+    gives "$ADVANCED" verifier-recognisers 'recognisers 0' || fail "Advanced still has a lasting key"
+    ask_again 1
+    carry "$BASIC" question "$ADVANCED" question-in
+    tell "$ADVANCED" verifier-again
+    says '^known null$' && says '^answer NotAsKnown$' || fail "without its lasting key Advanced does not say that it cannot answer as known"
+    compares "$ADVANCED" verifier-answer
+    told 'NotRecognised why=FOR_NOW_ONLY ' "an answer for now only was taken for the phone that is remembered"
+    gives "$BASIC" verifier-remember 'remembering REFUSED' || fail "an answer for now only was remembered"
+    ask_again 1
+    compares "$ADVANCED" verifier-recognise
+    told 'NotRecognised why=NEW_KEY .*mayRemember=YES$' "a new lasting key was taken for the one that is remembered"
+    # Until the user says so, the old one is what the next answer is held against.
+    ask_again 1
+    compares "$ADVANCED" verifier-again
+    told 'NotRecognised why=ANOTHER_KEY ' "another lasting key was taken for the one that is remembered"
+    ask_again 1
+    compares "$ADVANCED" verifier-recognise
+    gives "$BASIC" verifier-remember 'remembering DONE' || fail "Basic did not remember the phone by its new key"
+    ask_again 1
+    compares "$ADVANCED" verifier-again
+    told 'NoChange newer=\[\]$' "the phone is not recognised by its new key"
+
+    echo "  another phone answers in its place"
+    ask_again 1
+    compares "$BASIC" verifier-recognise
+    told 'NotRecognised why=NEW_KEY ' "another phone was taken for the one that is remembered"
+    ask_again 1
+    compares "$BASIC" verifier-again
+    told 'NotRecognised why=ANOTHER_KEY ' "another phone that has a key for the same digits was taken for the one that is remembered"
+    ask_again 1
+    compares "$ADVANCED" verifier-again
+    told 'NoChange newer=\[\]$' "after another phone's answers the right one is not recognised"
+
+    echo "  all of it goes with the setting, with a wipe, and under the setting with the screen"
+    forgotten() { no_memory_file && gives "$BASIC" verifier-remembered 'remembered 0' && gives "$BASIC" verifier-recognisers 'recognisers 0'; }
+    gives "$BASIC" verifier-recognisers 'recognisers 1' || fail "Basic has not one lasting key of its own"
+    tell "$BASIC" verifier-keep-nothing on
+    within 60 forgotten || fail "with the setting turned on Basic kept a phone or a lasting key: $SAID"
+    ask
+    PAIR=${DIGITS:1:5}
+    compares "$ADVANCED" verifier-recognise
+    gives "$BASIC" verifier-remember 'remembering DONE' || fail "with the setting on Basic did not remember the phone for now"
+    gives "$BASIC" verifier-remembered 'remembered 1' || fail "with the setting on Basic does not remember the phone for now"
+    no_memory_file || fail "with the setting on what Basic remembers is on the disk"
+    screen_off_on
+    gives "$BASIC" verifier-remembered 'remembered 0' || fail "with the setting on a phone is remembered after the screen was off"
+    profile_off "$BASIC"
+    ask
+    PAIR=${DIGITS:1:5}
+    compares "$ADVANCED" verifier-recognise
+    gives "$BASIC" verifier-remember 'remembering DONE' || fail "Basic did not remember the phone again"
+    ask_again 1
+    compares "$BASIC" verifier-recognise
+    ! forgotten || fail "nothing is there for the wipe"
+    front "$BASIC"
+    dump "$BASIC" verifier-wipe >/dev/null
+    within 60 forgotten || fail "after a wipe Basic has a phone or a lasting key: $SAID"
+    gives "$ADVANCED" verifier-forget-recognisers 'forgotten true' || fail "Advanced could not forget who recognises it"
+    # The wipe leaves the lab's folder in a debug build, and no more of an unlocked phone is to be remembered.
+    adb shell "run-as $BASIC rm -f $LAB/unlocked-phones-count" </dev/null
+    echo "NOT RUN: what an update, an older system or another state of the start changes, and the secure chip: an emulator has one state for ever"
+else
+    echo "NOT RUN on API level $SDK: the memory: this emulator's answer makes no result that could be remembered"
+fi
 
 # --- The pages ---
 

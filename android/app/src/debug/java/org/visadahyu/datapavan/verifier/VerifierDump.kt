@@ -7,6 +7,8 @@ import android.os.ParcelFileDescriptor
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.ViewModelProvider
 import org.visadahyu.datapavan.qr.QrModules
+import org.visadahyu.datapavan.safety.Profile
+import org.visadahyu.datapavan.safety.Wipe
 import org.visadahyu.datapavan.ui.SecondPhoneModel
 import java.io.File
 import java.io.PrintWriter
@@ -27,6 +29,17 @@ import kotlin.concurrent.thread
  * - `verifier-pick PREFIX`: hands `PREFIX-1.png` and on to the page that reads codes now, as the picker hands over what the user marked.
  * - `verifier-leave`: makes a key as an answer does and leaves it, as a killed process would.
  * - `verifier-keys`: how many keys of answers this app's keystore holds.
+ *
+ * And of the memory of both phones, which no page has yet. Each of these stands for the yes of the person who has that phone:
+ * - `verifier-recognise [DIGITS]`: answers as `verifier-answer` does, as a phone that wants to be recognised from now on.
+ * - `verifier-again [DIGITS]`: the later answer, with the lasting key of the digits' pair; says first whether there is one.
+ * - `verifier-recognisers`: how many phones can recognise this one. `verifier-forget-recognisers`: forgets them all.
+ * - `verifier-ask-again N`: a new question of this phone, for the one that it remembers under that number.
+ * - `verifier-compare PREFIX`: reads the pictures as `verifier-check` does, and says what the answer says beside what is remembered.
+ * - `verifier-remember`: a yes to remembering what that answered.
+ * - `verifier-remembered`: what this phone remembers, but for its lasting keys. `verifier-forget-remembered`: forgets it.
+ * - `verifier-keep-nothing on|off`: the setting "Keep nothing on this phone", as its switch sets it. `verifier-wipe`: "Delete everything now", once it was confirmed.
+ *
  * - `verifier-said`: what the last command said, `done` in the last line once it is.
  *
  * Android cuts a dump after five seconds, so each runs on a thread of its own, and `verifier-said` is asked until it is done.
@@ -38,6 +51,10 @@ object VerifierDump {
     @Volatile
     private var asked: Asked? = null
 
+    /** What `verifier-compare` said last, for `verifier-remember`. */
+    @Volatile
+    private var told: Told? = null
+
     private val busy = AtomicBoolean()
 
     fun dump(context: Context, args: List<String>, writer: PrintWriter) {
@@ -45,7 +62,25 @@ object VerifierDump {
         when (args.first()) {
             "verifier-said" -> said.forEach(writer::println)
             "verifier-ask" -> begin { ask(app) }
-            "verifier-answer" -> begin { answer(app, args.getOrNull(1)) }
+            "verifier-answer" -> begin { answer(app, args.getOrNull(1)) { answeringOnThisPhone(app).forNowOnly(it) } }
+            "verifier-recognise" -> begin { answer(app, args.getOrNull(1)) { recognisersOnThisPhone(app).first(it, Yes.given()) } }
+            "verifier-again" -> begin {
+                answer(app, args.getOrNull(1)) { question ->
+                    recognisersOnThisPhone(app).run {
+                        say("known ${known(question.pair)}")
+                        later(question)
+                    }
+                }
+            }
+            "verifier-recognisers" -> begin { say("recognisers ${recognisersOnThisPhone(app).pairs()?.size}") }
+            "verifier-forget-recognisers" -> begin { say("forgotten ${recognisersOnThisPhone(app).forgetAll()}") }
+            "verifier-ask-again" -> begin { askAgain(app, args.getOrNull(1)?.toIntOrNull()) }
+            "verifier-compare" -> begin { compare(app, args.getOrElse(1) { "answer-in" }) }
+            "verifier-remember" -> begin { say("remembering ${told?.let { RememberedPhones(app).remember(it, Yes.given()) }}") }
+            "verifier-remembered" -> begin { remembered(app) }
+            "verifier-keep-nothing" -> begin { Profile.set(app, on = args.getOrNull(1) == "on").also { say("keeps nothing ${Profile.on(app)}") } }
+            "verifier-wipe" -> begin { Wipe.start(app, Wipe.Kind.FULL) }
+            "verifier-forget-remembered" -> begin { say("forgotten ${RememberedPhones(app).forgetAll()}") }
             "verifier-pick" -> pick(context, args.getOrElse(1) { "answer-in" }, writer)
             "verifier-check" -> begin { check(app, args.getOrElse(1) { "answer-in" }, asFrames = args.getOrNull(2) == "frames") }
             "verifier-leave" -> begin {
@@ -88,8 +123,16 @@ object VerifierDump {
 
     private fun open(file: File) = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
 
-    private fun ask(context: Context) {
-        val question = Asked.ask().also { asked = it }.question
+    private fun ask(context: Context) = ask(context, Asked.ask())
+
+    private fun askAgain(context: Context, number: Int?) {
+        val memory = RememberedPhones(context)
+        val phone = (memory.held() as? Held.Phones)?.phones?.firstOrNull { it.number == number } ?: return say("no phone $number")
+        ask(context, memory.ask(phone))
+    }
+
+    private fun ask(context: Context, asked: Asked) {
+        val question = asked.also { this.asked = it }.question
         draw(context, "question", DrawnCodes.of(question))
         say("question ${question.digits}")
     }
@@ -105,13 +148,13 @@ object VerifierDump {
         writer.println("picked ${pictures.size}")
     }
 
-    private fun answer(context: Context, digits: String?) {
+    private fun answer(context: Context, digits: String?, answer: (Question) -> Answered) {
         val question = when (val read = if (digits == null) QuestionReading.read(context, open(picture(context, "question-in"))) else QuestionReading.decode(digits.toByteArray(), IntArray(0))) {
             is QuestionReading.Read.Failed -> return say("question ${read.why}")
             is QuestionReading.Read.Whole -> read.question
         }
         say("question ${question.digits}")
-        when (val answered = answeringOnThisPhone(context).forNowOnly(question)) {
+        when (val answered = answer(question)) {
             is Answered.NotMade -> say("answer ${answered.why}")
             Answered.NotAsKnown -> say("answer NotAsKnown")
             is Answered.Answer -> for ((size, name) in listOf(DrawnCodes.Size.MEDIUM to "answer", DrawnCodes.Size.LARGE to "large")) {
@@ -132,6 +175,30 @@ object VerifierDump {
             }
             say("result ${reading.result()}")
         }
+    }
+
+    private fun compare(context: Context, prefix: String) {
+        val asked = asked ?: return say("no question")
+        AnswerReading(context, asked).use { reading ->
+            pictures(context, prefix).forEach { file -> say("picture ${file.name} ${reading.add(open(file))}") }
+            val now = reading.told(RememberedPhones(context)).also { told = it }
+            // What is remembered and the lasting keys are not said here: of these the script asks by `verifier-remembered`, and nobody for a key.
+            when (now) {
+                is Told.NotMade -> say("told ${now.result}")
+                is Told.First -> say("told First mayRemember=${now.mayRemember}")
+                is Told.NoChange -> say("told NoChange newer=${now.newer}")
+                is Told.Changed -> say("told Changed ${now.differences} mayRemember=${now.mayRemember}")
+                is Told.NotRecognised -> say("told NotRecognised why=${now.why} ${now.differences} mayRemember=${now.mayRemember}")
+            }
+        }
+    }
+
+    private fun remembered(context: Context) = when (val held = RememberedPhones(context).held()) {
+        is Held.Phones -> {
+            say("remembered ${held.phones.size}")
+            held.phones.forEach { say("phone ${it.number} way=${it.key.way} first=${it.first} last=${it.last} ${it.state}") }
+        }
+        Held.Closed, Held.Lost -> say("remembered $held")
     }
 
     /** What [file]'s picture comes to as a frame of the live camera: its brightness alone, and a row longer than it is, as a camera's are. */
