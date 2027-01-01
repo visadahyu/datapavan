@@ -890,11 +890,14 @@ was lost. The way round it is the switch: off, the configuration added, on again
   (`import_not_kept`). A photo's file goes once the network part begins its work again, by a screen, the tunnel or a tile; the camera's writing alone, which also starts
   its process, does not begin it, and then the page made anew lets go of the file. The process is known by a random number of its own in the page's saved state, which
   Android holds in memory with the task. While the VPN runs, Android has little reason to end it. Without the profile the choice waits for the lock, as before.
-- **Two limits of the screen's turning off, by reading: no run has shown either yet.** In both, Android's screen can still stand, with the lock closed, when the phone is unlocked again.
+- **Two limits of the screen's turning off, accepted by the maintainer on 2027-01-01 and told in the changelog.** In both, Android's screen can still stand, with the lock closed, when the phone is unlocked again.
   - On Android 14 and later with the VPN off, Android holds the screen-off for a process it keeps cached (the note under decision 3), as the network part's can be once another
     app's screen has stood on its page for a while. It hands it over once the process is active again, as when the answer comes: the request is then forgotten and the page ends.
-    That can take a while (on Android 14 some 20 s were seen for the audit's process, docs/ci-flakes.md, 2026-12-15). A right code given before it lands would bring what was chosen.
-  - On every version, where Android has ended both of Advanced's processes meanwhile, nobody hears that the screen turned off. An answer then comes to a new process, and is dropped as above.
+    *Seen on CI's Android 14 and 15 (run 53186729560):* right after the leave everything had ended once the phone was unlocked again; with the process frozen, after a look into another app, Android's
+    screen still stood, and a file picked there was not taken, no code was asked and every screen ended. *By reading:* the screen-off can take a while to land (on Android 14 some 20 s were seen for the
+    audit's process, docs/ci-flakes.md, 2026-12-15), and a right code given before it does would bring what was chosen. A job that keeps the process awake while a request is out would close this for some
+    ten minutes, and leave a line in Android's list of jobs: not built, since the limit would have to be told all the same.
+  - *By reading:* on every version, where Android has ended both of Advanced's processes meanwhile, nobody hears that the screen turned off. An answer then comes to a new process, and is dropped as above.
   - While the VPN runs, the network part's process is never cached, and everything ends at once.
 - **The audit's own two requests,** a data pack and the file for the public record, in both editions, never had the fault, as read in the code: the
   audit's screens are behind no lock, and under the profile only the screen's turning off, a wipe and the connected panic app end their task.
@@ -905,7 +908,7 @@ was lost. The way round it is the switch: off, the configuration added, on again
 
 **Checked by** JVM tests (`AskedTest`: the lock closed by the leave, what ends at each way out, what is due, the code before the choice, the screen's
 turning off, another process; 38 mutants of the rule, each failed by a test; `AskedWiringTest`, which reads in the sources that the page, the screen's turning off and the switch
-are tied to it) and, *not run yet*, `scripts/verify-wireguard-import.sh`, step 9, in the `wireguard` shard on Android 10, 12, 14 and 15: with the profile on, two of the three ways in,
+are tied to it) and `scripts/verify-wireguard-import.sh`, step 9, in the `wireguard` shard on Android 10, 12, 14 and 15: with the profile on, two of the three ways in,
 a file and a picture, since CI's emulators have no camera and the photo is checked only where one has it; Home from Android's screen, the phone turned at the code, a wrong code first, the screen turned off with
 Android's screen on top and with a file waiting, Home from the code, the process ended, and the switch turned on meanwhile; and, on Android 14 and 15, the screen turned off with the VPN off, of which it says what it
 sees and fails only where a file picked after it is taken. It also prints what `dumpsys activity recents` says of Advanced's task while Android's screen stands on it.

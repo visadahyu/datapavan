@@ -14,8 +14,10 @@ All notable changes to this project are documented here. The format follows
   - **Android's picture picker can cover only a part of the screen. Datapavan is then still open beneath it, without its code, until you leave.** So do not hand
     over the phone there.
   - If you leave Datapavan another way, or the phone's screen turns off, everything closes as before, and what you chose is not kept.
-  - In two cases Android's screen can still be open when you unlock the phone again: on Android 14 and later while Datapavan's VPN is off, and on any Android that has
-    closed Datapavan meanwhile to free memory. Datapavan stays locked then. This is not tested on a phone yet.
+  - **In two cases Android's screen can still be open when you unlock the phone again.** One is on Android 14 and later with Datapavan's VPN off, if you went to another app
+    meanwhile. The other is where Android closed Datapavan meanwhile to free memory. Whoever holds your unlocked phone can then see that you were choosing a file. Datapavan
+    itself stays locked. In our tests of the first case, a file chosen there was not taken, and everything closed. To be safe, go back from Android's screen before you put the
+    phone down. Tested on Android's emulators, not on a phone.
   - While you choose, the phone's list of recent apps can show Datapavan, with the names of your files. If you leave Android's screen with Home, it stays open behind until
     the phone's screen turns off.
 - Advanced: on Android 12 to 14, a phone without a screen lock cannot keep a WireGuard configuration with "Keep nothing on this phone" on. Datapavan now says so, where
