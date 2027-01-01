@@ -30,7 +30,9 @@ All notable changes to this project are documented here. The format follows
 
 - Advanced: **the file a WireGuard configuration came from can be deleted** (ADR 0072). It holds the private key, and stays where your browser saved it. Once the configuration's
   server answered for the first time, a button deletes the file you chose, after a question. Datapavan cannot give it back.
-  - It is there only for a file on the phone itself, in a place of Android's own such as Downloads, and not for a cloud folder, where it could go from your other devices too. A picture has no such button.
+  - It is there only for a file in the phone's own storage that you picked from Downloads or from the phone's folders. A file on a memory card, on a USB stick or in a cloud folder has no such button, nor has a
+    picture, and a file picked from "Recent" may have none.
+  - If an app keeps the file's folder the same on your other devices, the file may be deleted there too. The question says so.
   - It is there only until you close the page: Datapavan keeps nothing that says where the file is. If the file was changed meanwhile, it is left alone.
   - It deletes that one file. A second download, a backup or a synced copy still opens the tunnel until whoever gave you the file cancels its key.
 

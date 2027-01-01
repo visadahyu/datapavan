@@ -170,8 +170,8 @@ Chaining also contains an untrusted tool (see [RESTRICTED-REGIONS.md](RESTRICTED
   to confirm, never applied silently. Since any app can put a file into Downloads under a provider's name, it asks to compare
   the server's address with the page where the configuration was made, and says that the file's name proves nothing
   ([ADR 0072](decisions/0072-a-providers-wireguard-file.md)). Once the configuration had its first handshake, a button deletes the
-  chosen file, whose copy of the private key anyone who can read it could use: only a file in one of Android's own places on the
-  phone, only the very bytes that were read, and only while the page is open, since nothing of it is written down. Advanced keeps at most eight, each wrapped with AES-256-GCM under an Android
+  chosen file, whose copy of the private key anyone who can read it could use: only a file in the phone's own storage, picked from
+  Downloads or from the phone's folders, only the very bytes that were read, and only while the page is open, since nothing of it is written down. Advanced keeps at most eight, each wrapped with AES-256-GCM under an Android
   Keystore key, in StrongBox where the phone has one; the text is opened only to be handed to the engine, and
   zeroed. Each app's way, directly, through the tool or through one configuration, is set in one place on the network
   screen; removing a configuration asks whether its apps wait or go their other way, never directly unasked.
