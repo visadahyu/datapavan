@@ -149,28 +149,44 @@ routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 # Whether the first configuration's tunnel has a handshake, as the engine says it.
 had_handshake() { [[ $(state_of 1) =~ ^[0-9]+\  ]]; }
 no_handshake() { [[ $(state_of 1) == "- "* ]]; }
-# From the network screen's top to the first configuration's last button: the one for its file would stand a few lines above it, on the same screen.
-on_first_card() {
-    local _
-    for _ in $(seq 1 40); do has_id tunnel-remove-1 && return 0; drag_up; done
-    return 1
+# Walks the network screen from its top to the first configuration's last button, Remove, and leaves in $WALKED whether the button for its file, which stands
+# above that one, was on any screen of the way. Half screens overlap, so that none is passed over, and no step is made on a dump that was not written.
+walk_first_card() {
+    local _ screen
+    WALKED=""
+    network_screen
+    for _ in $(seq 1 50); do
+        if ! dump_screen || ! screen=$(adb shell cat "$DUMP" 2>/dev/null </dev/null) || [ -z "$screen" ]; then
+            sleep 1
+            continue
+        fi
+        if grep -qF 'resource-id="tunnel-file-1"' <<<"$screen"; then WALKED=button; return 0; fi
+        if grep -qF 'resource-id="tunnel-remove-1"' <<<"$screen"; then WALKED=none; return 0; fi
+        drag_up
+    done
+    fail "$1: the first configuration does not show on the network screen"
 }
-no_file_button_now() { on_first_card && gone_id tunnel-file-1; }
 # No button for the file while there is no handshake. Where Android's own traffic began the tunnel meanwhile, the step says that it asked nothing.
 no_file_button() {
-    network_screen
-    on_first_card || fail "$1: the first configuration does not show"
-    if gone_id tunnel-file-1; then
-        no_handshake && echo "ok: $1, no button for the file" || echo "ok: $1, no button for the file, though a handshake came as the screen was read"
+    walk_first_card "$1"
+    if [ "$WALKED" = none ]; then
+        echo "ok: $1, no button for the file (its tunnel: $(state_of 1))"
     elif no_handshake; then
         fail "$1, the button that deletes the file stands"
     else
         echo "NOT RUN: $1: the tunnel has a handshake already ($(state_of 1)), so its button may stand"
     fi
 }
+# The network screen in front as it was left, or at its top where the element $1 is not on it: tap_tag goes down from there.
+network_screen_near() {
+    adb shell input keyevent KEYCODE_WAKEUP </dev/null
+    start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top >/dev/null
+    sleep 1
+    has_id "$1" || scroll_to_top
+}
 # Replaces the first configuration from the file, or from the file $1 in the place $2, and waits for the engine to have it: a new tunnel, no handshake.
 replaces_first() {
-    network_screen
+    network_screen_near tunnel-replace-1
     opens_picker tunnel-replace-1 || fail "the configuration has no way to replace it, or its button opened nothing in three taps"
     pick_file "$@"
     within 20 has_id tunnel-confirm || fail "no confirmation after the file was picked to replace the first configuration"
@@ -282,7 +298,7 @@ document_leaves() {
 }
 # The button for the file, asked and answered with yes.
 deletes_file() {
-    network_screen
+    network_screen_near tunnel-file-1
     tap_tag tunnel-file-1 || fail "$1: the configuration had its handshake ($(state_of 1)), and no button for its file stands"
     within 10 has_id tunnel-file-question || fail "$1: the button for the file asks nothing"
     grep -q 'text="Delete wg-import-one.conf?"' <<<"$(screen_text)" || fail "$1: the question does not name the file"
@@ -298,12 +314,12 @@ screen_has "Deleted from where you picked it." || fail "the deletion is not said
 within 10 file_gone || fail "the file is still in Downloads after Android said that it deleted it"
 within 10 no_file_rows || fail "MediaStore still lists the file after its deletion"
 document_leaves "after the deletion"
-no_file_button_now || fail "the button stands after the file was deleted"
+has_id tunnel-file-said-1 && gone_id tunnel-file-1 || fail "the button stands after the file was deleted"
 echo "ok: the button for the file came with the configuration's first handshake; the file is gone from Downloads and from MediaStore ($rows rows before)"
 
 # 1c. The configuration replaced from a file of the same name: the tunnel of before is no handshake of this one's. Then the file is written anew at the
 # same place, and left alone.
-network_screen
+network_screen_near tunnel-replace-1
 opens_picker tunnel-replace-1 || fail "the configuration has no way to replace it, or its button opened nothing in three taps"
 sleep 3
 echo "measure: after the deletion Android's documents screen, as it opens, $(screen_has wg-import-one.conf && echo "still lists the file" || echo "does not list the file"): $(screen_text | grep -o 'text="[^"]\+"' | head -8 | paste -sd ' ' -)"
@@ -334,8 +350,8 @@ grep -q '^document kept ' <<<"$(workload_log)" || fail "the workload app did not
 replaces_first wg-import-own.conf "Datapavan workload files"
 document_leaves "with a file picked from an app's own place" asked
 first_handshake "the configuration from an app's own place"
-network_screen
-on_first_card && gone_id tunnel-file-1 || fail "a file from an installed app's own place has the button that deletes it"
+walk_first_card "the configuration from an app's own place"
+[ "$WALKED" = none ] || fail "a file from an installed app's own place has the button that deletes it"
 workload --ez document-there true
 grep -qx "document there" <<<"$(workload_log)" || fail "the file in the installed app's own place is gone"
 echo "ok: a file picked from a place of an installed app's own, which says that it lets it be deleted, has no button and is still there"
