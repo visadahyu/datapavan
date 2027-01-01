@@ -39,14 +39,20 @@ internal data class RememberedPhone(
     val name: String?,
     val key: LastingKey,
     val state: PhoneState,
-    /** The day since which nothing but an update was seen: of the first check, or of the last "Remember this from now on". */
+    /** The day since which nothing but an update was seen: of the first check, or of the last "Remember this from now on". Never one before the list that was held against it. */
     val first: LocalDate,
     /** The day of the last check that found no change. */
     val last: LocalDate,
 )
 
 /** What may be another at a later check, in the order in which it is told: how the system was started before all else. */
-internal enum class Value { LOCK_STATE, BOOT_STATE, BOOT_KEY, MODEL, ANDROID, SYSTEM_PATCH, VENDOR_PATCH, BOOT_PATCH, BOOT_HASH }
+internal enum class Value {
+    LOCK_STATE, BOOT_STATE, BOOT_KEY,
+
+    /** Whether a secure chip answered or the trusted environment, and which edition of Datapavan: with either another, the phone is not recognised. A new key can come with both, unseen. */
+    CHIP, EDITION,
+    MODEL, ANDROID, SYSTEM_PATCH, VENDOR_PATCH, BOOT_PATCH, BOOT_HASH,
+}
 
 /** How a value differs from the one that is remembered. */
 internal enum class How {
@@ -81,6 +87,8 @@ internal data class Differences(val changes: List<Change>, val newer: List<Value
             other(Value.LOCK_STATE, before.deviceLocked, now.deviceLocked)
             other(Value.BOOT_STATE, before.verifiedBoot, now.verifiedBoot)
             other(Value.BOOT_KEY, before.bootKey, now.bootKey)
+            other(Value.CHIP, before.chip, now.chip)
+            other(Value.EDITION, before.edition, now.edition)
             other(Value.MODEL, before.model, now.model)
             val versions = listOf(PhoneState::osVersion, PhoneState::osPatchLevel, PhoneState::vendorPatchLevel, PhoneState::bootPatchLevel)
             listOf(Value.ANDROID, Value.SYSTEM_PATCH, Value.VENDOR_PATCH, Value.BOOT_PATCH).zip(versions).forEach { (value, of) -> version(value, of(before), of(now)) }
@@ -128,8 +136,11 @@ internal sealed interface Told {
     /** Nothing was remembered for the question's [pair], so there is nothing to compare with yet. */
     data class First(val pair: String, val facts: CheckResult.Facts, val mayRemember: MayRemember) : Told
 
-    /** The same key answered, and nothing is another than in [phone], as it was remembered until now, but what an update makes [newer]. That is remembered already. */
-    data class NoChange(val phone: RememberedPhone, val facts: CheckResult.Facts, val newer: List<Value>) : Told
+    /**
+     * The same key answered, and nothing is another than in [phone], as it was remembered until now, but what an update makes [newer]. [isWritten] says whether that and this day are
+     * remembered now. Where they are not, the next check is held against what was there before: a phone that went back to an older system meanwhile would be told as one without a change.
+     */
+    data class NoChange(val phone: RememberedPhone, val facts: CheckResult.Facts, val newer: List<Value>, val isWritten: Boolean) : Told
 
     /** The same key answered, and something changed. [phone] stays as it is remembered until the user says "Remember this from now on". */
     data class Changed(val phone: RememberedPhone, val facts: CheckResult.Facts, val differences: Differences, val mayRemember: MayRemember) : Told
@@ -141,7 +152,7 @@ internal sealed interface Told {
     data class NotRecognised(val phone: RememberedPhone, val why: Unrecognised, val facts: CheckResult.Facts?, val differences: Differences?, val mayRemember: MayRemember) : Told
 
     companion object {
-        /** What [result] of a question with the digits of [pair] says beside [before], which is what is remembered for them, or null where nothing is. */
+        /** What [result] of a question with the digits of [pair] says beside [before], which is what is remembered for them, or null where nothing is. It writes nothing ([NoChange.isWritten]). */
         fun of(pair: String, before: RememberedPhone?, result: CheckResult, mayRemember: (CheckResult.Facts) -> MayRemember): Told = when (result) {
             is CheckResult.NotMade ->
                 if (before == null || result.why != WhyNot.ANOTHER_KEY) NotMade(result) else NotRecognised(before, Unrecognised.ANOTHER_KEY, null, null, MayRemember.NO_LASTING_KEY)
@@ -160,7 +171,7 @@ internal sealed interface Told {
             return when {
                 why != null -> NotRecognised(before, why, facts, differences, mayRemember)
                 differences.changes.isNotEmpty() -> Changed(before, facts, differences, mayRemember)
-                else -> NoChange(before, facts, differences.newer)
+                else -> NoChange(before, facts, differences.newer, isWritten = false)
             }
         }
     }

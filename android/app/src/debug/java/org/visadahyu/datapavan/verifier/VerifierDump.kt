@@ -128,7 +128,7 @@ object VerifierDump {
     private fun askAgain(context: Context, number: Int?) {
         val memory = RememberedPhones(context)
         val phone = (memory.held() as? Held.Phones)?.phones?.firstOrNull { it.number == number } ?: return say("no phone $number")
-        ask(context, memory.ask(phone))
+        ask(context, memory.ask(phone) ?: return say("no question"))
     }
 
     private fun ask(context: Context, asked: Asked) {
@@ -186,7 +186,7 @@ object VerifierDump {
             when (now) {
                 is Told.NotMade -> say("told ${now.result}")
                 is Told.First -> say("told First mayRemember=${now.mayRemember}")
-                is Told.NoChange -> say("told NoChange newer=${now.newer}")
+                is Told.NoChange -> say("told NoChange newer=${now.newer} isWritten=${now.isWritten}")
                 is Told.Changed -> say("told Changed ${now.differences} mayRemember=${now.mayRemember}")
                 is Told.NotRecognised -> say("told NotRecognised why=${now.why} ${now.differences} mayRemember=${now.mayRemember}")
             }

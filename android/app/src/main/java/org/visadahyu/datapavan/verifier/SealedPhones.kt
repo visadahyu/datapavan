@@ -1,6 +1,7 @@
 package org.visadahyu.datapavan.verifier
 
 import android.content.Context
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
@@ -18,7 +19,6 @@ import org.visadahyu.datapavan.verifier.RecordParts.text
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.io.File
-import java.io.IOException
 import java.nio.BufferUnderflowException
 import java.nio.ByteBuffer
 import java.security.GeneralSecurityException
@@ -43,12 +43,13 @@ internal sealed interface Unsealed {
 
 /** The key that the phones which are remembered are sealed under; the keystore's on a phone ([KeystoreSeal]), another in tests. */
 internal interface Seal {
-    /** [plain], sealed; throws where the keystore fails. */
+    /** [plain], sealed, by a key that this makes where there is none; throws where the keystore fails. */
     fun seal(plain: ByteArray): ByteArray
 
+    /** What was [sealed]; throws where the keystore fails, which is the same as [Unsealed.Closed]. */
     fun open(sealed: ByteArray): Unsealed
 
-    /** Destroys the key: nothing that it sealed opens again. */
+    /** Destroys the key, if there is one: nothing that it sealed opens again. Throws where the keystore fails. */
     fun destroy()
 }
 
@@ -62,34 +63,44 @@ internal class SealedPhones(private val file: File, private val io: LockedFile.I
 
     override fun read(): Held {
         if (!exists) return Held.Phones(emptyList())
-        return when (val opened = io.read(file)?.let(seal::open)) {
+        return when (val opened = io.read(file)?.let(::opened)) {
             null, Unsealed.Closed -> Held.Closed
             Unsealed.Lost -> Held.Lost
             is Unsealed.Plain -> PhonesRecord.decode(opened.bytes)?.let(Held::Phones) ?: Held.Lost
         }
     }
 
+    /** A keystore's errors come in many forms: a GeneralSecurityException, a ProviderException, and an IllegalStateException where its service is gone. None of them says that anything is lost. */
+    private fun opened(sealed: ByteArray): Unsealed = try {
+        seal.open(sealed)
+    } catch (_: Exception) {
+        Unsealed.Closed
+    }
+
     override fun write(phones: List<RememberedPhone>): Boolean = try {
         val plain = PhonesRecord.encode(phones)
+        // A key without a file sealed nothing that is still there, and may be one that this phone made and cannot use.
+        if (!exists) seal.destroy()
         val sealed = seal.seal(plain)
-        // A keystore that does not open what it just sealed must not cost what is there.
-        val opens = (seal.open(sealed) as? Unsealed.Plain)?.bytes.contentEquals(plain)
+        // What does not open again, or would be no record when it does, must not cost what is there.
+        val opens = PhonesRecord.decode(plain) != null && (opened(sealed) as? Unsealed.Plain)?.bytes.contentEquals(plain)
         if (opens) io.write(file, sealed)
-        opens
-    } catch (_: IOException) {
-        false
-    } catch (_: GeneralSecurityException) {
-        false
-    } catch (_: RuntimeException) {
-        // A keystore's errors come in this form too (ProviderException, and an IllegalStateException for what it gives).
+        // Android's AtomicFile only logs that a file could not be synced or renamed.
+        opens && io.read(file).contentEquals(sealed)
+    } catch (_: Exception) {
         false
     }
 
-    /** The key first, so that nothing that flash still holds can be read, whatever becomes of the file. */
+    /** The key first, so that nothing that flash still holds can be read; and the file whatever became of the key. */
     override fun forget(): Boolean {
-        seal.destroy()
+        val isDestroyed = try {
+            seal.destroy()
+            true
+        } catch (_: Exception) {
+            false
+        }
         io.delete(file)
-        return !exists
+        return isDestroyed && !exists
     }
 
     companion object {
@@ -98,8 +109,8 @@ internal class SealedPhones(private val file: File, private val io: LockedFile.I
 }
 
 /**
- * AES-256-GCM under a key that the Android keystore made and never gives out, in the secure chip where there is one and it takes the key. It works on an unlocked phone alone
- * (from Android 12 on the keystore itself sees to that), which a check needs anyway.
+ * AES-256-GCM under a key that the Android keystore made and never gives out, in the secure chip where there is one and it takes the key. Where [needsUnlocked] says so it works on an
+ * unlocked phone alone, which a check needs anyway.
  */
 internal object KeystoreSeal : Seal {
     private const val PROVIDER = "AndroidKeyStore"
@@ -134,18 +145,19 @@ internal object KeystoreSeal : Seal {
             Unsealed.Lost
         } catch (_: KeyPermanentlyInvalidatedException) {
             Unsealed.Lost
-        } catch (_: GeneralSecurityException) {
-            Unsealed.Closed
-        } catch (_: ProviderException) {
-            Unsealed.Closed
         }
     }
 
-    override fun destroy() = try {
-        store.deleteEntry(Stores.REMEMBERED_PHONES_KEY.name)
-    } catch (_: GeneralSecurityException) {
-        // The file goes all the same.
+    override fun destroy() {
+        if (store.containsAlias(Stores.REMEMBERED_PHONES_KEY.name)) store.deleteEntry(Stores.REMEMBERED_PHONES_KEY.name)
     }
+
+    /**
+     * Whether the key is made for an unlocked phone alone (`setUnlockedDeviceRequired`) on the Android version [sdk]: not on 12 to 14. There Android refuses such a key on a phone without
+     * a screen lock, deletes it as the screen lock is taken off, and does not let it be used after an unlocking by a face; its own documentation advises it from 15 on (docs/ci-flakes.md,
+     * "Known failures of Android"). Whoever can run code as Datapavan can use the key there on a locked phone too (ADR 0071, "As built").
+     */
+    fun needsUnlocked(sdk: Int): Boolean = sdk !in Build.VERSION_CODES.S..Build.VERSION_CODES.UPSIDE_DOWN_CAKE
 
     private fun made(): SecretKey {
         for (chip in listOf(true, false)) {
@@ -153,7 +165,7 @@ internal object KeystoreSeal : Seal {
                 .setKeySize(256)
                 .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                 .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                .setUnlockedDeviceRequired(true)
+                .setUnlockedDeviceRequired(needsUnlocked(Build.VERSION.SDK_INT))
                 .setIsStrongBoxBacked(chip)
                 .build()
             try {

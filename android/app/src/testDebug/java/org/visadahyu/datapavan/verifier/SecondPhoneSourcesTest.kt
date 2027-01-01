@@ -78,6 +78,7 @@ class SecondPhoneSourcesTest {
         stands("at a start", "{ if (Profile.on(context)) SecondPhoneKept.forget(context) }", sources.getValue("SecondPhoneStart.kt"))
         stands("both of them", "fun forget(context: Context) = forget(SealedPhones.of(context)) { recognisersOnThisPhone(context).forgetAll() }", sources.getValue("SecondPhoneKept.kt"))
         stands("under the setting in memory alone", "{ if (Profile.on(context)) SessionPhones else SealedPhones.of(context) }", sources.getValue("RememberedPhones.kt"))
+        stands("the key's tie to an unlocked phone", ".setUnlockedDeviceRequired(needsUnlocked(Build.VERSION.SDK_INT))\n", sources.getValue("SealedPhones.kt"))
         stands("under the setting no lasting key", "{ Profile.on(context) }, AndroidFreshKeys::meaning)", sources.getValue("AndroidFreshKeys.kt"))
     }
 

@@ -57,28 +57,32 @@ internal class RememberedPhones(
     /** What is remembered, in the order in which it was first. */
     fun held(): Held = synchronized(LOCK) { place().read() }
 
-    /** New digits for [phone], or for one that nothing is remembered of: then of a pair that no phone here has, so that none is taken for another. */
-    fun ask(phone: RememberedPhone?): Asked = Asked.ask(pairFor(phone))
+    /**
+     * New digits for [phone], or for one that nothing is remembered of: then of a pair that no phone here has, so that none is taken for another. Null where what is remembered cannot
+     * be read, since nobody knows then which pairs there are; the answer could not be held against it either ([WhyNot.MEMORY_CLOSED]).
+     */
+    fun ask(phone: RememberedPhone?): Asked? = pairFor(phone)?.let(Asked::ask)
 
-    internal fun pairFor(phone: RememberedPhone?): String {
+    internal fun pairFor(phone: RememberedPhone?): String? {
         if (phone != null) return phone.pair
-        val taken = (held() as? Held.Phones)?.phones.orEmpty().map { it.pair }.toSet()
+        val taken = (held() as? Held.Phones ?: return null).phones.map { it.pair }.toSet()
         return generateSequence { Question.ask().pair }.first { it !in taken }
     }
 
     /**
      * What [result], of a question with the digits of [pair], says beside [before]: what [held] gave for that pair before the check, whose lasting key the
-     * check was given. Where nothing changed but what an update makes newer, that is remembered here and now, as the ordinary case.
+     * check was given. Where nothing changed but what an update makes newer, that is remembered here and now, as the ordinary case; whether it is, is told ([Told.NoChange.isWritten]).
      */
-    fun told(pair: String, before: RememberedPhone?, result: CheckResult): Told = Told.of(pair, before, result, ::mayRemember).also { told ->
-        if (told is Told.NoChange) synchronized(LOCK) {
-            val place = place()
-            val phones = (place.read() as? Held.Phones)?.phones.orEmpty()
-            // Gone or another since the check began: then there is nothing to bring up to date.
-            if (told.phone in phones) {
-                place.write(phones.map { if (it == told.phone) it.copy(state = PhoneState(told.facts), last = maxOf(it.last, today())) else it })
-            }
-        }
+    fun told(pair: String, before: RememberedPhone?, result: CheckResult): Told = when (val told = Told.of(pair, before, result, ::mayRemember)) {
+        is Told.NoChange -> told.copy(isWritten = broughtUpToDate(told))
+        else -> told
+    }
+
+    private fun broughtUpToDate(told: Told.NoChange): Boolean = synchronized(LOCK) {
+        val place = place()
+        val phones = (place.read() as? Held.Phones)?.phones.orEmpty()
+        // Gone or another since the check began: then there is nothing to bring up to date.
+        told.phone in phones && place.write(phones.map { if (it == told.phone) it.copy(state = PhoneState(told.facts), last = maxOf(it.last, today())) else it })
     }
 
     private fun mayRemember(facts: CheckResult.Facts): MayRemember = when {
@@ -97,7 +101,7 @@ internal class RememberedPhones(
         /** As many are remembered as there is room for ([MOST]). */
         FULL,
 
-        /** It could not be written, or what is remembered is another than when the check was made. What was there still is. */
+        /** It could not be written, or what is remembered is another than when the check was made. What was there still is, unless the disk itself failed in the writing. */
         FAILED,
     }
 
@@ -121,7 +125,8 @@ internal class RememberedPhones(
             val place = place()
             val phones = (place.read() as? Held.Phones)?.phones ?: return Remembering.FAILED
             val now = phones.firstOrNull { it.pair == pair }
-            val day = today()
+            // A clock that lost its time gives a day of years ago, and "no change seen since" would reach back to it. It is no day before that of the list which the answer was held against.
+            val day = maxOf(today(), facts.withdrawnKeysOf ?: LocalDate.MIN)
             val next = RememberedPhone(
                 pair, before?.number ?: generateSequence(1) { it + 1 }.first { number -> phones.none { it.number == number } }, name?.let(::named) ?: before?.name, key,
                 PhoneState(facts), day, day,

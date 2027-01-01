@@ -72,6 +72,8 @@ class RememberedPhonesTest {
             state.copy(deviceLocked = false) to change(Value.LOCK_STATE, How.OTHER),
             state.copy(verifiedBoot = 1) to change(Value.BOOT_STATE, How.OTHER),
             state.copy(bootKey = "cc".repeat(32)) to change(Value.BOOT_KEY, How.OTHER),
+            state.copy(chip = true) to change(Value.CHIP, How.OTHER),
+            state.copy(edition = AnswerEdition.ADVANCED) to change(Value.EDITION, How.OTHER),
             state.copy(model = CheckResult.Model("Google", "Pixel 9")) to change(Value.MODEL, How.OTHER),
             state.copy(model = null) to change(Value.MODEL, How.NOT_TOLD),
             state.copy(osVersion = 150_000) to change(Value.ANDROID, How.OLDER),
@@ -116,17 +118,50 @@ class RememberedPhonesTest {
     fun `no change is told only of the same key and the same values, and an update is remembered with it`() {
         val phone = remembered("Maryam")
         today = today.plusDays(40)
-        assertEquals(Told.NoChange(phone, facts, emptyList()), memory.told(phone.pair, phone, facts))
+        assertEquals(Told.NoChange(phone, facts, emptyList(), isWritten = true), memory.told(phone.pair, phone, facts))
         val later = phone.copy(last = today)
         assertEquals(listOf(later), place.phones)
         val updated = facts.copy(osPatchLevel = 202_701, bootHash = "dd".repeat(32))
-        assertEquals(Told.NoChange(later, updated, listOf(Value.SYSTEM_PATCH)), memory.told(later.pair, later, updated))
+        assertEquals(Told.NoChange(later, updated, listOf(Value.SYSTEM_PATCH), isWritten = true), memory.told(later.pair, later, updated))
         assertEquals(listOf(later.copy(state = PhoneState(updated))), place.phones)
         // A clock that was set back does not make the last check an earlier one.
         val now = place.phones.single()
         today = today.minusDays(90)
         memory.told(now.pair, now, updated)
         assertEquals(listOf(now), place.phones)
+    }
+
+    /** Else a phone that went back to an older system is told at the next check as one that did not change, and nobody was told why. */
+    @Test
+    fun `an update that could not be written down is told as such`() {
+        val phone = remembered()
+        val updated = facts.copy(osPatchLevel = 202_701)
+        fun told() = memory.told(phone.pair, phone, updated) as Told.NoChange
+        place.writes = false
+        assertEquals(Told.NoChange(phone, updated, listOf(Value.SYSTEM_PATCH), isWritten = false), told())
+        place.writes = true
+        for (held in listOf(Held.Closed, Held.Lost, Held.Phones(emptyList()))) {
+            place.held = held
+            assertFalse("$held", told().isWritten)
+            assertEquals(held, place.held)
+        }
+        place.held = Held.Phones(listOf(phone))
+        assertTrue(told().isWritten)
+    }
+
+    /** A phone that was without power for long has a day of years ago, and "no change seen since" would reach back to it. */
+    @Test
+    fun `no first day is before the list that the answer was held against`() {
+        today = LocalDate.of(2021, 5, 1)
+        val list = requireNotNull(first.withdrawnKeysOf)
+        val phone = remembered()
+        assertEquals(list to list, phone.first to phone.last)
+        assertEquals(Remembering.DONE, memory.remember(memory.told(phone.pair, phone, facts.copy(bootKey = "cc")), Yes.given()))
+        assertEquals(list, place.phones.single().first)
+        // A list without a day says nothing, and a right clock is believed.
+        assertEquals(today, remembered(facts = first.copy(withdrawnKeysOf = null)).first)
+        today = list.plusDays(1)
+        assertEquals(today, remembered().first)
     }
 
     @Test
@@ -162,6 +197,8 @@ class RememberedPhonesTest {
         assertEquals(MayRemember.NOT_VOUCHED_FOR, unlocked.mayRemember)
         assertEquals(Unrecognised.OTHER_HARDWARE, told(facts.copy(chip = true)).why)
         assertEquals(Unrecognised.OTHER_APP, told(facts.copy(edition = AnswerEdition.PLAY)).why)
+        // A new key that is not in the chip any more, and another edition's: why it is not recognised does not say so.
+        assertEquals(listOf(Change(Value.CHIP, How.OTHER), Change(Value.EDITION, How.OTHER)), told(other.copy(chip = true, edition = AnswerEdition.PLAY)).differences?.changes)
         val another = memory.told(phone.pair, phone, CheckResult.NotMade(WhyNot.ANOTHER_KEY))
         assertEquals(Told.NotRecognised(phone, Unrecognised.ANOTHER_KEY, null, null, MayRemember.NO_LASTING_KEY), another)
         assertEquals(Remembering.REFUSED, memory.remember(another, Yes.given()))
@@ -237,6 +274,13 @@ class RememberedPhonesTest {
         // All but one of the pairs there are, so that the one that is left has to come.
         place.held = Held.Phones(List(99_999) { at -> phones[0].copy(pair = "%05d".format(at), number = at + 1) })
         assertEquals("99999", memory.pairFor(null))
+        // Nobody knows which are taken while they cannot be read: then no new phone is asked, and one that is known can be.
+        for (held in listOf(Held.Closed, Held.Lost)) {
+            place.held = held
+            assertNull(memory.pairFor(null))
+            assertNull(memory.ask(null))
+            assertEquals(phones[2].pair, memory.pairFor(phones[2]))
+        }
         // And there is an end to them.
         place.held = Held.Phones(List(RememberedPhones.MOST) { at -> phones[0].copy(pair = "%05d".format(at), number = at + 1) })
         assertEquals(Remembering.FULL, memory.remember(memory.told("99999", null, first), Yes.given()))
@@ -337,14 +381,22 @@ class RememberedPhonesTest {
         assertEquals(expected, MadeStatements.hex(PhonesRecord.encode(listOf(phone))))
     }
 
-    /** A keystore's key, as far as the JVM has one. */
-    private class MadeSeal : Seal {
+    private fun newKey(): SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+
+    /** A keystore's key, as far as the JVM has one, with what a real keystore does besides: it throws in each call, makes no key at all, or has one that it does not let be used. */
+    private inner class MadeSeal : Seal {
         var key: SecretKey? = null
         var fails: Exception? = null
         var opensNothing = false
+        var makesNone = false
+
+        /** The key that there is can never be used, as one that Android 12 made on a phone without a screen lock; another can. */
+        var unusable: SecretKey? = null
+        private fun usable(key: SecretKey) = key.also { if (it === unusable) throw GeneralSecurityException("Required super decryption key is not in memory") }
+
         override fun seal(plain: ByteArray): ByteArray {
             fails?.let { throw it }
-            val key = key ?: KeyGenerator.getInstance("AES").apply { init(256) }.generateKey().also { key = it }
+            val key = usable(key ?: if (makesNone) throw ProviderException("no screen lock") else newKey().also { key = it })
             return Cipher.getInstance("AES/GCM/NoPadding").run {
                 init(Cipher.ENCRYPT_MODE, key)
                 iv + doFinal(plain)
@@ -352,8 +404,9 @@ class RememberedPhonesTest {
         }
 
         override fun open(sealed: ByteArray): Unsealed {
-            if (fails != null || opensNothing) return Unsealed.Closed
-            val key = key ?: return Unsealed.Lost
+            fails?.let { throw it }
+            if (opensNothing) return Unsealed.Closed
+            val key = usable(key ?: return Unsealed.Lost)
             return try {
                 Cipher.getInstance("AES/GCM/NoPadding").run {
                     init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, sealed, 0, 12))
@@ -365,8 +418,117 @@ class RememberedPhonesTest {
         }
 
         override fun destroy() {
+            fails?.let { throw it }
             key = null
         }
+    }
+
+    /** Files as Android's AtomicFile writes them where the disk fails: nothing is thrown, and the file is [left] as it says. */
+    private class LoggingIo(val left: (File, ByteArray) -> Unit) : LockedFile.Io by LockedFile.Io.FILES {
+        override fun write(file: File, bytes: ByteArray) = left(file, bytes)
+    }
+
+    private fun inFolder(use: (File) -> Unit) {
+        val folder = Files.createTempDirectory("remembered").toFile()
+        try {
+            use(File(folder, "remembered-phones"))
+        } finally {
+            folder.deleteRecursively()
+        }
+    }
+
+    private fun memoryIn(place: PhonesPlace) = RememberedPhones({ place }, { today })
+
+    /** On Android 12 such a key stays under its name for ever, and no phone could ever be remembered, a screen lock set later or not. */
+    @Test
+    fun `a key that stands without a file does not stand in the way`() = inFolder { file ->
+        val seal = MadeSeal().apply { key = newKey().also { unusable = it } }
+        val memory = memoryIn(SealedPhones(file, LockedFile.Io.FILES, seal))
+        assertEquals(Remembering.DONE, memory.remember(memory.told(pair, null, first), Yes.given()))
+        val phone = (memory.held() as Held.Phones).phones.single()
+        // But one that has a file is not given up for a failure, whatever is written.
+        val kept = seal.key
+        seal.unusable = kept
+        assertFalse(memory.rename(pair, "x"))
+        assertEquals(Held.Closed, memory.held())
+        seal.unusable = null
+        assertEquals(Held.Phones(listOf(phone)) to kept, memory.held() to seal.key)
+    }
+
+    @Test
+    fun `a phone that makes no key remembers nothing, and says so`() = inFolder { file ->
+        val memory = memoryIn(SealedPhones(file, LockedFile.Io.FILES, MadeSeal().apply { makesNone = true }))
+        assertEquals(Remembering.FAILED, memory.remember(memory.told(pair, null, first), Yes.given()))
+        assertEquals(Held.Phones(emptyList()), memory.held())
+    }
+
+    @Test
+    fun `a writing that failed without a word is not taken for done`() = inFolder { file ->
+        val seal = MadeSeal()
+        val disk = SealedPhones(file, LockedFile.Io.FILES, seal)
+        for (left in listOf<(File, ByteArray) -> Unit>({ _, _ -> }, { to, bytes -> to.writeBytes(bytes.copyOf(bytes.size / 2)) })) {
+            val memory = memoryIn(SealedPhones(file, LoggingIo(left), seal))
+            assertEquals(Remembering.FAILED, memory.remember(memory.told(pair, null, first), Yes.given()))
+            file.delete()
+        }
+        // Where the new file did not come into the old one's place, an update is told as not remembered, and the old one is as it was.
+        assertTrue(disk.write(listOf(example(0))))
+        val memory = memoryIn(SealedPhones(file, LoggingIo { _, _ -> }, seal))
+        assertFalse((memory.told(example(0).pair, example(0), facts) as Told.NoChange).isWritten)
+        assertFalse(memory.rename(example(0).pair, "x"))
+        assertEquals(Held.Phones(listOf(example(0))), disk.read())
+    }
+
+    /** A day before 1970 or after 2243, by a clock that is far off, would make a record that no version reads: all the phones in it would be lost. */
+    @Test
+    fun `what could not be read again is not written`() = inFolder { file ->
+        val disk = SealedPhones(file, LockedFile.Io.FILES, MadeSeal())
+        assertTrue(disk.write(listOf(example(0))))
+        for (day in listOf(LocalDate.of(1969, 12, 31), LocalDate.of(2300, 1, 1))) {
+            today = day
+            val memory = memoryIn(disk)
+            assertEquals(Remembering.FAILED, memory.remember(memory.told(pair, null, first.copy(withdrawnKeysOf = null)), Yes.given()))
+            assertEquals(1, (disk.read() as Held.Phones).phones.size)
+        }
+    }
+
+    /** The errors of a keystore, in each form that Android gives them: the last is its service that is gone. */
+    private val errors = listOf(GeneralSecurityException("keystore"), ProviderException("keystore"), IOException("keystore"), IllegalStateException("Could not connect to Keystore service"))
+
+    @Test
+    fun `the file goes whatever the keystore does, and what stays is told`() = inFolder { file ->
+        val seal = MadeSeal()
+        val disk = SealedPhones(file, LockedFile.Io.FILES, seal)
+        for (error in errors) {
+            seal.fails = null
+            assertTrue(disk.write(listOf(example(0))))
+            seal.fails = error
+            assertEquals("$error", Held.Closed, disk.read())
+            assertFalse("the key is there still", memoryIn(disk).forgetAll())
+            assertFalse("$error", file.exists())
+        }
+        seal.fails = null
+        assertTrue(memoryIn(disk).forgetAll())
+        assertNull(seal.key)
+    }
+
+    /** The result is there, and the question is used up: a keystore that fails as it is written down must not cost it. */
+    @Test
+    fun `a check without a change is told where the keystore fails after it`() = inFolder { file ->
+        val seal = MadeSeal()
+        val disk = SealedPhones(file, LockedFile.Io.FILES, seal)
+        val phone = example(0)
+        assertTrue(disk.write(listOf(phone)))
+        for (error in errors) {
+            seal.fails = error
+            assertEquals(Told.NoChange(phone, facts, emptyList(), isWritten = false), memoryIn(disk).told(phone.pair, phone, facts))
+        }
+    }
+
+    /** Android 12 to 14 refuse such a key without a screen lock, delete it with the screen lock, and do not let it be used after an unlocking by a face. */
+    @Test
+    fun `the key is made for an unlocked phone alone, but not on Android 12 to 14`() {
+        assertEquals(listOf(29, 30, 35, 36, 37), (29..37).filter(KeystoreSeal::needsUnlocked))
     }
 
     @Test
@@ -391,7 +553,7 @@ class RememberedPhonesTest {
             assertEquals(Held.Lost, sealed.read())
             file.writeBytes(bytes)
             // A keystore that fails for now: nothing is read and nothing written, and all is there when it works again.
-            for (error in listOf(ProviderException("busy"), GeneralSecurityException("busy"), IOException("disk"), IllegalStateException("iv"))) {
+            for (error in errors) {
                 seal.fails = error
                 assertEquals(Held.Closed, sealed.read())
                 assertFalse(sealed.write(listOf(phone)))
@@ -422,7 +584,7 @@ class RememberedPhonesTest {
         val memory = RememberedPhones({ SessionPhones }, { today })
         assertEquals(Remembering.DONE, memory.remember(memory.told(pair, null, first), Yes.given()))
         val phone = (memory.held() as Held.Phones).phones.single()
-        assertEquals(Told.NoChange(phone, facts, emptyList()), memory.told(pair, phone, facts))
+        assertEquals(Told.NoChange(phone, facts, emptyList(), isWritten = true), memory.told(pair, phone, facts))
         val told = memory.told("54321", null, first)
         val yes = Yes.given()
         SessionMemory.clear()

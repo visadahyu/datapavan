@@ -80,7 +80,7 @@ object Stores {
 
     /**
      * The other phones that this one remembers, each after a yes (ADR 0071, decision 7; verifier/SealedPhones.kt), sealed under a key of their own that works
-     * only on an unlocked phone. There only while one is remembered.
+     * only on an unlocked phone, but on Android 12 to 14. There only while one is remembered.
      */
     val REMEMBERED_PHONES = Store("remembered-phones", Place.NO_BACKUP, Owner.AUDIT, Fate.PROFILE)
     val REMEMBERED_PHONES_KEY = Store("datapavan-remembered-phones", Place.KEY, Owner.AUDIT, Fate.PROFILE)

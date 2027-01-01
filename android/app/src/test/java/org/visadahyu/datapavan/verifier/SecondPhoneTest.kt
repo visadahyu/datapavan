@@ -375,7 +375,7 @@ class SecondPhoneTest {
             return processes.reading(asked()).told(memory(held)) to processes.asked
         }
         val same = facts.copy(tied = CheckResult.Tied.Known)
-        assertEquals(Told.NoChange(phone, same, emptyList()) to listOf(true to known), told(Held.Phones(listOf(phone.copy(pair = "54321", number = 2), phone)), same))
+        assertEquals(Told.NoChange(phone, same, emptyList(), isWritten = true) to listOf(true to known), told(Held.Phones(listOf(phone.copy(pair = "54321", number = 2), phone)), same))
         val new = facts.copy(tied = CheckResult.Tied.New(known))
         assertEquals(Told.First(phone.pair, new, MayRemember.YES) to listOf(true to null), told(Held.Phones(listOf(phone.copy(pair = "54321"))), new))
         // The page of today, which remembers nothing, says so and has no key.
