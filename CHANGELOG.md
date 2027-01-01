@@ -44,6 +44,8 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
     until you turn it on.
   - The quiet notice can count the largest of these marks, by a switch of its own. It names no app. Where marks come too often on
     your phone, it leaves out the app they come from, or stops counting them, and says so.
+  - Three numbers behind these marks, "Now" and its summary are choices of ours, not measured on phones yet: an app counts as in use for 30 seconds after
+    you leave it, any amount that it sends counts as sent, and the summary looks at ten minutes. So "Now" may name an app that only kept its connection alive.
 - Advanced: **a widget for the home screen,** with the summary's counts and no app's name. Whoever sees your home screen can read it.
 - Advanced: **that an app kept sending,** mostly in small packets: for how long, how many a second and how fast. It tells how the
   app sent and never what: calls send this way too. The numbers behind it are not checked on real calls yet, so it can miss some.
@@ -76,6 +78,11 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 
 ### Changed
 
+- **Words of care come before anything is changed on an app that can read the screen or control the phone,** in both editions. If someone else may have put
+  that app there, they can notice a change. Datapavan said so in the plan alone, after its advice. Now the words stand first on the app's page, above
+  the plan's advice, and before the buttons of the audit that open Android's pages of the app, where "Uninstall" is. The overview does not name such an app any more, since
+  whoever opens Datapavan sees it first, and a finding on VPN apps no longer says to uninstall one.
+- "Open the plan" on an app's page opens it at once; until now it showed only after Back.
 - Advanced: "Now", the summary and the tile say that Datapavan saw no app send, and not that none did, where an app was left out of the
   VPN in the time they speak of, or the VPN came up only within it: Datapavan does not see what is sent then. Until now they said it
   of every app (ADR 0046).
@@ -86,6 +93,8 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 
 ### Fixed
 
+- Where the text is large or the words are long, buttons that stand beside each other go one below the other. At a text size of 200 per cent
+  the second could break inside a word.
 - Advanced: when the resolver you had chosen did not answer and you chose another, the network screen said at once "Your resolver does not answer on this network" of the
   new one, though no name had gone to it yet. It says that only once the new one was asked. Versions up to 0.2.2 have this (read in their code, not measured on them).
 - Advanced: the page that sets Datapavan Advanced's own code now tells a screen reader its name as it opens.
@@ -120,6 +129,7 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 - Both editions: the data pack's list of the attestation keys that Google revoked is of 30 December 2026: 58 more than in 0.2.2, whose list is of
   29 October. A phone that answers with one of those keys could pass the hardware check until now. Google's page has a third root key now,
   for post-quantum keys alone; Datapavan does not trust it, since no answer it asks for can end there.
+- Advanced: the table that names a connection's network, where nothing else does, is DB-IP's of January 2027 (0.2.2 has November's).
 - Both editions: **the key that signs Lantern for Android leaked** in December 2026, as [its maker says](https://github.com/getlantern/lantern/pull/9435).
   Whoever has it can make an app that a phone takes as an update of Lantern. Datapavan no longer shows a copy signed with that key as genuine: it says that the
   copy cannot be confirmed. It says so of genuine copies too, until Lantern's maker gives the app another key, so an update does not take the

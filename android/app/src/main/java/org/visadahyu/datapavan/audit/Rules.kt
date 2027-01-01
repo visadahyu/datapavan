@@ -178,6 +178,9 @@ object Rules {
         else -> ReviewStatus.CHANGED
     }
 
+    /** Whether [app] holds access to the screen, to notifications or to manage the device, as the two findings on it say: of the system's own apps, a VPN app alone. */
+    fun holdsControl(app: AppFacts): Boolean = (app.isVpnApp || !app.isSystem) && app.special.any { it in REMOTE_CONTROL }
+
     /**
      * [trackers] is the tracker scan of the app, or null while it is still running. [signature] is
      * the app's signature judged against the list of official certificates (ADR 0018). [sdks] are
@@ -213,9 +216,7 @@ object Rules {
         if (signature is SignatureVerdict.Compromised) {
             add(if (signature.otherName) FindingKind.SIGNER_COMPROMISED_OTHER_NAME else FindingKind.SIGNER_COMPROMISED)
         }
-        val control = app.special intersect REMOTE_CONTROL
-        if (app.isVpnApp && control.isNotEmpty()) add(FindingKind.VPN_WITH_REMOTE_CONTROL)
-        if (!app.isVpnApp && !app.isSystem && control.isNotEmpty()) add(FindingKind.REMOTE_CONTROL)
+        if (holdsControl(app)) add(if (app.isVpnApp) FindingKind.VPN_WITH_REMOTE_CONTROL else FindingKind.REMOTE_CONTROL)
         if (app.isSystem && app.enabled && KnownCollectors.companyOf(app.packageName) != null) add(FindingKind.PREINSTALLED_COLLECTOR)
         // Install unknown apps, where Android refuses to show it (ADR 0059, point 5): an app the phone records as the
         // installer of installed apps has installed apps, a finding at the same severity that claims no grant; any other

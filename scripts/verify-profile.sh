@@ -772,8 +772,15 @@ open_network
 unlock
 fixture "$A" connect result "$PKG"
 within 10 locked_screen || fail "a connection over the open network screen did not ask for the code"
-adb shell input keyevent KEYCODE_BACK
-sleep 2
+# Back until the connection's screen has gone: on Android 13 the first one was taken by the code's field or its keyboard. A screen left in its task came back with the
+# next connection in place of a new one, and its answer belonged to none (Android 13, 1 January 2027).
+connection_left() {
+    grep -E 'ResumedActivity' <<<"$(adb shell dumpsys activity activities </dev/null | tr -d '\r')" | grep_whole 'PanicConnectActivity' || return 0
+    adb shell input keyevent KEYCODE_BACK </dev/null
+    return 1
+}
+within 10 connection_left || fail "Back does not leave the connection's screen"
+sleep 1
 [ "$(state_of profile-panic)" != "$A" ] || fail "a connection left at its lock screen connected $A"
 ok "a connection over the open network screen asks for the code first"
 # Left first: under the profile Home locks at once, so the connection must ask for the code.
