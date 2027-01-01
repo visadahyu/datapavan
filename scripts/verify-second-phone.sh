@@ -470,7 +470,8 @@ camera_off() { ! camera_on; }
 aim() { said_by second-aim; }
 sees_nothing() { [ "$(aim)" = "No code seen" ]; }
 DENY=com.android.permissioncontroller:id/permission_deny_button
-camera_asked() { has_id "$DENY"; }
+# After a first no the same place holds another button, that asks Android not to ask again.
+camera_asked() { has_id "$DENY" || has_id com.android.permissioncontroller:id/permission_deny_and_dont_ask_again_button; }
 # Yes to Android's question, which has another button for it on each side of Android 11.
 camera_allowed() {
     dump_screen || return 1
@@ -495,7 +496,8 @@ if has_camera; then
     press second-scan
     within 20 camera_asked || fail "Scan asked for nothing"
     tap_dumped_id "$DENY"
-    within 20 has_id second-refused || fail "after a no the page does not say how to go on"
+    page second-read 20 "after a no the page of the reading was gone"
+    scroll_to_id_from_top second-refused || fail "after a no the page does not say how to go on"
     echo "  $(said_by second-refused | cut -c1-90)..."
     turned 1
     page second-read 20 "after a rotation the page of the reading was gone"
