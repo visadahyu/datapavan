@@ -116,11 +116,45 @@ If 1 or 2 fails on a version, that version has the sentence alone.
 
 ## Units
 0. The sentence (built).
-1. The button that deletes (decision 1) and the line on comparing (5): Kotlin alone.
+1. The button that deletes (decision 1) and the line on comparing (5): Kotlin alone. (Built, "As built" below; not yet seen on a device.)
 2. The provider's page (2): the address column, its check, the buttons, the first folder.
 
 With each: its strings in eight languages by two readers, `PRIVACY.md` and its page, `docs/VPN.md`, the guide for a phone that may be
 searched, the import's check with the profile on and off, and TalkBack.
+
+## As built: the button and the confirmation (2027-01-02)
+
+**The rule** is one pure class (`tunnel/PickedFiles.kt`), its Android side another (`tunnel/PickedDocument.kt`), the page's model holds what is remembered.
+
+- **Remembered** is a file only where it may be deleted: its address is a document's, its authority is exactly one of the three, a system app answers for that
+  authority, and the document's flags allow deleting, asked in this order, so that no other provider is asked anything. "10@..." before an authority, as of a work
+  profile, makes it another one. Android 11 and later let Advanced ask who answers, because its package holds `QUERY_ALL_PACKAGES` (ADR
+  [0014](0014-v0.1-permissions.md)): no `<queries>` entry was needed.
+- **"After its first handshake" is not told by a time alone.** Between the saving and the moment the service hands the new text to the engine, the tunnel of before
+  can still complete a handshake, later than the saving. So each writing of a configuration has a mark of its own in the store's memory, the service notes which
+  writing the engine took and when, and only a handshake after that counts. The same mark tells a page that another page of the network part wrote the configuration
+  meanwhile. Once the button stands it stays, also with the VPN off.
+- **The page sees a handshake only while it is shown,** as it reads the tunnels' states only then. A session that began and ended while the user was elsewhere brings
+  no button; the next handshake does.
+- **Forgotten** with the page, the configuration, a saving from anything else, a request's forgetting (ADR [0047](0047-profile-for-phones-that-may-be-searched.md)),
+  and the tap itself, whatever comes of it. A file that was picked before such a forgetting is not remembered by a saving after it.
+- **The deletion** asks for the place and the flags again, then reads the bytes again. Between that reading and the deletion lies a moment in which a file could
+  still change; Android has no call that would close it.
+- **The question** has one sentence more than decision 1: if an app keeps the folder the same on the user's other devices, the file may be deleted there too. The
+  rule keeps out the provider of a cloud folder, not a folder on the phone that a program synchronises, and that is the harm the audit called critical.
+- **Three ends:** the sentence of decision 1; "no longer the one you added, so Datapavan left it alone"; and where it could not be read again or Android gave no
+  yes, that Android did not confirm the deletion, with where to look. That third one does not say "not deleted", since an error can also follow a deletion.
+- **Android's own log.** Where a deletion fails, Android's code in the app (`DocumentsContract.deleteDocument`) writes the provider's error to the log, which can name
+  the document. Nothing else is written, and no ordinary app can read that log.
+- **A file's name** is shown without line breaks, control and direction marks, isolated, and of one longer than 64 characters its start and its end; a name of which
+  nothing is left is not shown, and the question then asks about "the file you chose". The question scrolls as a whole above its two buttons.
+- **The confirmation** names the file and says that its name proves nothing, then the server, then what to compare it with. For a code, from a picture or a photo, no name
+  is shown, and the comparison is asked for only "if" the page that made the code shows the address too. Its button to save stood below the first look before this already; while there is
+  more below, one line at the foot now says so and names the button, but not over the keyboard.
+
+**Checked by** JVM tests (`PickedFilesTest`; `AskedWiringTest`, which reads in the sources that the page, the model and the service are tied to the rule, that no lasting leave is
+taken and that one place alone deletes a document), 58 mutants of both, each failed by a test, and `scripts/verify-wireguard-import.sh`, steps 1 to 1d, which also prints what "What is
+measured first" asks. *Not yet run on an emulator or a phone:* until it has, that Android's three places carry the flag, and what is left after a deletion, stands by reading alone.
 
 ## Consequences
 - A file with a key in clear goes away for those who want it, and nobody is told more than is known.

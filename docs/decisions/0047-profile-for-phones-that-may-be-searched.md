@@ -914,6 +914,10 @@ was lost. The way round it is the switch: off, the configuration added, on again
   make without a screen lock ([ci-flakes.md](../ci-flakes.md), "Known failures of Android"). The confirmation comes there, and saving it says that the phone needs a screen lock first
   (`tunnels_not_saved_no_lock`), where it said before that the phone's key store did not answer and to try again. It is said only where key B fails while key A wraps and the phone has no screen lock.
 
+- **The file it came from** ([ADR 0072](0072-a-providers-wireguard-file.md), decision 1, 2027-01-02). The page offers to delete the file once the configuration had its first
+  handshake, and for that remembers where it is, in its own memory alone. Whatever forgets a request forgets that too: the screen's turning off, a PanicKit lock, the switch turned
+  on and the page's end. So under the profile the button comes only where a handshake came while the page was still open. The sentence under the ways to add one stands always.
+
 **Checked by** JVM tests (`AskedTest`: the lock closed by the leave, what ends at each way out, what is due, the code before the choice, the screen's
 turning off, another process; 38 mutants of the rule, each failed by a test; `AskedWiringTest`, which reads in the sources that the page, the screen's turning off and the switch
 are tied to it) and `scripts/verify-import-locked.sh`, in the `blocking` shard on Android 10, 12, 14 and 15: with the profile on, two of the three ways in,
