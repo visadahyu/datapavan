@@ -128,6 +128,83 @@ class SecondPhoneTest {
         assertEquals(listOf(PictureFailure.TOO_SLOW, PictureFailure.STOPPED), PictureFailure.entries.filter { it.losesCodes })
     }
 
+    private class Memory(val name: String) : FrameMemory {
+        override val room = 0
+        override fun write(rows: ByteBuffer) = Unit
+        override fun giveTo(process: ISecondPhone) = process.keep(name.toByteArray()).let { }
+        override fun wipe() = Unit
+    }
+
+    /** Each process is given the memory of the frames once, before the first of them, and a new one again. */
+    @Test
+    fun `a frame is read in the process that has its memory`() {
+        val events = mutableListOf<String>()
+        var process = 0
+        var ends = false
+        val reading = AnswerReading(
+            asked(),
+            {
+                val number = process++
+                object : ReaderProcess {
+                    override fun <T> call(work: (ISecondPhone) -> T): T = work(object : ISecondPhone.Default() {
+                        // The memory's stand-in: no test can make Android's own.
+                        override fun keep(kept: ByteArray): IntArray = intArrayOf().also { events += "$number has ${String(kept)}" }
+                        override fun addFrame(width: Int, height: Int, stride: Int): IntArray {
+                            events += "$number reads $width $height $stride"
+                            if (ends) throw ReaderStopped("ended")
+                            return PictureRead.encode(PictureRead.Failed(PictureFailure.TOO_SMALL))
+                        }
+                    })
+                    override fun close() {
+                        events += "$number ends"
+                    }
+                }
+            },
+            { throw AssertionError("no check was to be made") }, { false }, { 7 },
+        )
+        val (first, second) = Memory("first") to Memory("second")
+        fun read(memory: Memory) = reading.frame(Frame(memory, 4, 3, 5))
+        assertEquals(PictureRead.Failed(PictureFailure.TOO_SMALL), read(first))
+        read(first)
+        read(second)
+        ends = true
+        assertEquals(PictureRead.Failed(PictureFailure.STOPPED), read(second))
+        ends = false
+        read(second)
+        assertEquals(
+            listOf("0 has first", "0 reads 4 3 5", "0 reads 4 3 5", "0 has second", "0 reads 4 3 5", "0 reads 4 3 5", "0 ends", "1 has second", "1 reads 4 3 5"), events,
+        )
+    }
+
+    /** What the process does with a frame: bounds first, whatever the app says of it, and then as with a picture. */
+    @Test
+    fun `a frame is held to its memory, and its code is one of the answer's`() {
+        val random = Random(5)
+        val codes = requireNotNull(DrawnCodes.of(ByteArray(900).also(random::nextBytes), DrawnCodes.Size.MEDIUM))
+        val gathering = AnswerCodes.Gathering()
+        fun read(frame: MadeFrame, memory: ByteBuffer? = ByteBuffer.wrap(frame.brightness)) = SecondPhoneService.inFrame(gathering, memory, frame.width, frame.height, frame.stride)
+        assertEquals(PictureRead.Code(AnswerCodes.Read.NEW, 1, 2), read(frameOf(codes[0])))
+        assertEquals(PictureRead.Code(AnswerCodes.Read.KNOWN, 1, 2), read(frameOf(codes[0])))
+        // Memory that is longer than the frame, and whose place somebody moved.
+        val last = frameOf(codes[1])
+        assertEquals(PictureRead.Code(AnswerCodes.Read.NEW, 2, 2), read(last, ByteBuffer.wrap(last.brightness + ByteArray(50)).apply { position(40) }))
+        assertEquals(PictureRead.Code(AnswerCodes.Read.NOT_OURS, 2, 2), read(frameOf(QrModules.text(MadeStatements.QUESTION.digits), 12)))
+        assertEquals(PictureRead.Failed(PictureFailure.NO_CODE), read(MadeFrame(ByteArray(100 * 100), 100, 100, 100)))
+        val none = PictureRead.Failed(PictureFailure.NOT_A_PICTURE)
+        assertEquals("before there is memory", none, read(last, null))
+        assertEquals("longer than the memory", none, read(last, ByteBuffer.wrap(last.brightness.copyOf(last.brightness.size - 1))))
+        for ((width, height, stride) in listOf(Triple(-1, 10, 10), Triple(10, 0, 10), Triple(10, 10, 5), Triple(1 shl 20, 1 shl 20, 1 shl 20))) {
+            assertEquals("$width $height $stride", none, read(MadeFrame(ByteArray(200), width, height, stride)))
+        }
+    }
+
+    private class MadeFrame(val brightness: ByteArray, val width: Int, val height: Int, val stride: Int)
+
+    /** [code] filling a frame, as sharp as no camera gives it. */
+    private fun frameOf(code: QrModules, scale: Int = 5): MadeFrame = code.pixels(scale).let { (pixels, side) ->
+        MadeFrame(ByteArray(pixels.size) { if (pixels[it] == QrModules.DARK) 20 else -36 }, side, side, side)
+    }
+
     /** What a process read goes to the next one as it was, whatever the app is told of it: the app holds it unread, and not past its bound. */
     @Test
     fun `the codes that were read go from one process to the next`() {

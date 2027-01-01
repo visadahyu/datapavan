@@ -72,7 +72,6 @@ class SecondPhoneSourcesTest {
     fun whatNoTestLaysOutStandsAsItWasReviewed() {
         val pages = sources.getValue("SecondPhoneScreens.kt")
         val pictures = sources.getValue("SecondPhonePictures.kt")
-        fun stands(what: String, line: String, source: String) = assertEquals(what, 1, Regex(Regex.escape(line)).findAll(source).count())
         stands("the typed digits outlive a rotation", "Checked.Step.DIGITS -> DigitsPage(now, flow, model.typed, insets, onLeave)", pages)
         stands("the typed digits outlive a rotation", "    var text by typed\n", pages)
         stands("the codes change by themselves", "flow.codes { later() }", pages)
@@ -83,6 +82,92 @@ class SecondPhoneSourcesTest {
         stands("a photo goes to its reader", "if (photo != null) onPhoto(Picture(photo::close) { photo }) else if (taken) onPhoto(Picture { null })", pictures)
         stands("one photo at a time", "if (waiting != null) return@open", pictures)
     }
+
+    /**
+     * The live camera's permission (ADR 0071, decision 11): declared in the one manifest that the build adds to Basic alone, asked for by the one button, and given
+     * back wherever no check is open. That no merged manifest of Advanced holds it is the build's own check (checkManifest, app/build.gradle.kts).
+     */
+    @Test
+    fun theCameraIsBasicsAndAskedForAtScanAlone() {
+        val manifests = File("src").walkTopDown().filter { it.name == "AndroidManifest.xml" }.toList() + File("../network/src/main/AndroidManifest.xml") + File("../shared/src/main/AndroidManifest.xml")
+        val asking = Regex("<uses-permission[^>]*android\\.permission\\.CAMERA\"")
+        assertEquals(listOf("src/camera/AndroidManifest.xml"), manifests.filter { asking.containsMatchIn(it.readText()) }.map { it.path })
+        assertEquals(2, Regex("<uses-feature\\s+android:name=\"android\\.hardware\\.camera(\\.autofocus)?\"\\s+android:required=\"false\" />").findAll(File("src/camera/AndroidManifest.xml").readText()).count())
+        val build = File("build.gradle.kts").readText()
+        assertEquals(listOf("if (!advanced) variant.sources.manifests.addStaticManifestFile(cameraManifest)"), build.lines().map(String::trim).filter { "(cameraManifest)" in it })
+        // The one question, behind the one button, and no other place that names the permission or the camera's own interface.
+        assertEquals(listOf("LiveCamera.kt"), naming("""Manifest\.permission\.CAMERA\b(?! to Sensor)""").filter { it != "Collectors.kt" })
+        assertEquals(listOf("LiveCamera.kt", "SecondPhoneCamera.kt"), naming("""\bCameraRight\.NAME\b|const val NAME = Manifest"""))
+        assertEquals(listOf("LiveCamera.kt"), naming("""\bopenCamera\("""))
+        assertEquals(listOf("SecondPhoneCamera.kt", "SecondPhoneScreens.kt"), naming("""\brememberCameraQuestion\("""))
+        val pages = sources.getValue("SecondPhoneScreens.kt")
+        stands("one button asks", "Main(R.string.second_scan, \"second-scan\", enabled = idle, onClick = scan)", pages)
+        assertEquals("and nothing else", 2, Regex("""(?<!-)\bscan\b""").findAll(pages.substringAfter("private fun ReadPage(").substringBefore("\n}\n")).count())
+        stands("a yes alone turns the camera on", "flow.toScan()", pages)
+        stands("given back once no check is open", "LaunchedEffect(second == null) { if (second == null) org.visadahyu.datapavan.verifier.CameraRight.giveBack(context) }", sources.getValue("AuditScreens.kt"))
+        stands("as Android has it from 13 on", "if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && isDeclared && isHeld(context)) context.revokeSelfPermissionOnKill(NAME)", sources.getValue("LiveCamera.kt"))
+    }
+
+    /** An app that declares the permission and does not hold it may not open the camera app: no page offers that then, and where it happens all the same nothing breaks. */
+    @Test
+    fun theCameraAppIsOfferedWhereAndroidLetsItOpen() {
+        val pages = sources.getValue("SecondPhoneScreens.kt")
+        stands("the phone that checks", "if (held) Other(R.string.second_read_photo, ", pages)
+        stands("the phone that is checked", "if (photographs) Other(R.string.second_photo, ", pages)
+        stands("by what it may", "var photographs by remember(cameraIsHeld()) { mutableStateOf(CameraRight.opensCameraApp(context)) }", pages)
+        stands("as Android has it", "fun opensCameraApp(context: Context): Boolean = !isDeclared || isHeld(context)", sources.getValue("LiveCamera.kt"))
+        stands("a no that came since", "        } catch (_: SecurityException) {\n            waiting = null\n            PhotoFiles.abandon(file) { photos.revoke(context, uri) }\n            onRefused()\n", sources.getValue("SecondPhonePictures.kt"))
+    }
+
+    /** The camera is closed as Android pauses the screen, not at a drawing that a dark screen never makes; and with the focus of the window, and with the page. */
+    @Test
+    fun theCameraClosesWithItsPage() {
+        val picture = sources.getValue("SecondPhoneCamera.kt")
+        stands(
+            "closed as the screen is paused, and with every part that it hangs on",
+            "    LifecycleResumeEffect(camera, screen, isFront) {\n" +
+                "        val live = screen?.takeIf { isFront }?.let { LiveCamera(context, camera, it.surface, onFrame, onEnd) }\n        onPauseOrDispose { live?.close() }\n    }\n",
+            picture,
+        )
+        assertEquals("made there alone", listOf("LiveCamera.kt", "SecondPhoneCamera.kt"), naming("""\bLiveCamera\("""))
+        assertEquals(1, Regex("""\bLiveCamera\(""").findAll(picture).count())
+        stands("none of it in a screenshot", "setSecure(true)", picture)
+        val pages = sources.getValue("SecondPhoneScreens.kt")
+        stands("in front with the window", "val isFront = LocalWindowInfo.current.isWindowFocused\n", pages)
+        stands("the picture is given it", "CameraPicture(camera, isFront, flow::frame)", pages)
+        stands("the way back turns it off", "Checking.Step.SCAN -> flow.endScan()", pages)
+        val camera = sources.getValue("LiveCamera.kt")
+        for (line in listOf("            device?.close()\n", "if (isClosed) return device.close()", "            slot.close()\n", "            pictures.close()\n")) stands(line, line, camera)
+    }
+
+    /** No frame is kept, written or logged, and the app's own process looks at none: it goes from the camera's memory into the shared one, and its place is told. */
+    @Test
+    fun noFrameIsKeptOrLookedAt() {
+        val own = listOf("LiveCamera.kt", "ScanFrames.kt", "Aiming.kt", "SecondPhoneCamera.kt")
+        val keeps = Regex("""\b(File|FileOutputStream|openFileOutput|FileDescriptor|Bitmap|BitmapFactory|MediaStore|MediaRecorder|Log|println|printStackTrace|Trace|Stores|QrFrames|QrPixels|JPEG|TEMPLATE_STILL_CAPTURE|PixelCopy)\b""")
+        for (name in own) assertEquals(name, null, keeps.find(sources.getValue(name))?.value)
+        // The one reader of frames runs in the isolated process, and nothing but the copy takes a byte of one.
+        assertEquals(listOf("SecondPhoneService.kt"), naming("""\bQrFrames\.read\("""))
+        assertEquals("the audit's parsers have one of their own", listOf("Parsers.kt", "ScanFrames.kt"), naming("""\bmapReadWrite\("""))
+        assertEquals(listOf("LiveCamera.kt"), naming("""\bacquire(Latest|Next)Image\("""))
+        val camera = sources.getValue("LiveCamera.kt")
+        assertEquals("the brightness alone", listOf("planes[0]"), Regex("""\bplanes\b\S*""").findAll(camera).map { it.value }.toList())
+        val memory = sources.getValue("ScanFrames.kt")
+        stands("the reader's process may not write it", "check(memory.setProtect(OsConstants.PROT_READ))", memory)
+        stands("wiped before it goes", "        seen.clear()\n        seen.put(ByteArray(room))\n        SharedMemory.unmap(seen)\n        memory.close()\n", memory)
+        assertEquals("nothing is read back", 0, Regex("""\bseen\.(get|asReadOnlyBuffer|duplicate|array)\b|\brows\.get""").findAll(memory).count())
+    }
+
+    /** What to do stands in words, which a screen reader speaks as they change, and in nothing else: no colour of its own, no sound, no shaking. */
+    @Test
+    fun theAimIsSaidInWords() {
+        val page = sources.getValue("SecondPhoneScreens.kt").substringAfter("private fun ScanPage(").substringBefore("\n}\n")
+        stands("spoken as it changes", "modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag(\"second-aim\"),", page)
+        assertEquals("one place alone speaks", 1, Regex("liveRegion").findAll(page).count())
+        assertEquals(null, Regex("""\b(color|colorScheme|Vibrator|performHapticFeedback|ToneGenerator|MediaPlayer|playSoundEffect)\b""").find(page + sources.getValue("SecondPhoneCamera.kt"))?.value)
+    }
+
+    private fun stands(what: String, line: String, source: String) = assertEquals(what, 1, Regex(Regex.escape(line)).findAll(source).count())
 
     /** A process that a stranger's answer took over must not read the audit's next APK. */
     @Test

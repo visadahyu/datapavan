@@ -1249,7 +1249,6 @@
     <string name="second_read_not_ours">Este no es un código que esta página necesite. Fotografía el que Datapavan muestra en el otro teléfono.</string>
     <string name="second_photo_stopped">La lectura de esta imagen se detuvo. Vuelve a intentarlo o escribe los dígitos.</string>
     <string name="second_ask_title">Muestra esto al otro teléfono</string>
-    <string name="second_ask">En el otro teléfono, abre Datapavan y toca «%1$s». En Basic está en la página del teléfono, debajo de la comprobación de hardware. En Advanced está en Ajustes, debajo de «%2$s». Escribe ahí estos dígitos o fotografía el código.</string>
     <string name="second_ask_time">Estos dígitos sirven durante 30 minutos, y para una respuesta.</string>
     <string name="second_ask_none">Si el otro teléfono no puede responder, él mismo lo indica. Entonces no hay resultado, ni bueno ni malo.</string>
     <string name="second_ask_code">Los mismos dígitos en forma de código cuadrado</string>

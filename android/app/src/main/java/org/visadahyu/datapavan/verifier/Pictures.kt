@@ -9,7 +9,7 @@ import org.visadahyu.datapavan.safety.Stores
 import java.io.IOException
 
 /**
- * Pictures of another phone's codes, for a phone that never asks for the camera (ADR 0071, decision 11): photos that the phone's own
+ * Pictures of another phone's codes, beside the live camera that Basic has ([LiveCamera]; ADR 0071, decision 11): photos that the phone's own
  * camera app takes into a file of ours ([photos]), deleted once it is read, and pictures picked with Android's own picker
  * (`PickMultipleVisualMedia`), which stay where they are. Bounds on how many and how long they are come first, before anything of one
  * is read; the rest is [SecondPhoneService]'s.

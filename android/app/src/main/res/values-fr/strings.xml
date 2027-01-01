@@ -1261,7 +1261,6 @@
     <string name="second_read_not_ours">Ce n\'est pas un code dont cette page a besoin. Photographiez celui que Datapavan affiche sur l\'autre téléphone.</string>
     <string name="second_photo_stopped">La lecture de cette image s\'est arrêtée. Réessayez, ou saisissez les chiffres.</string>
     <string name="second_ask_title">Montrez ceci à l\'autre téléphone</string>
-    <string name="second_ask">Sur l\'autre téléphone, ouvrez Datapavan et touchez « %1$s ». Dans Basic, ce bouton est sur la page du téléphone, sous le contrôle matériel. Dans Advanced, il est dans les paramètres, sous « %2$s ». Saisissez ces chiffres sur l\'autre téléphone, ou photographiez le code.</string>
     <string name="second_ask_time">Ces chiffres sont valables 30 minutes, et pour une réponse.</string>
     <string name="second_ask_none">Si l\'autre téléphone ne peut pas répondre, il l\'indique lui-même. Il n\'y a alors aucun résultat, ni bon ni mauvais.</string>
     <string name="second_ask_code">Les mêmes chiffres sous forme de code carré</string>

@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.ui
 
+import android.os.Build
 import androidx.annotation.StringRes
 import org.visadahyu.datapavan.R
 import org.visadahyu.datapavan.audit.IntegrityFailure
@@ -9,6 +10,7 @@ import org.visadahyu.datapavan.verifier.AnswerCodes
 import org.visadahyu.datapavan.verifier.AnswerEdition
 import org.visadahyu.datapavan.verifier.AnswerPacking
 import org.visadahyu.datapavan.verifier.CheckResult
+import org.visadahyu.datapavan.verifier.Checking
 import org.visadahyu.datapavan.verifier.PictureFailure
 import org.visadahyu.datapavan.verifier.PictureRead
 import org.visadahyu.datapavan.verifier.WhyNot
@@ -79,7 +81,40 @@ internal object SecondPhoneWords {
         PictureFailure.TOO_LARGE -> R.string.second_picture_large
         PictureFailure.NO_CODE -> R.string.second_read_none
         PictureFailure.NOT_OURS -> R.string.second_read_not_ours
+        PictureFailure.TOO_SMALL -> R.string.second_scan_closer
+        PictureFailure.NOT_STEADY -> R.string.second_scan_still
         PictureFailure.TOO_SLOW, PictureFailure.STOPPED -> R.string.second_read_stopped
+    }
+
+    /**
+     * What stands above "Scan" on Android's API level [sdk]: what it does, what the camera is for, and what becomes of it afterwards. Where the camera is [held],
+     * Android asks nothing any more.
+     */
+    fun beforeScanning(held: Boolean, sdk: Int): List<Int> = listOfNotNull(
+        R.string.second_scan_how, R.string.second_scan_asks.takeIf { !held }, R.string.second_scan_uses,
+        // What an app can give back, and what Android shows of its use.
+        if (sdk >= Build.VERSION_CODES.TIRAMISU) R.string.second_scan_back else R.string.second_scan_stays,
+        R.string.second_scan_trace.takeIf { sdk >= Build.VERSION_CODES.S },
+    )
+
+    /** What to do with the live camera, by what its frames come to; in two or three words where a person aims by them. A code that is new is told by its number. */
+    @StringRes
+    fun aim(read: PictureRead?): Int = when (read) {
+        null -> R.string.second_scan_begins
+        is PictureRead.Failed -> when (read.why) {
+            PictureFailure.TOO_SMALL -> R.string.second_scan_closer
+            PictureFailure.NOT_STEADY -> R.string.second_scan_still
+            else -> R.string.second_scan_none
+        }
+        is PictureRead.Code -> if (read.read == AnswerCodes.Read.NOT_OURS) R.string.second_scan_not_ours else read(read) ?: R.string.second_scan_still
+    }
+
+    /** Why the live camera was turned off, where it was not the user. */
+    @StringRes
+    fun off(off: Checking.Off): Int = when (off) {
+        Checking.Off.IDLE -> R.string.second_scan_idle
+        Checking.Off.STOPPED -> R.string.second_scan_stopped
+        Checking.Off.NO_CAMERA -> R.string.second_scan_no_camera
     }
 
     /** The same on the phone that is checked, of a picture of the digits' code: no code was read before, and the digits can be typed. */

@@ -65,6 +65,8 @@ class OwnCopyTest {
         assertEquals(BuildConfig.ADVANCED, "android.permission.INTERNET" in allowed)
         // The record of last use, which only a computer can open (ADR 0060): in every edition but Google Play's; DUMP in none.
         assertEquals(!BuildConfig.PLAY, "android.permission.GET_APP_OPS_STATS" in allowed)
+        // The live camera of the check from a second phone (ADR 0071, unit 2b): Basic's, Google Play's too, and never Advanced's.
+        assertEquals(!BuildConfig.ADVANCED, "android.permission.CAMERA" in allowed)
         assertFalse("android.permission.DUMP" in allowed)
         assertFalse("nor its sentence, in a build that has neither the permission nor the guide", teachesUsb(play = true))
         assertTrue(teachesUsb(play = false))

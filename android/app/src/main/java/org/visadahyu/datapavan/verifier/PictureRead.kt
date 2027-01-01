@@ -1,6 +1,6 @@
 package org.visadahyu.datapavan.verifier
 
-/** What became of one picture that was handed to the reader of another phone's codes. */
+/** What became of one picture, or of one frame of the live camera, that was handed to the reader of another phone's codes. */
 sealed interface PictureRead {
     /** A code was found. [read] says what it is to the answer, of whose [count] codes [have] are there now. */
     data class Code(val read: AnswerCodes.Read, val have: Int, val count: Int) : PictureRead {
@@ -47,6 +47,12 @@ enum class PictureFailure {
 
     /** A QR code, and not one of ours: for a question, one without its digits. */
     NOT_OURS,
+
+    /** In a frame of the live camera alone, as the next: a QR code, so small in it that it does not read. */
+    TOO_SMALL,
+
+    /** A QR code, large enough, that does not read: the phone moves, or the picture is not sharp yet. */
+    NOT_STEADY,
 
     /** Reading took longer than its time. */
     TOO_SLOW,

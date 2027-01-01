@@ -6,8 +6,10 @@ import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.verifier.AnswerCodes.Read
+import org.visadahyu.datapavan.verifier.Checking.Off
 import org.visadahyu.datapavan.verifier.Checking.Step
 import org.visadahyu.datapavan.verifier.Checking.Work
+import java.nio.ByteBuffer
 import java.time.LocalDate
 import kotlin.concurrent.thread
 
@@ -47,6 +49,9 @@ class CheckingFlowTest {
             return code(picture.toInt())
         }
 
+        /** A frame is the picture whose place in [frames] is its width. */
+        override fun frame(frame: Frame): PictureRead = add(frames[frame.width])
+
         private fun code(at: Int) = held.add(at).let { PictureRead.Code(if (it) Read.NEW else Read.KNOWN, held.size, 3) }
 
         override fun kept(): ByteArray = held.map { it.toByte() }.toByteArray()
@@ -72,8 +77,25 @@ class CheckingFlowTest {
 
     private fun flow() = CheckingFlow<String>(
         { Asked(questions[next++], { clock }) }, { question, since -> Asked(question, { clock }, since) }, { Reader(it) },
-        { ResultRecord.decode(it, testAnswersCount = false) }, worker,
+        { ResultRecord.decode(it, testAnswersCount = false) }, worker, { clock },
     )
+
+    private val frames = mutableListOf<String>()
+    private val memory = object : FrameMemory {
+        override val room = 0
+        override fun write(rows: ByteBuffer) = Unit
+        override fun giveTo(process: ISecondPhone) = Unit
+        override fun wipe() = Unit
+    }
+
+    /** One frame of the live camera after the other, each once the one before was read. */
+    private fun CheckingFlow<String>.see(vararg names: String) = names.forEach { name ->
+        frames += name
+        frame(Frame(memory, frames.lastIndex, 1, 1)) { events += "done $name" }
+        worker.run()
+    }
+
+    private fun scanning() = reading().apply { toScan() }
 
     /** What Android keeps for a page and gives back: values, never the objects themselves. */
     private fun again(flow: CheckingFlow<String>) = flow().apply { restore(ArrayList(flow.saved().map { (it as? ByteArray)?.copyOf() ?: it })) }
@@ -353,6 +375,171 @@ class CheckingFlowTest {
         // Without the codes the digits are still there.
         val flow = flow().apply { restore(saved.take(3)) }
         assertEquals(Checking(Step.READ, questions[0]), flow.now)
+    }
+
+    /** ADR 0071, unit 2b: the live camera reads what pictures did, and the answer is checked as soon as nothing of it is missing. */
+    @Test
+    fun `the live camera reads the codes, and goes off with the last one`() {
+        val flow = scanning()
+        assertEquals(Checking(Step.SCAN, questions[0]), flow.now)
+        flow.see("NO_CODE", "1")
+        assertEquals(Checking(Step.SCAN, questions[0], 1, 3, aim = PictureRead.Code(Read.NEW, 1, 3)), flow.now)
+        clock += Aiming.WORDS_MS
+        flow.see("1")
+        assertEquals("the frames are no pictures, of which each is told", Checking(Step.SCAN, questions[0], 1, 3, aim = PictureRead.Code(Read.KNOWN, 1, 3)), flow.now)
+        flow.see("0")
+        var step: Step? = null
+        onChecked = { step = flow.now.step }
+        events.clear()
+        flow.see("2")
+        assertEquals("the camera is off while the answer is checked", Step.READ, step)
+        assertEquals(Checking(Step.RESULT, result = facts), flow.now)
+        assertEquals("the memory is free before the check, which takes its time", listOf("read 2", "done 2", "check", "close 0"), events)
+        flow.see("2")
+        assertEquals(listOf("done 2"), events.drop(4))
+    }
+
+    @Test
+    fun `codes from pictures and from the camera are one answer`() {
+        val flow = reading()
+        flow.read("0")
+        flow.toScan()
+        assertEquals("a picture is read just now", Step.READ, flow.now.step)
+        worker.run()
+        flow.toScan()
+        assertEquals(Checking(Step.SCAN, questions[0], 1, 3), flow.now)
+        flow.see("1")
+        flow.read("2")
+        assertEquals("no picture is taken by the camera's page", "drop 2", events.last())
+        flow.endScan()
+        assertEquals(Checking(Step.READ, questions[0], 2, 3), flow.now)
+        flow.see("2")
+        assertEquals("and no frame by the page of the pictures", "done 2", events.last())
+        flow.read("2")
+        worker.run()
+        assertEquals(facts, flow.now.result)
+    }
+
+    /** The one way to the camera is a tap, from the page that reads; and it is not there where nothing is asked. */
+    @Test
+    fun `the camera is on from the page that reads alone`() {
+        val flow = flow()
+        flow.toScan()
+        assertEquals(Checking(Step.START), flow.now)
+        flow.newQuestion()
+        flow.toScan()
+        assertEquals(Step.ASK, flow.now.step)
+        flow.toReading()
+        flow.toScan()
+        flow.toQuestion()
+        flow.toReading()
+        assertEquals("out of it there is one way", Step.SCAN, flow.now.step)
+        flow.see("0", "1", "2")
+        flow.toScan()
+        flow.endScan(Off.NO_CAMERA)
+        assertEquals(Checking(Step.RESULT, result = facts), flow.now)
+    }
+
+    @Test
+    fun `a page that comes back does not turn the camera on, and has its codes`() {
+        val first = scanning()
+        first.see("0", "2")
+        assertEquals("READ", first.saved().first())
+        val back = again(first)
+        worker.run()
+        assertEquals(Checking(Step.READ, questions[0], 2, 3, back.now.reads), back.now)
+    }
+
+    @Test
+    fun `a frame that ends the reader ends the scan, and costs the codes only where two readers ended of it`() {
+        for (failure in listOf(PictureFailure.TOO_SLOW, PictureFailure.STOPPED)) for (twice in listOf("", " twice")) {
+            val flow = scanning()
+            flow.see("0", failure.name + twice)
+            val lost = twice.isNotEmpty()
+            assertEquals(Checking(Step.READ, questions[0], if (lost) 0 else 1, if (lost) 0 else 3, lost = lost, off = Off.STOPPED), flow.now)
+            assertEquals("done $failure$twice", events.last { it.startsWith("done") })
+            events.clear()
+            flow.toScan()
+            assertEquals("said until the camera is on again", null to false, flow.now.off to flow.now.lost)
+            flow.see("1", "2")
+            assertEquals(lost, flow.now.result == null)
+            worker.run()
+            next = 0
+        }
+    }
+
+    @Test
+    fun `a reader that breaks ends the scan, and leaves the codes`() {
+        val flow = scanning()
+        flow.see("0", "no number")
+        assertEquals(Checking(Step.READ, questions[0], 1, 3, off = Off.STOPPED), flow.now)
+        assertEquals("done no number", events.last { it.startsWith("done") })
+    }
+
+    @Test
+    fun `reading anew with the camera on goes on with it`() {
+        val flow = scanning()
+        flow.see("0", Read.OF_ANOTHER_ANSWER.name)
+        frames += "1"
+        flow.frame(Frame(memory, frames.lastIndex, 1, 1)) { events += "done" }
+        flow.restart()
+        worker.run()
+        assertEquals("what was under way is let go, unread", listOf("done", "close 0"), events.takeLast(2))
+        assertEquals(Checking(Step.SCAN, questions[0]), flow.now)
+        flow.see("0", "1", "2")
+        assertEquals(facts, flow.now.result)
+        assertEquals(1, next)
+    }
+
+    /** The screen stays on while the camera is: a phone that was put down must not go on with both. */
+    @Test
+    fun `the camera goes off where nothing new is read for three minutes, and with the digits' time`() {
+        val flow = scanning()
+        clock += CheckingFlow.SCANS_MS - 1
+        flow.see("NO_CODE", "0")
+        clock += CheckingFlow.SCANS_MS - 1
+        flow.see("0", "NOT_STEADY")
+        flow.look()
+        assertEquals("something new came meanwhile", Step.SCAN, flow.now.step)
+        clock += 1
+        flow.look()
+        assertEquals(Checking(Step.READ, questions[0], 1, 3, off = Off.IDLE), flow.now)
+        flow.read("1")
+        assertEquals("said until something else is read", null, flow.now.off)
+        worker.run()
+        flow.toScan()
+        flow.look()
+        assertEquals("anew from each beginning", Step.SCAN, flow.now.step)
+        clock += Asked.HOLDS_MILLIS
+        flow.look()
+        assertEquals(CheckResult.NotMade(WhyNot.TOO_LATE), flow.now.result)
+    }
+
+    @Test
+    fun `why the camera went off is told, and not where the user turned it off`() {
+        val flow = scanning()
+        flow.endScan(Off.NO_CAMERA)
+        assertEquals(Checking(Step.READ, questions[0], off = Off.NO_CAMERA), flow.now)
+        flow.endScan()
+        assertEquals("it is off already", Off.NO_CAMERA, flow.now.off)
+        flow.toQuestion()
+        flow.toReading()
+        assertEquals(Checking(Step.READ, questions[0]), flow.now)
+        flow.toScan()
+        flow.see("NO_CODE")
+        flow.endScan()
+        assertEquals(Checking(Step.READ, questions[0]), flow.now)
+    }
+
+    @Test
+    fun `the page is left while a frame is read`() {
+        val flow = scanning()
+        frames += "0"
+        flow.frame(Frame(memory, frames.lastIndex, 1, 1)) { events += "done" }
+        flow.end()
+        worker.run()
+        assertEquals(Checking(Step.START), flow.now)
+        assertEquals(listOf("done", "close 0"), events)
     }
 
     @Test

@@ -399,6 +399,8 @@ private fun AuditApp(
     var numberOpen by rememberSaveable { mutableStateOf(false) }
     // The check from a second phone: which of the two this one is.
     var second by rememberSaveable { mutableStateOf<SecondRole?>(null) }
+    // The camera is this app's while a check is open and no longer, after a process that ended in the middle of one too (ADR 0071, decision 11).
+    LaunchedEffect(second == null) { if (second == null) org.visadahyu.datapavan.verifier.CameraRight.giveBack(context) }
     // The page on Android's record, opened from an app's page, to which it leads back.
     var recordOpen by rememberSaveable { mutableStateOf(false) }
     // The page "If Datapavan is wrong", over whichever page its line was tapped on, whose place and state wait beneath it: back from it, a session of

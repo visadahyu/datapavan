@@ -14,6 +14,7 @@ import org.visadahyu.datapavan.verifier.CheckedFlow
 import org.visadahyu.datapavan.verifier.Checking
 import org.visadahyu.datapavan.verifier.CheckingFlow
 import org.visadahyu.datapavan.verifier.CodesReader
+import org.visadahyu.datapavan.verifier.Frame
 import org.visadahyu.datapavan.verifier.PictureFailure
 import org.visadahyu.datapavan.verifier.PictureRead
 import org.visadahyu.datapavan.verifier.Question
@@ -29,6 +30,7 @@ class SecondPhoneModelTest {
         { asked ->
             object : CodesReader<ParcelFileDescriptor> {
                 override fun add(picture: ParcelFileDescriptor) = PictureRead.Failed(PictureFailure.NO_CODE)
+                override fun frame(frame: Frame) = PictureRead.Failed(PictureFailure.NO_CODE)
                 override fun kept() = ByteArray(0)
                 override fun keep(kept: ByteArray) = PictureRead.Failed(PictureFailure.NO_CODE)
                 override fun result() = CheckResult.NotMade(WhyNot.UNREADABLE)
@@ -37,7 +39,7 @@ class SecondPhoneModelTest {
                 }
             }
         },
-        { null }, Runnable::run,
+        { null }, Runnable::run, { 0 },
     ).apply { newQuestion() }
 
     private fun checked() = CheckedFlow<ParcelFileDescriptor>(

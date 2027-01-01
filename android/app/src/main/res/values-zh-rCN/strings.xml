@@ -1212,7 +1212,6 @@
     <string name="second_read_not_ours">这不是此页面需要的二维码。请拍摄 Datapavan 在另一部手机上显示的那个。</string>
     <string name="second_photo_stopped">这张图片的读取停止了。请重试，或输入数字。</string>
     <string name="second_ask_title">把此内容出示给另一部手机</string>
-    <string name="second_ask">在另一部手机上打开 Datapavan，然后点按“%1$s”。在 Basic 中，它位于手机页面，在硬件检查下方。在 Advanced 中，它位于设置中，在“%2$s”下方。请在那里输入这些数字，或拍摄二维码。</string>
     <string name="second_ask_time">这些数字在 30 分钟内有效，可用于一次回应。</string>
     <string name="second_ask_none">如果另一部手机无法作出回应，它自己会说明。那样就没有结果，既不算好，也不算坏。</string>
     <string name="second_ask_code">以方形二维码表示的相同数字</string>

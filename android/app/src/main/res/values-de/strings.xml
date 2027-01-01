@@ -1238,7 +1238,6 @@
     <string name="second_read_not_ours">Dies ist kein Code, den diese Seite braucht. Fotografieren Sie den, den Datapavan auf dem anderen Telefon zeigt.</string>
     <string name="second_photo_stopped">Das Lesen dieses Bildes wurde abgebrochen. Versuchen Sie es erneut oder geben Sie die Ziffern ein.</string>
     <string name="second_ask_title">Zeigen Sie dies dem anderen Telefon</string>
-    <string name="second_ask">Öffnen Sie auf dem anderen Telefon Datapavan und tippen Sie auf „%1$s“. In Basic steht das auf der Seite des Telefons, unter der Hardware-Prüfung. In Advanced steht es in den Einstellungen, unter „%2$s“. Geben Sie dort diese Ziffern ein oder fotografieren Sie den Code.</string>
     <string name="second_ask_time">Diese Ziffern gelten 30 Minuten lang und für eine Antwort.</string>
     <string name="second_ask_none">Wenn das andere Telefon nicht antworten kann, sagt es das selbst. Dann gibt es kein Ergebnis, weder ein gutes noch ein schlechtes.</string>
     <string name="second_ask_code">Dieselben Ziffern als quadratischer Code</string>

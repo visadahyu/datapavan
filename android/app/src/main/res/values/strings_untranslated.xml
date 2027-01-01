@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    For the live camera of the check from a second phone (ADR 0071, unit 2b), in English only until ADR 0030's next round translates it into the seven other
+    languages; the words then move into strings.xml. Until then the plain-language gate holds this file (scripts/check.sh), and lint's check for missing
+    translations is lifted for it alone. A release needs it gone (docs/RELEASE.md, "Strings").
+
+    As in strings.xml, "this phone" is always the one that shows the text. The texts of the live camera stand on the phone that checks; the codes are on the other.
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!--
+        On the phone that checks, under its digits. It was translated, and ended "Type these digits there, or photograph the code": a phone with Basic can only
+        photograph it while it holds the camera's permission.
+        %1$s: the button second_be_checked, on the other phone. %2$s: the heading section_device there, "This phone". Basic and Advanced are the two editions of Datapavan.
+    -->
+    <string name="second_ask">On the other phone, open Datapavan and tap \"%1$s\". In Basic it is on the phone\'s page, under the hardware check. In Advanced it is in Settings, under \"%2$s\". Type these digits there. Datapavan Advanced can also photograph the code.</string>
+    <!-- In the place of second_type_help, on the phone that is checked, where Android does not let Basic open the camera app. %1$s: the button second_check_other, on the other phone. -->
+    <string name="second_type_help_only">The other phone shows them, under \"%1$s\" in its Datapavan Basic. Spaces do not matter.</string>
+
+    <!-- The page that reads the codes: a button, and above it what it does, what it needs the camera for, and what becomes of that afterwards. -->
+    <string name="second_scan">Scan</string>
+    <!-- %1$s: the button second_scan. -->
+    <string name="second_scan_how">Tap \"%1$s\" and hold the camera of this phone over the codes on the other phone. Start about a hand\'s length above them. The codes may go on changing by themselves.</string>
+    <!-- Only where the camera is not allowed yet. -->
+    <string name="second_scan_asks">Android first asks you to allow the camera. Datapavan needs it only to read these codes.</string>
+    <string name="second_scan_uses">The camera is on only while you scan. Datapavan keeps no picture of it.</string>
+    <!-- Android 13 and later. -->
+    <string name="second_scan_back">After the check, Datapavan gives the permission back. Android takes it once you leave Datapavan.</string>
+    <!-- Android 10 to 12, in its place. -->
+    <string name="second_scan_stays">On this version of Android, Datapavan cannot give the permission back. You can take it back in Android\'s settings after the check.</string>
+    <!-- Android 12 and later: its privacy dashboard. -->
+    <string name="second_scan_trace">Android notes for a while that Datapavan used the camera. Anyone who opens this phone\'s settings can see that.</string>
+    <!-- After a no to Android's question. %1$s: the button second_read_pick; %2$s: the button second_scan. -->
+    <string name="second_scan_refused">Datapavan may not use the camera. Android then also keeps it from opening your camera app. You can still photograph each code yourself with that app, come back here and tap \"%1$s\". If you want to scan after all, tap \"%2$s\" again. If Android no longer asks, allow the camera for Datapavan in Android\'s settings.</string>
+    <!-- A heading, above the way with pictures. -->
+    <string name="second_scan_or">Or with pictures</string>
+
+    <!--
+        The live camera. The title of its page, and then the one line above its picture, which a screen reader speaks each time it changes: a person who sees
+        nothing aims the phone by it. So these are as short as they can be, and none stands for less than a second.
+    -->
+    <string name="second_scan_title">Scan the codes</string>
+    <string name="second_scan_begins">The camera is starting…</string>
+    <string name="second_scan_none">No code seen</string>
+    <string name="second_scan_closer">Move closer</string>
+    <string name="second_scan_still">Hold still</string>
+    <!-- How many of the codes were read: 2 of 3. -->
+    <string name="second_scan_count">%1$d of %2$d</string>
+    <string name="second_scan_not_ours">This is not one of the codes that this page needs.</string>
+    <string name="second_scan_off">The camera is off while you use another window. Tap this page to go on.</string>
+    <!-- A button: back to the page before. -->
+    <string name="second_scan_end">Stop scanning</string>
+
+    <!-- On the page before, where the camera was turned off and not by the user. -->
+    <string name="second_scan_idle">Nothing new was read for 3 minutes, so the camera was turned off. You can scan again.</string>
+    <string name="second_scan_stopped">Reading stopped, so the camera was turned off. You can scan again.</string>
+    <string name="second_scan_no_camera">The camera could not be used. Another app may be using it, or this phone does not allow it now.</string>
+</resources>

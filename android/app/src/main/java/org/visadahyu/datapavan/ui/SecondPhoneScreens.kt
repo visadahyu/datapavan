@@ -2,6 +2,7 @@ package org.visadahyu.datapavan.ui
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.view.accessibility.AccessibilityManager
 import androidx.activity.ComponentActivity
@@ -24,9 +25,11 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -73,14 +76,18 @@ import kotlinx.coroutines.delay
 import org.visadahyu.datapavan.BuildConfig
 import org.visadahyu.datapavan.R
 import org.visadahyu.datapavan.safety.SayWrongLine
+import org.visadahyu.datapavan.verifier.AnswerCodes
+import org.visadahyu.datapavan.verifier.CameraRight
 import org.visadahyu.datapavan.verifier.CheckResult
 import org.visadahyu.datapavan.verifier.Checked
 import org.visadahyu.datapavan.verifier.CheckedFlow
 import org.visadahyu.datapavan.verifier.Checking
 import org.visadahyu.datapavan.verifier.CheckingFlow
 import org.visadahyu.datapavan.verifier.DrawnCodes
+import org.visadahyu.datapavan.verifier.PictureRead
 import org.visadahyu.datapavan.verifier.Question
 import org.visadahyu.datapavan.verifier.QuestionReading
+import org.visadahyu.datapavan.verifier.ScanCamera
 import org.visadahyu.datapavan.verifier.answeringOnThisPhone
 import org.visadahyu.datapavan.verifier.checkingOnThisPhone
 import java.time.LocalDate
@@ -156,15 +163,24 @@ private fun checkedFlow(context: Context, saved: String?) = CheckedFlow<ParcelFi
 /** The digits, typed or photographed. What is [typed] outlives a rotation as the answer does, and nothing else. */
 @Composable
 private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, typed: MutableState<String>, insets: PaddingValues, onLeave: () -> Unit) {
+    val context = LocalContext.current.applicationContext
     var text by typed
     var noCamera by remember { mutableStateOf(false) }
     val digits = Question.typed(text)
-    val camera = rememberCodeCamera(flow::picture, onNone = { noCamera = true })
+    // In Basic only where a check of another phone was given the camera: this page never asks for it (ADR 0071, decision 2).
+    var photographs by remember(cameraIsHeld()) { mutableStateOf(CameraRight.opensCameraApp(context)) }
+    val camera = rememberCodeCamera(flow::picture, onNone = { noCamera = true }, onRefused = { photographs = false })
     val answer = { if (digits is Question.Typed.Whole) flow.answer(digits.question) }
     val keyboard = LocalSoftwareKeyboardController.current
     StepPage(R.string.second_type_title, "second-digits-page", insets, onLeave) {
         if (now.ended) item { Said(listOf(R.string.second_ended), "second-ended") }
-        item { Text(stringResource(R.string.second_type_help, stringResource(R.string.second_check_other), stringResource(R.string.second_photo)), style = MaterialTheme.typography.bodyLarge) }
+        item {
+            val other = stringResource(R.string.second_check_other)
+            Text(
+                if (photographs) stringResource(R.string.second_type_help, other, stringResource(R.string.second_photo)) else stringResource(R.string.second_type_help_only, other),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
         item {
             OutlinedTextField(
                 value = text,
@@ -196,7 +212,7 @@ private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, ty
         item {
             Buttons {
                 Main(R.string.second_go_on, "second-answer", enabled = digits is Question.Typed.Whole && !now.reading, onClick = answer)
-                Other(R.string.second_photo, "second-photo", enabled = !now.reading, onClick = camera)
+                if (photographs) Other(R.string.second_photo, "second-photo", enabled = !now.reading, onClick = camera)
                 Other(R.string.second_stop, "second-stop", onClick = onLeave)
             }
         }
@@ -334,7 +350,13 @@ private fun CheckingPage(insets: PaddingValues, onLeave: () -> Unit, onWrong: ()
     ) { model.begin(checkingOnThisPhone(context, pageWorker())) }
     WhenLeftForGood(flow) { if (model.checking === flow) model.end() }
     val now by flow.state.collectAsState()
-    BackHandler { if (now.step == Checking.Step.READ) flow.toQuestion() else onLeave() }
+    BackHandler {
+        when (now.step) {
+            Checking.Step.SCAN -> flow.endScan()
+            Checking.Step.READ -> flow.toQuestion()
+            else -> onLeave()
+        }
+    }
     val owner = LocalLifecycleOwner.current
     LaunchedEffect(flow) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -352,6 +374,7 @@ private fun CheckingPage(insets: PaddingValues, onLeave: () -> Unit, onWrong: ()
         Checking.Step.ASK -> now.question?.let { QuestionPage(it, flow, insets, onLeave) }
         // One page for both, so that the camera's and the picker's answers find who waits for them.
         Checking.Step.READ -> ReadPage(now, flow, insets)
+        Checking.Step.SCAN -> ScanPage(now, flow, insets)
         Checking.Step.RESULT -> now.result?.let { ResultPage(it, flow, insets, onLeave, onWrong) }
     }
 }
@@ -393,17 +416,30 @@ private fun QuestionPage(question: Question, flow: CheckingFlow<ParcelFileDescri
 
 @Composable
 private fun ReadPage(now: Checking, flow: CheckingFlow<ParcelFileDescriptor>, insets: PaddingValues) {
+    val context = LocalContext.current.applicationContext
+    val scans = remember { ScanCamera.of(context) != null }
+    val held = cameraIsHeld()
+    // Said after a no to Android's question, which only the button asks.
+    var refused by remember { mutableStateOf(false) }
+    val scan = rememberCameraQuestion(
+        onYes = {
+            refused = false
+            flow.toScan()
+        },
+        onNo = { refused = true },
+    )
     var noCamera by remember { mutableStateOf(false) }
-    val camera = rememberCodeCamera({ flow.pictures(listOf(it)) }, onNone = { noCamera = true })
+    val camera = rememberCodeCamera({ flow.pictures(listOf(it)) }, onNone = { noCamera = true }, onRefused = { refused = true })
     var noPicker by remember { mutableStateOf(false) }
     val picker = rememberCodePicker(flow::pictures, onNone = { noPicker = true })
     val idle = now.work == null
     StepPage(R.string.second_read_title, "second-read", insets, flow::toQuestion) {
-        item {
-            Text(
-                stringResource(R.string.second_read_how, stringResource(R.string.second_pause), stringResource(R.string.second_next)),
-                style = MaterialTheme.typography.bodyLarge,
-            )
+        if (scans) item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (words in SecondPhoneWords.beforeScanning(held, Build.VERSION.SDK_INT)) {
+                    Text(if (words == R.string.second_scan_how) stringResource(words, stringResource(R.string.second_scan)) else stringResource(words), style = MaterialTheme.typography.bodyLarge)
+                }
+            }
         }
         // One place that a screen reader hears change: how many were read, and what the last picture came to.
         item {
@@ -412,22 +448,86 @@ private fun ReadPage(now: Checking, flow: CheckingFlow<ParcelFileDescriptor>, in
                     Text(stringResource(R.string.second_read_count, now.have, now.count), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("second-count"))
                 }
                 Said(
-                    listOfNotNull(R.string.second_no_camera.takeIf { noCamera }, R.string.second_no_picker.takeIf { noPicker }) + SecondPhoneWords.read(now.reads, now.lost),
+                    listOfNotNull(R.string.second_no_camera.takeIf { noCamera }, R.string.second_no_picker.takeIf { noPicker }, now.off?.let(SecondPhoneWords::off)) +
+                        SecondPhoneWords.read(now.reads, now.lost),
                     "second-said", live = false,
+                )
+                if (refused && !held) Text(
+                    stringResource(R.string.second_scan_refused, stringResource(R.string.second_read_pick), stringResource(R.string.second_scan)),
+                    style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("second-refused"),
                 )
             }
         }
         if (!idle) item { Busy(if (now.work == Checking.Work.CHECKING) R.string.second_checking else R.string.second_reading) }
+        if (scans || now.count > 0) item {
+            Buttons {
+                if (scans) Main(R.string.second_scan, "second-scan", enabled = idle, onClick = scan)
+                if (now.count > 0) Other(R.string.second_read_restart, "second-restart", onClick = flow::restart)
+            }
+        }
+        if (scans) item { Words(SecondItem.Heading(R.string.second_scan_or)) }
+        item {
+            Text(
+                stringResource(R.string.second_read_how, stringResource(R.string.second_pause), stringResource(R.string.second_next)),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+        }
         item {
             Buttons {
-                Main(R.string.second_read_photo, "second-read-photo", enabled = idle, onClick = camera)
-                Other(R.string.second_read_pick, "second-read-pick", enabled = idle, onClick = picker)
-                if (now.count > 0) Other(R.string.second_read_restart, "second-restart", onClick = flow::restart)
+                if (held) Other(R.string.second_read_photo, "second-read-photo", enabled = idle, onClick = camera)
+                if (scans) Other(R.string.second_read_pick, "second-read-pick", enabled = idle, onClick = picker)
+                else Main(R.string.second_read_pick, "second-read-pick", enabled = idle, onClick = picker)
             }
         }
         item { Text(stringResource(R.string.second_read_gallery), style = MaterialTheme.typography.bodyMedium) }
     }
 }
+
+/**
+ * The live camera (ADR 0071, unit 2b). What to do stands above its picture, in words that a screen reader speaks as they change, as often as a person can follow
+ * ([Checking.aim]). Not a list that is scrolled through: a part of one that is out of sight is taken away, and the camera with it.
+ */
+@Composable
+private fun ScanPage(now: Checking, flow: CheckingFlow<ParcelFileDescriptor>, insets: PaddingValues) {
+    val context = LocalContext.current.applicationContext
+    val camera = remember { ScanCamera.of(context) }
+    // Where another window of this screen has the touches, this one is not in front, though Android does not pause it.
+    val isFront = LocalWindowInfo.current.isWindowFocused
+    // Told only where it lasts: for a moment it is so too as the page opens, after Android's question.
+    var isAway by remember { mutableStateOf(false) }
+    LaunchedEffect(isFront) {
+        if (!isFront) delay(AWAY_MS)
+        isAway = !isFront
+    }
+    Pane(stringResource(R.string.second_scan_title)) {
+        Column(
+            Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).testTag("second-scanning").verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.second_scan_title), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+            val aim = now.aim
+            Text(
+                when {
+                    isAway -> stringResource(R.string.second_scan_off)
+                    aim is PictureRead.Code && aim.read == AnswerCodes.Read.NEW -> stringResource(R.string.second_scan_count, aim.have, aim.count)
+                    else -> stringResource(SecondPhoneWords.aim(aim))
+                },
+                style = MaterialTheme.typography.headlineSmall,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("second-aim"),
+            )
+            if (camera == null) LaunchedEffect(flow) { flow.endScan(Checking.Off.NO_CAMERA) } else CameraPicture(camera, isFront, flow::frame) { flow.endScan(Checking.Off.NO_CAMERA) }
+            // For the eye: a screen reader has just heard it.
+            if (now.count > 0) Text(stringResource(R.string.second_read_count, now.have, now.count), style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("second-count"))
+            Buttons {
+                Main(R.string.second_scan_end, "second-scan-end") { flow.endScan() }
+                if (now.count > 0) Other(R.string.second_read_restart, "second-restart", onClick = flow::restart)
+            }
+        }
+    }
+}
+
+/** How long the page may be without the touches before it says that the camera is off. */
+private const val AWAY_MS = 1_000L
 
 @Composable
 private fun ResultPage(result: CheckResult, flow: CheckingFlow<ParcelFileDescriptor>, insets: PaddingValues, onLeave: () -> Unit, onWrong: () -> Unit) {

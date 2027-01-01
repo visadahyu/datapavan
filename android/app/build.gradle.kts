@@ -88,7 +88,11 @@ val networkPermissions = mapOf(
 // built, and its release APK may name neither call it opens (below; scripts/check-record.py --absent reads the bundle itself).
 val grantPermissions: Map<String, String> = if (play) emptyMap() else mapOf("android.permission.GET_APP_OPS_STATS" to "")
 val grantManifest = "src/grant/AndroidManifest.xml"
-val allowedPermissions = basicPermissions + grantPermissions + if (advanced) networkPermissions else emptyMap()
+// The live camera that reads another phone's codes (ADR 0071, unit 2b), and the manifest that declares it: in Basic, from Google Play too, and never in Advanced,
+// which has the internet and is only ever the phone that is checked.
+val cameraPermissions: Map<String, String> = if (advanced) emptyMap() else mapOf("android.permission.CAMERA" to "")
+val cameraManifest = "src/camera/AndroidManifest.xml"
+val allowedPermissions = basicPermissions + grantPermissions + cameraPermissions + if (advanced) networkPermissions else emptyMap()
 // What users are taught each edition never holds (ADR 0045, decisions 1, 3 and 4). The build refuses them by
 // name as well, so that a wider allowlist cannot quietly break the sentence.
 val neverRequested = if (advanced) {
@@ -669,7 +673,9 @@ abstract class BundledDataTask : DefaultTask() {
  * transform of MERGED_MANIFEST, so every consumer (APK, bundle, install) depends on it and cannot bypass
  * it. It checks <uses-permission> and <uses-permission-sdk-23> (with their maxSdkVersion), the permissions
  * the edition never requests, <permission> definitions (signature only), <queries> (the one launcher
- * intent, nothing else), every exported component with the permission that guards it, that no
+ * intent, nothing else), every exported component with the permission that guards it, that no phone is
+ * kept from installing it by a part that it lacks (<uses-feature>, which the camera's permission asks for
+ * where the manifest does not say otherwise), that no
  * package shares this one's UID, and that no <instrumentation> is declared: on Android 11 to 16 an app that holds
  * GET_APP_OPS_STATS and instruments itself reads every app's history of use, which Datapavan says it does not do
  * (ADR 0060, amended 2026-12-22), and Android starts only a declared one.
@@ -729,6 +735,14 @@ abstract class ManifestAllowlistCheck : DefaultTask() {
                 // A map cannot hold null, so "" means "no maxSdkVersion".
                 maxSdk != permissions.get().getValue(name) -> problems += "requests $name with maxSdkVersion '$maxSdk'"
             }
+        }
+        val optional = elements("uses-feature").filter { it.android("required") == "false" }.map { it.android("name") }.toSet()
+        for (element in elements("uses-feature")) {
+            if (element.android("name") !in optional) problems += "needs ${element.android("name")} of a phone to be installed on it"
+        }
+        // Android reads these two out of the camera's permission.
+        if (elements("uses-permission").any { it.android("name") == "android.permission.CAMERA" }) {
+            for (name in listOf("android.hardware.camera", "android.hardware.camera.autofocus") - optional) problems += "needs $name of a phone, by the camera's permission"
         }
         for (element in elements("permission")) {
             val name = element.android("name")
@@ -1218,6 +1232,7 @@ androidComponents {
         variant.sources.assets?.addGeneratedSourceDirectory(dataTask, BundledDataTask::outputDir)
 
         if (!play) variant.sources.manifests.addStaticManifestFile(grantManifest)
+        if (!advanced) variant.sources.manifests.addStaticManifestFile(cameraManifest)
         val manifestCheck = tasks.register<ManifestAllowlistCheck>("checkManifest$suffix") {
             edition.set(editionName)
             permissions.set(allowedPermissions)

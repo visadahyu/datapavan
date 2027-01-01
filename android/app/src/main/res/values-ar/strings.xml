@@ -1330,7 +1330,6 @@
     <string name="second_read_not_ours">هذا ليس رمزًا تحتاج إليه هذه الصفحة. التقط صورة للرمز الذي يعرضه Datapavan على الهاتف الآخر.</string>
     <string name="second_photo_stopped">توقفت قراءة هذه الصورة. حاول مرة أخرى، أو اكتب الأرقام.</string>
     <string name="second_ask_title">أرِ هذا للهاتف الآخر</string>
-    <string name="second_ask">على الهاتف الآخر، افتح Datapavan وانقر على «%1$s». في Basic تجد هذا الزر في صفحة الهاتف، تحت فحص العتاد. وفي Advanced تجده في الإعدادات، تحت «%2$s». اكتب هذه الأرقام هناك، أو التقط صورة للرمز.</string>
     <string name="second_ask_time">تصلح هذه الأرقام لمدة 30 دقيقة، ولإجابة واحدة.</string>
     <string name="second_ask_none">إذا لم يتمكن الهاتف الآخر من الإجابة، فسيذكر ذلك بنفسه. وعندئذ لا توجد نتيجة، لا جيدة ولا سيئة.</string>
     <string name="second_ask_code">الأرقام نفسها في شكل رمز مربّع</string>

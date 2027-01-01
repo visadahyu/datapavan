@@ -1498,8 +1498,7 @@
 
     <!-- The phone that checks shows its question: the digits, their square code, and what to do on the other phone. -->
     <string name="second_ask_title">Show this to the other phone</string>
-    <!-- %1$s: the button second_be_checked, on the other phone. %2$s: the heading section_device there, "This phone". Basic and Advanced are the two editions of Datapavan. -->
-    <string name="second_ask">On the other phone, open Datapavan and tap \"%1$s\". In Basic it is on the phone\'s page, under the hardware check. In Advanced it is in Settings, under \"%2$s\". Type these digits there, or photograph the code.</string>
+    <!-- What to do on the other phone, second_ask, waits in strings_untranslated.xml. -->
     <string name="second_ask_time">These digits work for 30 minutes, and for one answer.</string>
     <string name="second_ask_none">If the other phone cannot answer, it says so itself. Then there is no result, neither good nor bad.</string>
     <!-- What a screen reader says of the square code beside the digits. -->

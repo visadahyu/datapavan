@@ -2,6 +2,7 @@ package org.visadahyu.datapavan.verifier
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.ParcelFileDescriptor
 import androidx.activity.ComponentActivity
 import androidx.lifecycle.ViewModelProvider
@@ -9,6 +10,7 @@ import org.visadahyu.datapavan.qr.QrModules
 import org.visadahyu.datapavan.ui.SecondPhoneModel
 import java.io.File
 import java.io.PrintWriter
+import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
@@ -20,7 +22,8 @@ import kotlin.concurrent.thread
  * `adb shell dumpsys activity <package>/org.visadahyu.datapavan.MainActivity` and one of:
  * - `verifier-ask`: a new question of this phone; its code as `question.png`.
  * - `verifier-answer [DIGITS]`: answers those digits, or reads `question-in.png`, "for now only"; the codes as `answer-N.png`, or `large-N.png`.
- * - `verifier-check PREFIX`: reads `PREFIX-1.png` and on, and says what the answer in them says to this phone's question.
+ * - `verifier-check PREFIX [frames]`: reads `PREFIX-1.png` and on, and says what the answer in them says to this phone's question. With `frames`, each as a
+ *   frame of the live camera, through the memory that the two processes share.
  * - `verifier-pick PREFIX`: hands `PREFIX-1.png` and on to the page that reads codes now, as the picker hands over what the user marked.
  * - `verifier-leave`: makes a key as an answer does and leaves it, as a killed process would.
  * - `verifier-keys`: how many keys of answers this app's keystore holds.
@@ -44,7 +47,7 @@ object VerifierDump {
             "verifier-ask" -> begin { ask(app) }
             "verifier-answer" -> begin { answer(app, args.getOrNull(1)) }
             "verifier-pick" -> pick(context, args.getOrElse(1) { "answer-in" }, writer)
-            "verifier-check" -> begin { check(app, args.getOrElse(1) { "answer-in" }) }
+            "verifier-check" -> begin { check(app, args.getOrElse(1) { "answer-in" }, asFrames = args.getOrNull(2) == "frames") }
             "verifier-leave" -> begin {
                 AndroidFreshKeys(app).make("${Answering.ALIAS_PREFIX}-left", ByteArray(32), chip = false, model = false)
                 keys(app)
@@ -118,15 +121,35 @@ object VerifierDump {
         }
     }
 
-    private fun check(context: Context, prefix: String) {
+    private fun check(context: Context, prefix: String, asFrames: Boolean) {
         val asked = asked ?: return say("no question")
         AnswerReading(context, asked).use { reading ->
-            pictures(context, prefix).forEach { file ->
-                say("picture ${file.name} ${reading.add(open(file))}")
+            FrameSlot().use { slot ->
+                pictures(context, prefix).forEach { file ->
+                    say("picture ${file.name} ${if (asFrames) frame(reading, slot, file) else reading.add(open(file))}")
+                }
             }
             say("result ${reading.result()}")
         }
     }
+
+    /** What [file]'s picture comes to as a frame of the live camera: its brightness alone, and a row longer than it is, as a camera's are. */
+    private fun frame(reading: AnswerReading, slot: FrameSlot, file: File): PictureRead? {
+        val picture = BitmapFactory.decodeFile(file.path) ?: return null
+        val (width, height) = picture.width to picture.height
+        val pixels = IntArray(width * height).also { picture.getPixels(it, 0, width, 0, 0, width, height) }
+        picture.recycle()
+        val stride = width + SPARE
+        val rows = ByteArray(stride * height) { at -> if (at % stride < width) (pixels[at / stride * width + at % stride] and 0xff).toByte() else 0 }
+        var read: PictureRead? = null
+        slot.offer(ByteBuffer.wrap(rows), width, height, stride) { frame, done ->
+            read = reading.frame(frame)
+            done()
+        }
+        return read
+    }
+
+    private const val SPARE = 32
 
     private fun keys(context: Context) = say("keys ${AndroidFreshKeys(context).aliases().count { it.startsWith(Answering.ALIAS_PREFIX) }}")
 

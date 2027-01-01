@@ -9,12 +9,16 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.Process
+import android.os.SharedMemory
+import android.system.ErrnoException
 import org.visadahyu.datapavan.audit.AppSigners
 import org.visadahyu.datapavan.audit.AttestationChain
 import org.visadahyu.datapavan.audit.AttestationFields
 import org.visadahyu.datapavan.core.NativeCore
+import org.visadahyu.datapavan.qr.QrFrames
 import org.visadahyu.datapavan.qr.QrPixels
 import java.io.IOException
+import java.nio.ByteBuffer
 import java.util.Date
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
@@ -26,7 +30,8 @@ import java.util.concurrent.TimeoutException
  * parsers of untrusted input are (ADR 0045, decision 9) and never in one with them: no permissions, no network, none of the app's
  * files. It is bound in two instances, each a process ([SecondPhoneLink]): one reads pictures, through Android's image decoders and
  * ZXing, and joins the codes; the other, started for the one answer, has seen no picture, and unpacks the answer and checks it, through
- * zlib, the engine and Android's certificate code. So a picture that subverted the first cannot also write the result. Each ends once
+ * zlib, the engine and Android's certificate code. The frames of a live camera go to the first too, through memory that both see and the app alone
+ * writes. So a picture that subverted the first cannot also write the result. Each ends once
  * the app lets it go ([onDestroy]).
  *
  * Bounds: a picture's size is read from its header and refused past [QrPixels.MAX_SIDE] a side, else brought down to at most
@@ -37,6 +42,10 @@ import java.util.concurrent.TimeoutException
 class SecondPhoneService : Service() {
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "second-phone").apply { isDaemon = true } }
     private val gathering = AnswerCodes.Gathering()
+
+    /** The memory of a scan's frames, seen from here to be read alone. */
+    @Volatile
+    private var frames: ByteBuffer? = null
 
     override fun onBind(intent: Intent): IBinder = object : ISecondPhone.Stub() {
         override fun readQuestion(picture: ParcelFileDescriptor, failure: IntArray): ByteArray? {
@@ -51,6 +60,19 @@ class SecondPhoneService : Service() {
                 is Found.No -> PictureRead.Failed(found.why)
                 is Found.Code -> gathered(gathering, found.code)
             },
+        )
+
+        override fun frames(memory: SharedMemory) {
+            frames?.let(SharedMemory::unmap)
+            frames = try {
+                memory.use(SharedMemory::mapReadOnly)
+            } catch (_: ErrnoException) {
+                null
+            }
+        }
+
+        override fun addFrame(width: Int, height: Int, stride: Int): IntArray = PictureRead.encode(
+            inTime({ PictureRead.Failed(PictureFailure.TOO_SLOW) }, { PictureRead.Failed(PictureFailure.NOT_A_PICTURE) }) { inFrame(gathering, frames, width, height, stride) },
         )
 
         override fun kept(): ByteArray = synchronized(gathering) { gathering.kept() }
@@ -139,10 +161,27 @@ class SecondPhoneService : Service() {
         const val TIME_LIMIT_MS = 10_000L
         private const val END_DELAY_MS = 500L
 
+        /** The sizes of an answer's codes, in modules, for the frames' reader. */
+        private val SIDES = DrawnCodes.Size.entries.map { it.side }
+
         /** What [code] is to the answer that [gathering] holds the codes of. */
         internal fun gathered(gathering: AnswerCodes.Gathering, code: QrPixels.Code): PictureRead = synchronized(gathering) {
             val read = code.bytes?.let(gathering::add) ?: AnswerCodes.Read.NOT_OURS
             PictureRead.Code(read, gathering.read, gathering.count)
+        }
+
+        /** What the frame in [memory] is to the answer that [gathering] holds the codes of: held to its bounds, and copied, before it is looked at. */
+        internal fun inFrame(gathering: AnswerCodes.Gathering, memory: ByteBuffer?, width: Int, height: Int, stride: Int): PictureRead {
+            val length = QrFrames.length(width, height, stride)
+            if (memory == null || length == null || length > memory.capacity()) return PictureRead.Failed(PictureFailure.NOT_A_PICTURE)
+            val brightness = ByteArray(length)
+            memory.duplicate().apply { clear() }.get(brightness)
+            return when (val seen = QrFrames.read(brightness, width, height, stride, SIDES)) {
+                is QrFrames.Seen.Read -> gathered(gathering, seen.code)
+                QrFrames.Seen.Nothing -> PictureRead.Failed(PictureFailure.NO_CODE)
+                QrFrames.Seen.Small -> PictureRead.Failed(PictureFailure.TOO_SMALL)
+                QrFrames.Seen.Unsteady -> PictureRead.Failed(PictureFailure.NOT_STEADY)
+            }
         }
 
         /** The record of the check of [answer] against the question of [digits], with the phone's [lists]; [read] and [parse] are the engine's. */

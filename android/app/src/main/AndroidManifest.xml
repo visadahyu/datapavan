@@ -149,7 +149,7 @@
 
         <!--
             The readers of a check from a second phone (ADR 0071, decisions 6 and 11): the pictures of another phone's
-            codes, and the answer in them with its certificates, in isolated processes of their own, never the parsers'
+            codes and the live camera's frames, and the answer in them with its certificates, in isolated processes of their own, never the parsers'
             (verifier/SecondPhoneService.kt). build.gradle.kts fails the build unless it stays isolated.
         -->
         <service
@@ -161,7 +161,8 @@
         <!--
             The file the phone's own camera writes a photo of another phone's code to (verifier/Pictures.kt): one file in
             the app's cache, granted to the camera for writing alone and taken back once it answers; the photo is
-            deleted once read. The app never holds CAMERA.
+            deleted once read. Advanced never holds CAMERA; Basic has it for its own live camera (src/camera/AndroidManifest.xml),
+            and can open the camera app only while it holds it.
         -->
         <provider
             android:name=".verifier.CodePhotosProvider"

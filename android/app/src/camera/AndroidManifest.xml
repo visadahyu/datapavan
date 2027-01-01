@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        Datapavan Basic, from Google Play too, and never Datapavan Advanced, which has the internet (ADR 0045, decision 3; app/build.gradle.kts adds this file
+        to the variant): the live camera that reads another phone's codes in a check from a second phone (ADR 0071, unit 2b). Asked for at "Scan" alone and
+        given back once no check is open, where Android allows that (13 and later; verifier/LiveCamera.kt).
+        Basic installs on a phone without a camera too: unnamed, the permission would ask for both of these.
+    -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature
+        android:name="android.hardware.camera"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.camera.autofocus"
+        android:required="false" />
+</manifest>

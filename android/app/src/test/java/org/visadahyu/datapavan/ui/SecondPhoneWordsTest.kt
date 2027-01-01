@@ -9,6 +9,8 @@ import org.visadahyu.datapavan.audit.IntegrityFailure
 import org.visadahyu.datapavan.verifier.AnswerCodes
 import org.visadahyu.datapavan.verifier.AnswerEdition
 import org.visadahyu.datapavan.verifier.CheckResult
+import org.visadahyu.datapavan.verifier.Checking
+import org.visadahyu.datapavan.verifier.CheckingFlow
 import org.visadahyu.datapavan.verifier.PictureFailure
 import org.visadahyu.datapavan.verifier.PictureRead
 import org.visadahyu.datapavan.verifier.WhyNot
@@ -102,7 +104,8 @@ class SecondPhoneWordsTest {
     fun `each failure of a picture and of an answer has one text`() {
         val checking = mapOf(
             PictureFailure.NOT_A_PICTURE to R.string.second_picture_unreadable, PictureFailure.TOO_LARGE to R.string.second_picture_large, PictureFailure.NO_CODE to R.string.second_read_none,
-            PictureFailure.NOT_OURS to R.string.second_read_not_ours, PictureFailure.TOO_SLOW to R.string.second_read_stopped, PictureFailure.STOPPED to R.string.second_read_stopped,
+            PictureFailure.NOT_OURS to R.string.second_read_not_ours, PictureFailure.TOO_SMALL to R.string.second_scan_closer, PictureFailure.NOT_STEADY to R.string.second_scan_still,
+            PictureFailure.TOO_SLOW to R.string.second_read_stopped, PictureFailure.STOPPED to R.string.second_read_stopped,
         )
         assertEquals("a failure was added: give it its words", PictureFailure.entries.toSet(), checking.keys)
         assertEquals(checking, PictureFailure.entries.associateWith(SecondPhoneWords::picture))
@@ -132,6 +135,48 @@ class SecondPhoneWordsTest {
         assertEquals(listOf(R.string.second_read_none), SecondPhoneWords.read(listOf(code(AnswerCodes.Read.KNOWN), none, code(AnswerCodes.Read.NEW))))
         assertEquals(emptyList<Int>(), SecondPhoneWords.read(listOf(code(AnswerCodes.Read.NEW), code(AnswerCodes.Read.KNOWN))))
         assertEquals(listOf(R.string.second_read_stopped, R.string.second_read_lost), SecondPhoneWords.read(listOf(PictureRead.Failed(PictureFailure.STOPPED)), lost = true))
+    }
+
+    /** ADR 0071, unit 2b: each thing that a frame can come to has its words, and those that a person aims by are two or three. */
+    @Test
+    fun `the live camera says what to do in few words`() {
+        fun code(read: AnswerCodes.Read) = PictureRead.Code(read, 2, 3)
+        val aims = mapOf(
+            PictureRead.Failed(PictureFailure.NO_CODE) to "No code seen", PictureRead.Failed(PictureFailure.TOO_SMALL) to "Move closer", PictureRead.Failed(PictureFailure.NOT_STEADY) to "Hold still",
+        )
+        for ((read, words) in aims) assertEquals(words, text(SecondPhoneWords.aim(read)))
+        assertEquals("%1${'$'}d of %2${'$'}d", text(R.string.second_scan_count))
+        assertEquals(R.string.second_scan_begins, SecondPhoneWords.aim(null))
+        assertEquals(
+            mapOf(
+                AnswerCodes.Read.KNOWN to R.string.second_read_known, AnswerCodes.Read.OF_ANOTHER_ANSWER to R.string.second_read_other, AnswerCodes.Read.NOT_OURS to R.string.second_scan_not_ours,
+                AnswerCodes.Read.DO_NOT_FIT to R.string.second_read_again,
+            ),
+            (AnswerCodes.Read.entries - AnswerCodes.Read.NEW).associateWith { SecondPhoneWords.aim(code(it)) },
+        )
+        assertEquals(
+            mapOf(Checking.Off.IDLE to R.string.second_scan_idle, Checking.Off.STOPPED to R.string.second_scan_stopped, Checking.Off.NO_CAMERA to R.string.second_scan_no_camera),
+            Checking.Off.entries.associateWith(SecondPhoneWords::off),
+        )
+        assertTrue("the words name the time that the page counts", "${CheckingFlow.SCANS_MS / 60_000} minutes" in text(R.string.second_scan_idle))
+    }
+
+    /** What the camera is for stands above the button, before Android asks; and what becomes of it afterwards, as this version of Android has it. */
+    @Test
+    fun `what the camera is for is said before it is asked for`() {
+        for (sdk in 29..37) for (held in listOf(true, false)) {
+            val words = SecondPhoneWords.beforeScanning(held, sdk)
+            assertEquals(R.string.second_scan_how, words.first())
+            assertEquals("$sdk $held", !held, R.string.second_scan_asks in words)
+            assertTrue(R.string.second_scan_uses in words)
+            assertEquals("$sdk: Android takes it back from 13 on", if (sdk >= 33) listOf(R.string.second_scan_back) else listOf(R.string.second_scan_stays), words.filter { it == R.string.second_scan_back || it == R.string.second_scan_stays })
+            assertEquals("$sdk: its dashboard came with 12", sdk >= 31, R.string.second_scan_trace in words)
+        }
+        val asks = text(R.string.second_scan_asks) + text(R.string.second_scan_uses)
+        assertTrue("only to read these codes" in asks && "only while you scan" in asks && "keeps no picture" in asks)
+        // And after a no: what goes on, and what Android keeps from an app that asks for the camera and does not have it.
+        val refused = text(R.string.second_scan_refused)
+        assertTrue("keeps it from opening your camera app" in refused && "Android's settings" in refused)
     }
 
     /** What could not be made is never shown as a result, nor a result as what could not be made. */

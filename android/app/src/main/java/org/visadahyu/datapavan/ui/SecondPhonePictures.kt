@@ -128,10 +128,11 @@ internal fun WhenLeftForGood(key: Any?, end: () -> Unit) {
 /**
  * The phone's own camera app, for a photo of a code (ADR 0071, decision 11; ADR 0035's way): what this returns opens it. The photo goes to [onPhoto], open
  * and with no file left behind it; [onNone] is called where no camera app takes one. The name of the file outlives the page, so that a photo that comes
- * back after Android closed the app is found, read and deleted; whatever else is in the folder belongs to nobody any more.
+ * back after Android closed the app is found, read and deleted; whatever else is in the folder belongs to nobody any more. A page offers it only where
+ * Android lets this app open a camera app ([CameraRight.opensCameraApp]); where that ended since the page was drawn, nothing opens and [onRefused] is called.
  */
 @Composable
-internal fun rememberCodeCamera(onPhoto: (Picture<ParcelFileDescriptor>) -> Unit, onNone: () -> Unit): () -> Unit {
+internal fun rememberCodeCamera(onPhoto: (Picture<ParcelFileDescriptor>) -> Unit, onNone: () -> Unit, onRefused: () -> Unit): () -> Unit {
     val context = LocalContext.current.applicationContext
     val photos = Pictures.photos
     var waiting by rememberSaveable { mutableStateOf<String?>(null) }
@@ -165,6 +166,10 @@ internal fun rememberCodeCamera(onPhoto: (Picture<ParcelFileDescriptor>) -> Unit
             waiting = null
             PhotoFiles.abandon(file) { photos.revoke(context, uri) }
             onNone()
+        } catch (_: SecurityException) {
+            waiting = null
+            PhotoFiles.abandon(file) { photos.revoke(context, uri) }
+            onRefused()
         }
     }
 }

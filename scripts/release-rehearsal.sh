@@ -112,6 +112,8 @@ grep -qi 'profileable' <<<"$manifest" && fail "the release APK is profileable"
 allowed="android.permission.QUERY_ALL_PACKAGES android.permission.PACKAGE_USAGE_STATS android.permission.ACCESS_NETWORK_STATE android.permission.HIDE_OVERLAY_WINDOWS"
 allowed="$allowed android.permission.DETECT_SCREEN_CAPTURE android.permission.DETECT_SCREEN_RECORDING android.permission.GET_APP_OPS_STATS"
 if [ "$EDITION" = basic ]; then
+    # The live camera of the check from a second phone (ADR 0071, unit 2b), in Basic alone.
+    allowed="$allowed android.permission.CAMERA"
     never="INTERNET DUMP"
 else
     allowed="$allowed android.permission.INTERNET android.permission.CHANGE_NETWORK_STATE android.permission.POST_NOTIFICATIONS android.permission.ACCESS_LOCAL_NETWORK"

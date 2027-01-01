@@ -10,6 +10,9 @@ internal interface CodesReader<P> : AutoCloseable {
     /** Reads the code in [picture], which this closes. */
     fun add(picture: P): PictureRead
 
+    /** Reads the code in [frame], whose memory is the reader's until this returns. */
+    fun frame(frame: Frame): PictureRead
+
     /** The codes read so far, unread by the app, for [keep]; empty where there is none. */
     fun kept(): ByteArray
 
@@ -32,11 +35,27 @@ internal data class Checking(
     val reads: List<PictureRead> = emptyList(),
     /** Whether codes that were read before are gone: the reader's process ended, and another could not take them. */
     val lost: Boolean = false,
+    /** What the live camera's frames come to, as often as a person can follow it ([Aiming]); null before the first. */
+    val aim: PictureRead? = null,
+    /** Why the live camera was turned off, where it was not the user. */
+    val off: Off? = null,
     val work: Work? = null,
     val result: CheckResult? = null,
 ) {
-    enum class Step { START, ASK, READ, RESULT }
+    /** [SCAN] is the live camera, over the page of [READ], to which it leads back. */
+    enum class Step { START, ASK, READ, SCAN, RESULT }
     enum class Work { READING, CHECKING }
+
+    enum class Off {
+        /** Nothing new was read for [CheckingFlow.SCANS_MS]. */
+        IDLE,
+
+        /** The reader's process ended with a frame. */
+        STOPPED,
+
+        /** No camera could be opened, or it was taken away. */
+        NO_CAMERA,
+    }
 }
 
 /**
@@ -54,6 +73,8 @@ internal class CheckingFlow<P>(
     private val result: (ByteArray) -> CheckResult?,
     /** Where everything that blocks runs, one after the other: never the main thread. */
     private val worker: Executor,
+    /** Milliseconds that only go forward, for what is said to who aims the camera. */
+    private val clock: () -> Long,
 ) {
     private val shown = MutableStateFlow(Checking(Checking.Step.START))
     val state: StateFlow<Checking> = shown.asStateFlow()
@@ -66,6 +87,11 @@ internal class CheckingFlow<P>(
 
     /** Moves whenever what is under way is given up, so that what it brings later is dropped. */
     private var turn = 0
+
+    private var aiming = Aiming(clock)
+
+    /** When the live camera last read something new, or began. */
+    private var newAt = 0L
 
     /** New digits, and a reader that has read nothing: from the first page, or after a result. */
     @Synchronized
@@ -84,14 +110,66 @@ internal class CheckingFlow<P>(
     /** Back to the digits, which are still the same, as are the codes read. */
     @Synchronized
     fun toQuestion() {
-        if (shown.value.step == Checking.Step.READ) shown.value = shown.value.copy(step = Checking.Step.ASK, reads = emptyList(), lost = false)
+        if (shown.value.step == Checking.Step.READ) shown.value = shown.value.copy(step = Checking.Step.ASK, reads = emptyList(), lost = false, off = null)
     }
 
-    /** Whether the digits still hold, looked at now and then while the page is in front: where their time is over, the page says it before anybody works for nothing. */
+    /** From the reading to the live camera, which Android lets this app have by now. */
+    @Synchronized
+    fun toScan() {
+        if (shown.value.step != Checking.Step.READ || shown.value.work != null) return
+        aiming = Aiming(clock)
+        newAt = clock()
+        shown.value = shown.value.copy(step = Checking.Step.SCAN, reads = emptyList(), lost = false, aim = null, off = null)
+    }
+
+    /** Back from the live camera to the reading, with the codes that were read; and why, where it was not the user. */
+    @Synchronized
+    fun endScan(off: Checking.Off? = null) {
+        if (shown.value.step == Checking.Step.SCAN) shown.value = shown.value.copy(step = Checking.Step.READ, aim = null, off = off)
+    }
+
+    /** Has the reader read [frame] of the live camera, and calls [done] once its memory may be written again, whatever became of it. */
+    @Synchronized
+    fun frame(frame: Frame, done: () -> Unit) {
+        val codes = codes
+        if (codes == null || shown.value.step != Checking.Step.SCAN) return done()
+        val turn = turn
+        worker.execute {
+            // A camera that was left since has nothing read any more.
+            val became = try {
+                if (goesOn(turn) && shown.value.step == Checking.Step.SCAN) codes.frame(frame) else null
+            } catch (_: Exception) {
+                PictureRead.Failed(PictureFailure.STOPPED)
+            } finally {
+                done()
+            }
+            if (became != null && took(codes, turn, became) { it.scanned(became) }) check(codes, turn)
+        }
+    }
+
+    /** The page after a frame that came to [read]. The camera may have been left meanwhile: then the count alone is the frame's. */
+    private fun Checking.scanned(read: PictureRead): Checking = when {
+        step != Checking.Step.SCAN -> this
+        // A process that ends of what the camera sees would end of it again: the user looks first, and begins anew.
+        read is PictureRead.Failed && read.why.losesCodes -> copy(step = Checking.Step.READ, aim = null, off = Checking.Off.STOPPED)
+        else -> {
+            if (read is PictureRead.Code && read.read == AnswerCodes.Read.NEW) newAt = clock()
+            copy(aim = aiming.heard(read))
+        }
+    }
+
+    /**
+     * Whether the digits still hold, looked at now and then while the page is in front: where their time is over, the page says it before anybody works for
+     * nothing. And whether the live camera still reads something, which keeps the screen on: a phone that was put down turns it off.
+     */
     @Synchronized
     fun look() {
         val now = shown.value
-        if (now.step !in setOf(Checking.Step.ASK, Checking.Step.READ) || now.work != null || asked?.holds != false) return
+        if (now.step !in setOf(Checking.Step.ASK, Checking.Step.READ, Checking.Step.SCAN) || now.work != null) return
+        if (asked?.holds != false) {
+            if (now.step == Checking.Step.SCAN && clock() - newAt >= SCANS_MS) endScan(Checking.Off.IDLE)
+            return
+        }
         letGo()
         shown.value = Checking(Checking.Step.RESULT, result = CheckResult.NotMade(WhyNot.TOO_LATE))
     }
@@ -100,9 +178,12 @@ internal class CheckingFlow<P>(
     @Synchronized
     fun restart() {
         val asked = asked ?: return
-        if (shown.value.step != Checking.Step.READ) return
+        val step = shown.value.step
+        if (step != Checking.Step.READ && step != Checking.Step.SCAN) return
         begin(asked)
         shown.value = Checking(Checking.Step.READ, asked.question)
+        // The live camera goes on, with what it says and its time begun anew.
+        if (step == Checking.Step.SCAN) toScan()
     }
 
     /** Reads [pictures], one after the other, and checks the answer as soon as nothing of it is missing. */
@@ -110,7 +191,7 @@ internal class CheckingFlow<P>(
     fun pictures(pictures: List<Picture<P>>) {
         val codes = codes
         if (codes == null || shown.value.step != Checking.Step.READ || shown.value.work != null) return pictures.forEach { it.drop() }
-        shown.value = shown.value.copy(reads = emptyList(), lost = false, work = Checking.Work.READING)
+        shown.value = shown.value.copy(reads = emptyList(), lost = false, off = null, work = Checking.Work.READING)
         work(codes, pictures.map { picture -> Given(picture.drop) { picture.open()?.let(codes::add) ?: PictureRead.Failed(PictureFailure.NOT_A_PICTURE) } })
     }
 
@@ -135,23 +216,29 @@ internal class CheckingFlow<P>(
                 } catch (_: Exception) {
                     PictureRead.Failed(PictureFailure.NOT_A_PICTURE)
                 }
-                // All of it asked for before the page may change: another process answers, and it may take its time.
-                val stopped = became is PictureRead.Failed && became.why.losesCodes
-                val had = if (stopped) heldNow() else NONE
-                // The process that ended had these codes. They are given to the next one, but not a second time where taking them is what ended it.
-                val held = if (!stopped) became as? PictureRead.Code else if (before || had.isEmpty()) null else keptBy(codes, had)
-                val now = if (held != null) codes.kept() else if (stopped) NONE else null
-                change(turn) {
-                    if (now != null) kept = now
-                    // What came from before the page is no picture, of which nothing is said.
-                    val read = it.copy(reads = if (before && stopped) it.reads else it.reads + became, lost = it.lost || stopped && held == null && had.isNotEmpty())
-                    if (now == null) read else read.copy(have = held?.have ?: 0, count = held?.count ?: 0)
-                }
-                whole = held != null && held.isWhole
+                // What came from before the page is no picture, of which nothing is said.
+                whole = took(codes, turn, became, before) { if (before && became.losesCodes) it else it.copy(reads = it.reads + became) }
             }
-            change(turn) { it.copy(work = if (whole) Checking.Work.CHECKING else if (before) it.work else null) }
-            if (whole) check(codes, turn)
+            if (whole) check(codes, turn) else change(turn) { it.copy(work = if (before) it.work else null) }
         }
+    }
+
+    private val PictureRead.losesCodes: Boolean get() = this is PictureRead.Failed && why.losesCodes
+
+    /** Takes over what a picture or a frame [became], which [shows] puts on the page, with the codes that there are now. Whether nothing is missing of them. */
+    private fun took(codes: CodesReader<P>, turn: Int, became: PictureRead, before: Boolean = false, shows: (Checking) -> Checking): Boolean {
+        // All of it asked for before the page may change: another process answers, and it may take its time.
+        val stopped = became.losesCodes
+        val had = if (stopped) heldNow() else NONE
+        // The process that ended had these codes. They are given to the next one, but not a second time where taking them is what ended it.
+        val held = if (!stopped) became as? PictureRead.Code else if (before || had.isEmpty()) null else keptBy(codes, had)
+        val now = if (held != null) codes.kept() else if (stopped) NONE else null
+        change(turn) {
+            if (now != null) kept = now
+            val read = shows(it).run { copy(lost = lost || stopped && held == null && had.isNotEmpty()) }
+            if (now == null) read else read.copy(have = held?.have ?: 0, count = held?.count ?: 0)
+        }
+        return held != null && held.isWhole
     }
 
     @Synchronized
@@ -165,6 +252,8 @@ internal class CheckingFlow<P>(
     }
 
     private fun check(codes: CodesReader<P>, turn: Int) {
+        // The live camera has nothing left to read: it goes off as the page of the reading comes back.
+        change(turn) { it.copy(step = if (it.step == Checking.Step.SCAN) Checking.Step.READ else it.step, aim = null, work = Checking.Work.CHECKING) }
         val result = try {
             codes.result()
         } catch (_: Exception) {
@@ -193,7 +282,9 @@ internal class CheckingFlow<P>(
     @Synchronized
     fun saved(): ArrayList<Any?> {
         val now = shown.value
-        return arrayListOf(now.step.name, now.question?.digits, asked?.since, kept, now.result?.let(ResultRecord::encode))
+        // A page that comes back does not turn a camera on by itself.
+        val step = if (now.step == Checking.Step.SCAN) Checking.Step.READ else now.step
+        return arrayListOf(step.name, now.question?.digits, asked?.since, kept, now.result?.let(ResultRecord::encode))
     }
 
     /** The page as [saved] left it. Whatever is no such thing leaves it at its first page. */
@@ -240,7 +331,9 @@ internal class CheckingFlow<P>(
     @Synchronized
     private fun goesOn(turn: Int) = turn == this.turn
 
-    private companion object {
-        val NONE = ByteArray(0)
+    companion object {
+        /** How long the live camera stays on with nothing new to read: long enough to find a code by words alone. */
+        const val SCANS_MS = 3 * 60 * 1000L
+        private val NONE = ByteArray(0)
     }
 }

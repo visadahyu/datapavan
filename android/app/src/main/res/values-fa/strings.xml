@@ -1237,7 +1237,6 @@
     <string name="second_read_not_ours">این کدی نیست که این صفحه لازم دارد. از کدی عکس بگیرید که Datapavan روی گوشی دیگر نشان می‌دهد.</string>
     <string name="second_photo_stopped">خواندن این تصویر متوقف شد. دوباره تلاش کنید، یا رقم‌ها را تایپ کنید.</string>
     <string name="second_ask_title">این را به گوشی دیگر نشان دهید</string>
-    <string name="second_ask">روی گوشی دیگر، Datapavan را باز کنید و «%1$s» را بزنید. در Basic، این دکمه در صفحهٔ گوشی است، زیر بررسی سخت‌افزاری. در Advanced، در تنظیمات است، زیر «%2$s». این رقم‌ها را آنجا تایپ کنید، یا از کد عکس بگیرید.</string>
     <string name="second_ask_time">این رقم‌ها تا ۳۰ دقیقه کار می‌کنند، و برای یک پاسخ.</string>
     <string name="second_ask_none">اگر گوشی دیگر نتواند پاسخ دهد، خودش این را می‌گوید. در آن صورت نتیجه‌ای در کار نیست، نه خوب و نه بد.</string>
     <string name="second_ask_code">همین رقم‌ها به شکل یک کد مربعی</string>

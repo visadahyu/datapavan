@@ -14,8 +14,8 @@ import java.io.File
 import java.security.SecureRandom
 
 /**
- * Photos of a QR code that the phone's own camera app takes for this one, which never holds `CAMERA` (ADR 0035, question 10, for
- * Advanced's network part; ADR 0071, decision 11, for the check from a second phone; each has a [folder] of its own, a store of
+ * Photos of a QR code that the phone's own camera app takes for this one (ADR 0035, question 10, for Advanced's network part, which never
+ * holds `CAMERA`; ADR 0071, decision 11, for the check from a second phone; each has a [folder] of its own, a store of
  * Stores.kt). The camera writes the photo to one file in the app's cache, through a URI of a FileProvider of the app's own
  * ([authority]) granted for writing to that one file, and revoked once the camera answers. Since Android 11 only a preinstalled
  * camera answers `ACTION_IMAGE_CAPTURE`; on Android 10 the intent names the preinstalled camera itself, so that on every version

@@ -2,6 +2,7 @@ package org.visadahyu.datapavan.verifier
 
 import android.content.Context
 import android.os.ParcelFileDescriptor
+import android.os.SystemClock
 import java.util.concurrent.Executor
 
 /** An isolated process of the check's readers, as [SecondPhoneLink] binds one. */
@@ -55,6 +56,20 @@ internal class AnswerReading(
         return became
     }
 
+    /** The memory that the process [pictures] sees: each process, and each new memory, is told once. */
+    private var given: FrameMemory? = null
+
+    @Synchronized
+    override fun frame(frame: Frame): PictureRead {
+        val isNew = given !== frame.memory
+        val became = add {
+            if (isNew) frame.memory.giveTo(it)
+            it.addFrame(frame.width, frame.height, frame.stride)
+        }
+        given = frame.memory.takeUnless { became is PictureRead.Failed && became.why.losesCodes }
+        return became
+    }
+
     /** The codes read so far, held to their bound and no more: they are a stranger's, and only a process of the readers' reads them again. */
     @Synchronized
     override fun kept(): ByteArray = try {
@@ -102,7 +117,7 @@ internal class AnswerReading(
 
 /** The page of the phone that checks, on this phone, with everything that blocks on [worker]. */
 internal fun checkingOnThisPhone(context: Context, worker: Executor): CheckingFlow<ParcelFileDescriptor> =
-    CheckingFlow(Asked::ask, Asked::again, { AnswerReading(context, it) }, { ResultRecord.decode(it, VerifierLab.testAnswersCount(context)) }, worker)
+    CheckingFlow(Asked::ask, Asked::again, { AnswerReading(context, it) }, { ResultRecord.decode(it, VerifierLab.testAnswersCount(context)) }, worker, SystemClock::elapsedRealtime)
 
 /** The checked phone's way to a question that it was shown: from a picture of its code, read in an isolated process of its own. */
 internal object QuestionReading {
