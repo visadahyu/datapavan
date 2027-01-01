@@ -184,10 +184,10 @@ object AuditProcess {
             JournalStore.deleteFile(context)
             ReviewStore(context).forgetDisk()
             TrackerScanner.deleteCache(context)
-            // At the process's start on a thread of its own, since the keystore may take its time (SecondPhoneStart).
-            if (started) SecondPhoneKept.forget(context)
             // No page comes back to a photo of a code that the camera took for a process before this one: what Android kept for it is another session's.
             Pictures.photos.deleteLeftovers(context)
+            // Last, since it may wait for a key that is being made. At the process's start on a thread of its own, for the same reason (SecondPhoneStart).
+            if (started) SecondPhoneKept.forget(context)
         } else {
             SessionMemory.clear()
         }
@@ -223,8 +223,9 @@ object AuditProcess {
             JournalStore.deleteFile(context)
             ReviewStore(context).forgetDisk()
             TrackerScanner.deleteCache(context)
-            SecondPhoneKept.forget(context)
             SensitiveCopy.forget(context)
+            // Last, since it may wait for a key that is being made: nothing else waits with it but the sweep, which takes what is left.
+            SecondPhoneKept.forget(context)
             Wipe.done(context, Stores.WIPE_AUDIT)
         }
         if (Profile.advanced(context)) {

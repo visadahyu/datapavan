@@ -16,31 +16,36 @@ import java.time.LocalDate
 
 /**
  * A keystore over the hardware of [phone], which makes what it is asked for: lasting keys and fresh ones, each with a statement of the engine's table ([MadeStatements]) for its
- * challenge, purpose and place. [refuses] says what it does not make.
+ * challenge, purpose and place, and with the model only where that was asked for. [refuses] says what it does not make, and [meanwhile] what happens while it makes a key: a real one takes seconds.
  */
 internal class MadeKeystore(private val phone: MadeCertificates.Phone, override val hasChip: Boolean = false, override val hasAttestKeys: Boolean = true) : LastingKeys {
     /** What was asked for: a lasting key by its way, or a fresh one, with the model or not; in the chip or not. */
     data class Asked(val way: Way?, val chip: Boolean, val model: Boolean = false, val under: Boolean = false)
 
-    private class Key(val keys: KeyPair, val chain: List<X509Certificate>, val asked: Asked)
+    private class Key(val keys: KeyPair, val chain: List<X509Certificate>, val asked: Asked, var day: LocalDate)
 
     private val held = linkedMapOf<String, Key>()
     val made = mutableListOf<Asked>()
     var refuses: (Asked) -> Exception? = { null }
     var silent = false
+
+    /** The day on which a key is made from now on; each keeps its own. */
     var day: LocalDate = LocalDate.of(2026, 12, 12)
     var onSign: () -> Unit = {}
+    var meanwhile: () -> Unit = {}
 
     private fun statement(challenge: ByteArray, asked: Asked): Statement {
-        val wanted = Statement(challenge, level = if (asked.chip) 2 else 1).withHardware(Statement.purpose(if (asked.way == Way.ATTESTS) 7 else 2))
+        val whole = Statement(challenge, level = if (asked.chip) 2 else 1).withHardware(Statement.purpose(if (asked.way == Way.ATTESTS) 7 else 2))
+        val wanted = if (asked.model) whole else MadeStatements.withoutModel(whole)
         return MadeStatements.ALL.values.first { it.extension().contentEquals(wanted.extension()) }
     }
 
     private fun make(alias: String, asked: Asked, chain: (KeyPair) -> List<X509Certificate>) {
         made += asked
+        meanwhile()
         refuses(asked)?.let { throw it }
         val keys = MadeCertificates.newKeys()
-        held[alias] = Key(keys, chain(keys), asked)
+        held[alias] = Key(keys, chain(keys), asked, day)
     }
 
     override fun make(alias: String, challenge: ByteArray, chip: Boolean, model: Boolean) {
@@ -72,7 +77,10 @@ internal class MadeKeystore(private val phone: MadeCertificates.Phone, override 
         }
     }
 
-    override fun madeOn(alias: String): LocalDate? = day.takeIf { alias in held }
+    override fun madeOn(alias: String): LocalDate? = held[alias]?.day
+
+    /** The update from Android 11 to 12: every key goes to the new keystore, which writes down the day of that. */
+    fun movesOn(day: LocalDate) = held.values.forEach { it.day = day }
     override fun chain(alias: String): List<X509Certificate> = held.getValue(alias).chain
     override fun aliases(): List<String> = if (silent) throw IllegalStateException("keystore") else held.keys.toList()
     override fun delete(alias: String) {
@@ -81,7 +89,7 @@ internal class MadeKeystore(private val phone: MadeCertificates.Phone, override 
 
     /** Leaves a key under [alias], as a killed process or another part of the app would. */
     fun leave(alias: String) {
-        held[alias] = Key(MadeCertificates.newKeys(), emptyList(), Asked(null, false))
+        held[alias] = Key(MadeCertificates.newKeys(), emptyList(), Asked(null, false), day)
     }
 }
 
@@ -119,11 +127,46 @@ class RecognisersTest {
             val known = key(recognisers.first(question, Yes.given()))
             assertEquals(way, known.way)
             assertEquals("the lasting key alone stays", listOf("datapavan-recognised-${if (way == Way.ATTESTS) "a" else "s"}${if (chip) "c" else "t"}-12345-1"), keys.aliases())
-            assertEquals(Recognisers.Known(keys.day), recognisers.known(both))
+            assertEquals(Recognisers.Known(keys.day.takeIf { way == Way.ATTESTS }), recognisers.known(both))
             val again = facts(recognisers.later(later), later, known)
             assertEquals(CheckResult.Tied.Known to chip, again.tied to again.chip)
             assertEquals("Pixel 9 Pro", again.model?.name)
             assertEquals(1, keys.aliases().size)
+        }
+    }
+
+    /** The owner weighs by the day whether they know who asks: a wrong one is worse than none. */
+    @Test
+    fun `the day is the one on which the key was made, or none`() {
+        val (made, later) = LocalDate.of(2026, 3, 12) to LocalDate.of(2026, 11, 1)
+        for (hasAttestKeys in listOf(true, false)) {
+            val sdk = if (hasAttestKeys) 31 else 30
+            val keys = MadeKeystore(phone, hasAttestKeys = hasAttestKeys).apply { day = made }
+            recognisers(keys, sdk).first(question, Yes.given())
+            keys.day = later
+            assertEquals(Recognisers.Known(made), recognisers(keys, sdk).known(both))
+        }
+        // A signing key from Android 11, once the phone has 12: the keystore gives the day of the update.
+        val keys = MadeKeystore(phone).apply { day = made }
+        recognisers(keys, sdk = 30).first(question, Yes.given())
+        keys.movesOn(later)
+        assertEquals(Recognisers.Known(null), recognisers(keys, sdk = 31).known(both))
+    }
+
+    /** A wipe waits for the answer that is being made: for the one key, and not for the dozen that an old phone could still try. */
+    @Test
+    fun `no further key is made once everything was forgotten, and no answer is given`() {
+        for (refuses in listOf(true, false)) {
+            fun keystore() = MadeKeystore(phone, hasChip = true).apply { if (refuses) this.refuses = { asked -> IllegalStateException("keystore").takeIf { asked.way == null } } }
+            val all = keystore().also { recognisers(it).first(question, Yes.given()) }.made.size
+            assertEquals(if (refuses) 12 else 2, all)
+            for (last in 1..all) {
+                val keys = keystore()
+                keys.meanwhile = { if (keys.made.size == last) Yes.endAll() }
+                assertEquals(Answered.NotMade(IntegrityFailure.FAILED), recognisers(keys).first(question, Yes.given()))
+                assertEquals(last, keys.made.size)
+                assertEquals(emptyList<String>(), keys.aliases())
+            }
         }
     }
 
@@ -189,6 +232,21 @@ class RecognisersTest {
         // Before Android 12 no model can be asked for.
         val keys = MadeKeystore(phone).also { recognisers(it, sdk = 30).first(question, Yes.given()) }
         assertEquals(listOf(false), keys.made.filter { it.way == null }.map { it.model })
+    }
+
+    /** The phone refuses the model at a later check, as after an update: the same key answers, and what is told no more is told as that. */
+    @Test
+    fun `a model that is not told any more is a change between two checks of one phone`() {
+        for (hasAttestKeys in listOf(true, false)) {
+            val keys = MadeKeystore(phone, hasAttestKeys = hasAttestKeys)
+            val first = facts(recognisers(keys).first(question, Yes.given()), question)
+            val day = LocalDate.of(2027, 1, 1)
+            val known = RememberedPhone(both, 1, null, (first.tied as CheckResult.Tied.New).key, PhoneState(first), day, day)
+            fun told() = Told.of(both, known, facts(recognisers(keys).later(later), later, known.key)) { MayRemember.YES }
+            assertEquals(emptyList<Value>(), (told() as Told.NoChange).newer)
+            keys.refuses = { asked -> IllegalStateException("keystore").takeIf { asked.model } }
+            assertEquals(Differences(listOf(Change(Value.MODEL, How.NOT_TOLD)), emptyList()), (told() as Told.Changed).differences)
+        }
     }
 
     /** What Google's certificates are wanting for is told, so that the phone is connected; the same place is not asked again. */

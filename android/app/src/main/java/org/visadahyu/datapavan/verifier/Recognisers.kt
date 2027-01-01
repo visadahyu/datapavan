@@ -44,18 +44,28 @@ internal class Recognisers(
     /** A lasting key, as its alias tells it. Where a pair has two, the lower [turn] is the one that holds ([keysOf]). */
     private class Lasting(val alias: String, val way: Way, val chip: Boolean, val pair: String, val turn: Int)
 
-    /** A phone that can recognise this one asks again: this one's user is told so first, with the day on which it was first let, and may have this phone answer as a new one. */
+    /**
+     * A phone that can recognise this one asks again: this one's user is told so first, with the day on which it was let, and may have this phone answer as a new one. [since] is null
+     * where that day is not sure.
+     */
     data class Known(val since: LocalDate?)
 
     /** Whether a phone with this [pair] can recognise this one; null where it cannot. */
-    fun known(pair: String): Known? = synchronized(Answering.LOCK) { if (keepsNothing()) null else holding(pair)?.let { Known(told { keys.madeOn(it.alias) }) } }
+    fun known(pair: String): Known? = synchronized(Answering.LOCK) { if (keepsNothing()) null else holding(pair)?.let { Known(since(it)) } }
+
+    /**
+     * The day of [lasting], but not of a signing key on Android 12 and later. It may be from Android 10 or 11, where there is no other kind, and the update to 12 gives each key that it
+     * finds the day of its own move to the new keystore. The owner weighs by this day whether they know who asks.
+     */
+    private fun since(lasting: Lasting): LocalDate? = if (lasting.way == Way.SIGNS && sdk >= ANDROID_12) null else told { keys.madeOn(lasting.alias) }
 
     /** The pairs of the phones that can recognise this one, in the order of their digits, which tells nothing of when; null where the keystore does not say. */
     fun pairs(): List<String>? = synchronized(Answering.LOCK) { lasting()?.map { it.pair }?.distinct()?.sorted() }
 
     /**
      * The first answer to [question] of a phone that wants to be recognised: a lasting key for the question's pair, in the place of one that there is ("Answer as a new phone"), and a
-     * fresh one that it vouches for. Without a [yes] that holds, and under "Keep nothing on this phone", it is an answer for now only.
+     * fresh one that it vouches for. Without a [yes] that holds, and under "Keep nothing on this phone", it is an answer for now only. Once the yes holds no more no further key is
+     * made and there is no answer: whoever forgets everything waits for the one that is being made, and not for all that could follow.
      */
     fun first(question: Question, yes: Yes): Answered = synchronized(Answering.LOCK) {
         if (!yes.holds || keepsNothing()) return Answering(keys, edition, sdk, failure).forNowOnly(question)
@@ -66,11 +76,15 @@ internal class Recognisers(
         val places = (if (keys.hasChip) listOf(true, false) else listOf(false)).toMutableList()
         for (way in if (keys.hasAttestKeys && sdk >= ANDROID_12) listOf(Way.ATTESTS, Way.SIGNS) else listOf(Way.SIGNS)) {
             for (chip in places.toList()) {
+                if (!yes.holds) return Answered.NotMade(IntegrityFailure.FAILED)
                 val lasting = Lasting("$PREFIX-${way.letter}${if (chip) 'c' else 't'}-${question.pair}-$turn", way, chip, question.pair, turn)
                 var answer: ByteArray? = null
                 try {
                     keys.makeLasting(lasting.alias, question.challenge(Question.Role.LASTING), chip, way)
-                    answer = answer(question, lasting, Answering.withoutRoot(keys.chain(lasting.alias)))
+                    val made = answer(question, lasting, Answering.withoutRoot(keys.chain(lasting.alias)), yes)
+                    // The key of an answer that is given now would be gone a moment later.
+                    goesOn(yes)
+                    answer = made
                 } catch (error: Exception) {
                     val failed = failure(error)
                     if (failed != IntegrityFailure.FAILED) {
@@ -96,20 +110,25 @@ internal class Recognisers(
         val lasting = (if (keepsNothing()) null else holding(question.pair)) ?: return Answered.NotAsKnown
         sweep()
         try {
-            answer(question, lasting, null)?.let(Answered::Answer) ?: Answered.NotAsKnown
+            answer(question, lasting, null, null)?.let(Answered::Answer) ?: Answered.NotAsKnown
         } catch (error: Exception) {
             // Google's certificates are wanting, which a lasting key that signs needs each time; anything else is the lasting key's.
             failure(error).let { if (it == IntegrityFailure.FAILED) Answered.NotAsKnown else Answered.NotMade(it) }
         }
     }
 
-    /** The answer with a fresh key under [lasting], and with that one's [certificates] in a first answer; null where its certificates make none. */
-    private fun answer(question: Question, lasting: Lasting, certificates: List<ByteArray>?): ByteArray? {
+    /** Before each fresh key of a first answer, and before it is given: throws once its [yes] holds no more. A later answer has none. */
+    private fun goesOn(yes: Yes?) = check(yes?.holds != false) { "everything was forgotten meanwhile" }
+
+    /** The answer with a fresh key under [lasting], and with that one's [certificates] and its [yes] in a first answer; null where its certificates make none. */
+    private fun answer(question: Question, lasting: Lasting, certificates: List<ByteArray>?, yes: Yes?): ByteArray? {
+        goesOn(yes)
         val fresh = try {
             // The model, where the phone confirms it: in an attestation of an attest key too, though no phone has shown that yet.
             if (sdk >= ANDROID_12) fresh(question, lasting, model = true) else fresh(question, lasting, model = false)
         } catch (error: Exception) {
             if (sdk < ANDROID_12 || failure(error) != IntegrityFailure.FAILED) throw error
+            goesOn(yes)
             fresh(question, lasting, model = false)
         }
         return Answering.packed(AnswerInside.write(edition, lasting.way, fresh, certificates) { keys.sign(lasting.alias, question.signed(it)) })

@@ -69,7 +69,10 @@ class SecondPhoneSourcesTest {
         stands("turned on", "        if (on) {\n", function("fun apply(context: Context) {"))
         stands("turned on", "            if (started) SecondPhoneKept.forget(context)\n", function("fun apply(context: Context) {").substringAfter("if (on) {").substringBefore("} else {"))
         val wipe = function("fun wipeIfPending(context: Context) {").substringBefore("Wipe.done(context, Stores.WIPE_AUDIT)")
-        stands("wiped", "            SecondPhoneKept.forget(context)\n", wipe)
+        // Last of the stores, since it may wait for a key that is being made.
+        assertTrue("wiped", wipe.trimEnd().endsWith("\n            SecondPhoneKept.forget(context)"))
+        val receiver = File("src/main/java/org/visadahyu/datapavan/ProfileReceiver.kt").readText()
+        for (line in listOf("Profile.ACTION_APPLY -> AuditProcess.apply(app)\n", "                        AuditProcess.wipeIfPending(app)\n")) stands("told by the app's own receiver", line, receiver)
         stands("and the memory of this process", "            SessionMemory.clear()\n", wipe)
         stands("the screen", "                        SessionMemory.clear()\n", function("private fun start(app: Context) {"))
         stands("at a start", "{ if (Profile.on(context)) SecondPhoneKept.forget(context) }", sources.getValue("SecondPhoneStart.kt"))

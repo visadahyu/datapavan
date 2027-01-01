@@ -40,6 +40,9 @@ internal object MadeStatements {
         "boot patch" to attests.withHardware(Statement.BOOT_PATCH_LEVEL to Der.integer(20_260_901)),
     )
 
+    /** What a key that was made without the phone's model states: a lasting one always, and a fresh one where the phone refused it with the model. */
+    fun withoutModel(statement: Statement) = statement.withoutHardware(710, 711, 712, Statement.MANUFACTURER, Statement.MODEL)
+
     val ALL: Map<String, Statement> = linkedMapOf(
         "basic" to asked,
         "play" to app("org.visadahyu.datapavan.lite", Statement.PLAY_KEY),
@@ -93,6 +96,15 @@ internal object MadeStatements {
         "another question, by a fresh key that attests" to Statement(OTHER_QUESTION.challenge(Question.Role.FRESH)).withHardware(Statement.purpose(7)),
         "another question, in Advanced" to Statement(OTHER_QUESTION.challenge(Question.Role.FRESH), software = Statement.asked("org.visadahyu.datapavan.advanced", Statement.ADVANCED_KEY)),
         "another question's attest key" to Statement(OTHER_QUESTION.challenge(Question.Role.LASTING)).withHardware(Statement.purpose(7)),
+        // As a phone makes them: the lasting keys without the model, and the fresh ones where it refused them with it.
+        "an attest key, no model" to withoutModel(attests),
+        "an attest key in the chip, no model" to withoutModel(attests.copy(level = 2)),
+        "a signing key, no model" to withoutModel(lasting),
+        "a signing key in the chip, no model" to withoutModel(lasting.copy(level = 2)),
+        "a fresh key, no model" to withoutModel(asked),
+        "a fresh key in the chip, no model" to withoutModel(asked.copy(level = 2)),
+        "another question, no model" to withoutModel(Statement(OTHER_QUESTION.challenge(Question.Role.FRESH))),
+        "another question, in the chip, no model" to withoutModel(Statement(OTHER_QUESTION.challenge(Question.Role.FRESH), level = 2)),
     ) + OTHERWISE.mapKeys { (value, _) -> "an attest key, with another $value" }
 
     fun of(name: String): Statement = ALL.getValue(name)
