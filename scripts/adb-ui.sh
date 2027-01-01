@@ -110,6 +110,16 @@ kill_app_process() {
     adb shell su 0 kill -9 "$2" </dev/null 2>/dev/null
 }
 
+# Whether the process $2 of the package $1 is gone for Android too: out of the list of processes, and out of the activity manager's own. It hears of a
+# death some 50 ms after the process went, and a screen started in between is sent to the dead process twice and then given up, its task with it, so that
+# the home screen stays ("Second failure launching ..., giving up", Android 10, CI run 53196155096). A dump that was not written says nothing.
+process_over() {
+    local known
+    [ "$(adb shell pidof "$1" </dev/null | tr -d '\r')" != "$2" ] || return 1
+    known=$(adb shell dumpsys activity processes </dev/null | tr -d '\r')
+    [ -n "$known" ] && ! grep_whole -qF " $2:$1" <<<"$known"
+}
+
 # Ends the network process of Datapavan Advanced ($1) the same way and waits until it is gone, its tunnel with it. A tunnel that
 # was meant to run is back in a new process a second or two later (ADR 0034, amended on 2026-12-22), so the moment without the
 # VPN may pass between two looks, and is not waited for.
