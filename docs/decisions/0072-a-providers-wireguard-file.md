@@ -149,8 +149,8 @@ searched, the import's check with the profile on and off, and TalkBack.
 - **A file's name** is shown without line breaks, control and direction marks, isolated, and of one longer than 64 characters its start and its end; a name of which
   nothing is left is not shown, and the question then asks about "the file you chose". The question scrolls as a whole above its two buttons.
 - **The confirmation** names the file and says that its name proves nothing, then the server, then what to compare it with. For a code, from a picture or a photo, no name
-  is shown, and the comparison is asked for only "if" the page that made the code shows the address too. Its button to save stood below the first look before this already; while there is
-  more below, one line at the foot now says so and names the button, but not over the keyboard.
+  is shown, and the comparison is asked for only "if" the page that made the code shows the address too. By reading, its button to save lay below the first look of most
+  screens before this already, after the list of apps, with no sign of it; while there is more below, one line at the foot now says so and names the button, but not over the keyboard.
 
 **Checked by** JVM tests (`PickedFilesTest`; `AskedWiringTest`, which reads in the sources that the page, the model and the service are tied to the rule, that no lasting leave is
 taken and that one place alone deletes a document), 58 mutants of both, each failed by a test, and `scripts/verify-wireguard-import.sh`, steps 1 to 1d, which also prints what "What is
