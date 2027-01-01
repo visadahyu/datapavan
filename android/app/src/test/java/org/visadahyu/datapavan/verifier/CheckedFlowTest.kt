@@ -7,14 +7,17 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.audit.IntegrityFailure
+import org.visadahyu.datapavan.verifier.Checked.Kept
 import org.visadahyu.datapavan.verifier.Checked.Step
+import org.visadahyu.datapavan.verifier.Checked.Work
 import java.security.KeyStoreException
 import java.util.Random
+import java.time.LocalDate
 import java.util.concurrent.Executor
 
 /** Runs what it is given when [run] says so, so that a test sees the page meanwhile. */
 internal class Later : Executor {
-    private val waiting = ArrayDeque<Runnable>()
+    val waiting = ArrayDeque<Runnable>()
 
     override fun execute(work: Runnable) {
         waiting += work
@@ -35,7 +38,31 @@ class CheckedFlowTest {
     private var answered: () -> Answered = { Answered.Answer(answer) }
     private var read: QuestionReading.Read = QuestionReading.Read.Whole(question)
 
-    private fun flow(saved: String? = null, held: Boolean = false) = CheckedFlow<String>({ read }, { asked += it; answered() }, worker, { held }, saved)
+
+    /** What the keystore's side of this phone gives, each in place of a real one: who is known, and what comes of each way. */
+    private var known: Recognisers.Known? = null
+    private var pairs: List<String>? = listOf("00001", "12345")
+    private var forgets = true
+    private val calls = mutableListOf<String>()
+    private val answers = object : Answers {
+        private fun answer(call: String, question: Question): Answered {
+            calls += call
+            asked += question
+            return answered()
+        }
+
+        override fun forNowOnly(question: Question) = answer("for now", question)
+        override fun known(pair: String): Recognisers.Known? = known.also { calls += "known $pair" }
+        override fun first(question: Question, yes: Yes) = answer("first ${yes.use()}", question)
+        override fun later(question: Question) = answer("later", question)
+        override fun pairs(): List<String>? = pairs
+        override fun forget(pair: String): Boolean = forgets.also { calls += "forget $pair"; if (it) pairs = pairs?.minus(pair) }
+        override fun forgetAll(): Boolean = forgets.also { calls += "forget all"; if (it) pairs = emptyList() }
+    }
+    private val typed = mutableListOf<String>()
+    private val tied = { Answered.Answer(answer, isTied = true) }
+
+    private fun flow(saved: String? = null, held: Boolean = false) = CheckedFlow<String>({ read }, { answers }, worker, { typed += it }, { held }, saved)
     private fun picture(name: String = "photo", open: () -> String? = { name }) = Picture({ dropped += name }, open)
     private val CheckedFlow<*>.step get() = state.value.step
 
@@ -52,9 +79,13 @@ class CheckedFlowTest {
         flow.goOn()
         assertEquals(Checked(Step.DIGITS), flow.state.value)
         flow.answer(question)
-        assertEquals(Checked(Step.MAKING), flow.state.value)
+        // Whether the phone that asks can recognise this one is looked at first, and nothing is answered before that.
+        assertEquals(Checked(Step.DIGITS, work = Work.LOOKING), flow.state.value)
+        worker.waiting.removeFirst().run()
+        assertEquals(Checked(Step.MAKING) to listOf("known 12345"), flow.state.value to calls.toList())
         worker.run()
         assertEquals(Step.CODES to listOf(question), flow.step to asked)
+        assertEquals("as it comes, for now only", listOf("known 12345", "for now") to Kept.NOTHING, calls to flow.state.value.kept)
         assertEquals(3, flow.state.value.codes?.count)
         flow.done()
         assertEquals(Checked(Step.AFTER), flow.state.value)
@@ -73,7 +104,7 @@ class CheckedFlowTest {
         for (why in PictureFailure.entries) {
             read = QuestionReading.Read.Failed(why)
             flow.picture(picture())
-            assertEquals(Checked(Step.DIGITS, reading = true), flow.state.value)
+            assertEquals(Checked(Step.DIGITS, work = Work.READING), flow.state.value)
             // One at a time: a second one is let go.
             flow.picture(picture("second"))
             worker.run()
@@ -89,7 +120,9 @@ class CheckedFlowTest {
         read = QuestionReading.Read.Whole(question)
         flow.picture(picture())
         worker.run()
-        assertEquals(Step.CODES to listOf(question), flow.step to asked)
+        // They go into the field, where they can be looked at and where the choice stands: a photo answers nothing by itself.
+        assertEquals(Checked(Step.DIGITS, found = true) to listOf(question.digits), flow.state.value to typed.toList())
+        assertEquals(emptyList<Question>(), asked)
     }
 
     @Test
@@ -161,6 +194,8 @@ class CheckedFlowTest {
         flow.goOn()
         save("digits")
         flow.answer(question)
+        save("looking")
+        worker.waiting.removeFirst().run()
         save("making")
         answered = { Answered.NotMade(IntegrityFailure.KEYS_REFUSED) }
         worker.run()
@@ -173,12 +208,12 @@ class CheckedFlowTest {
         save("after")
         // These words and no others: no digit, no code, nothing of the answer.
         assertEquals(
-            mapOf("before" to "BEFORE", "digits" to "DIGITS", "making" to "ENDED", "no answer" to "NO_ANSWER KEYS_REFUSED", "codes" to "ENDED", "after" to "AFTER"), seen.toMap(),
+            mapOf("before" to "BEFORE", "digits" to "DIGITS", "looking" to "DIGITS", "making" to "ENDED", "no answer" to "NO_ANSWER KEYS_REFUSED", "codes" to "ENDED", "after" to "AFTER NOTHING"), seen.toMap(),
         )
         val back = seen.mapValues { flow(it.value).state.value }
         assertEquals(
             mapOf(
-                "before" to Checked(Step.BEFORE), "digits" to Checked(Step.DIGITS), "making" to Checked(Step.DIGITS, ended = true),
+                "before" to Checked(Step.BEFORE), "digits" to Checked(Step.DIGITS), "looking" to Checked(Step.DIGITS), "making" to Checked(Step.DIGITS, ended = true),
                 "no answer" to Checked(Step.NO_ANSWER, why = IntegrityFailure.KEYS_REFUSED), "codes" to Checked(Step.DIGITS, ended = true), "after" to Checked(Step.AFTER),
             ),
             back,
@@ -187,7 +222,7 @@ class CheckedFlowTest {
         val again = flow("NO_ANSWER KEYS_REFUSED")
         again.again()
         assertEquals(Checked(Step.DIGITS), again.state.value)
-        for (odd in listOf(null, "", "CODES", "MAKING", "something else")) assertEquals("$odd", Checked(Step.BEFORE), flow(odd).state.value)
+        for (odd in listOf(null, "", "CODES", "MAKING", "AFTER", "AFTER something", "KNOWN", "CHOICE", "LIST", "something else")) assertEquals("$odd", Checked(Step.BEFORE), flow(odd).state.value)
         assertEquals(Checked(Step.DIGITS), flow("NO_ANSWER no such reason").state.value)
     }
 
@@ -237,5 +272,170 @@ class CheckedFlowTest {
         }
         // Without codes there is nothing to turn over.
         flow().let { it.codes { next() }; assertEquals(Checked(Step.BEFORE), it.state.value) }
+    }
+
+    private fun atDigits() = flow().apply { goOn() }
+
+    /** ADR 0071, decision 5: nothing but the page that says what it is makes a lasting key, and a tap on it is for one answer. */
+    @Test
+    fun `a phone is let recognise this one by the yes of its page alone`() {
+        answered = tied
+        val flow = atDigits()
+        flow.recognise(Yes.given())
+        flow.forNow()
+        flow.asKnown()
+        flow.choose()
+        assertEquals("from the digits there is one way to it", Checked(Step.DIGITS), flow.state.value)
+        flow.choose(question)
+        worker.run()
+        assertEquals(Checked(Step.CHOICE) to listOf("known 12345"), flow.state.value to calls.toList())
+        assertEquals("opened, it answers nothing", emptyList<Question>(), asked)
+        flow.recognise(Yes.given())
+        worker.run()
+        assertEquals(listOf("known 12345", "first true") to Kept.NEW_KEY, calls to flow.state.value.kept)
+        flow.done()
+        assertEquals(Checked(Step.AFTER, kept = Kept.NEW_KEY), flow.state.value)
+        assertEquals("that this phone keeps a key is said after Android ended the page too", Checked(Step.AFTER, kept = Kept.NEW_KEY), flow(flow.saved()).state.value)
+        // The same page answers for now only.
+        calls.clear()
+        answered = { Answered.Answer(answer) }
+        val other = atDigits().apply { choose(question) }
+        worker.run()
+        other.forNow()
+        worker.run()
+        assertEquals(listOf("known 12345", "for now") to Kept.NOTHING, calls to other.state.value.kept)
+    }
+
+    /** Under "Keep nothing on this phone" the keystore's side answers for now only, whatever was asked for: then no page says that a key was kept. */
+    @Test
+    fun `what is kept is what the answer says and not what was asked for`() {
+        answered = { Answered.Answer(answer) }
+        val flow = atDigits().apply { choose(question) }
+        worker.run()
+        flow.recognise(Yes.given())
+        worker.run()
+        assertEquals(Step.CODES to Kept.NOTHING, flow.step to flow.state.value.kept)
+    }
+
+    @Test
+    fun `a yes is not used again for another try`() {
+        answered = { Answered.NotMade(IntegrityFailure.KEYS_UNAVAILABLE) }
+        val flow = atDigits().apply { choose(question) }
+        worker.run()
+        flow.recognise(Yes.given())
+        worker.run()
+        assertEquals(Step.NO_ANSWER, flow.step)
+        flow.again()
+        worker.run()
+        assertEquals("the page with the yes, and nothing made", Checked(Step.CHOICE) to 1, flow.state.value to asked.size)
+    }
+
+    /** Said before anything is answered, by both ways from the digits; and each way on is a tap of its own. */
+    @Test
+    fun `a phone that can recognise this one is named before it is answered`() {
+        known = Recognisers.Known(LocalDate.of(2026, 3, 12))
+        answered = tied
+        for (way in listOf<CheckedFlow<String>.() -> Unit>({ answer(question) }, { choose(question) })) {
+            val flow = atDigits().apply(way)
+            worker.run()
+            assertEquals(Checked(Step.KNOWN, known = known) to emptyList<Question>(), flow.state.value to asked)
+            assertEquals("nothing of it outlives the page", "DIGITS", flow.saved())
+        }
+        val flow = atDigits().apply { answer(question) }
+        worker.run()
+        calls.clear()
+        flow.asKnown()
+        worker.run()
+        assertEquals(listOf("later") to Kept.AS_BEFORE, calls to flow.state.value.kept)
+        // As a new phone: for now only as it comes, and a new key over the page that says what it is.
+        fun new(): CheckedFlow<String> {
+            val flow = atDigits()
+            flow.answer(question)
+            worker.run()
+            flow.asNew()
+            calls.clear()
+            return flow
+        }
+        answered = { Answered.Answer(answer) }
+        val new = new()
+        assertEquals(Checked(Step.AS_NEW) to emptyList<String>(), new.state.value to calls.toList())
+        new.recognise(Yes.given())
+        assertEquals("not without its page", Step.AS_NEW, new.step)
+        new.forNow()
+        worker.run()
+        assertEquals(listOf("for now") to Kept.NOTHING, calls to new.state.value.kept)
+        answered = tied
+        val renewed = new().apply { choose() }
+        assertEquals("the page says what goes", Checked(Step.CHOICE, kept = Kept.AS_BEFORE), renewed.state.value)
+        renewed.recognise(Yes.given())
+        worker.run()
+        assertEquals(listOf("first true") to Kept.NEW_KEY, calls to renewed.state.value.kept)
+    }
+
+    /** Its key is there and does not work: this phone answers as a new one only where somebody says so. */
+    @Test
+    fun `a key that works no more is said, and nothing else is answered by itself`() {
+        known = Recognisers.Known(null)
+        answered = { Answered.NotAsKnown }
+        val flow = atDigits().apply { answer(question) }
+        worker.run()
+        flow.asKnown()
+        worker.run()
+        assertEquals(Checked(Step.NOT_AS_KNOWN) to listOf("known 12345", "later"), flow.state.value to calls.toList())
+        answered = tied
+        flow.asKnown()
+        worker.run()
+        assertEquals("another try", Kept.AS_BEFORE, flow.state.value.kept)
+    }
+
+    @Test
+    fun `the way back leads to the digits, and from the list to the first page`() {
+        known = Recognisers.Known(null)
+        val flow = atDigits()
+        assertFalse("the digits have none within the check", flow.back())
+        flow.answer(question)
+        worker.run()
+        assertTrue(flow.back())
+        assertEquals(Checked(Step.DIGITS), flow.state.value)
+        flow.answer(question)
+        worker.run()
+        flow.asNew()
+        flow.choose()
+        assertTrue(flow.back())
+        assertEquals(Checked(Step.DIGITS), flow.state.value)
+        assertFalse(flow().back())
+    }
+
+    @Test
+    fun `the list tells who can recognise this phone, and forgets by a tap alone`() {
+        val flow = flow()
+        flow.forgetAll()
+        flow.forget("12345")
+        assertEquals("nothing but the list forgets", Checked(Step.BEFORE) to 0, flow.state.value to worker.waiting.size)
+        flow.toList()
+        assertEquals(Checked(Step.LIST, work = Work.KEYS), flow.state.value)
+        worker.run()
+        assertEquals(Checked(Step.LIST, pairs = listOf("00001", "12345")), flow.state.value)
+        assertEquals("nothing of it is saved", "BEFORE", flow.saved())
+        flow.forget("00001")
+        worker.run()
+        assertEquals(Checked(Step.LIST, pairs = listOf("12345")), flow.state.value)
+        // What was not done is said, and the list is what there is.
+        forgets = false
+        flow.forgetAll()
+        worker.run()
+        assertEquals(Checked(Step.LIST, pairs = listOf("12345"), notDone = true), flow.state.value)
+        forgets = true
+        flow.forgetAll()
+        worker.run()
+        assertEquals(Checked(Step.LIST, pairs = emptyList()), flow.state.value)
+        // A keystore that does not say is not one without any.
+        pairs = null
+        flow.toList()
+        worker.run()
+        assertEquals(Checked(Step.LIST), flow.state.value)
+        assertEquals(listOf("forget 00001", "forget all", "forget all"), calls)
+        assertTrue(flow.back())
+        assertEquals(Checked(Step.BEFORE), flow.state.value)
     }
 }

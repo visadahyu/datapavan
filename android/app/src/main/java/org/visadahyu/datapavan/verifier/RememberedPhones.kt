@@ -95,7 +95,7 @@ internal class RememberedPhones(
     enum class Remembering {
         DONE,
 
-        /** What was answered may not be remembered ([MayRemember]), or the yes holds no more. */
+        /** What was answered may not be remembered ([MayRemember]), or the yes holds no more or was used. */
         REFUSED,
 
         /** As many are remembered as there is room for ([MOST]). */
@@ -121,7 +121,7 @@ internal class RememberedPhones(
         val key = (facts.tied as? CheckResult.Tied.New)?.key ?: before?.key ?: return Remembering.REFUSED
         val pair = before?.pair ?: (told as Told.First).pair
         return synchronized(LOCK) {
-            if (!yes.holds) return Remembering.REFUSED
+            if (!yes.use()) return Remembering.REFUSED
             val place = place()
             val phones = (place.read() as? Held.Phones)?.phones ?: return Remembering.FAILED
             val now = phones.firstOrNull { it.pair == pair }

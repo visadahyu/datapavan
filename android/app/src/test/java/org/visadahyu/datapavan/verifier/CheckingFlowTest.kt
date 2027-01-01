@@ -3,6 +3,8 @@ package org.visadahyu.datapavan.verifier
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.verifier.AnswerCodes.Read
@@ -62,9 +64,10 @@ class CheckingFlowTest {
             return kept.map { code(it.toInt()) }.last()
         }
 
-        override fun result(): CheckResult {
+        override fun told(): Told {
             events += "check"
-            return asked.take { said }.also { onChecked() }
+            val pair = asked.question.pair
+            return others.told(pair, place.phones.firstOrNull { it.pair == pair }, asked.take { said }).also { onChecked() }
         }
 
         override fun close() {
@@ -75,10 +78,45 @@ class CheckingFlowTest {
     private val questions = listOf(MadeStatements.QUESTION, Question.ask(), Question.ask())
     private var next = 0
 
+    /** What this phone remembers, in the place of the store: [held], which can be closed or lost. */
+    private class Place : PhonesPlace {
+        var held: Held = Held.Phones(emptyList())
+        var works = true
+        val phones get() = (held as? Held.Phones)?.phones.orEmpty()
+        override fun read() = held
+        override fun write(phones: List<RememberedPhone>): Boolean = works.also { if (it) held = Held.Phones(phones) }
+        override fun forget(): Boolean = write(emptyList())
+    }
+
+    private val place = Place()
+    private val day = LocalDate.of(2027, 1, 1)
+    private val others = RememberedPhones({ place }, { day })
+
+    /** The pairs that digits were asked for: null in the place of a new one, which is drawn by chance. */
+    private val pairs = mutableListOf<String?>()
+
     private fun flow() = CheckingFlow<String>(
-        { Asked(questions[next++], { clock }) }, { question, since -> Asked(question, { clock }, since) }, { Reader(it) },
-        { ResultRecord.decode(it, testAnswersCount = false) }, worker, { clock },
+        { pair -> Asked(questions[next++], { clock }).also { pairs += pair.takeIf { place.phones.any { phone -> phone.pair == pair } } } },
+        { question, since -> Asked(question, { clock }, since) }, { Reader(it) }, { ResultRecord.decode(it, testAnswersCount = false) }, worker, { clock }, others,
     )
+
+    /** New digits, once what is remembered was read. */
+    private fun CheckingFlow<String>.digits() {
+        newQuestion()
+        worker.run()
+    }
+
+    private val Told.result: CheckResult?
+        get() = when (this) {
+            is Told.NotMade -> result
+            is Told.First -> facts
+            is Told.NoChange -> facts
+            is Told.Changed -> facts
+            is Told.NotRecognised -> facts
+        }
+
+    /** The page of an answer for now only, or of none: nothing is remembered of its phone. */
+    private fun page(result: CheckResult) = Checking(Step.RESULT, told = if (result is CheckResult.Facts) Told.First("", result, MayRemember.NO_LASTING_KEY) else Told.NotMade(result as CheckResult.NotMade))
 
     private val frames = mutableListOf<String>()
     private val memory = object : FrameMemory {
@@ -102,10 +140,11 @@ class CheckingFlowTest {
 
     private fun CheckingFlow<String>.read(vararg pictures: String) = pictures(pictures.map { name -> Picture({ events += "drop $name" }) { name } })
     private fun reading() = flow().apply {
-        newQuestion()
+        digits()
         toReading()
     }
-    private val CheckingFlow<*>.now get() = state.value
+    /** What is shown; the digits' pair is left out of a first result, since a page that comes back does not know it. */
+    private val CheckingFlow<*>.now get() = state.value.let { now -> (now.told as? Told.First)?.let { now.copy(told = it.copy(pair = "")) } ?: now }
 
     @Test
     fun `from the digits over the codes to the result`() {
@@ -115,7 +154,7 @@ class CheckingFlowTest {
         flow.read("1")
         assertEquals("nothing is read before there are digits", Checking(Step.START) to listOf("drop 1"), flow.now to events.toList())
         events.clear()
-        flow.newQuestion()
+        flow.digits()
         assertEquals(Checking(Step.ASK, questions[0]), flow.now)
         flow.toReading()
         assertEquals(Checking(Step.READ, questions[0]), flow.now)
@@ -131,7 +170,7 @@ class CheckingFlowTest {
         // The last one makes the check, and what was picked beside it is not read any more.
         flow.read("1", "0")
         worker.run()
-        assertEquals(Checking(Step.RESULT, result = facts), flow.now)
+        assertEquals(page(facts), flow.now)
         assertEquals(listOf("drop 1", "read 2", "read 0", "read 2", "read 1", "drop 0", "check", "close 0"), events)
     }
 
@@ -140,16 +179,16 @@ class CheckingFlowTest {
         val flow = flow()
         for ((at, result) in listOf(CheckResult.NotMade(WhyNot.TEST_KEY), facts).withIndex()) {
             said = result
-            flow.newQuestion()
+            flow.digits()
             flow.toReading()
             flow.read("0", "1", "2")
             worker.run()
-            assertEquals(Checking(Step.RESULT, result = result), flow.now)
+            assertEquals(page(result), flow.now)
             flow.read("0")
             flow.toReading()
             flow.toQuestion()
             flow.restart()
-            assertEquals("a result stands until new digits are asked for", Checking(Step.RESULT, result = result), flow.now)
+            assertEquals("a result stands until new digits are asked for", page(result), flow.now)
             assertEquals(at + 1, next)
         }
     }
@@ -202,7 +241,7 @@ class CheckingFlowTest {
         flow.toReading()
         flow.read("1", "2")
         worker.run()
-        assertEquals(facts, flow.now.result)
+        assertEquals(facts, flow.now.told?.result)
     }
 
     @Test
@@ -221,7 +260,7 @@ class CheckingFlowTest {
         assertEquals(Checking(Step.READ, questions[0]), flow.now)
         flow.read("0", "1", "2")
         worker.run()
-        assertEquals(facts, flow.now.result)
+        assertEquals(facts, flow.now.told?.result)
         assertEquals(1, next)
     }
 
@@ -252,9 +291,9 @@ class CheckingFlowTest {
         assertEquals("keep [0, 2]", events.last())
         back.read("1")
         worker.run()
-        assertEquals(facts, back.now.result)
+        assertEquals(facts, back.now.told?.result)
         // The digits' page is as well, with no code or with some.
-        val asking = flow().apply { newQuestion() }
+        val asking = flow().apply { digits() }
         assertEquals(asking.now, again(asking).now)
     }
 
@@ -267,7 +306,7 @@ class CheckingFlowTest {
         val back = again(first)
         back.read("2")
         worker.run()
-        assertEquals(facts, back.now.result)
+        assertEquals(facts, back.now.told?.result)
     }
 
     @Test
@@ -280,16 +319,16 @@ class CheckingFlowTest {
         worker.run()
         late.read("2")
         worker.run()
-        assertEquals(CheckResult.NotMade(WhyNot.TOO_LATE), late.now.result)
+        assertEquals(CheckResult.NotMade(WhyNot.TOO_LATE), late.now.told?.result)
     }
 
     /** Nobody shows digits that no longer hold, or photographs codes for them (the review of 2026-12-31, 6). */
     @Test
     fun `digits whose time is over are taken from the page, which says so`() {
-        val late = Checking(Step.RESULT, result = CheckResult.NotMade(WhyNot.TOO_LATE))
+        val late = page(CheckResult.NotMade(WhyNot.TOO_LATE))
         for (step in listOf(Step.ASK, Step.READ)) {
             clock = 5_000
-            val flow = flow().apply { newQuestion() }
+            val flow = flow().apply { digits() }
             if (step == Step.READ) flow.toReading()
             clock += Asked.HOLDS_MILLIS
             flow.look()
@@ -329,7 +368,7 @@ class CheckingFlowTest {
         assertEquals("READ", saved.single().first())
         val back = flow().apply { restore(saved.single()) }
         worker.run()
-        assertEquals(said, back.now.result)
+        assertEquals(said, back.now.told?.result)
     }
 
     @Test
@@ -340,7 +379,7 @@ class CheckingFlowTest {
         val saved = first.saved().also { it[3] = byteArrayOf(0, 1, 2) }
         val back = flow().apply { restore(saved) }
         worker.run()
-        assertEquals(facts, back.now.result)
+        assertEquals(facts, back.now.told?.result)
     }
 
     @Test
@@ -351,7 +390,7 @@ class CheckingFlowTest {
             val first = reading()
             first.read("0", "1", "2")
             worker.run()
-            assertEquals(Checking(Step.RESULT, result = result), again(first).now)
+            assertEquals(page(result), again(first).now)
         }
         val test = reading().apply {
             said = facts.copy(test = true)
@@ -393,7 +432,7 @@ class CheckingFlowTest {
         events.clear()
         flow.see("2")
         assertEquals("the camera is off while the answer is checked", Step.READ, step)
-        assertEquals(Checking(Step.RESULT, result = facts), flow.now)
+        assertEquals(page(facts), flow.now)
         assertEquals("the memory is free before the check, which takes its time", listOf("read 2", "done 2", "check", "close 0"), events)
         flow.see("2")
         assertEquals(listOf("done 2"), events.drop(4))
@@ -417,7 +456,7 @@ class CheckingFlowTest {
         assertEquals("and no frame by the page of the pictures", "done 2", events.last())
         flow.read("2")
         worker.run()
-        assertEquals(facts, flow.now.result)
+        assertEquals(facts, flow.now.told?.result)
     }
 
     /** The one way to the camera is a tap, from the page that reads; and it is not there where nothing is asked. */
@@ -426,7 +465,7 @@ class CheckingFlowTest {
         val flow = flow()
         flow.toScan()
         assertEquals(Checking(Step.START), flow.now)
-        flow.newQuestion()
+        flow.digits()
         flow.toScan()
         assertEquals(Step.ASK, flow.now.step)
         flow.toReading()
@@ -437,7 +476,7 @@ class CheckingFlowTest {
         flow.see("0", "1", "2")
         flow.toScan()
         flow.endScan(Off.NO_CAMERA)
-        assertEquals(Checking(Step.RESULT, result = facts), flow.now)
+        assertEquals(page(facts), flow.now)
     }
 
     @Test
@@ -462,7 +501,7 @@ class CheckingFlowTest {
             flow.toScan()
             assertEquals("said until the camera is on again", null to false, flow.now.off to flow.now.lost)
             flow.see("1", "2")
-            assertEquals(lost, flow.now.result == null)
+            assertEquals(lost, flow.now.told?.result == null)
             worker.run()
             next = 0
         }
@@ -486,7 +525,7 @@ class CheckingFlowTest {
     fun `the check is over for the camera before the digits, with the last code and with their time`() {
         val flow = flow()
         assertTrue(flow.isOver)
-        flow.newQuestion()
+        flow.digits()
         assertEquals("the digits are shown", false, flow.isOver)
         flow.toReading()
         assertEquals(false, flow.isOver)
@@ -527,7 +566,7 @@ class CheckingFlowTest {
         assertEquals("what was under way is let go, unread", listOf("done", "close 0"), events.takeLast(2))
         assertEquals(Checking(Step.SCAN, questions[0]), flow.now)
         flow.see("0", "1", "2")
-        assertEquals(facts, flow.now.result)
+        assertEquals(facts, flow.now.told?.result)
         assertEquals(1, next)
     }
 
@@ -552,7 +591,7 @@ class CheckingFlowTest {
         assertEquals("anew from each beginning", Step.SCAN, flow.now.step)
         clock += Asked.HOLDS_MILLIS
         flow.look()
-        assertEquals(CheckResult.NotMade(WhyNot.TOO_LATE), flow.now.result)
+        assertEquals(CheckResult.NotMade(WhyNot.TOO_LATE), flow.now.told?.result)
     }
 
     @Test
@@ -587,11 +626,206 @@ class CheckingFlowTest {
         val flow = reading()
         flow.read("0")
         worker.run()
-        flow.newQuestion()
+        flow.digits()
+        assertEquals("the button stands with the digits, and not with the reading", Step.READ, flow.now.step)
+        flow.toQuestion()
+        flow.digits()
         assertEquals(Checking(Step.ASK, questions[1]), flow.now)
         assertNotEquals(questions[0], questions[1])
         worker.run()
         assertTrue("close 0" in events)
         assertArrayEquals(ByteArray(0), flow.saved()[3] as ByteArray)
+    }
+
+    private val key = LastingKey(Way.ATTESTS, MadeStatements.hex(MadeCertificates.newKeys().public.encoded), listOf("1"), test = false)
+    private val first = facts.copy(tied = CheckResult.Tied.New(key))
+    private val phone = RememberedPhone(questions[0].pair, 1, "Maryam", key, PhoneState(facts), day, day)
+    private val other = phone.copy(pair = "54321", number = 2, name = null)
+
+    /** A result, from the digits over the three codes. */
+    private fun CheckingFlow<String>.toResult(says: CheckResult) = apply {
+        said = says
+        toReading()
+        read("0", "1", "2")
+        worker.run()
+    }
+
+    private fun atPhone(): CheckingFlow<String> {
+        place.held = Held.Phones(listOf(phone, other))
+        return flow().apply {
+            toPhones()
+            worker.run()
+            open(phone)
+        }
+    }
+
+    /** ADR 0071, unit 3b: a later check begins at the phone's own page, so that it is asked by the digits that it finds its key by. */
+    @Test
+    fun `a phone that is remembered is asked again from its page, by its own digits`() {
+        place.held = Held.Phones(listOf(phone, other))
+        val flow = flow()
+        flow.toPhones()
+        assertEquals(Checking(Step.PHONES, work = Work.MEMORY), flow.now)
+        worker.run()
+        assertEquals(Checking(Step.PHONES, held = place.held), flow.now)
+        flow.open(phone.copy(name = "another"))
+        assertEquals("only one of the list", Step.PHONES, flow.now.step)
+        flow.open(phone)
+        assertEquals(Checking(Step.PHONE, phone = phone), flow.now)
+        flow.checkAgain()
+        assertEquals("the page stays until the digits are there", Checking(Step.PHONE, phone = phone, work = Work.ASKING), flow.now)
+        worker.run()
+        assertEquals(Checking(Step.ASK, questions[0], phone = phone), flow.now)
+        // New digits are for the same phone, before its answer and after one that could not be read.
+        flow.digits()
+        assertEquals(listOf<String?>(phone.pair, phone.pair), pairs)
+        assertEquals(Checking(Step.ASK, questions[1], phone = phone), flow.now)
+    }
+
+    @Test
+    fun `digits after a check that was not made are for the same phone`() {
+        val flow = atPhone().apply { checkAgain(); worker.run() }
+        flow.toResult(CheckResult.NotMade(WhyNot.UNREADABLE))
+        assertEquals(page(CheckResult.NotMade(WhyNot.UNREADABLE)), flow.now)
+        flow.digits()
+        assertEquals(listOf<String?>(phone.pair, phone.pair), pairs)
+        // From the first page it is another one, whatever was asked before.
+        flow.end()
+        next = 0
+        flow.digits()
+        assertEquals(listOf(phone.pair, phone.pair, null), pairs)
+    }
+
+    /** Else a check beside a memory that cannot be read would look like a first one. */
+    @Test
+    fun `no check is begun while what is remembered cannot be read`() {
+        for (held in listOf(Held.Closed, Held.Lost)) {
+            place.held = held
+            val flow = flow()
+            flow.digits()
+            assertEquals(Checking(Step.CLOSED, held = held), flow.now)
+            flow.toReading()
+            flow.checkAgain()
+            assertEquals("there is no way to the codes", Step.CLOSED, flow.now.step)
+            assertEquals(emptyList<String?>(), pairs)
+            assertTrue("a camera has nothing to do", flow.isOver)
+            // It can be read again, and the same button goes on.
+            place.held = Held.Phones(emptyList())
+            flow.digits()
+            assertEquals(Step.ASK, flow.now.step)
+            pairs.clear()
+            next = 0
+        }
+        place.held = Held.Lost
+        val lost = flow().apply { digits() }
+        lost.forgetAll()
+        worker.run()
+        assertEquals("all of it forgotten, the list is an empty one", Checking(Step.PHONES, held = Held.Phones(emptyList())), lost.now)
+    }
+
+    @Test
+    fun `a phone is remembered by the button under its result alone, and once`() {
+        val flow = flow().apply { digits() }.toResult(first)
+        assertEquals("nothing by itself", emptyList<RememberedPhone>(), place.phones)
+        val told = flow.state.value.told
+        assertEquals(Told.First(questions[0].pair, first, MayRemember.YES), told)
+        place.works = false
+        flow.remember(Yes.given(), "Maryam")
+        assertEquals(Work.MEMORY, flow.now.work)
+        worker.run()
+        assertEquals(RememberedPhones.Remembering.FAILED to null, flow.now.remembering to flow.now.phone)
+        place.works = true
+        val yes = Yes.given()
+        flow.remember(yes, " Maryam ")
+        worker.run()
+        assertEquals(listOf(phone.copy(state = PhoneState(first))), place.phones)
+        assertEquals(RememberedPhones.Remembering.DONE to place.phones.single(), flow.now.remembering to flow.now.phone)
+        assertEquals("the result stays", told, flow.state.value.told)
+        flow.remember(Yes.given(), "another")
+        worker.run()
+        assertEquals("Maryam", place.phones.single().name)
+        // The yes of one tap is no yes to the next thing.
+        assertFalse(yes.use())
+        assertEquals(RememberedPhones.Remembering.REFUSED, others.remember(requireNotNull(told), yes))
+    }
+
+    /** A name may stay empty; and where there is nothing to remember the button's call does nothing. */
+    @Test
+    fun `no name is a number, and a result without a key is not remembered`() {
+        flow().apply { digits() }.toResult(first).apply { remember(Yes.given(), "  "); worker.run() }
+        assertEquals(listOf(null to 1), place.phones.map { it.name to it.number })
+        place.held = Held.Phones(emptyList())
+        for (result in listOf(facts, first.copy(deviceLocked = false), CheckResult.NotMade(WhyNot.FORGED))) {
+            next = 0
+            val flow = flow().apply { digits() }.toResult(result)
+            flow.remember(Yes.given(), "x")
+            worker.run()
+            assertEquals("$result", RememberedPhones.Remembering.REFUSED to emptyList<RememberedPhone>(), flow.now.remembering to place.phones)
+        }
+    }
+
+    @Test
+    fun `a phone is named and forgotten on its page, and what was not done is said`() {
+        val flow = atPhone()
+        flow.rename("Reza")
+        worker.run()
+        assertEquals(Checking(Step.PHONE, phone = phone.copy(name = "Reza"), became = Checking.Became.NAMED), flow.now)
+        place.works = false
+        flow.rename("x")
+        worker.run()
+        assertEquals(Checking(Step.PHONE, phone = phone.copy(name = "Reza"), became = Checking.Became.NOT_DONE), flow.now)
+        flow.forget()
+        worker.run()
+        assertEquals("its page stays", Checking(Step.PHONE, phone = phone.copy(name = "Reza"), became = Checking.Became.NOT_DONE), flow.now)
+        place.works = true
+        flow.forget()
+        worker.run()
+        assertEquals(Checking(Step.PHONES, held = Held.Phones(listOf(other))), flow.now)
+        place.works = false
+        flow.forgetAll()
+        worker.run()
+        assertEquals(Checking(Step.PHONES, held = Held.Phones(listOf(other)), became = Checking.Became.NOT_DONE), flow.now)
+        place.works = true
+        flow.forgetAll()
+        worker.run()
+        assertEquals(Checking(Step.PHONES, held = Held.Phones(emptyList())), flow.now)
+        assertTrue(flow.back())
+        assertEquals(Checking(Step.START), flow.now)
+        assertFalse(flow.back())
+    }
+
+    /** No name, no pair but in the digits, and no result that says something of a phone that is remembered (ADR 0071, "What outlives a page"). */
+    @Test
+    fun `nothing that is remembered is in what Android keeps for a page`() {
+        val seen = mutableListOf<List<Any?>>()
+        fun save(flow: CheckingFlow<String>) = flow.saved().also { seen += it }
+        val flow = atPhone()
+        assertEquals("PHONES", save(flow)[0])
+        flow.checkAgain()
+        worker.run()
+        assertEquals(listOf("ASK", questions[0].digits), save(flow).take(2))
+        val asking = again(flow)
+        assertNull(asking.now.phone)
+        worker.run()
+        assertEquals("whose digits they are is looked up again", phone, asking.now.phone)
+        for (result in listOf(facts.copy(tied = CheckResult.Tied.Known), facts.copy(tied = CheckResult.Tied.Known, bootKey = "bb"), first, facts, CheckResult.NotMade(WhyNot.ANOTHER_KEY))) {
+            next = 0
+            place.held = Held.Phones(listOf(phone, other))
+            val told = atPhone().apply { checkAgain(); worker.run() }.toResult(result)
+            assertEquals("$result", listOf("ENDED", null, 0, null), save(told).let { listOf(it[0], it[1], (it[3] as ByteArray).size, it[4]) })
+            assertEquals("said on the first page", Checking(Step.START, ended = true), again(told).now)
+        }
+        // A first answer that could be remembered too: its key is in it.
+        place.held = Held.Phones(emptyList())
+        next = 0
+        assertEquals("ENDED", save(flow().apply { digits() }.toResult(first))[0])
+        val all = seen.flatten().joinToString { if (it is ByteArray) String(it, Charsets.ISO_8859_1) + MadeStatements.hex(it) else "$it" }
+        for (secret in listOf("Maryam", key.publicKey, "54321")) assertFalse(secret, secret in all)
+        // Where a result comes back nobody knows whose digits it had: new ones begin at the first page.
+        next = 0
+        val back = again(flow().apply { digits() }.toResult(CheckResult.NotMade(WhyNot.UNREADABLE)))
+        assertEquals(Step.RESULT, back.now.step)
+        back.newQuestion()
+        assertEquals(Checking(Step.START), back.now)
     }
 }

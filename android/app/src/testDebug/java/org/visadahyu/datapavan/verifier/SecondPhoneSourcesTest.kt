@@ -35,27 +35,38 @@ class SecondPhoneSourcesTest {
         assertEquals(listOf("AnswerReading.kt", "SecondPhoneLink.kt"), naming("""\bSecondPhoneLink\("""))
         assertEquals(listOf("AnswerReading.kt"), naming("""\basked\.take\b"""))
         // Its processes and lists are Android's: only a test gives it others.
-        assertEquals(1, Regex("""\bconstructor\(context: Context, asked: Asked\) : this\(""").findAll(sources.getValue("AnswerReading.kt")).count())
+        assertEquals(1, Regex("""\bconstructor\(context: Context, asked: Asked, memory: RememberedPhones = RememberedPhones\(context\)\) : this\(""").findAll(sources.getValue("AnswerReading.kt")).count())
         // Made with the one clock that its own function gives.
         assertEquals(listOf("Asked.kt"), naming("""\bAsked\((Question|question)"""))
         assertEquals(1, Regex("""SystemClock::elapsedRealtime""").findAll(sources.getValue("Asked.kt")).count())
     }
 
     /**
-     * Nothing of a check is remembered, on either phone, without its user's yes (ADR 0071, decisions 5 and 7). The types ask for one; that only a button gives it stands here. No page
-     * has such a button yet, so nothing in the product gives one, and none of its checks is told beside a memory: the debug builds' commands alone do both.
+     * Nothing of a check is remembered, on either phone, without its user's yes (ADR 0071, decisions 5 and 7). The types ask for one; that only a button gives it stands here: one on each
+     * phone, in the tap itself, so that none is made before it or kept for later. The debug builds' commands stand for such taps.
      */
     @Test
     fun aYesIsGivenByNobodyButAButton() {
-        assertEquals("the pages that will have the button are named here", emptyList<String>(), naming("""\bYes\.given\b"""))
-        assertEquals(emptyList<String>(), naming("""\bfirst\(\w+, yes\b|\bremember\(\w+, yes\b""").filter { it !in setOf("Recognisers.kt", "RememberedPhones.kt") })
+        assertEquals("one page on each phone has the button", listOf("SecondPhoneMemory.kt", "SecondPhoneScreens.kt"), naming("""\bYes\.given\b"""))
+        val (remembers, recognises) = listOf("SecondPhoneMemory.kt", "SecondPhoneScreens.kt").map(sources::getValue)
+        for (page in listOf(remembers, recognises)) assertEquals("and one alone", 1, Regex("""\bYes\.given\b""").findAll(page).count())
+        stands("on the phone that is checked", "Main(R.string.second_choice_yes, \"second-recognise\") { flow.recognise(Yes.given()) }\n", recognises)
+        stands(
+            "on the one that checks",
+            "Other(if (told is Told.First) R.string.second_remember else R.string.second_remember_now, \"second-remember\", enabled = now.work == null) { flow.remember(Yes.given(), name.value) }\n", remembers,
+        )
+        // What forgets and names is in a tap too, and what is forgotten is asked about first.
+        for (call in listOf("flow.forget(pair)", "flow.forget() }", "flow.rename(")) assertEquals(call, 1, Regex(Regex.escape(call)).findAll(remembers).count())
+        for (line in remembers.lines().filter { "flow.forget" in it }) assertTrue(line, "ForgetDialog(R.string.second_forget_" in line)
+        assertEquals(emptyList<String>(), naming("""\bfirst\(\w+, yes\b|\bremember\(\w+, yes\b""").filter { it !in setOf("Recognisers.kt", "RememberedPhones.kt", "CheckingFlow.kt") })
         assertEquals("one place makes lasting keys", listOf("AndroidFreshKeys.kt", "Recognisers.kt"), naming("""\bmakeLasting\("""))
         assertEquals(1, Regex("""\bkeys\.makeLasting\(""").findAll(sources.getValue("Recognisers.kt")).count())
         // The record of the phones is written by the one class that asks for the yes, and read by nobody beside it.
         assertEquals(listOf("RememberedPhones.kt"), naming("""SessionMemory\.phones\b"""))
         assertEquals(listOf("RememberedPhones.kt", "SealedPhones.kt"), naming("""\bplace\.write\(|PhonesRecord\.encode\("""))
-        assertEquals("the pages have no memory", emptyList<String>(), naming("""\bRememberedPhones\(context\)|\.told\((memory|RememberedPhones)"""))
-        stands("a check that nothing can be remembered of", "override fun result(): CheckResult = taken(recognises = false, known = null)", sources.getValue("AnswerReading.kt"))
+        assertEquals("one memory for the pages, and for the reader that answers them", listOf("AnswerReading.kt"), naming("""\bRememberedPhones\(context\)"""))
+        stands("the pages' checks are told beside it", "override fun told(): Told = told(memory)", sources.getValue("AnswerReading.kt"))
+        stands("a check that nothing can be remembered of", "    fun result(): CheckResult = taken(recognises = false, known = null)", sources.getValue("AnswerReading.kt"))
     }
 
     /**
@@ -101,13 +112,15 @@ class SecondPhoneSourcesTest {
     /** What outlives a page is in the state that Android keeps for it, never in a file; and the pages leave what is kept to the two flows. */
     @Test
     fun thePagesWriteNoFile() {
-        val pages = listOf("CheckedFlow.kt", "CheckingFlow.kt", "SecondPhoneScreens.kt", "SecondPhoneWords.kt")
+        val pages = listOf("CheckedFlow.kt", "CheckingFlow.kt", "SecondPhoneMemory.kt", "SecondPhoneScreens.kt", "SecondPhoneWords.kt")
         val writes = Regex("""\b(File|FileOutputStream|openFileOutput|getSharedPreferences|AppPreferences|Stores|writeText|writeBytes)\b""")
         for (page in pages) assertEquals(page, null, writes.find(sources.getValue(page))?.value)
         // The one file is the camera's photo, whose name alone is kept (SecondPhonePictures.kt).
         assertEquals(listOf("CheckedFlow.kt", "CheckingFlow.kt", "SecondPhoneScreens.kt"), naming("""\bsaved\(\)"""))
         assertEquals(1, Regex("""rememberSaveable\b.*mutableState""").findAll(sources.getValue("SecondPhonePictures.kt")).count())
         assertEquals(0, Regex("""rememberSaveable\b.*mutableState""").findAll(sources.getValue("SecondPhoneScreens.kt")).count())
+        // A name, a pair and a result stay in this app's memory: the pages of what is remembered keep nothing in Android's.
+        assertEquals(0, Regex("""\brememberSaveable\b""").findAll(sources.getValue("SecondPhoneMemory.kt")).count())
     }
 
     /**

@@ -14,6 +14,17 @@ import org.visadahyu.datapavan.verifier.CheckingFlow
 import org.visadahyu.datapavan.verifier.PictureFailure
 import org.visadahyu.datapavan.verifier.PictureRead
 import org.visadahyu.datapavan.verifier.WhyNot
+import org.visadahyu.datapavan.verifier.Checked
+import org.visadahyu.datapavan.verifier.Held
+import org.visadahyu.datapavan.verifier.LastingKey
+import org.visadahyu.datapavan.verifier.MayRemember
+import org.visadahyu.datapavan.verifier.PhoneState
+import org.visadahyu.datapavan.verifier.Recognisers
+import org.visadahyu.datapavan.verifier.RememberedPhone
+import org.visadahyu.datapavan.verifier.RememberedPhones
+import org.visadahyu.datapavan.verifier.Told
+import org.visadahyu.datapavan.verifier.Value
+import org.visadahyu.datapavan.verifier.Way
 import java.io.File
 import java.time.LocalDate
 
@@ -50,11 +61,18 @@ class SecondPhoneWordsTest {
             is SecondItem.Line -> it.words
             is SecondItem.Listed -> it.words
             is SecondItem.Key -> it.words
-            is SecondItem.Model, SecondItem.Test -> null
+            is SecondItem.Model, is SecondItem.Phone, SecondItem.Test -> null
         }
     }
 
-    private fun result(result: CheckResult) = SecondPhoneWords.result(result, today)
+    /** What a check came to of a phone that nothing is remembered of, and whose answer was for now only. */
+    private fun told(result: CheckResult): Told = when (result) {
+        is CheckResult.NotMade -> Told.NotMade(result)
+        is CheckResult.Facts -> Told.First("12345", result, MayRemember.NO_LASTING_KEY)
+    }
+
+    private fun result(result: CheckResult) = SecondPhoneWords.result(told(result), today)
+    private fun result(told: Told) = SecondPhoneWords.result(told, today)
 
     @Test
     fun `each reason that a check was not made has one text`() {
@@ -79,7 +97,14 @@ class SecondPhoneWordsTest {
             WhyNot.LEAKED_SIGNER to setOf(R.string.second_why_leaked_signer),
             WhyNot.STATE_NOT_TOLD to setOf(R.string.second_why_state_not_told),
             WhyNot.FAILED_HERE to setOf(R.string.second_why_failed_here),
-        ) + ofALastingKey.associateWith { setOf(R.string.second_why_unreadable) }
+            WhyNot.KEY_UNFIT to setOf(R.string.second_why_key_unfit),
+            WhyNot.NOT_TIED to setOf(R.string.second_why_not_tied),
+            WhyNot.TWO_STATEMENTS to setOf(R.string.second_why_two_statements),
+            WhyNot.NOTHING_REMEMBERED to setOf(R.string.second_why_nothing_remembered),
+            // Beside a phone that is remembered it is "not recognised", and there is none beside which it could be told (Told).
+            WhyNot.ANOTHER_KEY to setOf(R.string.second_why_nothing_remembered),
+            WhyNot.MEMORY_CLOSED to setOf(R.string.second_why_memory_closed),
+        )
         assertEquals("a reason was added: give it its words", WhyNot.entries.toSet(), expected.keys)
         assertEquals(expected, notMade.groupBy({ it.why }, { SecondPhoneWords.why(it).words }).mapValues { it.value.toSet() })
         for (result in notMade) {
@@ -88,15 +113,9 @@ class SecondPhoneWordsTest {
             val means = words(result(result)).filter { names.getValue(it).startsWith("second_not_made_") }
             assertEquals("$result: and one sentence on what it means", 1, means.size)
         }
-        // Two reasons share a text only where the way on is the same; and those of a lasting key, which no page is told yet.
-        assertEquals(listOf(R.string.second_why_newer), notMade.filter { it.why !in ofALastingKey }.distinctBy { it.why to SecondPhoneWords.why(it).words }.groupBy { SecondPhoneWords.why(it).words }.filter { it.value.size > 1 }.keys.toList())
+        // Two reasons share a text only where the way on is the same.
+        assertEquals(listOf(R.string.second_why_newer, R.string.second_why_nothing_remembered), notMade.distinctBy { it.why to SecondPhoneWords.why(it).words }.groupBy { SecondPhoneWords.why(it).words }.filter { it.value.size > 1 }.keys.toList())
     }
-
-    /**
-     * What only a check beside a memory gives, and no page has one yet (ADR 0071, unit 3): an answer with a lasting key is told there as one of a newer version (LastingKeysCheckTest, and
-     * that the pages ask for no more, SecondPhoneTest). Words of their own come with the pages that remember.
-     */
-    private val ofALastingKey = setOf(WhyNot.KEY_UNFIT, WhyNot.NOT_TIED, WhyNot.TWO_STATEMENTS, WhyNot.NOTHING_REMEMBERED, WhyNot.ANOTHER_KEY, WhyNot.MEMORY_CLOSED)
 
     @Test
     fun `the phone with the older version is the one that needs the update`() {
@@ -197,13 +216,13 @@ class SecondPhoneWordsTest {
         val facts = states.flatMap { words(result(it)) }.toSet()
         val not = notMade.flatMap { words(result(it)) }.toSet()
         assertEquals(setOf(R.string.second_safety, R.string.second_limits), facts intersect not)
-        assertEquals(setOf(R.string.second_first_title), states.map(SecondPhoneWords::title).toSet())
-        assertEquals(setOf(R.string.second_not_made_title), notMade.map(SecondPhoneWords::title).toSet())
+        assertEquals(setOf(R.string.second_first_title), states.map { SecondPhoneWords.title(told(it)) }.toSet())
+        assertEquals(setOf(R.string.second_not_made_title), notMade.map { SecondPhoneWords.title(told(it)) }.toSet())
     }
 
     @Test
     fun `the limits stand on the first page of each role and under every result`() {
-        val pages = listOf(SecondPhoneWords.beforeAnswering(), SecondPhoneWords.beforeAsking()) + (states + notMade).map(::result)
+        val pages = listOf(SecondPhoneWords.beforeAnswering(), SecondPhoneWords.beforeAsking()) + (states + notMade).map { result(it) } + later.map { result(it) }
         for (page in pages) assertEquals(1, words(page).count { it == R.string.second_limits })
     }
 
@@ -214,7 +233,7 @@ class SecondPhoneWordsTest {
         assertEquals("whoever is pressed reads last that nothing was shown yet", R.string.second_consent, answering.last())
         assertTrue("a second phone with Advanced alone has no way to check", R.string.second_needs_basic in answering)
         assertEquals(R.string.second_safety, words(SecondPhoneWords.beforeAsking()).first())
-        for (result in states + notMade) {
+        for (result in (states + notMade).map(::told) + later) {
             val page = words(result(result))
             val serious = page.drop(1).any { "serious warning" in text(it) || "A changed system can cause this" in text(it) }
             assertEquals("$result", serious, page.first() == R.string.second_safety)
@@ -233,7 +252,7 @@ class SecondPhoneWordsTest {
             }
             assertEquals("$state", expected, words)
         }
-        assertTrue(notMade.flatMap(::result).none { it is SecondItem.Line && it.alarm })
+        assertTrue(notMade.flatMap { result(it) }.none { it is SecondItem.Line && it.alarm })
     }
 
     @Test
@@ -308,14 +327,16 @@ class SecondPhoneWordsTest {
 
     @Test
     fun `every text has the values that it asks for`() {
-        val pages = listOf(SecondPhoneWords.beforeAnswering(), SecondPhoneWords.beforeAsking()) + (states + notMade).map(::result)
+        val pages = listOf(SecondPhoneWords.beforeAnswering(), SecondPhoneWords.beforeAsking()) + (states + notMade).map { result(it) } + later.map { result(it) } +
+            later.flatMap { told -> listOf(true, false).map { SecondPhoneWords.offer(told, it) } } + listOf(true, false).map(SecondPhoneWords::choice) +
+            listOf(today, null).map { SecondPhoneWords.known(Recognisers.Known(it), today) } + listOf(SecondPhoneWords.phone(phone, today), Checked.Kept.entries.map(SecondPhoneWords::after))
         for (item in pages.flatten().distinct()) {
             val (words, values) = when (item) {
                 is SecondItem.Heading -> item.words to 0
                 is SecondItem.Listed -> item.words to 0
-                is SecondItem.Line -> item.words to (if (item.value == null) 0 else 1)
+                is SecondItem.Line -> item.words to (if (item.value == null) item.names.size else 1)
                 is SecondItem.Key -> item.words to 1
-                is SecondItem.Model, SecondItem.Test -> continue
+                is SecondItem.Model, is SecondItem.Phone, SecondItem.Test -> continue
             }
             assertEquals(names.getValue(words), values, Regex("""%\d\${'$'}[sd]""").findAll(text(words)).count())
         }
@@ -343,8 +364,156 @@ class SecondPhoneWordsTest {
         for ((name, text) in ours) {
             assertFalse(name, Regex("""\b(safe|safely|normal|normally|passed|trustworthy|genuine phone)\b""", RegexOption.IGNORE_CASE).containsMatchIn(text))
             assertFalse(name, Regex("""\bsecure\b(?! (hardware|chip))""", RegexOption.IGNORE_CASE).containsMatchIn(text))
-            assertFalse(name, "Keep nothing" in text)
+            // The phone that is checked says why it cannot be recognised; the one that checks never names the setting (decision 8).
+            assertEquals(name, name == "second_here_setting", "Keep nothing" in text)
             assertFalse(name, Regex("""\b(owner|you have changed|you changed (that|this) phone)\b""").containsMatchIn(text))
         }
+    }
+
+    private val key = LastingKey(Way.ATTESTS, "", listOf("1"), test = false)
+    private val day = LocalDate.of(2026, 12, 1)
+    private val phone = RememberedPhone("12345", 3, "Maryam", key, PhoneState(sound), day, day.plusDays(9))
+    private val same = sound.copy(tied = CheckResult.Tied.Known)
+    private val new = sound.copy(tied = CheckResult.Tied.New(key))
+    private fun beside(facts: CheckResult.Facts, before: RememberedPhone = phone) = Told.of(before.pair, before, facts) {
+        if (it.tied == null) MayRemember.NO_LASTING_KEY else if (PhoneState(it).isVouchedFor) MayRemember.YES else MayRemember.NOT_VOUCHED_FOR
+    }
+
+    /** Each change alone, as it can come of one check. */
+    private val changes = mapOf(
+        Value.LOCK_STATE to same.copy(deviceLocked = false), Value.BOOT_STATE to same.copy(verifiedBoot = 1), Value.BOOT_KEY to same.copy(bootKey = "cc"), Value.MODEL to same.copy(model = CheckResult.Model("Sony", "x")),
+        Value.ANDROID to same.copy(osVersion = 150_000), Value.SYSTEM_PATCH to same.copy(osPatchLevel = 202_611), Value.VENDOR_PATCH to same.copy(vendorPatchLevel = 202_601),
+        Value.BOOT_PATCH to same.copy(bootPatchLevel = 202_601), Value.BOOT_HASH to same.copy(bootHash = "ee"),
+    )
+    private val untoldNow = same.copy(model = null, osVersion = null, osPatchLevel = null, vendorPatchLevel = null, bootPatchLevel = null)
+    private val noChange = listOf(
+        beside(same), (beside(same) as Told.NoChange).copy(isWritten = true), beside(same.copy(osPatchLevel = 202_701, osVersion = 170_000, bootHash = "ee")), beside(same, phone.copy(first = today.plusDays(1))),
+    )
+    private val changed = changes.values.map { beside(it) } + beside(untoldNow)
+    private val notRecognised = listOf(
+        beside(sound), beside(new), beside(new.copy(chip = true, edition = AnswerEdition.PLAY, osPatchLevel = 202_601)), beside(new.copy(deviceLocked = false)), beside(same.copy(chip = true)),
+        beside(same.copy(edition = AnswerEdition.PLAY)), Told.of(phone.pair, phone, CheckResult.NotMade(WhyNot.ANOTHER_KEY)) { MayRemember.YES },
+    )
+    private val firsts = listOf(Told.First("12345", new, MayRemember.YES), Told.First("12345", new.copy(deviceLocked = false), MayRemember.NOT_VOUCHED_FOR), Told.First("12345", new.copy(verifiedBoot = 2), MayRemember.NOT_VOUCHED_FOR))
+    private val later = noChange + changed + notRecognised + firsts
+
+    /** Decision 9's kinds can never be taken for one another: by title, by the page's own tag, and by what stands first under the title. */
+    @Test
+    fun `no kind of result looks like another`() {
+        assertTrue(noChange.all { it is Told.NoChange } && changed.all { it is Told.Changed } && notRecognised.all { it is Told.NotRecognised })
+        val kinds = listOf(noChange, changed, notRecognised, firsts, notMade.map(::told))
+        val titles = kinds.map { kind -> kind.map(SecondPhoneWords::title).toSet() }
+        assertEquals(listOf("No change seen", "Something changed", "Not recognised", "What the other phone answered", "The check could not be made"), titles.map { text(it.single()) })
+        assertEquals(listOf("second-no-change", "second-changed", "second-not-recognised", "second-result", "second-not-made"), kinds.map { kind -> kind.map(::resultTag).toSet().single() })
+        // The words of no change stand under no other result, in no form; nor does any other say that a phone stayed as it was.
+        val none = setOf(R.string.second_no_change_title, R.string.second_no_change, R.string.second_no_change_since, R.string.second_not_written)
+        for (told in kinds.drop(1).flatten()) {
+            assertEquals("$told", emptySet<Int>(), words(result(told)).toSet() intersect none)
+            assertFalse("$told", words(result(told)).any { "No change" in text(it) || "not changed" in text(it) })
+        }
+        for (told in noChange) assertEquals("$told", 1, words(result(told)).count { it == R.string.second_no_change || it == R.string.second_no_change_since })
+        // And what was not recognised says so before anything that its hardware says.
+        for (told in notRecognised) {
+            val page = words(result(told))
+            val why = page.indexOfFirst { text(it).startsWith("The other phone did not answer as the one you remember") }
+            assertTrue("$told", why in 0..3 && (R.string.second_says !in page || why < page.indexOf(R.string.second_says)))
+        }
+        assertEquals("each way in which it was not has its own words", 5, notRecognised.mapNotNull { told -> words(result(told)).firstOrNull { "did not answer as the one" in text(it) } }.toSet().size)
+    }
+
+    @Test
+    fun `no change says since when, whose key it was, and what it does not say`() {
+        val page = result(noChange.first())
+        assertEquals(listOf(SecondItem.Line(R.string.second_compared), SecondItem.Phone("Maryam", 3), SecondItem.Line(R.string.second_no_change_since, "2026-12-01"), SecondItem.Line(R.string.second_not_written)), page.take(4))
+        assertTrue(SecondItem.Line(R.string.second_same_key) in page)
+        assertFalse("what was written down is not spoken of", R.string.second_not_written in words(result(noChange[1])))
+        assertFalse("nor that nothing is newer", R.string.second_newer in words(page))
+        // What an update brings stands apart, under what is said of the check, and after what the hardware says.
+        val updated = result(noChange[2])
+        val newer = updated.indexOf(SecondItem.Line(R.string.second_newer))
+        assertEquals(listOf(SecondItem.Listed(R.string.second_value_android), SecondItem.Listed(R.string.second_value_patch)), updated.subList(newer + 1, newer + 3))
+        assertTrue(newer > updated.indexOf(SecondItem.Heading(R.string.second_about_title)))
+        // A day that has not come is none.
+        assertEquals(SecondItem.Line(R.string.second_no_change), result(noChange[3])[2])
+    }
+
+    /** Each by itself, with its ordinary causes, before what the hardware says now; and none that says who did it. */
+    @Test
+    fun `each change is told by itself and with a cause`() {
+        val own = mapOf(
+            Value.LOCK_STATE to R.string.second_change_lock, Value.BOOT_STATE to R.string.second_change_start, Value.BOOT_KEY to R.string.second_change_key, Value.MODEL to R.string.second_change_model,
+            Value.BOOT_HASH to R.string.second_change_build,
+        )
+        for ((value, facts) in changes) {
+            val page = result(beside(facts))
+            val all = own.values + R.string.second_older + R.string.second_untold
+            assertEquals("$value", listOf(own[value] ?: R.string.second_older), words(page).filter { it in all })
+            assertTrue("$value", words(page).indexOf(own[value] ?: R.string.second_older) < words(page).indexOf(R.string.second_says))
+            assertEquals("$value", 1, words(page).count { it == R.string.second_changed_means })
+        }
+        // An older one with both numbers.
+        val older = result(beside(changes.getValue(Value.ANDROID)))
+        val at = older.indexOf(SecondItem.Heading(R.string.second_older))
+        assertEquals(listOf(SecondItem.Line(R.string.second_android, "15"), SecondItem.Line(R.string.second_before, "16"), SecondItem.Line(R.string.second_older_why)), older.subList(at + 1, at + 4))
+        // Another key with both, and the one of now once.
+        val keys = result(beside(changes.getValue(Value.BOOT_KEY))).filterIsInstance<SecondItem.Key>()
+        assertEquals(listOf(SecondItem.Key(R.string.second_change_key_before, sound.bootKey), SecondItem.Key(R.string.device_boot_key, "cc")), keys)
+        val untold = result(beside(untoldNow))
+        assertEquals(
+            listOf(R.string.second_value_model, R.string.second_value_android, R.string.second_value_patch, R.string.second_value_vendor, R.string.second_value_boot),
+            untold.subList(0, untold.indexOf(SecondItem.Line(R.string.second_untold_why))).filterIsInstance<SecondItem.Listed>().map { it.words },
+        )
+        for (name in texts.keys.filter { it.startsWith("second_change") || it.startsWith("second_not_") }) assertFalse(name, Regex("""\b(you (have )?(changed|installed|unlocked|did)|your fault)\b""").containsMatchIn(texts.getValue(name)))
+    }
+
+    /** After a new key nothing else would say that the phone answers from another place; and that nothing differs is not said of a phone that was not recognised. */
+    @Test
+    fun `what differs beside a phone that was not recognised is told, and that nothing does is not`() {
+        val page = words(result(notRecognised[2]))
+        assertEquals(listOf(R.string.second_beside, R.string.second_change_chip, R.string.second_change_edition, R.string.second_older), page.filter { it in setOf(R.string.second_beside, R.string.second_change_chip, R.string.second_change_edition, R.string.second_older) })
+        assertFalse(R.string.second_beside in words(result(notRecognised[1])))
+        // The way out of two phones that hold different keys.
+        assertEquals(listOf(R.string.second_as_new, R.string.second_choice_open), result(notRecognised.last()).filterIsInstance<SecondItem.Line>().single { it.words == R.string.second_not_another_key }.names)
+    }
+
+    @Test
+    fun `it is offered to remember only what can be, and else said why not`() {
+        fun offer(told: Told) = words(SecondPhoneWords.offer(told, false))
+        assertEquals(listOf(R.string.second_remember_title, R.string.second_remember_use, R.string.second_remember_kept, R.string.second_remember_seen, R.string.second_remember_undo), offer(firsts[0]))
+        assertEquals(listOf(R.string.second_not_kept_unlocked), offer(firsts[1]))
+        assertEquals(listOf(R.string.second_not_kept_unverified), offer(firsts[2]))
+        assertEquals(listOf(R.string.second_remember_now_title, R.string.second_remember_changed), offer(changed[1]))
+        assertEquals(listOf(R.string.second_remember_now_title, R.string.second_remember_anew), offer(notRecognised[1]))
+        for (told in noChange + notMade.map(::told) + notRecognised.first() + notRecognised.last() + told(sound)) assertEquals("$told", emptyList<Int>(), offer(told))
+        for (told in later + notMade.map(::told)) assertEquals("$told", R.string.second_remember_title in offer(told) || R.string.second_remember_now_title in offer(told), SecondPhoneWords.isOffered(told))
+        // Where it is kept until the screen turns off alone, that is said, and not why.
+        for (told in listOf(firsts[0], changed[1])) assertTrue(R.string.second_remember_short in words(SecondPhoneWords.offer(told, true)) && R.string.second_remember_short !in offer(told))
+        assertEquals("what became of a yes", 4, RememberedPhones.Remembering.entries.map(SecondPhoneWords::remembering).toSet().size)
+    }
+
+    @Test
+    fun `the yes stands under what is made, who sees it, what the other phone keeps and how to end it`() {
+        val page = words(SecondPhoneWords.choice(renews = false))
+        assertEquals(
+            listOf(R.string.second_choice_help, R.string.second_choice_made, R.string.second_choice_seen, R.string.second_choice_other, R.string.second_choice_undo, R.string.second_choice_free), page,
+        )
+        assertEquals(page + R.string.second_choice_renews, words(SecondPhoneWords.choice(renews = true)).sortedBy { if (it == R.string.second_choice_renews) 1 else 0 })
+    }
+
+    @Test
+    fun `a day is said only where there is one`() {
+        fun first(since: LocalDate?) = SecondPhoneWords.known(Recognisers.Known(since), today).first()
+        assertEquals(SecondItem.Line(R.string.second_known_since, "2026-12-01"), first(day))
+        for (none in listOf(null, today.plusDays(1))) assertEquals(SecondItem.Line(R.string.second_known_before), first(none))
+        fun days(phone: RememberedPhone) = SecondPhoneWords.phone(phone, today).filterIsInstance<SecondItem.Line>().filter { it.words == R.string.second_phone_first || it.words == R.string.second_phone_last }.map { it.value }
+        assertEquals(listOf("2026-12-01", "2026-12-10"), days(phone))
+        assertEquals(listOf("2026-12-01"), days(phone.copy(last = today.plusDays(3))))
+        assertEquals("12345", SecondPhoneWords.phone(phone, today).filterIsInstance<SecondItem.Line>().single { it.words == R.string.second_phone_digits }.value)
+    }
+
+    @Test
+    fun `a memory that cannot be read now and one that never will have words of their own`() {
+        assertEquals(listOf(null, R.string.second_closed, R.string.second_lost), listOf(Held.Phones(emptyList()), Held.Closed, Held.Lost).map(SecondPhoneWords::unread))
+        assertEquals(listOf(R.string.second_after, R.string.second_after_new, R.string.second_after_known), Checked.Kept.entries.map { SecondPhoneWords.after(it).words })
     }
 }

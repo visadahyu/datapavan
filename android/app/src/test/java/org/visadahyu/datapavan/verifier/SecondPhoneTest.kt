@@ -71,7 +71,7 @@ class SecondPhoneTest {
         private var next = 0
 
         fun reading(asked: Asked, testAnswersCount: Boolean = false, lists: () -> PhoneLists = { PhoneLists(AttestationChain.Files(ByteArray(1), ByteArray(2), null), ByteArray(3), ByteArray(4)) }) =
-            AnswerReading(asked, ::process, lists, { testAnswersCount }, { 7 })
+            AnswerReading(asked, ::process, lists, { testAnswersCount }, { 7 }, memory(Held.Phones(emptyList())))
 
         fun AnswerReading.addAll() = reads.map { add { reader -> reader.addPicture(null) } }
 
@@ -165,7 +165,7 @@ class SecondPhoneTest {
                     }
                 }
             },
-            { throw AssertionError("no check was to be made") }, { false }, { 7 },
+            { throw AssertionError("no check was to be made") }, { false }, { 7 }, memory(Held.Phones(emptyList())),
         )
         val (first, second) = Memory("first") to Memory("second")
         fun read(memory: Memory) = reading.frame(Frame(memory, 4, 3, 5))
@@ -229,7 +229,7 @@ class SecondPhoneTest {
                     override fun close() = Unit
                 }
             },
-            { throw AssertionError("no check was to be made") }, { false }, { 7 },
+            { throw AssertionError("no check was to be made") }, { false }, { 7 }, memory(Held.Phones(emptyList())),
         )
         assertEquals(PictureRead.Code(AnswerCodes.Read.NEW, 2, 3), reading().keep(reading().kept()))
         assertEquals(AnswerCodes.Read.NEW, next.add(codes[1]))

@@ -5,8 +5,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Test
-import org.visadahyu.datapavan.audit.IntegrityFailure
-import org.visadahyu.datapavan.verifier.Answered
 import org.visadahyu.datapavan.verifier.Asked
 import org.visadahyu.datapavan.verifier.CheckResult
 import org.visadahyu.datapavan.verifier.Checked
@@ -18,32 +16,45 @@ import org.visadahyu.datapavan.verifier.Frame
 import org.visadahyu.datapavan.verifier.PictureFailure
 import org.visadahyu.datapavan.verifier.PictureRead
 import org.visadahyu.datapavan.verifier.Question
+import org.visadahyu.datapavan.verifier.Held
+import org.visadahyu.datapavan.verifier.PhonesPlace
 import org.visadahyu.datapavan.verifier.QuestionReading
+import org.visadahyu.datapavan.verifier.RememberedPhone
+import org.visadahyu.datapavan.verifier.RememberedPhones
+import org.visadahyu.datapavan.verifier.Told
 import org.visadahyu.datapavan.verifier.WhyNot
+import java.time.LocalDate
 
 /** What outlives a rotation is held here, one page's at a time: another page, the same one begun anew, and the end of the screen each end what was held. */
 class SecondPhoneModelTest {
     private val closed = mutableListOf<Question>()
 
+    /** A phone that remembers no other. */
+    private object Nothing : PhonesPlace {
+        override fun read() = Held.Phones(emptyList())
+        override fun write(phones: List<RememberedPhone>) = false
+        override fun forget() = true
+    }
+
     private fun checking() = CheckingFlow<ParcelFileDescriptor>(
-        { Asked(Question.ask()) { 0 } }, { question, since -> Asked(question, { 0 }, since) },
+        { pair -> Asked(Question.ask(pair)) { 0 } }, { question, since -> Asked(question, { 0 }, since) },
         { asked ->
             object : CodesReader<ParcelFileDescriptor> {
                 override fun add(picture: ParcelFileDescriptor) = PictureRead.Failed(PictureFailure.NO_CODE)
                 override fun frame(frame: Frame) = PictureRead.Failed(PictureFailure.NO_CODE)
                 override fun kept() = ByteArray(0)
                 override fun keep(kept: ByteArray) = PictureRead.Failed(PictureFailure.NO_CODE)
-                override fun result() = CheckResult.NotMade(WhyNot.UNREADABLE)
+                override fun told() = Told.NotMade(CheckResult.NotMade(WhyNot.UNREADABLE))
                 override fun close() {
                     closed += asked.question
                 }
             }
         },
-        { null }, Runnable::run, { 0 },
+        { null }, Runnable::run, { 0 }, RememberedPhones({ Nothing }, { LocalDate.of(2027, 1, 1) }),
     ).apply { newQuestion() }
 
     private fun checked() = CheckedFlow<ParcelFileDescriptor>(
-        { QuestionReading.Read.Failed(PictureFailure.NO_CODE) }, { Answered.NotMade(IntegrityFailure.FAILED) }, Runnable::run,
+        { QuestionReading.Read.Failed(PictureFailure.NO_CODE) }, { throw IllegalStateException("no keystore") }, Runnable::run,
     ).apply { goOn() }
 
     @Test
@@ -63,6 +74,20 @@ class SecondPhoneModelTest {
         assertEquals(Checked(Checked.Step.DIGITS), answering.state.value)
         model.begin(checked())
         assertEquals("" to Checked(Checked.Step.BEFORE), model.typed.value to answering.state.value)
+    }
+
+    /** The name that somebody types is that phone's: a rotation leaves it, and another phone's page, or the end, does not. */
+    @Test
+    fun `a name that is typed goes with its phone`() {
+        val model = SecondPhoneModel()
+        val name = model.nameOf("12345", "Maryam")
+        assertEquals("Maryam", name.value)
+        name.value = "Mary"
+        assertEquals("Mary", model.nameOf("12345", "Maryam").value)
+        assertEquals("", model.nameOf("54321", "").value)
+        model.nameOf("12345", "Maryam").value = "Reza"
+        model.end()
+        assertEquals("" to "Maryam", name.value to model.nameOf("12345", "Maryam").value)
     }
 
     /** Whose leaving gives the camera back: the phone that checks as its check is over, the one that is checked only once its page is closed. */

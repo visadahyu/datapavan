@@ -44,33 +44,62 @@ internal class ShownCodes private constructor(private val sizes: Map<DrawnCodes.
     }
 }
 
-/** What the page of the phone that is checked shows. */
+/** What the pages of the phone that is checked show. */
 internal data class Checked(
     val step: Step,
-    /** A picture of the digits' code is being read. */
-    val reading: Boolean = false,
-    /** Why the last one gave no digits. */
+    /** What is under way on the page of [step], which stays meanwhile. */
+    val work: Work? = null,
+    /** Why the last picture gave no digits. */
     val said: PictureFailure? = null,
+    /** The digits came from a photo, and stand in the field now. */
+    val found: Boolean = false,
     /** An answer was there, or on its way, and Android ended the page with it. */
     val ended: Boolean = false,
+    /** The phone that asks can recognise this one: since when. */
+    val known: Recognisers.Known? = null,
     val codes: ShownCodes? = null,
     /** Why there is no answer. */
     val why: IntegrityFailure? = null,
+    /** What this phone has of the check for a later one, with the codes and after them. */
+    val kept: Kept = Kept.NOTHING,
+    /** The five digits of each phone that can recognise this one, in the order of the digits; null before they were read, and where the keystore does not say. */
+    val pairs: List<String>? = null,
+    /** What was to be forgotten is not. */
+    val notDone: Boolean = false,
 ) {
-    enum class Step { BEFORE, DIGITS, MAKING, CODES, NO_ANSWER, AFTER }
+    /**
+     * [KNOWN] says that the phone that asks can recognise this one, before anything is answered. [AS_NEW] and [NOT_AS_KNOWN], where its lasting key does not work, have the same two ways on: for
+     * now only, and over [CHOICE] to a new lasting key. [LIST] is that of the phones that can recognise this one.
+     */
+    enum class Step { BEFORE, DIGITS, KNOWN, AS_NEW, NOT_AS_KNOWN, CHOICE, MAKING, CODES, NO_ANSWER, AFTER, LIST }
+    enum class Work { READING, LOOKING, KEYS }
+    enum class Kept {
+        NOTHING,
+
+        /** A lasting key, made for this answer. */
+        NEW_KEY,
+
+        /** The lasting key that there was. */
+        AS_BEFORE,
+    }
 }
 
 /**
- * The page of the phone that is checked, from what it says first to its end (ADR 0071, unit 2a), without anything of Android's. The answer is in this
- * object alone, and goes with [end], which the page calls as it is left: nothing is saved but its step ([saved]), never the digits, a code or the answer.
+ * The pages of the phone that is checked, from what they say first to their end (ADR 0071, units 2a and 3b), without anything of Android's. The answer is in this
+ * object alone, and goes with [end], which the page calls as it is left: nothing is saved but its step ([saved]), never the digits, a code, the answer or who can recognise this phone.
+ *
+ * As it comes, an answer is for now only. A lasting key is made by [recognise] alone, with the yes of the page that says what it is; and a phone that can recognise this one is answered as
+ * known by [asKnown] alone, from the page that says so first.
  */
 internal class CheckedFlow<P>(
     /** The question in a picture, which this closes ([QuestionReading.read]). Blocks. */
     private val read: (P) -> QuestionReading.Read,
-    /** The answer to a question ([Answering.forNowOnly]). Blocks, and may fail as a keystore does. */
-    private val answer: (Question) -> Answered,
-    /** Where the two run, one after the other: never the main thread. */
+    /** What answers, and knows who can recognise this phone ([Recognisers]): opened each time, which may fail as a keystore does. */
+    private val answers: () -> Answers,
+    /** Where all that blocks runs, one after the other: never the main thread. */
     private val worker: Executor,
+    /** Takes the digits that a photo gave into the field where they are typed. */
+    private val typed: (String) -> Unit = {},
     /** Whether the codes stand still until they are asked to change: for a person who has turned off animations, or whom a screen reader reads them to. */
     private val heldAtFirst: () -> Boolean = { false },
     saved: String? = null,
@@ -78,16 +107,22 @@ internal class CheckedFlow<P>(
     private val shown = MutableStateFlow(restored(saved))
     val state: StateFlow<Checked> = shown.asStateFlow()
 
-    /** The question under way, for another try at the same one. */
+    /** The question under way, and how it was answered last, for another try at the same. */
     private var question: Question? = null
+    private var way = Way.FOR_NOW
 
     /** Moves whenever what is under way is given up, so that what it brings later is dropped. */
     private var turn = 0
 
-    /** What the page comes back to where Android ended it with this object: the step, and why there was no answer. */
+    private enum class Way { FOR_NOW, FIRST, LATER }
+
+    /** What the page comes back to where Android ended it with this object: the step, why there was no answer, and whether this phone can be recognised since. */
     @Synchronized
     fun saved(): String = when (val step = shown.value.step) {
-        Checked.Step.BEFORE, Checked.Step.DIGITS, Checked.Step.AFTER -> step.name
+        // The digits are gone with the page, and the list is read anew by who wants it.
+        Checked.Step.BEFORE, Checked.Step.LIST -> Checked.Step.BEFORE.name
+        Checked.Step.DIGITS, Checked.Step.KNOWN, Checked.Step.AS_NEW, Checked.Step.NOT_AS_KNOWN, Checked.Step.CHOICE -> Checked.Step.DIGITS.name
+        Checked.Step.AFTER -> "${step.name} ${shown.value.kept.name}"
         // The answer is gone with the page.
         Checked.Step.MAKING, Checked.Step.CODES -> ENDED
         Checked.Step.NO_ANSWER -> "${step.name} ${shown.value.why?.name}"
@@ -99,12 +134,24 @@ internal class CheckedFlow<P>(
         if (shown.value.step == Checked.Step.BEFORE) shown.value = Checked(Checked.Step.DIGITS)
     }
 
-    /** Reads the digits from a [picture] of their code. */
+    /** One page back; whether there is one within the check. */
+    @Synchronized
+    fun back(): Boolean {
+        val to = when (shown.value.step) {
+            Checked.Step.KNOWN, Checked.Step.AS_NEW, Checked.Step.NOT_AS_KNOWN, Checked.Step.CHOICE -> Checked.Step.DIGITS
+            Checked.Step.LIST -> Checked.Step.BEFORE
+            else -> return false
+        }
+        forget(to)
+        return true
+    }
+
+    /** Reads the digits from a [picture] of their code, into the field where they are typed: what becomes of them is said there. */
     @Synchronized
     fun picture(picture: Picture<P>) {
         val now = shown.value
-        if (now.step != Checked.Step.DIGITS || now.reading) return picture.drop()
-        shown.value = Checked(Checked.Step.DIGITS, reading = true)
+        if (now.step != Checked.Step.DIGITS || now.work != null) return picture.drop()
+        shown.value = Checked(Checked.Step.DIGITS, work = Checked.Work.READING)
         val turn = turn
         worker.execute {
             if (!goesOn(turn)) return@execute picture.drop()
@@ -115,45 +162,108 @@ internal class CheckedFlow<P>(
             } ?: QuestionReading.Read.Failed(PictureFailure.NOT_A_PICTURE)
             synchronized(this) {
                 if (!goesOn(turn)) return@execute
-                shown.value = Checked(Checked.Step.DIGITS, said = (read as? QuestionReading.Read.Failed)?.why)
-                if (read is QuestionReading.Read.Whole) answer(read.question)
+                if (read is QuestionReading.Read.Whole) typed(read.question.digits)
+                shown.value = Checked(Checked.Step.DIGITS, said = (read as? QuestionReading.Read.Failed)?.why, found = read is QuestionReading.Read.Whole)
             }
         }
     }
 
-    /** Answers [question], which was typed or photographed. */
+    /** Answers [question] for now only; but where its phone can recognise this one, that is said first. */
+    fun answer(question: Question) = look(question) { make(Way.FOR_NOW) }
+
+    /** Opens what it means to let the phone of [question] recognise this one; but where it can already, that is said first. */
+    fun choose(question: Question) = look(question) { shown.value = Checked(Checked.Step.CHOICE) }
+
+    /** Looks whether the phone of [question] can recognise this one, and does [other] where it cannot, or where the keystore does not say. */
     @Synchronized
-    fun answer(question: Question) {
-        if (shown.value.step !in setOf(Checked.Step.DIGITS, Checked.Step.NO_ANSWER)) return
+    private fun look(question: Question, other: () -> Unit) {
+        val now = shown.value
+        if (now.step != Checked.Step.DIGITS || now.work != null) return
         this.question = question
+        shown.value = Checked(Checked.Step.DIGITS, work = Checked.Work.LOOKING)
+        val turn = ++turn
+        worker.execute {
+            if (!goesOn(turn)) return@execute
+            val known = told { it.known(question.pair) }
+            synchronized(this) {
+                if (!goesOn(turn)) return@execute
+                if (known != null) shown.value = Checked(Checked.Step.KNOWN, known = known) else other()
+            }
+        }
+    }
+
+    /** From what was said of the phone that asks again to the two ways of a new one. */
+    @Synchronized
+    fun asNew() {
+        if (shown.value.step == Checked.Step.KNOWN) shown.value = Checked(Checked.Step.AS_NEW)
+    }
+
+    /** From there to what it means to let it recognise this phone by a new key. */
+    @Synchronized
+    fun choose() {
+        if (shown.value.step in RENEWS) shown.value = Checked(Checked.Step.CHOICE, kept = Checked.Kept.AS_BEFORE)
+    }
+
+    /** As the phone that the other one knows. */
+    @Synchronized
+    fun asKnown() {
+        if (shown.value.step == Checked.Step.KNOWN || shown.value.step == Checked.Step.NOT_AS_KNOWN) make(Way.LATER)
+    }
+
+    /** For now only, from any page that offers another way. */
+    @Synchronized
+    fun forNow() {
+        if (shown.value.step in RENEWS || shown.value.step == Checked.Step.CHOICE) make(Way.FOR_NOW)
+    }
+
+    /** Lets the other phone recognise this one from now on, by the [yes] of the page that says what that is. */
+    @Synchronized
+    fun recognise(yes: Yes) {
+        if (shown.value.step == Checked.Step.CHOICE) make(Way.FIRST, yes)
+    }
+
+    private fun make(way: Way, yes: Yes? = null) {
+        val question = question ?: return
+        this.way = way
         shown.value = Checked(Checked.Step.MAKING)
         val turn = ++turn
         worker.execute {
             if (!goesOn(turn)) return@execute
-            val answered = try {
-                answer.invoke(question)
-            } catch (_: Exception) {
-                // A keystore that cannot even be opened.
-                Answered.NotMade(IntegrityFailure.FAILED)
-            }
+            val answered = told { answers ->
+                when (way) {
+                    Way.FOR_NOW -> answers.forNowOnly(question)
+                    Way.FIRST -> answers.first(question, requireNotNull(yes))
+                    Way.LATER -> answers.later(question)
+                }
+            } ?: Answered.NotMade(IntegrityFailure.FAILED)
             val codes = (answered as? Answered.Answer)?.let { ShownCodes.of(it.bytes, heldAtFirst()) }
             synchronized(this) {
                 if (!goesOn(turn)) return@execute
-                shown.value = if (codes != null) {
-                    Checked(Checked.Step.CODES, codes = codes)
-                } else {
-                    Checked(Checked.Step.NO_ANSWER, why = (answered as? Answered.NotMade)?.why ?: IntegrityFailure.FAILED)
+                shown.value = when {
+                    // What is kept is the answer's word, and not that of the way that was asked for: under "Keep nothing on this phone" each is for now only.
+                    codes != null -> Checked(Checked.Step.CODES, codes = codes, kept = kept(way, answered))
+                    answered == Answered.NotAsKnown -> Checked(Checked.Step.NOT_AS_KNOWN)
+                    else -> Checked(Checked.Step.NO_ANSWER, why = (answered as? Answered.NotMade)?.why ?: IntegrityFailure.FAILED)
                 }
             }
         }
     }
 
-    /** Once more after no answer: to the same digits, or to the digits where the page was drawn anew since. */
+    private fun kept(way: Way, answer: Answered.Answer): Checked.Kept = when {
+        !answer.isTied -> Checked.Kept.NOTHING
+        way == Way.FIRST -> Checked.Kept.NEW_KEY
+        else -> Checked.Kept.AS_BEFORE
+    }
+
+    /** Once more after no answer: to the same digits, or to the digits where the page was drawn anew since. A yes was to one answer alone, so that is asked for again. */
     @Synchronized
     fun again() {
         if (shown.value.step != Checked.Step.NO_ANSWER) return
-        val question = question
-        if (question == null) shown.value = Checked(Checked.Step.DIGITS) else answer(question)
+        when {
+            question == null -> shown.value = Checked(Checked.Step.DIGITS)
+            way == Way.FIRST -> shown.value = Checked(Checked.Step.CHOICE)
+            else -> make(way)
+        }
     }
 
     /** Turns the codes over by [change]. */
@@ -166,7 +276,44 @@ internal class CheckedFlow<P>(
     /** The other phone has read them all. */
     @Synchronized
     fun done() {
-        if (shown.value.step == Checked.Step.CODES) forget(Checked.Step.AFTER)
+        val now = shown.value
+        if (now.step != Checked.Step.CODES) return
+        forget(Checked.Step.AFTER)
+        shown.value = Checked(Checked.Step.AFTER, kept = now.kept)
+    }
+
+    /** The list of the phones that can recognise this one, from the first page; and the same read once more. */
+    @Synchronized
+    fun toList() {
+        if (shown.value.step == Checked.Step.BEFORE || shown.value.step == Checked.Step.LIST && shown.value.work == null) keys { true }
+    }
+
+    /** "Forget" for the phone of [pair], and for all of them. */
+    fun forget(pair: String) = ofTheList { it.forget(pair) }
+    fun forgetAll() = ofTheList { it.forgetAll() }
+
+    @Synchronized
+    private fun ofTheList(forget: (Answers) -> Boolean) {
+        if (shown.value.step == Checked.Step.LIST && shown.value.work == null) keys(forget)
+    }
+
+    /** Does [first] with the lasting keys, and shows those that there are then. */
+    private fun keys(first: (Answers) -> Boolean) {
+        shown.value = Checked(Checked.Step.LIST, work = Checked.Work.KEYS, pairs = shown.value.pairs)
+        val turn = ++turn
+        worker.execute {
+            // Said on the page before: it is done, whether or not the page is there still.
+            val isDone = told(first) == true
+            val pairs = told { it.pairs() }
+            synchronized(this) { if (goesOn(turn)) shown.value = Checked(Checked.Step.LIST, pairs = pairs, notDone = !isDone) }
+        }
+    }
+
+    /** What [ask] gives, or null where the keystore fails, or cannot even be opened. */
+    private fun <T> told(ask: (Answers) -> T?): T? = try {
+        ask(answers())
+    } catch (_: Exception) {
+        null
     }
 
     /** The page is left: the answer goes, and what is still under way brings nothing. */
@@ -185,12 +332,15 @@ internal class CheckedFlow<P>(
     private companion object {
         const val ENDED = "ENDED"
 
+        /** The pages from which a phone that could recognise this one, or can, gets a new key. */
+        val RENEWS = setOf(Checked.Step.AS_NEW, Checked.Step.NOT_AS_KNOWN)
+
         fun restored(saved: String?): Checked {
             val words = saved.orEmpty().split(' ')
             val why = IntegrityFailure.entries.firstOrNull { it.name == words.getOrNull(1) }
             return when (words[0]) {
                 Checked.Step.DIGITS.name -> Checked(Checked.Step.DIGITS)
-                Checked.Step.AFTER.name -> Checked(Checked.Step.AFTER)
+                Checked.Step.AFTER.name -> Checked.Kept.entries.firstOrNull { it.name == words.getOrNull(1) }?.let { Checked(Checked.Step.AFTER, kept = it) } ?: Checked(Checked.Step.BEFORE)
                 Checked.Step.NO_ANSWER.name -> if (why == null) Checked(Checked.Step.DIGITS) else Checked(Checked.Step.NO_ANSWER, why = why)
                 ENDED -> Checked(Checked.Step.DIGITS, ended = true)
                 else -> Checked(Checked.Step.BEFORE)

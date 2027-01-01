@@ -27,8 +27,8 @@ interface FreshKeys {
 
 /** What the checked phone has for the other one. */
 sealed interface Answered {
-    /** An answer in the format that both know, to be parted into codes ([AnswerCodes]). */
-    class Answer(val bytes: ByteArray) : Answered
+    /** An answer in the format that both know, to be parted into codes ([AnswerCodes]); [isTied] where a lasting key stands behind it, which the other phone may know this one by. */
+    class Answer(val bytes: ByteArray, val isTied: Boolean = false) : Answered
 
     /** No key could be made; among the reasons is the phone that has to reach Google first ([IntegrityFailure.KEYS_UNAVAILABLE], ADR 0071, decision 10). */
     data class NotMade(val why: IntegrityFailure) : Answered

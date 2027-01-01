@@ -23,6 +23,18 @@ interface LastingKeys : FreshKeys {
     fun madeOn(alias: String): LocalDate?
 }
 
+/** What the pages of the phone that is checked ask for, so that they are tested without a keystore ([Recognisers]). Each blocks, and may fail as a keystore does. */
+internal interface Answers {
+    /** An answer for now only, of which nothing is kept. */
+    fun forNowOnly(question: Question): Answered
+    fun known(pair: String): Recognisers.Known?
+    fun first(question: Question, yes: Yes): Answered
+    fun later(question: Question): Answered
+    fun pairs(): List<String>?
+    fun forget(pair: String): Boolean
+    fun forgetAll(): Boolean
+}
+
 /**
  * The checked phone's side of a check by a phone that recognises it (ADR 0071, decision 5): one lasting key for each pair of phones, and its answers. **The keys are all that is kept:** what
  * is known of one, its pair, its way and its place, stands in its alias, and the day on which it was made is the keystore's own. No file, no name and no list of checks.
@@ -40,7 +52,7 @@ internal class Recognisers(
     private val keepsNothing: () -> Boolean,
     /** What a failure of the keystore means (`HardwareCheck.failureOf`). */
     private val failure: (Exception) -> IntegrityFailure,
-) {
+) : Answers {
     /** A lasting key, as its alias tells it. Where a pair has two, the lower [turn] is the one that holds ([keysOf]). */
     private class Lasting(val alias: String, val way: Way, val chip: Boolean, val pair: String, val turn: Int)
 
@@ -50,8 +62,10 @@ internal class Recognisers(
      */
     data class Known(val since: LocalDate?)
 
+    override fun forNowOnly(question: Question): Answered = Answering(keys, edition, sdk, failure).forNowOnly(question)
+
     /** Whether a phone with this [pair] can recognise this one; null where it cannot. */
-    fun known(pair: String): Known? = synchronized(Answering.LOCK) { if (keepsNothing()) null else holding(pair)?.let { Known(since(it)) } }
+    override fun known(pair: String): Known? = synchronized(Answering.LOCK) { if (keepsNothing()) null else holding(pair)?.let { Known(since(it)) } }
 
     /**
      * The day of [lasting], but not of a signing key on Android 12 and later. It may be from Android 10 or 11, where there is no other kind, and the update to 12 gives each key that it
@@ -60,15 +74,15 @@ internal class Recognisers(
     private fun since(lasting: Lasting): LocalDate? = if (lasting.way == Way.SIGNS && sdk >= ANDROID_12) null else told { keys.madeOn(lasting.alias) }
 
     /** The pairs of the phones that can recognise this one, in the order of their digits, which tells nothing of when; null where the keystore does not say. */
-    fun pairs(): List<String>? = synchronized(Answering.LOCK) { lasting()?.map { it.pair }?.distinct()?.sorted() }
+    override fun pairs(): List<String>? = synchronized(Answering.LOCK) { lasting()?.map { it.pair }?.distinct()?.sorted() }
 
     /**
      * The first answer to [question] of a phone that wants to be recognised: a lasting key for the question's pair, in the place of one that there is ("Answer as a new phone"), and a
      * fresh one that it vouches for. Without a [yes] that holds, and under "Keep nothing on this phone", it is an answer for now only. Once the yes holds no more no further key is
      * made and there is no answer: whoever forgets everything waits for the one that is being made, and not for all that could follow.
      */
-    fun first(question: Question, yes: Yes): Answered = synchronized(Answering.LOCK) {
-        if (!yes.holds || keepsNothing()) return Answering(keys, edition, sdk, failure).forNowOnly(question)
+    override fun first(question: Question, yes: Yes): Answered = synchronized(Answering.LOCK) {
+        if (!yes.use() || keepsNothing()) return forNowOnly(question)
         sweep()
         val before = keysOf(question.pair) ?: return Answered.NotMade(IntegrityFailure.FAILED)
         val turn = (before.maxOfOrNull { it.turn } ?: 0) + 1
@@ -98,7 +112,7 @@ internal class Recognisers(
                 if (answer != null) {
                     // The other phone is to know this one by the new key alone.
                     before.forEach { delete(it.alias) }
-                    return Answered.Answer(answer)
+                    return Answered.Answer(answer, isTied = true)
                 }
             }
         }
@@ -106,11 +120,11 @@ internal class Recognisers(
     }
 
     /** A later answer to [question]: a fresh key that the lasting one of the question's pair vouches for. Nothing new is kept of it. */
-    fun later(question: Question): Answered = synchronized(Answering.LOCK) {
+    override fun later(question: Question): Answered = synchronized(Answering.LOCK) {
         val lasting = (if (keepsNothing()) null else holding(question.pair)) ?: return Answered.NotAsKnown
         sweep()
         try {
-            answer(question, lasting, null, null)?.let(Answered::Answer) ?: Answered.NotAsKnown
+            answer(question, lasting, null, null)?.let { Answered.Answer(it, isTied = true) } ?: Answered.NotAsKnown
         } catch (error: Exception) {
             // Google's certificates are wanting, which a lasting key that signs needs each time; anything else is the lasting key's.
             failure(error).let { if (it == IntegrityFailure.FAILED) Answered.NotAsKnown else Answered.NotMade(it) }
@@ -153,10 +167,10 @@ internal class Recognisers(
     }
 
     /** "Forget" for the phone of [pair]: it cannot recognise this one any more. Whether no key of it is left. */
-    fun forget(pair: String): Boolean = forget { it.pair == pair }
+    override fun forget(pair: String): Boolean = forget { it.pair == pair }
 
     /** The same for all of them; a yes from before holds no more. */
-    fun forgetAll(): Boolean {
+    override fun forgetAll(): Boolean {
         Yes.endAll()
         return forget { true }
     }

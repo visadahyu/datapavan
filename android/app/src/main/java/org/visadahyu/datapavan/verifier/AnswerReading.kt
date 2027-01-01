@@ -26,9 +26,11 @@ internal class AnswerReading(
     private val testAnswersCount: () -> Boolean,
     /** This phone's date, in milliseconds. */
     private val now: () -> Long,
+    /** What this phone remembers of others. */
+    private val memory: RememberedPhones,
 ) : CodesReader<ParcelFileDescriptor> {
-    constructor(context: Context, asked: Asked) : this(
-        asked, { SecondPhoneLink(context, it) }, { PhoneLists.read(context) }, { VerifierLab.testAnswersCount(context) }, System::currentTimeMillis,
+    constructor(context: Context, asked: Asked, memory: RememberedPhones = RememberedPhones(context)) : this(
+        asked, { SecondPhoneLink(context, it) }, { PhoneLists.read(context) }, { VerifierLab.testAnswersCount(context) }, System::currentTimeMillis, memory,
     )
 
     private var pictures = process(PICTURES)
@@ -82,10 +84,12 @@ internal class AnswerReading(
 
     /**
      * What the answer says, once [PictureRead.Code.isWhole]; before, that it cannot be read. Nothing of it can be remembered: an answer with a lasting key is one of a kind to come
-     * ([WhyNot.KIND_TO_COME]), for a page that has no memory.
+     * ([WhyNot.KIND_TO_COME]). The debug builds' command asks for it, and no page.
      */
     @Synchronized
-    override fun result(): CheckResult = taken(recognises = false, known = null)
+    fun result(): CheckResult = taken(recognises = false, known = null)
+
+    override fun told(): Told = told(memory)
 
     /**
      * The same beside what [memory] has of the phone that these digits were for. Where that cannot be opened the check is not made, and the question stays open: it is never told as a
@@ -139,9 +143,13 @@ internal class AnswerReading(
     }
 }
 
-/** The page of the phone that checks, on this phone, with everything that blocks on [worker]. It remembers nothing yet: no page offers that. */
-internal fun checkingOnThisPhone(context: Context, worker: Executor): CheckingFlow<ParcelFileDescriptor> =
-    CheckingFlow(Asked::ask, Asked::again, { AnswerReading(context, it) }, { ResultRecord.decode(it, VerifierLab.testAnswersCount(context)) }, worker, SystemClock::elapsedRealtime)
+/** The pages of the phone that checks, on this phone, with everything that blocks on [worker]. */
+internal fun checkingOnThisPhone(context: Context, worker: Executor): CheckingFlow<ParcelFileDescriptor> {
+    val memory = RememberedPhones(context)
+    return CheckingFlow(
+        Asked::ask, Asked::again, { AnswerReading(context, it, memory) }, { ResultRecord.decode(it, VerifierLab.testAnswersCount(context)) }, worker, SystemClock::elapsedRealtime, memory,
+    )
+}
 
 /** The checked phone's way to a question that it was shown: from a picture of its code, read in an isolated process of its own. */
 internal object QuestionReading {

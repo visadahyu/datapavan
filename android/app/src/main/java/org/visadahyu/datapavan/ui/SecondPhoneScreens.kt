@@ -78,10 +78,10 @@ import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 import org.visadahyu.datapavan.BuildConfig
 import org.visadahyu.datapavan.R
+import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.SayWrongLine
 import org.visadahyu.datapavan.verifier.AnswerCodes
 import org.visadahyu.datapavan.verifier.CameraRight
-import org.visadahyu.datapavan.verifier.CheckResult
 import org.visadahyu.datapavan.verifier.Checked
 import org.visadahyu.datapavan.verifier.CheckedFlow
 import org.visadahyu.datapavan.verifier.Checking
@@ -91,8 +91,10 @@ import org.visadahyu.datapavan.verifier.PictureRead
 import org.visadahyu.datapavan.verifier.Question
 import org.visadahyu.datapavan.verifier.QuestionReading
 import org.visadahyu.datapavan.verifier.ScanCamera
-import org.visadahyu.datapavan.verifier.answeringOnThisPhone
+import org.visadahyu.datapavan.verifier.Told
+import org.visadahyu.datapavan.verifier.Yes
 import org.visadahyu.datapavan.verifier.checkingOnThisPhone
+import org.visadahyu.datapavan.verifier.recognisersOnThisPhone
 import java.time.LocalDate
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.ThreadPoolExecutor
@@ -135,15 +137,30 @@ private fun CheckedPage(insets: PaddingValues, onLeave: () -> Unit) {
     val activity = LocalActivity.current as ComponentActivity
     val model = remember(activity) { ViewModelProvider(activity)[SecondPhoneModel::class.java] }
     val flow = rememberSaveable(
-        saver = Saver<CheckedFlow<ParcelFileDescriptor>, String>({ it.saved() }, { saved -> model.checked ?: model.begin(checkedFlow(context, saved)) }),
-    ) { model.begin(checkedFlow(context, null)) }
+        saver = Saver<CheckedFlow<ParcelFileDescriptor>, String>({ it.saved() }, { saved -> model.checked ?: model.begin(checkedFlow(context, model, saved)) }),
+    ) { model.begin(checkedFlow(context, model, null)) }
     WhenLeftForGood(flow) { if (model.checked === flow) model.end() }
     val now by flow.state.collectAsState()
-    BackHandler(onBack = onLeave)
+    val onBack = { if (!flow.back()) onLeave() }
+    BackHandler(onBack = onBack)
     when (now.step) {
         Checked.Step.BEFORE -> StepPage(R.string.second_be_checked, "second-before", insets, onLeave) {
             words(SecondPhoneWords.beforeAnswering())
             item { Buttons { Main(R.string.second_go_on, "second-go-on", onClick = flow::goOn); Other(R.string.second_stop, "second-stop", onClick = onLeave) } }
+            item { Buttons { Other(R.string.second_list_title, "second-to-list", onClick = flow::toList) } }
+        }
+        Checked.Step.LIST -> RecognisersPage(now, flow, insets, onBack)
+        Checked.Step.KNOWN -> KnownPage(now, flow, insets, onBack, onLeave)
+        Checked.Step.AS_NEW, Checked.Step.NOT_AS_KNOWN -> AsNewPage(now, flow, insets, onBack, onLeave)
+        Checked.Step.CHOICE -> StepPage(R.string.second_choice_open, "second-choice", insets, onBack) {
+            words(SecondPhoneWords.choice(renews = now.kept == Checked.Kept.AS_BEFORE))
+            item {
+                Buttons {
+                    // The one place from which another phone is let recognise this one.
+                    Main(R.string.second_choice_yes, "second-recognise") { flow.recognise(Yes.given()) }
+                    Other(R.string.second_for_now, "second-for-now", onClick = flow::forNow)
+                }
+            }
         }
         Checked.Step.DIGITS -> DigitsPage(now, flow, model.typed, insets, onLeave)
         Checked.Step.MAKING -> StepPage(R.string.second_showing_title, "second-making", insets, onLeave) { item { Busy(R.string.second_making) } }
@@ -153,14 +170,14 @@ private fun CheckedPage(insets: PaddingValues, onLeave: () -> Unit) {
             item { Buttons { Main(R.string.second_try_again, "second-try-again", onClick = flow::again); Other(R.string.second_stop, "second-stop", onClick = onLeave) } }
         }
         Checked.Step.AFTER -> StepPage(R.string.second_title, "second-after", insets, onLeave) {
-            item { Words(SecondItem.Line(R.string.second_after)) }
+            item { Words(SecondPhoneWords.after(now.kept)) }
             item { Buttons { Main(R.string.second_done, "second-leave", onClick = onLeave) } }
         }
     }
 }
 
-private fun checkedFlow(context: Context, saved: String?) = CheckedFlow<ParcelFileDescriptor>(
-    { QuestionReading.read(context, it) }, { answeringOnThisPhone(context).forNowOnly(it) }, pageWorker(), { standsStill(context) }, saved,
+private fun checkedFlow(context: Context, model: SecondPhoneModel, saved: String?) = CheckedFlow<ParcelFileDescriptor>(
+    { QuestionReading.read(context, it) }, { recognisersOnThisPhone(context) }, pageWorker(), { model.typed.value = it }, { standsStill(context) }, saved,
 )
 
 /** The digits, typed or photographed. What is [typed] outlives a rotation as the answer does, and nothing else. */
@@ -173,7 +190,9 @@ private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, ty
     // In Basic only where a check of another phone was given the camera: this page never asks for it (ADR 0071, decision 2).
     var photographs by remember(cameraIsHeld()) { mutableStateOf(CameraRight.opensCameraApp(context)) }
     val camera = rememberCodeCamera(flow::picture, onNone = { noCamera = true }, onRefused = { photographs = false })
+    val idle = now.work == null
     val answer = { if (digits is Question.Typed.Whole) flow.answer(digits.question) }
+    val keepsNothing by Profile.state.collectAsState()
     val keyboard = LocalSoftwareKeyboardController.current
     // What is wrong is said under the field, which the keyboard hides where the text is large: brought above it once its lines are laid out.
     val field = remember { BringIntoViewRequester() }
@@ -198,7 +217,7 @@ private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, ty
                     // Nothing is left to type, and the button stands beneath the keyboard.
                     if (Question.typed(text) is Question.Typed.Whole) keyboard?.hide()
                 },
-                enabled = !now.reading,
+                enabled = idle,
                 textStyle = digitsStyle(MaterialTheme.typography.titleLarge),
                 label = { Text(stringResource(R.string.second_type_title)) },
                 supportingText = {
@@ -215,13 +234,27 @@ private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, ty
                 modifier = Modifier.fillMaxWidth().bringIntoViewRequester(field).testTag("second-digits"),
             )
         }
-        if (now.reading) item { Busy(R.string.second_reading) }
-        item { Said(listOfNotNull(R.string.second_no_camera.takeIf { noCamera }, now.said?.let(SecondPhoneWords::questionPicture)), "second-said") }
+        if (!idle) item { Busy(if (now.work == Checked.Work.READING) R.string.second_reading else R.string.second_looking) }
+        item { Said(listOfNotNull(R.string.second_no_camera.takeIf { noCamera }, R.string.second_photo_read.takeIf { now.found }, now.said?.let(SecondPhoneWords::questionPicture)), "second-said") }
         item {
             Buttons {
-                Main(R.string.second_go_on, "second-answer", enabled = digits is Question.Typed.Whole && !now.reading, onClick = answer)
-                if (photographs) Other(R.string.second_photo, "second-photo", enabled = !now.reading, onClick = camera)
+                Main(R.string.second_go_on, "second-answer", enabled = digits is Question.Typed.Whole && idle, onClick = answer)
+                if (photographs) Other(R.string.second_photo, "second-photo", enabled = idle, onClick = camera)
                 Other(R.string.second_stop, "second-stop", onClick = onLeave)
+            }
+        }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Words(SecondItem.Line(R.string.second_now_only))
+                // Under the setting there is nothing to choose, and that is not hidden (ADR 0071, decision 8).
+                if (keepsNothing) {
+                    Words(SecondItem.Line(R.string.second_here_setting))
+                } else {
+                    Words(SecondItem.Line(R.string.second_choice_help))
+                    Buttons {
+                        Other(R.string.second_choice_open, "second-choose", enabled = digits is Question.Typed.Whole && idle) { if (digits is Question.Typed.Whole) flow.choose(digits.question) }
+                    }
+                }
             }
         }
     }
@@ -292,6 +325,7 @@ private fun CodesPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, ins
                 }
             }
         }
+        if (now.kept == Checked.Kept.NEW_KEY) item { Words(SecondItem.Line(R.string.second_showing_new)) }
         item {
             Column {
                 Text(stringResource(R.string.second_done_help), style = MaterialTheme.typography.bodyMedium)
@@ -327,6 +361,19 @@ internal class SecondPhoneModel : ViewModel() {
 
     val typed = mutableStateOf("")
 
+    /** The name that is typed for a phone that is remembered, or is to be, and whose it is. */
+    private val name = mutableStateOf("")
+    private var named: Any? = null
+
+    /** The field for the name of [whom], which begins with [start]: a rotation leaves what is typed in it, and another phone's page does not. */
+    fun nameOf(whom: Any, start: String): MutableState<String> {
+        if (named != whom) {
+            named = whom
+            name.value = start
+        }
+        return name
+    }
+
     /** Whether the camera has nothing left to do for the check that is open on this phone as [second], or none is. A phone that is checked may be behind its camera app. */
     fun isOver(second: SecondRole?): Boolean = when (second) {
         null -> true
@@ -346,6 +393,8 @@ internal class SecondPhoneModel : ViewModel() {
         checked?.end()
         checked = null
         typed.value = ""
+        name.value = ""
+        named = null
     }
 
     public override fun onCleared() = end()
@@ -369,7 +418,7 @@ private fun CheckingPage(insets: PaddingValues, onLeave: () -> Unit, onWrong: ()
         when (now.step) {
             Checking.Step.SCAN -> flow.endScan()
             Checking.Step.READ -> flow.toQuestion()
-            else -> onLeave()
+            else -> if (!flow.back()) onLeave()
         }
     }
     val owner = LocalLifecycleOwner.current
@@ -383,14 +432,25 @@ private fun CheckingPage(insets: PaddingValues, onLeave: () -> Unit, onWrong: ()
     }
     when (now.step) {
         Checking.Step.START -> StepPage(R.string.second_check_other, "second-start", insets, onLeave) {
+            if (now.ended) item { Said(listOf(R.string.second_result_gone), "second-gone") }
             words(SecondPhoneWords.beforeAsking())
-            item { Buttons { Main(R.string.second_go_on, "second-go-on", onClick = flow::newQuestion); Other(R.string.second_stop, "second-stop", onClick = onLeave) } }
+            if (now.work != null) item { Busy(R.string.second_asking) }
+            item {
+                Buttons {
+                    Main(R.string.second_go_on, "second-go-on", enabled = now.work == null, onClick = flow::newQuestion)
+                    Other(R.string.second_phones, "second-to-phones", enabled = now.work == null, onClick = flow::toPhones)
+                    Other(R.string.second_stop, "second-stop", onClick = onLeave)
+                }
+            }
         }
-        Checking.Step.ASK -> now.question?.let { QuestionPage(it, flow, insets, onLeave) }
+        Checking.Step.PHONES -> PhonesPage(now, flow, insets)
+        Checking.Step.PHONE -> now.phone?.let { PhonePage(it, now, flow, remember(it.pair) { model.nameOf(it.pair, it.name.orEmpty()) }, insets) }
+        Checking.Step.CLOSED -> ClosedPage(now, flow, insets, onLeave)
+        Checking.Step.ASK -> now.question?.let { QuestionPage(it, now, flow, insets, onLeave) }
         // One page for both, so that the camera's and the picker's answers find who waits for them.
         Checking.Step.READ -> ReadPage(now, flow, insets)
         Checking.Step.SCAN -> ScanPage(now, flow, insets)
-        Checking.Step.RESULT -> now.result?.let { ResultPage(it, flow, insets, onLeave, onWrong) }
+        Checking.Step.RESULT -> now.told?.let { ResultPage(it, now, flow, remember(it) { model.nameOf(it, "") }, insets, onLeave, onWrong) }
     }
 }
 
@@ -398,9 +458,13 @@ private fun CheckingPage(insets: PaddingValues, onLeave: () -> Unit, onWrong: ()
 private const val LOOK_MS = 10_000L
 
 @Composable
-private fun QuestionPage(question: Question, flow: CheckingFlow<ParcelFileDescriptor>, insets: PaddingValues, onLeave: () -> Unit) {
+private fun QuestionPage(question: Question, now: Checking, flow: CheckingFlow<ParcelFileDescriptor>, insets: PaddingValues, onLeave: () -> Unit) {
     val code = remember(question) { DrawnCodes.of(question) }
     StepPage(R.string.second_ask_title, "second-ask", insets, onLeave) {
+        now.phone?.let { phone ->
+            item { Words(SecondItem.Phone(phone)) }
+        }
+        if (now.work != null) item { Busy(R.string.second_asking) }
         item {
             TextAsIs(
                 inLines(question.digits),
@@ -422,8 +486,8 @@ private fun QuestionPage(question: Question, flow: CheckingFlow<ParcelFileDescri
         item { Words(SecondItem.Line(R.string.second_ask_none)) }
         item {
             Buttons {
-                Main(R.string.second_read_title, "second-to-reading", onClick = flow::toReading)
-                Other(R.string.second_new_code, "second-new-code", onClick = flow::newQuestion)
+                Main(R.string.second_read_title, "second-to-reading", enabled = now.work == null, onClick = flow::toReading)
+                Other(R.string.second_new_code, "second-new-code", enabled = now.work == null, onClick = flow::newQuestion)
             }
         }
     }
@@ -552,14 +616,18 @@ private fun ScanPage(now: Checking, flow: CheckingFlow<ParcelFileDescriptor>, in
 private const val AWAY_MS = 1_000L
 
 @Composable
-private fun ResultPage(result: CheckResult, flow: CheckingFlow<ParcelFileDescriptor>, insets: PaddingValues, onLeave: () -> Unit, onWrong: () -> Unit) {
-    val items = remember(result) { SecondPhoneWords.result(result, LocalDate.now()) }
-    StepPage(SecondPhoneWords.title(result), if (result is CheckResult.Facts) "second-result" else "second-not-made", insets, onLeave) {
+private fun ResultPage(
+    told: Told, now: Checking, flow: CheckingFlow<ParcelFileDescriptor>, name: MutableState<String>, insets: PaddingValues, onLeave: () -> Unit, onWrong: () -> Unit,
+) {
+    val items = remember(told) { SecondPhoneWords.result(told, LocalDate.now()) }
+    StepPage(SecondPhoneWords.title(told), resultTag(told), insets, onLeave) {
         words(items)
+        rememberPart(told, now, flow, name)
         item { Words(SecondItem.Line(R.string.second_result_stays)) }
+        if (told is Told.NotMade && now.work != null) item { Busy(R.string.second_asking) }
         item {
             Buttons {
-                if (result is CheckResult.NotMade) Main(R.string.second_new_code, "second-new-code", onClick = flow::newQuestion)
+                if (told is Told.NotMade) Main(R.string.second_new_code, "second-new-code", enabled = now.work == null, onClick = flow::newQuestion)
                 Other(R.string.second_done, "second-leave", onClick = onLeave)
             }
         }
@@ -567,9 +635,18 @@ private fun ResultPage(result: CheckResult, flow: CheckingFlow<ParcelFileDescrip
     }
 }
 
+/** Each kind of result is a page of its own, so that none stands in the place of another. */
+internal fun resultTag(told: Told): String = when (told) {
+    is Told.First -> "second-result"
+    is Told.NoChange -> "second-no-change"
+    is Told.Changed -> "second-changed"
+    is Told.NotRecognised -> "second-not-recognised"
+    is Told.NotMade -> "second-not-made"
+}
+
 /** One step of either phone: a page of its own for a screen reader, which begins at its top. */
 @Composable
-private fun StepPage(
+internal fun StepPage(
     @StringRes title: Int, tag: String, insets: PaddingValues, onBack: () -> Unit, list: LazyListState? = null, content: LazyListScope.() -> Unit,
 ) = key(tag) {
     Pane(stringResource(title)) {
@@ -588,15 +665,19 @@ private fun StepPage(
     }
 }
 
-private fun LazyListScope.words(all: List<SecondItem>) = items(all) { Words(it) }
+internal fun LazyListScope.words(all: List<SecondItem>) = items(all) { Words(it) }
 
 @Composable
-private fun Words(item: SecondItem) {
+internal fun Words(item: SecondItem) {
     val body = MaterialTheme.typography.bodyLarge
     when (item) {
         is SecondItem.Heading -> Text(stringResource(item.words), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp).semantics { heading() })
         is SecondItem.Line -> Text(
-            if (item.value == null) stringResource(item.words) else stringResource(item.words, isolateLtr(item.value)),
+            when {
+                item.value != null -> stringResource(item.words, isolateLtr(item.value))
+                item.names.isNotEmpty() -> stringResource(item.words, *item.names.map { stringResource(it) }.toTypedArray())
+                else -> stringResource(item.words)
+            },
             style = body,
             color = if (item.alarm) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
         )
@@ -605,6 +686,7 @@ private fun Words(item: SecondItem) {
             Text("•", style = body, modifier = Modifier.clearAndSetSemantics {})
             Text(stringResource(item.words), style = body)
         }
+        is SecondItem.Phone -> TextAsIs(phoneName(item.name, item.number), style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("second-phone-name"))
         is SecondItem.Model -> TextAsIs(item.name, style = MaterialTheme.typography.headlineMedium.copy(textDirection = TextDirection.Ltr), modifier = Modifier.testTag("second-model"))
         is SecondItem.Key -> SelectionContainer { Text(stringResource(item.words, isolateLtr(item.key)), style = MaterialTheme.typography.bodyMedium) }
         // Never in a release build, whose answers are none of a test phone's; so in no language's strings.
@@ -617,14 +699,14 @@ private fun digitsStyle(style: TextStyle) = style.copy(fontFamily = FontFamily.M
 
 /** What went wrong, or changed, in words; said by a screen reader as it comes, unless what stands around it is ([live] false). */
 @Composable
-private fun Said(words: List<Int>, tag: String, live: Boolean = true) {
+internal fun Said(words: List<Int>, tag: String, live: Boolean = true) {
     Column(if (live) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (one in words) Text(stringResource(one), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag(tag))
     }
 }
 
 @Composable
-private fun Busy(@StringRes words: Int) {
+internal fun Busy(@StringRes words: Int) {
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) {
         CircularProgressIndicator(Modifier.size(24.dp).clearAndSetSemantics {})
         Text(stringResource(words), style = MaterialTheme.typography.bodyLarge)
@@ -633,12 +715,12 @@ private fun Busy(@StringRes words: Int) {
 
 /** Buttons one below the other, each as wide as the page and as high as its words, so that large text cuts none. */
 @Composable
-private fun Buttons(buttons: @Composable () -> Unit) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
+internal fun Buttons(buttons: @Composable () -> Unit) = Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { buttons() }
 
 @Composable
-private fun Main(@StringRes words: Int, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
+internal fun Main(@StringRes words: Int, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
     Button(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { Text(stringResource(words)) }
 
 @Composable
-private fun Other(@StringRes words: Int, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
+internal fun Other(@StringRes words: Int, tag: String, enabled: Boolean = true, onClick: () -> Unit) =
     OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { Text(stringResource(words)) }

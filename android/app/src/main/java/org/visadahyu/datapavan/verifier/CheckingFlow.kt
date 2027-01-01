@@ -19,11 +19,11 @@ internal interface CodesReader<P> : AutoCloseable {
     /** Takes the codes that another reader's [kept] gave, and says what there is then, as after a picture. */
     fun keep(kept: ByteArray): PictureRead
 
-    /** What the answer says, once every code was read. */
-    fun result(): CheckResult
+    /** What the answer says beside what this phone remembers, once every code was read. */
+    fun told(): Told
 }
 
-/** What the page of the phone that checks shows. */
+/** What the pages of the phone that checks show. */
 internal data class Checking(
     val step: Step,
     /** The digits, until there is a result. */
@@ -40,11 +40,27 @@ internal data class Checking(
     /** Why the live camera was turned off, where it was not the user. */
     val off: Off? = null,
     val work: Work? = null,
-    val result: CheckResult? = null,
+    val told: Told? = null,
+    /** What became of the yes to remembering what was [told]; null before there was one. */
+    val remembering: RememberedPhones.Remembering? = null,
+    /** The phone that the page is about: whose digits these are, whose page is open, or the one that was just remembered. Null for one that nothing is remembered of. */
+    val phone: RememberedPhone? = null,
+    /** What this phone remembers, on the pages that show it; null before it was read. */
+    val held: Held? = null,
+    /** What became of a name that was to be kept or of a phone that was to be forgotten. */
+    val became: Became? = null,
+    /** There was a result, and Android ended its page with it. */
+    val ended: Boolean = false,
 ) {
-    /** [SCAN] is the live camera, over the page of [READ], to which it leads back. */
-    enum class Step { START, ASK, READ, SCAN, RESULT }
-    enum class Work { READING, CHECKING }
+    /**
+     * [SCAN] is the live camera, over the page of [READ], to which it leads back. [PHONES] is the list of the phones that are remembered, and [PHONE] one of them. [CLOSED] says why no check
+     * was begun: what is remembered cannot be read.
+     */
+    enum class Step { START, PHONES, PHONE, CLOSED, ASK, READ, SCAN, RESULT }
+
+    /** [ASKING] stands for new digits, which wait for what is remembered, and [MEMORY] for whatever else is done with that. */
+    enum class Work { ASKING, READING, CHECKING, MEMORY }
+    enum class Became { NAMED, NOT_DONE }
 
     enum class Off {
         /** Nothing new was read for [CheckingFlow.SCANS_MS]. */
@@ -59,13 +75,16 @@ internal data class Checking(
 }
 
 /**
- * The page of the phone that checks, from what it says first to the result (ADR 0071, unit 2a), without anything of Android's. Its question, the codes
+ * The pages of the phone that checks, from what they say first to the result (ADR 0071, units 2a and 3b), without anything of Android's. Its question, the codes
  * already read and a result outlive the page's being drawn anew, and Android's closing the app while the camera app has the screen: the page puts [saved]
  * into the state that Android keeps for it, never into a file, and [restore] takes it back. The codes stay unread here: they go back to a reader's own process.
+ * Nothing that is remembered is in that state, nor a result that was held against it or could be remembered.
+ *
+ * Nothing is remembered, named or forgotten but by a tap on the page that says so, and a phone is remembered by [remember] alone, with that tap's yes.
  */
 internal class CheckingFlow<P>(
-    /** A new question, from now on ([Asked.ask]). */
-    private val ask: () -> Asked,
+    /** A new question with the digits of a pair, from now on ([Asked.ask]). */
+    private val ask: (String) -> Asked,
     /** One that was shown before, by when it was ([Asked.again]). */
     private val again: (Question, Long) -> Asked,
     private val reader: (Asked) -> CodesReader<P>,
@@ -75,12 +94,17 @@ internal class CheckingFlow<P>(
     private val worker: Executor,
     /** Milliseconds that only go forward, for what is said to who aims the camera. */
     private val clock: () -> Long,
+    /** What this phone remembers of others: it waits for the keystore, so on [worker] alone. */
+    private val memory: RememberedPhones,
 ) {
     private val shown = MutableStateFlow(Checking(Checking.Step.START))
     val state: StateFlow<Checking> = shown.asStateFlow()
 
     private var asked: Asked? = null
     private var codes: CodesReader<P>? = null
+
+    /** The five digits of the last question's pair. New digits are for the same phone where it is remembered, and else of a new pair. */
+    private var pair: String? = null
 
     /** The codes that [codes] holds, for [saved]. */
     private var kept = NONE
@@ -95,14 +119,171 @@ internal class CheckingFlow<P>(
 
     /** Whether nothing is left that a camera could read: before there are digits, once every code was read, and once the digits hold no more. */
     val isOver: Boolean
-        @Synchronized get() = shown.value.let { it.step == Checking.Step.START || it.step == Checking.Step.RESULT || it.work == Checking.Work.CHECKING } || asked?.holds == false
+        @Synchronized get() = shown.value.let { it.step !in SCANNED || it.work == Checking.Work.CHECKING } || asked?.holds == false
 
-    /** New digits, and a reader that has read nothing: from the first page, or after a result. */
+    /**
+     * New digits, and a reader that has read nothing: from the first page for a phone that nothing is remembered of, and later for the one that the digits before were for. Where Android
+     * ended the page of a result nobody knows which that was, so it begins at the first page.
+     */
     @Synchronized
     fun newQuestion() {
-        val asked = ask()
-        begin(asked)
-        shown.value = Checking(Checking.Step.ASK, asked.question)
+        val now = shown.value
+        if (now.work != null) return
+        when (now.step) {
+            Checking.Step.START -> askFor(null)
+            Checking.Step.RESULT -> if (pair == null) end() else askFor(pair)
+            Checking.Step.ASK, Checking.Step.CLOSED -> askFor(pair)
+            else -> return
+        }
+    }
+
+    /** New digits for the phone whose page is open, which finds its lasting key by them. */
+    @Synchronized
+    fun checkAgain() {
+        val now = shown.value
+        if (now.step == Checking.Step.PHONE && now.work == null) askFor(now.phone?.pair)
+    }
+
+    /** Digits for the phone of [pair], or of a new pair where none is remembered by it. None at all where what is remembered cannot be read: the check would look like a first one. */
+    private fun askFor(pair: String?) {
+        letGo()
+        asked = null
+        this.pair = pair
+        shown.value = shown.value.copy(work = Checking.Work.ASKING, became = null)
+        val turn = turn
+        worker.execute {
+            if (!goesOn(turn)) return@execute
+            val held = held()
+            val phone = held.of(pair)
+            val digits = if (held is Held.Phones) memory.pairFor(phone) else null
+            synchronized(this) {
+                if (!goesOn(turn)) return@execute
+                if (digits == null) {
+                    shown.value = Checking(Checking.Step.CLOSED, held = held.takeUnless { it is Held.Phones } ?: Held.Closed)
+                } else {
+                    val asked = ask(digits)
+                    begin(asked)
+                    shown.value = Checking(Checking.Step.ASK, asked.question, phone = phone)
+                }
+            }
+        }
+    }
+
+    /** What is remembered. Whatever fails on the way is a memory that cannot be read now, and never an empty one. */
+    private fun held(): Held = try {
+        memory.held()
+    } catch (_: Exception) {
+        Held.Closed
+    }
+
+    private fun Held.of(pair: String?): RememberedPhone? = (this as? Held.Phones)?.phones?.firstOrNull { it.pair == pair }
+
+    /** The list of the phones that are remembered, read anew: from the first page, and from the page of one. */
+    @Synchronized
+    fun toPhones() {
+        val now = shown.value
+        if (now.work == null && now.step in setOf(Checking.Step.START, Checking.Step.PHONES, Checking.Step.PHONE)) phones { true }
+    }
+
+    /** The page of [phone], out of the list. */
+    @Synchronized
+    fun open(phone: RememberedPhone) {
+        val now = shown.value
+        if (now.step == Checking.Step.PHONES && now.work == null && now.held.let { it is Held.Phones && phone in it.phones }) shown.value = Checking(Checking.Step.PHONE, phone = phone)
+    }
+
+    /** One page back from a page of what is remembered; whether it was one. */
+    @Synchronized
+    fun back(): Boolean {
+        when (shown.value.step) {
+            Checking.Step.PHONE -> {
+                turn++
+                phones { true }
+            }
+            Checking.Step.PHONES, Checking.Step.CLOSED -> end()
+            else -> return false
+        }
+        return true
+    }
+
+    /** Calls the phone whose page is open [name], or by its number where that is empty. */
+    @Synchronized
+    fun rename(name: String) {
+        val now = shown.value
+        val phone = now.phone
+        if (now.step != Checking.Step.PHONE || phone == null || now.work != null) return
+        shown.value = now.copy(work = Checking.Work.MEMORY, became = null)
+        val turn = turn
+        worker.execute {
+            val isDone = done { memory.rename(phone.pair, name) }
+            val named = held().of(phone.pair)
+            change(turn) { it.copy(work = null, phone = named ?: phone, became = if (isDone && named != null) Checking.Became.NAMED else Checking.Became.NOT_DONE) }
+        }
+    }
+
+    /** Forgets the phone whose page is open, and shows the others; where that was not done its page stays, and says so. */
+    @Synchronized
+    fun forget() {
+        val now = shown.value
+        val phone = now.phone
+        if (now.step != Checking.Step.PHONE || phone == null || now.work != null) return
+        shown.value = now.copy(work = Checking.Work.MEMORY, became = null)
+        val turn = turn
+        worker.execute {
+            val isDone = done { memory.forget(phone.pair) }
+            val held = held()
+            change(turn) { if (isDone) Checking(Checking.Step.PHONES, held = held) else it.copy(work = null, became = Checking.Became.NOT_DONE) }
+        }
+    }
+
+    /** Forgets all of them, also where they cannot be read. */
+    @Synchronized
+    fun forgetAll() {
+        val now = shown.value
+        if (now.work == null && (now.step == Checking.Step.PHONES || now.step == Checking.Step.CLOSED)) phones { memory.forgetAll() }
+    }
+
+    /** Does [first], and shows the list as it is then. */
+    private fun phones(first: () -> Boolean) {
+        shown.value = Checking(Checking.Step.PHONES, work = Checking.Work.MEMORY, held = shown.value.held)
+        val turn = turn
+        worker.execute {
+            val isDone = done(first)
+            val held = held()
+            change(turn) { Checking(Checking.Step.PHONES, held = held, became = if (isDone) null else Checking.Became.NOT_DONE) }
+        }
+    }
+
+    private fun done(what: () -> Boolean): Boolean = try {
+        what()
+    } catch (_: Exception) {
+        false
+    }
+
+    /** Remembers the phone of the result that is shown, by the [yes] of the button under it, under [name] where that is not empty. What came of it is said there. */
+    @Synchronized
+    fun remember(yes: Yes, name: String) {
+        val now = shown.value
+        val told = now.told ?: return
+        if (now.step != Checking.Step.RESULT || now.work != null || now.remembering == RememberedPhones.Remembering.DONE) return
+        shown.value = now.copy(work = Checking.Work.MEMORY, remembering = null)
+        val turn = turn
+        worker.execute {
+            val became = try {
+                memory.remember(told, yes, name)
+            } catch (_: Exception) {
+                RememberedPhones.Remembering.FAILED
+            }
+            val phone = if (became == RememberedPhones.Remembering.DONE) held().of(pairOf(told)) else null
+            change(turn) { it.copy(work = null, remembering = became, phone = phone) }
+        }
+    }
+
+    private fun pairOf(told: Told): String? = when (told) {
+        is Told.First -> told.pair
+        is Told.Changed -> told.phone.pair
+        is Told.NotRecognised -> told.phone.pair
+        is Told.NoChange, is Told.NotMade -> null
     }
 
     /** From the digits to the reading. */
@@ -176,7 +357,7 @@ internal class CheckingFlow<P>(
             return
         }
         letGo()
-        shown.value = Checking(Checking.Step.RESULT, result = CheckResult.NotMade(WhyNot.TOO_LATE))
+        shown.value = Checking(Checking.Step.RESULT, told = Told.NotMade(CheckResult.NotMade(WhyNot.TOO_LATE)))
     }
 
     /** Forgets the codes that were read, for the same digits: the other phone shows others now. */
@@ -186,7 +367,7 @@ internal class CheckingFlow<P>(
         val step = shown.value.step
         if (step != Checking.Step.READ && step != Checking.Step.SCAN) return
         begin(asked)
-        shown.value = Checking(Checking.Step.READ, asked.question)
+        shown.value = Checking(Checking.Step.READ, asked.question, phone = shown.value.phone)
         // The live camera goes on, with what it says and its time begun anew.
         if (step == Checking.Step.SCAN) toScan()
     }
@@ -259,15 +440,15 @@ internal class CheckingFlow<P>(
     private fun check(codes: CodesReader<P>, turn: Int) {
         // The live camera has nothing left to read: it goes off as the page of the reading comes back.
         change(turn) { it.copy(step = if (it.step == Checking.Step.SCAN) Checking.Step.READ else it.step, aim = null, work = Checking.Work.CHECKING) }
-        val result = try {
-            codes.result()
+        val told = try {
+            codes.told()
         } catch (_: Exception) {
-            CheckResult.NotMade(WhyNot.READER_STOPPED)
+            Told.NotMade(CheckResult.NotMade(WhyNot.READER_STOPPED))
         }
         // The codes are of no more use: every way on from here begins with new digits.
         change(turn) {
             letGo()
-            Checking(Checking.Step.RESULT, result = result)
+            Checking(Checking.Step.RESULT, told = told)
         }
     }
 
@@ -276,20 +457,43 @@ internal class CheckingFlow<P>(
     fun end() {
         letGo()
         asked = null
+        pair = null
         shown.value = Checking(Checking.Step.START)
     }
 
     /**
      * What [restore] takes, in values that Android can hold for the page: the step, the digits, when they were shown, the codes unread, the result's record.
      * It is asked for on the main thread, also while an answer is checked, and waits for nothing. An answer that is checked just then was not shown yet: the
-     * page that comes back checks it again.
+     * page that comes back checks it again. Of a result that was held against what is remembered, or could be remembered, nothing is kept but that there was one.
      */
     @Synchronized
     fun saved(): ArrayList<Any?> {
         val now = shown.value
-        // A page that comes back does not turn a camera on by itself.
-        val step = if (now.step == Checking.Step.SCAN) Checking.Step.READ else now.step
-        return arrayListOf(step.name, now.question?.digits, asked?.since, kept, now.result?.let(ResultRecord::encode))
+        val record = now.told?.let(::recordOf)
+        val step = when (now.step) {
+            // A page that comes back does not turn a camera on by itself.
+            Checking.Step.SCAN -> Checking.Step.READ.name
+            Checking.Step.PHONE -> Checking.Step.PHONES.name
+            Checking.Step.CLOSED -> Checking.Step.START.name
+            // New digits are on their way, and these hold no more.
+            Checking.Step.ASK -> if (asked == null) Checking.Step.START.name else now.step.name
+            Checking.Step.RESULT -> if (record == null) ENDED else now.step.name
+            else -> now.step.name
+        }
+        return arrayListOf(step, now.question?.digits, asked?.since, kept, record)
+    }
+
+    /** The record of what was [told], where it speaks of no phone that is remembered and of no lasting key. */
+    private fun recordOf(told: Told): ByteArray? = when (told) {
+        is Told.NotMade -> told.result
+        is Told.First -> told.facts.takeIf { it.tied == null }
+        is Told.NoChange, is Told.Changed, is Told.NotRecognised -> null
+    }?.let(ResultRecord::encode)
+
+    /** What a [recordOf] comes back as: of an answer for now only there is nothing to remember, so its pair is of no use. */
+    private fun toldOf(result: CheckResult): Told? = when (result) {
+        is CheckResult.NotMade -> Told.NotMade(result)
+        is CheckResult.Facts -> if (result.tied == null) Told.First("", result, MayRemember.NO_LASTING_KEY) else null
     }
 
     /** The page as [saved] left it. Whatever is no such thing leaves it at its first page. */
@@ -299,7 +503,11 @@ internal class CheckingFlow<P>(
             Checking.Step.ASK.name, Checking.Step.READ.name -> {
                 val question = (saved.getOrNull(1) as? String)?.let(Question::read) ?: return
                 begin(again(question, saved.getOrNull(2) as? Long ?: return))
+                pair = question.pair
                 shown.value = Checking(Checking.Step.valueOf(saved[0] as String), question)
+                val turn = turn
+                // Whose digits they are is not in what Android kept: it is looked up by them.
+                worker.execute { held().of(question.pair)?.let { phone -> change(turn) { it.copy(phone = phone) } } }
                 val before = saved.getOrNull(3) as? ByteArray
                 val codes = codes
                 if (codes == null || before == null || before.isEmpty()) return
@@ -307,13 +515,16 @@ internal class CheckingFlow<P>(
                 kept = before
                 work(codes, listOf(Given({}) { codes.keep(before) }), before = true)
             }
-            Checking.Step.RESULT.name -> (saved.getOrNull(4) as? ByteArray)?.let(result)?.let { shown.value = Checking(Checking.Step.RESULT, result = it) }
+            Checking.Step.RESULT.name -> (saved.getOrNull(4) as? ByteArray)?.let(result)?.let(::toldOf)?.let { shown.value = Checking(Checking.Step.RESULT, told = it) }
+            Checking.Step.PHONES.name -> phones { true }
+            ENDED -> shown.value = Checking(Checking.Step.START, ended = true)
         }
     }
 
     private fun begin(asked: Asked) {
         letGo()
         this.asked = asked
+        pair = asked.question.pair
         codes = reader(asked)
     }
 
@@ -340,6 +551,10 @@ internal class CheckingFlow<P>(
         /** How long the live camera stays on with nothing new to read: long enough to find a code by words alone. */
         const val SCANS_MS = 3 * 60 * 1000L
         private val NONE = ByteArray(0)
+        private const val ENDED = "ENDED"
+
+        /** The pages of a question whose codes a camera could still read. */
+        private val SCANNED = setOf(Checking.Step.ASK, Checking.Step.READ, Checking.Step.SCAN)
 
         /** What a frame came to that was looked at. */
         private val SEEN = setOf(PictureFailure.NO_CODE, PictureFailure.TOO_SMALL, PictureFailure.NOT_STEADY)

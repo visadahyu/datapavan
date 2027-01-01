@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.verifier
 
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
@@ -12,6 +13,10 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 internal class Yes private constructor(private val turn: Int) {
     val holds: Boolean get() = turn == turns.get()
+    private val used = AtomicBoolean()
+
+    /** Whether it may be acted on now: it holds, and nobody acted on it before. One tap is a yes to one thing. */
+    fun use(): Boolean = holds && used.compareAndSet(false, true)
 
     companion object {
         private val turns = AtomicInteger()

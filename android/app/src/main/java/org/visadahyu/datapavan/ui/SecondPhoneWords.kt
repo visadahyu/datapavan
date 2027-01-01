@@ -9,10 +9,22 @@ import org.visadahyu.datapavan.safety.Edition
 import org.visadahyu.datapavan.verifier.AnswerCodes
 import org.visadahyu.datapavan.verifier.AnswerEdition
 import org.visadahyu.datapavan.verifier.AnswerPacking
+import org.visadahyu.datapavan.verifier.Change
 import org.visadahyu.datapavan.verifier.CheckResult
+import org.visadahyu.datapavan.verifier.Checked
 import org.visadahyu.datapavan.verifier.Checking
+import org.visadahyu.datapavan.verifier.Held
+import org.visadahyu.datapavan.verifier.How
+import org.visadahyu.datapavan.verifier.MayRemember
+import org.visadahyu.datapavan.verifier.PhoneState
 import org.visadahyu.datapavan.verifier.PictureFailure
 import org.visadahyu.datapavan.verifier.PictureRead
+import org.visadahyu.datapavan.verifier.Recognisers
+import org.visadahyu.datapavan.verifier.RememberedPhone
+import org.visadahyu.datapavan.verifier.RememberedPhones
+import org.visadahyu.datapavan.verifier.Told
+import org.visadahyu.datapavan.verifier.Unrecognised
+import org.visadahyu.datapavan.verifier.Value
 import org.visadahyu.datapavan.verifier.WhyNot
 import java.time.LocalDate
 
@@ -20,8 +32,16 @@ import java.time.LocalDate
 internal sealed interface SecondItem {
     data class Heading(@StringRes val words: Int) : SecondItem
 
-    /** A paragraph, its [value] set apart for the direction of the text. [alarm] gives it the error colour, which the phone's own page has for the same fact alone. */
-    data class Line(@StringRes val words: Int, val value: String? = null, val alarm: Boolean = false) : SecondItem
+    /**
+     * A paragraph, its [value] set apart for the direction of the text, or with the [names] of buttons and pages in it. [alarm] gives it the error colour, which the phone's own page has
+     * for the same fact alone.
+     */
+    data class Line(@StringRes val words: Int, val value: String? = null, val alarm: Boolean = false, val names: List<Int> = emptyList()) : SecondItem
+
+    /** A phone that is remembered, by the [name] that it was given or else by its [number]. */
+    data class Phone(val name: String?, val number: Int) : SecondItem {
+        constructor(phone: RememberedPhone) : this(phone.name, phone.number)
+    }
 
     /** A line of a list. */
     data class Listed(@StringRes val words: Int) : SecondItem
@@ -57,7 +77,7 @@ internal object SecondPhoneWords {
 
     /** The first page of the phone that checks. */
     fun beforeAsking(): List<SecondItem> =
-        listOf(R.string.second_safety, R.string.second_intro_other, R.string.second_limits).map { SecondItem.Line(it) }
+        listOf(R.string.second_safety, R.string.second_intro_other, R.string.second_limits).map { SecondItem.Line(it) } + SecondItem.Line(R.string.second_start_known, names = listOf(R.string.second_phones))
 
     /** What the other phone gets, as ADR 0071 lists it under "Privacy". */
     private val LEARNS = listOf(
@@ -142,24 +162,143 @@ internal object SecondPhoneWords {
         return reads.mapNotNull(::read).distinct().filterNot { isNew && it == R.string.second_read_known } + listOfNotNull(R.string.second_read_lost.takeIf { lost })
     }
 
-    /** The title of a result's page. */
+    /** The title of a result's page: each kind has its own, which a screen reader says first. */
     @StringRes
-    fun title(result: CheckResult): Int = when (result) {
-        is CheckResult.Facts -> R.string.second_first_title
-        is CheckResult.NotMade -> R.string.second_not_made_title
+    fun title(told: Told): Int = when (told) {
+        is Told.NotMade -> R.string.second_not_made_title
+        is Told.First -> R.string.second_first_title
+        is Told.NoChange -> R.string.second_no_change_title
+        is Told.Changed -> R.string.second_changed_title
+        is Told.NotRecognised -> R.string.second_not_recognised_title
     }
 
     /** A result, under its title, on [today]. */
-    fun result(result: CheckResult, today: LocalDate): List<SecondItem> = when (result) {
-        is CheckResult.Facts -> facts(result, today)
-        is CheckResult.NotMade -> notMade(result)
+    fun result(told: Told, today: LocalDate): List<SecondItem> = when (told) {
+        is Told.NotMade -> notMade(told.result)
+        is Told.First -> facts(told.facts, today, about = first(told))
+        is Told.NoChange -> facts(told.facts, today, lead = noChange(told, today), about = beside(told))
+        is Told.Changed -> facts(told.facts, today, isWarned = true, lead = changed(told), about = listOf(SecondItem.Line(R.string.second_same_key)) + newer(told.differences.newer))
+        is Told.NotRecognised -> notRecognised(told, today)
     }
 
-    private fun facts(facts: CheckResult.Facts, today: LocalDate): List<SecondItem> = buildList {
+    private fun first(told: Told.First): List<SecondItem> = when {
+        told.facts.tied != null -> listOf(SecondItem.Line(R.string.second_first_yet))
+        else -> listOf(SecondItem.Line(R.string.second_first), SecondItem.Line(R.string.second_first_how, names = listOf(R.string.second_choice_open)))
+    }
+
+    private fun noChange(told: Told.NoChange, today: LocalDate): List<SecondItem> = buildList {
+        addAll(compared(told.phone))
+        // A day that has not come, by a clock that was wrong then, is none to count from.
+        val since = told.phone.first.takeIf { it <= today }
+        add(if (since == null) SecondItem.Line(R.string.second_no_change) else SecondItem.Line(R.string.second_no_change_since, since.toString()))
+        if (!told.isWritten) add(SecondItem.Line(R.string.second_not_written))
+    }
+
+    private fun beside(told: Told.NoChange): List<SecondItem> = listOf(SecondItem.Line(R.string.second_same_key)) + newer(told.newer)
+
+    /** Which of the phones that are remembered the answer was held against. */
+    private fun compared(phone: RememberedPhone) = listOf(SecondItem.Line(R.string.second_compared), SecondItem.Phone(phone))
+
+    /** What only an update makes: quietly, among what is said about the check. */
+    private fun newer(values: List<Value>): List<SecondItem> = if (values.isEmpty()) emptyList() else listOf(SecondItem.Line(R.string.second_newer)) + values.map { SecondItem.Listed(name(it)) }
+
+    private fun changed(told: Told.Changed): List<SecondItem> =
+        compared(told.phone) + SecondItem.Line(R.string.second_changed) + changes(told.phone.state, PhoneState(told.facts), told.differences.changes) +
+            SecondItem.Line(R.string.second_changed_means)
+
+    private fun notRecognised(told: Told.NotRecognised, today: LocalDate): List<SecondItem> {
+        val facts = told.facts
+        val lead = compared(told.phone) + SecondItem.Line(why(told.why), names = if (told.why == Unrecognised.ANOTHER_KEY) AS_NEW else emptyList())
+        val changes = told.differences?.changes.orEmpty()
+        // That nothing differs is not said: it would read like a result of its own, and says nothing of a phone that was not recognised.
+        val beside = if (facts == null || changes.isEmpty()) emptyList() else listOf(SecondItem.Heading(R.string.second_beside)) + changes(told.phone.state, PhoneState(facts), changes)
+        val means = SecondItem.Line(R.string.second_not_recognised_means)
+        if (facts != null) return facts(facts, today, isWarned = true, lead = lead + beside + means)
+        return listOf(SecondItem.Line(R.string.second_safety)) + lead + means + SecondItem.Line(R.string.second_limits) + SecondItem.Line(R.string.second_next_warning)
+    }
+
+    /** In what the other phone was not the one that is remembered, with the ways in which that comes about. */
+    @StringRes
+    private fun why(why: Unrecognised): Int = when (why) {
+        Unrecognised.FOR_NOW_ONLY -> R.string.second_not_for_now
+        Unrecognised.NEW_KEY -> R.string.second_not_new_key
+        Unrecognised.ANOTHER_KEY -> R.string.second_not_another_key
+        Unrecognised.OTHER_HARDWARE -> R.string.second_not_hardware
+        Unrecognised.OTHER_APP -> R.string.second_not_app
+    }
+
+    /** What to tap on the other phone, so that this one can remember it by its new key. */
+    private val AS_NEW = listOf(R.string.second_as_new, R.string.second_choice_open)
+
+    /** Each of [changes] by itself, from what was said [before] to what is said [now]: another value first, then what is older, and last what is told no more. */
+    private fun changes(before: PhoneState, now: PhoneState, changes: List<Change>): List<SecondItem> = buildList {
+        for (change in changes) if (change.how == How.OTHER) {
+            add(SecondItem.Line(other(change.value)))
+            if (change.value == Value.BOOT_KEY) {
+                add(SecondItem.Key(R.string.second_change_key_before, before.bootKey))
+                // Where a system has a key of its own, it stands with what the hardware says.
+                if (!now.deviceLocked || now.verifiedBoot != OWN_KEY) add(SecondItem.Key(R.string.device_boot_key, now.bootKey))
+            }
+        }
+        val older = changes.filter { it.how == How.OLDER }
+        if (older.isNotEmpty()) {
+            add(SecondItem.Heading(R.string.second_older))
+            for (change in older) {
+                addAll(listOfNotNull(number(change.value, now), number(change.value, before)?.value?.let { SecondItem.Line(R.string.second_before, it) }))
+            }
+            add(SecondItem.Line(R.string.second_older_why))
+        }
+        val untold = changes.filter { it.how == How.NOT_TOLD }
+        if (untold.isNotEmpty()) {
+            add(SecondItem.Heading(R.string.second_untold))
+            for (change in untold) add(SecondItem.Listed(name(change.value)))
+            add(SecondItem.Line(R.string.second_untold_why))
+        }
+    }
+
+    /** What it means that a value is another one. Those that are versions are older or newer, and never simply another. */
+    @StringRes
+    private fun other(value: Value): Int = when (value) {
+        Value.LOCK_STATE -> R.string.second_change_lock
+        Value.BOOT_STATE -> R.string.second_change_start
+        Value.BOOT_KEY -> R.string.second_change_key
+        Value.CHIP -> R.string.second_change_chip
+        Value.EDITION -> R.string.second_change_edition
+        Value.MODEL -> R.string.second_change_model
+        Value.ANDROID, Value.SYSTEM_PATCH, Value.VENDOR_PATCH, Value.BOOT_PATCH, Value.BOOT_HASH -> R.string.second_change_build
+    }
+
+    /** What a value is called that is newer, or told no more. The first five are always told. */
+    @StringRes
+    private fun name(value: Value): Int = when (value) {
+        Value.ANDROID -> R.string.second_value_android
+        Value.SYSTEM_PATCH -> R.string.second_value_patch
+        Value.VENDOR_PATCH -> R.string.second_value_vendor
+        Value.BOOT_PATCH -> R.string.second_value_boot
+        Value.MODEL -> R.string.second_value_model
+        Value.LOCK_STATE, Value.BOOT_STATE, Value.BOOT_KEY, Value.CHIP, Value.EDITION, Value.BOOT_HASH -> R.string.second_value_build
+    }
+
+    /** A version or a patch level of [state] as its own line; null for any other value, and where it was not told. */
+    private fun number(value: Value, state: PhoneState): SecondItem.Line? = when (value) {
+        Value.ANDROID -> state.osVersion?.let(::version)?.let { SecondItem.Line(R.string.second_android, it) }
+        Value.SYSTEM_PATCH -> state.osPatchLevel?.let { SecondItem.Line(R.string.device_patch, yearMonth(it)) }
+        Value.VENDOR_PATCH -> state.vendorPatchLevel?.let { SecondItem.Line(R.string.device_vendor_patch, yearMonth(it)) }
+        Value.BOOT_PATCH -> state.bootPatchLevel?.let { SecondItem.Line(R.string.second_boot_patch, yearMonth(it)) }
+        else -> null
+    }
+
+    private val NUMBERS = listOf(Value.ANDROID, Value.SYSTEM_PATCH, Value.VENDOR_PATCH, Value.BOOT_PATCH)
+
+    /** What the hardware says, with what the check came to above it as its [lead], and what there is to say [about] it. [isWarned] where that may be a serious sign by itself. */
+    private fun facts(facts: CheckResult.Facts, today: LocalDate, isWarned: Boolean = false, lead: List<SecondItem> = emptyList(), about: List<SecondItem> = emptyList()): List<SecondItem> = buildList {
         // A system with a key of its own is one too, until the reader knows who installed it.
-        val serious = !facts.deviceLocked || facts.verifiedBoot != MAKERS_SYSTEM
+        val isOdd = !facts.deviceLocked || facts.verifiedBoot != MAKERS_SYSTEM
+        val serious = isOdd || isWarned
+        val state = PhoneState(facts)
         if (serious) add(SecondItem.Line(R.string.second_safety))
         if (facts.test) add(SecondItem.Test)
+        addAll(lead)
         val model = facts.model
         if (model == null) {
             add(SecondItem.Line(R.string.second_model_none))
@@ -168,23 +307,20 @@ internal object SecondPhoneWords {
             add(SecondItem.Line(R.string.second_model_ask))
         }
         add(SecondItem.Heading(R.string.second_says))
-        addAll(start(facts))
-        facts.osVersion?.let(::version)?.let { add(SecondItem.Line(R.string.second_android, it)) }
-        facts.osPatchLevel?.let { add(SecondItem.Line(R.string.device_patch, yearMonth(it))) }
-        facts.vendorPatchLevel?.let { add(SecondItem.Line(R.string.device_vendor_patch, yearMonth(it))) }
-        facts.bootPatchLevel?.let { add(SecondItem.Line(R.string.second_boot_patch, yearMonth(it))) }
+        addAll(start(state))
+        addAll(NUMBERS.mapNotNull { number(it, state) })
         // The hardware says neither: the edition is the word of the other phone's system, and the list is this phone's own.
         add(SecondItem.Heading(R.string.second_about_title))
         add(SecondItem.Line(R.string.second_answered_by, edition(facts.edition).words))
         revocationListLine(facts.withdrawnKeysOf, facts.osPatchLevel, today).let { (words, date) -> add(SecondItem.Line(words, date)) }
-        add(SecondItem.Line(R.string.second_first))
+        addAll(about)
         if (model != null && isPixel(model)) add(SecondItem.Line(R.string.second_pixel))
         add(SecondItem.Line(R.string.second_limits))
         add(SecondItem.Line(if (serious) R.string.second_next_warning else R.string.second_next_locked))
     }
 
     /** How the system was started. One warning stands for one fact: what an unlocked phone starts is never verified as the maker's, so that is not said beside it. */
-    private fun start(facts: CheckResult.Facts): List<SecondItem> = when {
+    private fun start(facts: PhoneState): List<SecondItem> = when {
         !facts.deviceLocked -> listOf(SecondItem.Line(R.string.second_unlocked, alarm = true))
         facts.verifiedBoot == MAKERS_SYSTEM -> listOf(SecondItem.Line(R.string.second_locked), SecondItem.Line(R.string.second_makers))
         facts.verifiedBoot == OWN_KEY ->
@@ -229,8 +365,12 @@ internal object SecondPhoneWords {
             WhyNot.ANOTHER_SIGNER -> SecondItem.Line(R.string.second_why_another_signer)
             WhyNot.LEAKED_SIGNER -> SecondItem.Line(R.string.second_why_leaked_signer)
             WhyNot.STATE_NOT_TOLD -> SecondItem.Line(R.string.second_why_state_not_told)
-            // No page is told one of these yet, since none remembers a phone: an answer with a lasting key is KIND_TO_COME there. They get words of their own with the pages that do.
-            WhyNot.KEY_UNFIT, WhyNot.NOT_TIED, WhyNot.TWO_STATEMENTS, WhyNot.NOTHING_REMEMBERED, WhyNot.ANOTHER_KEY, WhyNot.MEMORY_CLOSED -> SecondItem.Line(R.string.second_why_unreadable)
+            WhyNot.KEY_UNFIT -> SecondItem.Line(R.string.second_why_key_unfit)
+            WhyNot.NOT_TIED -> SecondItem.Line(R.string.second_why_not_tied)
+            WhyNot.TWO_STATEMENTS -> SecondItem.Line(R.string.second_why_two_statements)
+            // Beside a phone that is remembered the second is none of these, but "not recognised" (Told).
+            WhyNot.NOTHING_REMEMBERED, WhyNot.ANOTHER_KEY -> SecondItem.Line(R.string.second_why_nothing_remembered, names = listOf(R.string.second_as_new))
+            WhyNot.MEMORY_CLOSED -> SecondItem.Line(R.string.second_why_memory_closed)
             WhyNot.FAILED_HERE -> SecondItem.Line(R.string.second_why_failed_here)
         }
     }
@@ -258,4 +398,89 @@ internal object SecondPhoneWords {
     }
 
     private fun isPixel(model: CheckResult.Model) = model.manufacturer.equals("Google", ignoreCase = true) && model.name.startsWith("Pixel")
+
+    /** Under the result [told]: the offer to remember the phone, or to remember it anew, or why it cannot be. Nothing where there is nothing to offer. [isShort] where this phone keeps nothing longer than its screen is on. */
+    fun offer(told: Told, isShort: Boolean): List<SecondItem> {
+        val (facts, mayRemember) = when (told) {
+            is Told.First -> told.facts to told.mayRemember
+            is Told.Changed -> told.facts to told.mayRemember
+            is Told.NotRecognised -> told.facts to told.mayRemember
+            is Told.NoChange, is Told.NotMade -> return emptyList()
+        }
+        val short = listOfNotNull(SecondItem.Line(R.string.second_remember_short).takeIf { isShort })
+        return when (mayRemember) {
+            MayRemember.NO_LASTING_KEY -> emptyList()
+            MayRemember.NOT_VOUCHED_FOR -> listOf(SecondItem.Line(if (facts?.deviceLocked == true) R.string.second_not_kept_unverified else R.string.second_not_kept_unlocked))
+            MayRemember.YES -> when (told) {
+                is Told.First -> listOf(SecondItem.Heading(R.string.second_remember_title), SecondItem.Line(R.string.second_remember_use), SecondItem.Line(R.string.second_remember_kept)) + short +
+                    listOf(SecondItem.Line(R.string.second_remember_seen), SecondItem.Line(R.string.second_remember_undo, names = listOf(R.string.second_phones)))
+                else -> listOf(
+                    SecondItem.Heading(R.string.second_remember_now_title),
+                    SecondItem.Line(if (told is Told.Changed) R.string.second_remember_changed else R.string.second_remember_anew),
+                ) + short
+            }
+        }
+    }
+
+    /** Whether a button stands under the [offer]. */
+    fun isOffered(told: Told): Boolean = when (told) {
+        is Told.First -> told.mayRemember
+        is Told.Changed -> told.mayRemember
+        is Told.NotRecognised -> told.mayRemember
+        is Told.NoChange, is Told.NotMade -> MayRemember.NO_LASTING_KEY
+    } == MayRemember.YES
+
+    /** What became of the yes, above the name that the phone has now where it is remembered. */
+    @StringRes
+    fun remembering(became: RememberedPhones.Remembering): Int = when (became) {
+        RememberedPhones.Remembering.DONE -> R.string.second_remembered
+        RememberedPhones.Remembering.REFUSED -> R.string.second_remember_refused
+        RememberedPhones.Remembering.FULL -> R.string.second_remember_full
+        RememberedPhones.Remembering.FAILED -> R.string.second_remember_failed
+    }
+
+    /** The page of a [phone] that is remembered: its days, and what is kept of it in words. */
+    fun phone(phone: RememberedPhone, today: LocalDate): List<SecondItem> = buildList {
+        for ((words, day) in listOf(R.string.second_phone_first to phone.first, R.string.second_phone_last to phone.last)) if (day <= today) add(SecondItem.Line(words, day.toString()))
+        add(SecondItem.Heading(R.string.second_phone_kept))
+        phone.state.model?.let { add(SecondItem.Model("${shownValue(it.manufacturer)} ${shownValue(it.name)}")) }
+        addAll(start(phone.state))
+        addAll(NUMBERS.mapNotNull { number(it, phone.state) })
+        add(SecondItem.Line(R.string.second_answered_by, edition(phone.state.edition).words))
+        add(SecondItem.Line(R.string.second_phone_key))
+        add(SecondItem.Line(R.string.second_phone_digits, phone.pair))
+    }
+
+    /** Why what is remembered cannot be read, where it cannot. */
+    @StringRes
+    fun unread(held: Held): Int? = when (held) {
+        is Held.Phones -> null
+        Held.Closed -> R.string.second_closed
+        Held.Lost -> R.string.second_lost
+    }
+
+    /** The page that says what it means to let the other phone recognise this one; [renews] where it could already. */
+    fun choice(renews: Boolean): List<SecondItem> = listOfNotNull(
+        SecondItem.Line(R.string.second_choice_help), SecondItem.Line(R.string.second_choice_made), SecondItem.Line(R.string.second_choice_seen), SecondItem.Line(R.string.second_choice_other),
+        SecondItem.Line(R.string.second_choice_renews).takeIf { renews }, SecondItem.Line(R.string.second_choice_undo, names = LIST), SecondItem.Line(R.string.second_choice_free),
+    )
+
+    /** The page of a phone that can recognise this one and asks again, [known] since a day or not, on [today]: what each of the two buttons does. */
+    fun known(known: Recognisers.Known, today: LocalDate): List<SecondItem> {
+        val since = known.since?.takeIf { it <= today }
+        return listOf(
+            if (since == null) SecondItem.Line(R.string.second_known_before) else SecondItem.Line(R.string.second_known_since, since.toString()),
+            SecondItem.Line(R.string.second_known_go_on), SecondItem.Line(R.string.second_known_new), SecondItem.Line(R.string.second_known_nothing),
+        )
+    }
+
+    /** What this phone has of the check, once it is over. */
+    fun after(kept: Checked.Kept): SecondItem.Line = when (kept) {
+        Checked.Kept.NOTHING -> SecondItem.Line(R.string.second_after)
+        Checked.Kept.NEW_KEY -> SecondItem.Line(R.string.second_after_new, names = LIST)
+        Checked.Kept.AS_BEFORE -> SecondItem.Line(R.string.second_after_known)
+    }
+
+    /** The list of the phones that can recognise this one, and the page on which its button stands. */
+    private val LIST = listOf(R.string.second_list_title, R.string.second_be_checked)
 }
