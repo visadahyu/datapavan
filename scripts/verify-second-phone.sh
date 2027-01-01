@@ -18,7 +18,8 @@
 #    Advanced answers as a phone that wants to be recognised: an unlocked phone, as every emulator is, is not remembered, and is where the lab's second switch lets it. At the next
 #    check, after both apps were ended, no change is seen. Without its lasting key Advanced says that it cannot answer as known, and its answer for now only is not
 #    recognised; nor is one with a new key, until Basic is told to remember that, nor those of another phone, in whose place Basic stands: with a key of its own and as if it were known.
-#    All of it goes as the setting is turned on, with a wipe, and under the setting as the screen goes dark. Android 10's emulator makes no result to remember.
+#    All of it goes as the setting is turned on, with a wipe, and under the setting as the screen goes dark, the key that sealed it too. Where the phone names attest keys the lasting key has
+#    to be one; the kind that was not seen is said. Android 10's emulator makes no result to remember.
 # 9. The pages of the phone that is checked, in Advanced, from its settings: the words of care first; the digits typed; the codes held, stepped
 #    and made larger; a rotation leaves the answer; the end.
 # 10. The pages of the phone that checks, in Basic, from the phone's page: the words of care first; the digits; a code read, and Android's
@@ -255,6 +256,8 @@ gives() {
 }
 REMEMBERED=no_backup/remembered-phones
 no_memory_file() { [ -z "$(adb shell "run-as $BASIC ls $REMEMBERED 2>/dev/null" </dev/null | tr -d '\r')" ]; }
+# Whether Basic's keystore holds the key that seals that file: $1, true or false.
+sealing_key() { gives "$BASIC" verifier-sealing-key "sealing key $1"; }
 if facts_told; then
     ask
     profile_off "$ADVANCED"
@@ -271,18 +274,29 @@ if facts_told; then
     told 'First mayRemember=NOT_VOUCHED_FOR$' "an unlocked phone is not told as one that cannot be remembered"
     gives "$BASIC" verifier-remember 'remembering REFUSED' || fail "an unlocked phone was remembered"
     no_memory_file || fail "Basic wrote a file for a phone that it may not remember"
+    sealing_key false || fail "Basic has a key for a file that it did not write"
     gives "$ADVANCED" verifier-recognisers 'recognisers 1' || fail "Advanced has not one lasting key after one yes"
     adb shell "run-as $BASIC touch $LAB/unlocked-phones-count" </dev/null
     gives "$BASIC" verifier-remember 'remembering DONE' || fail "after a yes Basic did not remember the phone"
     gives "$BASIC" verifier-remembered 'remembered 1' || fail "Basic does not remember one phone"
     echo "  $(sed -n 's/^phone //p' <<<"$SAID" | cut -c1-110)"
+    WAY=$(sed -n 's/^phone 1 way=\([A-Z]*\) .*/\1/p' <<<"$SAID")
+    # An attest key where the phone names them (decision 5), or every step below would pass with the other kind alone.
+    if [ "$SDK" -ge 31 ] && [ "$(adb shell pm list features </dev/null | tr -d '\r' | grep -cE '^feature:android\.hardware\.keystore\.app_attest_key(=|$)')" != 0 ]; then
+        [ "$WAY" = ATTESTS ] || fail "this phone names attest keys, and Advanced's lasting key is of the kind ${WAY:-(none)}"
+        echo "NOT RUN: a lasting key that signs the answer: this emulator has attest keys"
+    else
+        [ "$WAY" = SIGNS ] || fail "this phone names no attest keys, and Advanced's lasting key is of the kind ${WAY:-(none)}"
+        echo "NOT RUN: a lasting key that attests the fresh one: this emulator names no attest keys"
+    fi
     ! no_memory_file || fail "what Basic remembers is in no file"
+    sealing_key true || fail "the key that seals what Basic remembers is not in its keystore"
     [ "$(adb exec-out run-as "$BASIC" cat "$REMEMBERED" </dev/null | grep -acE "$PAIR|[Gg]oogle|[0-9a-f]{20}")" = 0 ] || fail "what Basic remembers can be read in its file"
 
     for app in "$BASIC" "$ADVANCED"; do adb shell am force-stop "$app" </dev/null; done
     ask_again 1
     compares "$ADVANCED" verifier-again
-    told 'NoChange newer=\[\]$' "the same phone at the next check is not told as unchanged"
+    told 'NoChange newer=\[\] isWritten=true$' "the same phone at the next check is not told as unchanged"
     no_keys "$ADVANCED" || fail "Advanced holds a fresh key of an answer"
 
     echo "  the lasting key is gone"
@@ -307,7 +321,7 @@ if facts_told; then
     gives "$BASIC" verifier-remember 'remembering DONE' || fail "Basic did not remember the phone by its new key"
     ask_again 1
     compares "$ADVANCED" verifier-again
-    told 'NoChange newer=\[\]$' "the phone is not recognised by its new key"
+    told 'NoChange newer=\[\] isWritten=true$' "the phone is not recognised by its new key"
 
     echo "  another phone answers in its place"
     ask_again 1
@@ -318,19 +332,20 @@ if facts_told; then
     told 'NotRecognised why=ANOTHER_KEY ' "another phone that has a key for the same digits was taken for the one that is remembered"
     ask_again 1
     compares "$ADVANCED" verifier-again
-    told 'NoChange newer=\[\]$' "after another phone's answers the right one is not recognised"
+    told 'NoChange newer=\[\] isWritten=true$' "after another phone's answers the right one is not recognised"
 
     echo "  all of it goes with the setting, with a wipe, and under the setting with the screen"
-    forgotten() { no_memory_file && gives "$BASIC" verifier-remembered 'remembered 0' && gives "$BASIC" verifier-recognisers 'recognisers 0'; }
+    # Under the setting "remembered 0" is the memory's word, which is empty then: there the file and the two kinds of key count.
+    forgotten() { no_memory_file && gives "$BASIC" verifier-remembered 'remembered 0' && gives "$BASIC" verifier-recognisers 'recognisers 0' && sealing_key false; }
     gives "$BASIC" verifier-recognisers 'recognisers 1' || fail "Basic has not one lasting key of its own"
     tell "$BASIC" verifier-keep-nothing on
-    within 60 forgotten || fail "with the setting turned on Basic kept a phone or a lasting key: $SAID"
+    within 60 forgotten || fail "with the setting turned on Basic kept a phone or a key: $SAID"
     ask
     PAIR=${DIGITS:1:5}
     compares "$ADVANCED" verifier-recognise
     gives "$BASIC" verifier-remember 'remembering DONE' || fail "with the setting on Basic did not remember the phone for now"
     gives "$BASIC" verifier-remembered 'remembered 1' || fail "with the setting on Basic does not remember the phone for now"
-    no_memory_file || fail "with the setting on what Basic remembers is on the disk"
+    no_memory_file && sealing_key false || fail "with the setting on what Basic remembers is on the disk"
     screen_off_on
     gives "$BASIC" verifier-remembered 'remembered 0' || fail "with the setting on a phone is remembered after the screen was off"
     profile_off "$BASIC"
@@ -343,11 +358,12 @@ if facts_told; then
     ! forgotten || fail "nothing is there for the wipe"
     front "$BASIC"
     dump "$BASIC" verifier-wipe >/dev/null
-    within 60 forgotten || fail "after a wipe Basic has a phone or a lasting key: $SAID"
+    within 60 forgotten || fail "after a wipe Basic has a phone or a key: $SAID"
     gives "$ADVANCED" verifier-forget-recognisers 'forgotten true' || fail "Advanced could not forget who recognises it"
     # The wipe leaves the lab's folder in a debug build, and no more of an unlocked phone is to be remembered.
     adb shell "run-as $BASIC rm -f $LAB/unlocked-phones-count" </dev/null
     echo "NOT RUN: what an update, an older system or another state of the start changes, and the secure chip: an emulator has one state for ever"
+    echo "NOT RUN: what becomes of the file's key as a screen lock is taken off, and after an unlocking by a face: this emulator has no screen lock"
 else
     echo "NOT RUN on API level $SDK: the memory: this emulator's answer makes no result that could be remembered"
 fi

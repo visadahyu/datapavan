@@ -8,6 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.lifecycle.ViewModelProvider
 import org.visadahyu.datapavan.qr.QrModules
 import org.visadahyu.datapavan.safety.Profile
+import org.visadahyu.datapavan.safety.Stores
 import org.visadahyu.datapavan.safety.Wipe
 import org.visadahyu.datapavan.ui.SecondPhoneModel
 import java.io.File
@@ -38,6 +39,7 @@ import kotlin.concurrent.thread
  * - `verifier-compare PREFIX`: reads the pictures as `verifier-check` does, and says what the answer says beside what is remembered.
  * - `verifier-remember`: a yes to remembering what that answered.
  * - `verifier-remembered`: what this phone remembers, but for its lasting keys. `verifier-forget-remembered`: forgets it.
+ * - `verifier-sealing-key`: whether the keystore holds the key that seals the file of it.
  * - `verifier-keep-nothing on|off`: the setting "Keep nothing on this phone", as its switch sets it. `verifier-wipe`: "Delete everything now", once it was confirmed.
  *
  * - `verifier-said`: what the last command said, `done` in the last line once it is.
@@ -78,6 +80,7 @@ object VerifierDump {
             "verifier-compare" -> begin { compare(app, args.getOrElse(1) { "answer-in" }) }
             "verifier-remember" -> begin { say("remembering ${told?.let { RememberedPhones(app).remember(it, Yes.given()) }}") }
             "verifier-remembered" -> begin { remembered(app) }
+            "verifier-sealing-key" -> begin { say("sealing key ${Stores.REMEMBERED_PHONES_KEY.name in AndroidFreshKeys(app).aliases()}") }
             "verifier-keep-nothing" -> begin { Profile.set(app, on = args.getOrNull(1) == "on").also { say("keeps nothing ${Profile.on(app)}") } }
             "verifier-wipe" -> begin { Wipe.start(app, Wipe.Kind.FULL) }
             "verifier-forget-remembered" -> begin { say("forgotten ${RememberedPhones(app).forgetAll()}") }
