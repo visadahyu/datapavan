@@ -172,10 +172,11 @@ touch_text() {
     adb emu event mouse "$x" "$y" 0 1 >/dev/null && adb emu event mouse "$x" "$y" 0 0 >/dev/null
 }
 # Picks the configuration's file on the documents screen: from where it opened, or from Downloads, as on Android 11 and where the screen opens
-# on the folder it was last left in (after a picture from Pictures). With a name $1 and a place $2, that file from that place of the roots' drawer.
+# on the folder it was last left in (after a picture from Pictures). With a name $1 and a place $2, that file from that place of the
+# roots' drawer, wherever the screen opened.
 pick_file() {
     local name=${1:-wg-import-one.conf} place=${2:-Downloads}
-    if [ -n "$android_11" ] || [ "$place" != Downloads ] || ! within 20 screen_has "$name"; then
+    if [ -n "$android_11" ] || [ -n "${2:-}" ] || ! within 20 screen_has "$name"; then
         within 20 has_id com.google.android.documentsui:id/dir_list || has_id com.android.documentsui:id/dir_list ||
             fail "the documents screen did not open"
         LAST_TAP="the documents screen's Show roots"

@@ -184,13 +184,15 @@ network_screen_near() {
     sleep 1
     has_id "$1" || scroll_to_top
 }
-# Replaces the first configuration from the file, or from the file $1 in the place $2, and waits for the engine to have it: a new tunnel, no handshake.
+# Whether the last dump of the screen, $1, shows the file's name $2 on its own line, which is no part of a sentence of Datapavan's.
+names_file() { grep -o '<node[^>]*resource-id="tunnel-file-name"[^>]*>' <<<"$1" | grep_whole -qF "text=\"$2\""; }
+# Replaces the first configuration from the file $1 in the place $2, and waits for the engine to have it: a new tunnel, no handshake.
 replaces_first() {
     network_screen_near tunnel-replace-1
     opens_picker tunnel-replace-1 || fail "the configuration has no way to replace it, or its button opened nothing in three taps"
     pick_file "$@"
     within 20 has_id tunnel-confirm || fail "no confirmation after the file was picked to replace the first configuration"
-    grep -q "text=\"The file is named ${1:-wg-import-one.conf}\." <<<"$(screen_text)" || fail "the confirmation is not that of ${1:-wg-import-one.conf}"
+    names_file "$(screen_text)" "$1" || fail "the confirmation is not that of $1"
     save_confirmation
     within 15 no_handshake || echo "  note: the replaced configuration's tunnel has a handshake already, or is not set: $(state_of 1)"
 }
@@ -210,7 +212,8 @@ config "$WGLAB_PLAIN" 10.77.0.2 fd77::2 "$WGLAB_PORT" "$WGLAB_PEER_PUBLIC" "Incl
 file_put
 network_screen
 opens_picker tunnel-add-file || fail "the network screen has no way to add a file, or its button opened nothing in three taps"
-pick_file
+# From Downloads itself: what "Recent" lists can come from Android's provider for media, whose documents have no button that deletes them (ADR 0072).
+pick_file wg-import-one.conf Downloads
 within 20 has_id tunnel-confirm || fail "no confirmation after the file was picked"
 shown=$(screen_text)
 grep -q "Server: $HOST, port $WGLAB_PORT\." <<<"$shown" || fail "the confirmation does not name the server"
@@ -218,7 +221,7 @@ grep -q "10.77.0.2/32, fd77::2/128" <<<"$shown" || fail "the confirmation does n
 grep -q 'text="wg-import-one"' <<<"$shown" || fail "the configuration's name is not the file's"
 ! grep -qF "$WGLAB_PLAIN" <<<"$shown" || fail "the confirmation shows the private key"
 # What to compare it with (ADR 0072, decision 5), and, where the button to save lies below the screen, the line that says so.
-grep -q 'text="The file is named wg-import-one.conf\. Any app can save a file' <<<"$shown" || fail "the confirmation does not say that the file's name proves nothing"
+names_file "$shown" wg-import-one.conf && grep -q 'text="Any app can save a file under any name' <<<"$shown" || fail "the confirmation does not name the file on a line of its own, or does not say that the name proves nothing"
 grep -q 'text="Compare the server.\{1,6\}s address with the text on the page' <<<"$shown" || fail "the confirmation does not say what to compare the server's address with"
 grep -qE 'resource-id="tunnel-(save|more-below)"' <<<"$shown" || fail "the confirmation's first look has neither its button to save nor the line that more follows"
 for _ in $(seq 1 16); do has_id "tunnel-app-$WORKLOAD" && break; drag_up; done
@@ -296,12 +299,16 @@ document_leaves() {
     row=$(adb shell "content query --uri '$address' --projection flags:mime_type" </dev/null 2>&1 | tr -d '\r' | grep -v '^ *at ' | head -2 | cut -c1-200 | paste -sd ' ' - || true)
     echo "measure: ${source:-an app not named} answers for it, $system; its provider says: $row"
 }
-# The button for the file, asked and answered with yes.
-deletes_file() {
+# The button for the file, which asks about it by its name.
+asks_about_file() {
     network_screen_near tunnel-file-1
     tap_tag tunnel-file-1 || fail "$1: the configuration had its handshake ($(state_of 1)), and no button for its file stands"
     within 10 has_id tunnel-file-question || fail "$1: the button for the file asks nothing"
-    grep -q 'text="Delete wg-import-one.conf?"' <<<"$(screen_text)" || fail "$1: the question does not name the file"
+    names_file "$(screen_text)" wg-import-one.conf || fail "$1: the question does not name the file"
+}
+# The same, answered with yes.
+deletes_file() {
+    asks_about_file "$1"
     tap_id tunnel-file-confirm || fail "$1: the question has no yes"
     within 20 has_id tunnel-file-said-1 || fail "$1: nothing is said of what came of it"
 }
@@ -309,16 +316,25 @@ rows=$(file_rows)
 [ "$rows" != 0 ] || echo "NOT RUN: MediaStore has no row for the file before its deletion, so that none after it says nothing"
 file_there || fail "the file was not in Downloads before its deletion: the step proves nothing"
 document_leaves "with the file picked and the page open" asked
+# Cancel first, and then Back: each keeps the file and its button, and says nothing of a deletion.
+for answer in Cancel Back; do
+    asks_about_file "the file as it was, $answer"
+    if [ "$answer" = Cancel ]; then tap_id tunnel-file-keep || fail "the question about the file has no Cancel"; else adb shell input keyevent KEYCODE_BACK </dev/null; fi
+    within 10 gone_id tunnel-file-question || fail "the question about the file stayed after $answer"
+    sleep 2
+    file_there || fail "$answer at the question deleted the file"
+    has_id tunnel-file-1 && gone_id tunnel-file-said-1 || fail "after $answer at the question, the button for the file is gone, or something is said of a deletion"
+done
 deletes_file "the file as it was"
-screen_has "Deleted from where you picked it." || fail "the deletion is not said: $(screen_text | grep -o 'text="[^"]*file[^"]*"' | head -3)"
+screen_has "Android says it deleted the file from where you picked it." || fail "the deletion is not said: $(screen_text | grep -o 'text="[^"]*file[^"]*"' | head -3)"
 within 10 file_gone || fail "the file is still in Downloads after Android said that it deleted it"
 within 10 no_file_rows || fail "MediaStore still lists the file after its deletion"
 document_leaves "after the deletion"
 has_id tunnel-file-said-1 && gone_id tunnel-file-1 || fail "the button stands after the file was deleted"
-echo "ok: the button for the file came with the configuration's first handshake; the file is gone from Downloads and from MediaStore ($rows rows before)"
+echo "ok: the button for the file came with the configuration's first handshake; Cancel and Back at its question kept the file; after the yes it is gone from Downloads and from MediaStore ($rows rows before)"
 
-# 1c. The configuration replaced from a file of the same name: the tunnel of before is no handshake of this one's. Then the file is written anew at the
-# same place, and left alone.
+# 1c. The configuration replaced from a file of the same name, whose button comes with a handshake of its own. That the handshake of the tunnel before does
+# not count is PickedFilesTest's: the engine's new tunnel has none by the time the screen is read. Then the file is written anew at the same place, and left alone.
 network_screen_near tunnel-replace-1
 opens_picker tunnel-replace-1 || fail "the configuration has no way to replace it, or its button opened nothing in three taps"
 sleep 3
@@ -328,7 +344,7 @@ sleep 2
 # An MTU of its own, so that the engine makes a new tunnel: with the same text it would keep the one it has.
 config "$WGLAB_PLAIN" 10.77.0.2 fd77::2 "$WGLAB_PORT" "$WGLAB_PEER_PUBLIC" "MTU = 1390" >"$WORK/wg-import-one.conf"
 file_put
-replaces_first
+replaces_first wg-import-one.conf Downloads
 no_file_button "with the configuration replaced and no handshake of its own yet"
 first_handshake "the configuration replaced"
 adb shell "echo '# written anew' >>$FILE" </dev/null
@@ -342,7 +358,8 @@ sleep 3
 document_leaves "3 s after the page was left ($(grep -q "u0 $PKG/$NETWORK_SCREEN" <<<"$(adb shell dumpsys activity activities </dev/null)" && echo "Android still lists its screen" || echo "its screen is gone"))"
 echo "ok: a configuration replaced waited for a handshake of its own, and its file, written anew at the same place meanwhile, was left alone"
 
-# 1d. A file from a place that an installed app offers, and that says it lets it be deleted, as a cloud folder's does: no button, and it stays.
+# 1d. A file from a place that an installed app offers, and that says it lets it be deleted, as a cloud folder's does: no button, and it stays. The app has an
+# authority of its own and is no system app: either would do, and no app but Android's can have Android's authority here. Each alone is PickedFilesTest's.
 config "$WGLAB_PLAIN" 10.77.0.2 fd77::2 "$WGLAB_PORT" "$WGLAB_PEER_PUBLIC" "MTU = 1380" >"$WORK/wg-import-own.conf"
 workload --es document "$(base64 -w 0 "$WORK/wg-import-own.conf")"
 rm -f "$WORK/wg-import-own.conf"
@@ -387,7 +404,7 @@ shown=$(screen_text)
 grep -q "10.77.0.4/32, fd77::4/128" <<<"$shown" && grep -q "Server: $HOST, port $WGLAB_PORT2\." <<<"$shown" &&
     grep -q "Largest packet inside it: $MTU bytes\." <<<"$shown" ||
     fail "the picture's configuration is not this run's: the picker gave another picture"
-grep -q 'text="If the page where this code was made shows the server.\{1,6\}s address too' <<<"$shown" && ! grep -q 'The file is named' <<<"$shown" ||
+grep -q 'text="If the page where this code was made shows the server.\{1,6\}s address too' <<<"$shown" && ! grep -q 'resource-id="tunnel-file-name"' <<<"$shown" ||
     fail "the confirmation of a picture does not say what to compare, or speaks of a file's name"
 # An isolated UID, as Android 15 writes it: i and its offset, or for the first isolated UID since boot, 99000, ai9000
 # (UserHandle.formatUid takes the isolated range from above it), which the decoder takes on a fresh emulator where it is
