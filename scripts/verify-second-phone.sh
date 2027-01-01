@@ -662,8 +662,8 @@ if [ -n "${SCENE:-}" ]; then
     press second-to-reading
     page second-read 10 "the digits do not lead to the reading"
     # The code of the picture $1 in the middle of a wider one, $2, as a phone at a hand's length has it: the scan looks at the middle half of what the camera
-    # sees. Each code is 0.45 of the scene's height. The scene stands upright, as the phone does: a wider one the emulator cuts from its left edge, and the code
-    # with it (seen on 1 January 2027).
+    # sees. Each code is 0.45 of the scene's height. The scene lies, four by three, and the code stands in the middle of its left part: of a scene the emulator takes
+    # four by three, and shows an upright phone only what stands at its left, as wide as three quarters of its height (measured on two pictures of 1 January 2027).
     in_scene() {
         python3 -I - "$1" "$2" <<'PNG'
 import struct, sys, zlib
@@ -688,8 +688,8 @@ for y in range(high):
     rows.append(bytes(now[::step]))
     last = bytes(now)
 tall = int(high / 0.45)
-broad = tall * 3 // 4
-left, top = (broad - wide) // 2, (tall - high) // 2
+broad = tall * 4 // 3
+left, top = (tall * 3 // 4 - wide) // 2, (tall - high) // 2
 grey = bytes([110]) * broad
 made = b"".join(b"\0" + (grey if not top <= y < top + high else grey[:left] + rows[y - top] + grey[left + wide:]) for y in range(tall))
 part = lambda name, data: struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
