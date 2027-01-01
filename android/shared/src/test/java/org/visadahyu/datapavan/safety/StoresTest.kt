@@ -41,7 +41,7 @@ class StoresTest {
     private val commentSites = mapOf(
         "AttestationLab.kt" to setOf("ATTESTATION_LAB"),
         "Collectors.kt" to setOf("ATTESTATION_KEY_PREFIX"),
-        "AndroidFreshKeys.kt" to setOf("ANSWER_KEY_PREFIX"),
+        "AndroidFreshKeys.kt" to setOf("ANSWER_KEY_PREFIX", "LASTING_KEY_PREFIX"),
         // The photos of QR codes, in a folder of each part's own, by the name that the caller gives.
         "PhotoFiles.kt" to setOf("QR_CAPTURE", "CODE_PHOTOS"),
         "DnsSettings.kt" to setOf("DNS_LAB"),
@@ -57,7 +57,7 @@ class StoresTest {
     )
 
     /** The registry's names that are not a store but the start of its keys' aliases, one alias for each key. */
-    private val prefixes = setOf("ATTESTATION_KEY_PREFIX", "ANSWER_KEY_PREFIX")
+    private val prefixes = setOf("ATTESTATION_KEY_PREFIX", "ANSWER_KEY_PREFIX", "LASTING_KEY_PREFIX")
 
     private fun sources(): List<File> = roots.flatMap { root ->
         root.walkTopDown().filter { it.isFile && it.extension == "kt" && "/test/" !in it.path && "/testDebug/" !in it.path }.toList()
@@ -131,6 +131,16 @@ class StoresTest {
             "const val ALIAS = \"network-x\"",
         )) assertTrue("not gated: $line", gated.any { it.containsMatchIn(line) })
         assertTrue("a declaration of the helper is no call", gated.none { it.containsMatchIn("class KeystoreWrap(private val alias: String)") })
+    }
+
+    /** The keys whose aliases are made at run time: the profile keeps none of those by which another phone recognises this one, and a wipe none of any kind (ADR 0071, decision 8). */
+    @Test
+    fun the_keys_named_at_run_time_have_their_fate() {
+        val fates = mapOf(Stores.ATTESTATION_KEY_PREFIX to Stores.Fate.WIPED, Stores.ANSWER_KEY_PREFIX to Stores.Fate.WIPED, Stores.LASTING_KEY_PREFIX to Stores.Fate.PROFILE)
+        for ((prefix, fate) in fates) {
+            assertEquals(prefix, fate, Stores.fateOf(Stores.Place.KEY, "$prefix-at-12345-1")?.second)
+            assertTrue(prefix, !Stores.keptAlias("$prefix-at-12345-1", keepLock = true))
+        }
     }
 
     /** One name per place, and the kept list holds only what ADR 0047 decision 7 keeps, with the lock and the pin. */

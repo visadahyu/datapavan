@@ -12,7 +12,7 @@ import kotlin.concurrent.thread
 internal object SecondPhoneStart {
     fun begin(context: Context) {
         thread(name = "second-phone-start", isDaemon = true) {
-            sweep({ answeringOnThisPhone(context).sweep() }, { Pictures.photos.deleteOlder(context, Pictures.LEFT_AFTER_MS) })
+            sweep({ recognisersOnThisPhone(context).sweep() }, { Pictures.photos.deleteOlder(context, Pictures.LEFT_AFTER_MS) })
         }
     }
 

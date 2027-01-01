@@ -32,6 +32,12 @@ sealed interface Answered {
 
     /** No key could be made; among the reasons is the phone that has to reach Google first ([IntegrityFailure.KEYS_UNAVAILABLE], ADR 0071, decision 10). */
     data class NotMade(val why: IntegrityFailure) : Answered
+
+    /**
+     * There is no lasting key for that pair that works: none was made, it was forgotten, or Android lets it be used no more, as after a change of how the system is started. This phone
+     * can answer as a new one, which is for its owner to say ([Recognisers.later]).
+     */
+    data object NotAsKnown : Answered
 }
 
 /**
@@ -84,9 +90,7 @@ class Answering(
         } finally {
             delete(alias)
         }
-        // The other phone holds Google's root, and believes none that it is sent.
-        val sent = if (chain.lastOrNull()?.let { it.issuerX500Principal == it.subjectX500Principal } == true) chain.dropLast(1) else chain
-        return AnswerInside.write(edition, sent.map { it.encoded })?.let(AnswerPacking::pack)?.takeIf { it.size <= AnswerCodes.LONGEST }
+        return packed(AnswerInside.write(edition, withoutRoot(chain)))
     }
 
     /** Deletes the keys of answers that did not finish, as when the app was killed during one. */
@@ -115,6 +119,13 @@ class Answering(
         private const val ANDROID_12 = 31
 
         /** One answer at a time in the process, so that the sweep of one never takes the key of another. */
-        private val LOCK = Any()
+        internal val LOCK = Any()
+
+        /** The DER of [chain] as it is sent: the other phone holds Google's root, and believes none that it is sent. */
+        internal fun withoutRoot(chain: List<X509Certificate>): List<ByteArray> =
+            (if (chain.lastOrNull()?.let { it.issuerX500Principal == it.subjectX500Principal } == true) chain.dropLast(1) else chain).map { it.encoded }
+
+        /** [inside] as an answer, or null where there is none or the codes do not hold it. */
+        internal fun packed(inside: ByteArray?): ByteArray? = inside?.let(AnswerPacking::pack)?.takeIf { it.size <= AnswerCodes.LONGEST }
     }
 }

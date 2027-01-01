@@ -192,9 +192,16 @@ object Stores {
     /** The keys that answer another phone's check: one alias per key (verifier/Answering.kt), deleted once its certificates are read. */
     const val ANSWER_KEY_PREFIX = "datapavan-answer"
 
+    /**
+     * The lasting keys by which another phone recognises this one, each after a yes: one alias for each pair of phones (verifier/Recognisers.kt). Nothing else
+     * of them is kept.
+     */
+    const val LASTING_KEY_PREFIX = "datapavan-recognised"
+
     val patterns: List<Pattern> = listOf(
         Pattern(Regex("${Regex.escape(ATTESTATION_KEY_PREFIX)}-.*"), Place.KEY, Fate.WIPED, "the hardware check's key, one per check"),
         Pattern(Regex("${Regex.escape(ANSWER_KEY_PREFIX)}-.*"), Place.KEY, Fate.WIPED, "the key of an answer to another phone's check, one per key"),
+        Pattern(Regex("${Regex.escape(LASTING_KEY_PREFIX)}-.*"), Place.KEY, Fate.PROFILE, "a lasting key by which another phone recognises this one, one per pair"),
         Pattern(Regex(".+\\.(new|bak)"), Place.FILES, Fate.WIPED, "AtomicFile's and the stores' own files beside a store"),
         Pattern(Regex(".+\\.(new|bak)"), Place.NO_BACKUP, Fate.WIPED, "AtomicFile's and the stores' own files beside a store"),
         Pattern(Regex("profileinstaller_.*|profileInstalled"), Place.FILES, Fate.WIPED, "androidx.profileinstaller's records"),

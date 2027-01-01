@@ -113,6 +113,7 @@ object VerifierDump {
         say("question ${question.digits}")
         when (val answered = answeringOnThisPhone(context).forNowOnly(question)) {
             is Answered.NotMade -> say("answer ${answered.why}")
+            Answered.NotAsKnown -> say("answer NotAsKnown")
             is Answered.Answer -> for ((size, name) in listOf(DrawnCodes.Size.MEDIUM to "answer", DrawnCodes.Size.LARGE to "large")) {
                 val codes = DrawnCodes.of(answered.bytes, size)
                 codes?.forEachIndexed { at, code -> draw(context, "$name-${at + 1}", code) }
