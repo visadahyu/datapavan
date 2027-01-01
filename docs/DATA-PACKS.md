@@ -148,11 +148,14 @@ The user may take the pack ("Use this pack") or keep the data in use. Taking it 
 use then, and a pack that would change more than the user was shown is shown again. The project's own packs make
 these changes too, now and then (a new list of revoked keys, a rotation, a new relay), so the warning says to take
 such a pack only from the project's release page or from someone the user trusts. Every other dataset changes without
-a warning: the official signers of apps and tools (`app-signers/`), the tools' facts, ports and guides (`tools/`), the
+a warning: the official signers of apps and tools (`app-signers/`), the
 blocking grades and lists (`blocking/`), the trackers and SDKs the audit names (`exodus/`, `sdks/`, `sdk-needs/`), who
 owns what (`owners/`), the public suffix list the names' rules read (`public-suffix/`), the apps the plan never
 touches (`remediation/`), the battery managers' steps (`battery/`) and Android's labels (`android-labels/`); and in Basic, which
 uses neither, `odoh/` and `dns-presets/`. A key holder can still change them, which DESIGN §8 states as a limit (A10).
+
+**Carried, and not read from a pack.** `tools/` (the tools' facts, ports and per-tool guides) is in every pack, but Advanced reads it
+from its own APK. An imported pack therefore changes no guide and no address in one; only a new version does.
 
 **Old data.** The app cannot know whether a newer pack exists, or whether someone keeps it from the
 user. When the pack in use is more than six months old, the overview says so and links to the *Data
