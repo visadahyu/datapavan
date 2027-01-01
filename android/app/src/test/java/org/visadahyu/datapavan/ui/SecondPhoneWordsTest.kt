@@ -666,7 +666,7 @@ class SecondPhoneWordsTest {
         assertTrue("that phone then says that it does not recognise this one" in text(R.string.second_choice_undo))
         assertTrue(text(R.string.second_choice_seen).startsWith("No phone but that one is told of it."))
         // Both lists of what is kept are whole: RememberedPhone's parts there, and what the key's name and Android's keystore hold here.
-        for (kept in listOf("hardware said", "its model", "public half of its key", "numbers of its certificates", "five digits", "two dates", "a name")) assertTrue(kept, kept in text(R.string.second_choice_other))
+        for (kept in listOf("hardware said", "its model", "public half of the key", "numbers of the certificates", "five digits", "two dates", "a name")) assertTrue(kept, kept in text(R.string.second_choice_other))
         for (kept in listOf("makes a key", "Five digits", "the day")) assertTrue(kept, kept in text(R.string.second_choice_made))
         // The old key goes as the new answer is shown, and is of no use either where the other phone is not told to remember the new one.
         assertTrue("as soon as the new codes are shown" in text(R.string.second_choice_renews))

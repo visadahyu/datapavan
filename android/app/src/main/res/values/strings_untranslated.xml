@@ -77,7 +77,7 @@
     <!-- The page with the choice. %1$s in second_choice_undo: second_list_title; %2$s: second_be_checked. -->
     <string name="second_choice_made">This phone\'s secure hardware makes a key for that one phone, and keeps it. Five digits stand with it, and Android notes the day. Datapavan writes down nothing else here: no name, and no list of checks.</string>
     <string name="second_choice_seen">No phone but that one is told of it. Whoever opens Datapavan on this phone can see how many phones can recognise it, but not whose they are.</string>
-    <string name="second_choice_other">If the person there agrees too, the other phone keeps what this phone\'s hardware said, its model, the public half of its key, the numbers of its certificates, the same five digits, two dates, and a name if one is typed there.</string>
+    <string name="second_choice_other">If the person there agrees too, the other phone keeps what this phone\'s hardware said, and its model. It also keeps the public half of the key, the numbers of the certificates, the five digits, two dates, and a name if one is typed there.</string>
     <string name="second_choice_undo">You can end it at any time: tap \"%2$s\", and then \"%1$s\". At its next check, that phone then says that it does not recognise this one. What it keeps stays there.</string>
     <string name="second_choice_free">The check gives the same result without it. The other phone can see which of the two was chosen.</string>
     <!-- %1$s: the button second_remember_now, on the other phone. -->
@@ -178,7 +178,7 @@
     <string name="second_older_why">This happens when someone installs an older system again, for example at a repair.</string>
     <string name="second_untold">Remembered, and not said now</string>
     <string name="second_untold_why">An error or an update can cause this.</string>
-    <string name="second_changed_means">If nobody installed, updated or repaired anything on that phone since the check that is remembered, treat this as a serious warning.</string>
+    <string name="second_changed_means">Did someone install, update or repair something on that phone since the check that is remembered? If nobody did, treat this as a serious warning.</string>
     <string name="second_value_model">The model</string>
     <string name="second_value_android">Android\'s version</string>
     <string name="second_value_patch">Android\'s security patch</string>
