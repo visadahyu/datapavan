@@ -545,6 +545,13 @@ walk_memory() {
     begin; click second-as-known
     memory_reads second-changed
 
+    # With "Keep nothing on this phone" the same button leads to a page without a choice: why is heard after "Why?", and nothing of it before.
+    memory_says "$ADVANCED" "verifier-keep-nothing on" 'keeps nothing true'
+    memory_types
+    begin; click second-choose; sleep 4; walk second-no-choice
+    begin; click second-why; walk second-no-choice-why
+    profile_off "$ADVANCED"
+
     memory_says "$BASIC" verifier-forget-remembered 'forgotten true'
     memory_says "$ADVANCED" verifier-forget-recognisers 'forgotten true'
     for at in "$BASIC" "$ADVANCED"; do
