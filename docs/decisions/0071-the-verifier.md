@@ -333,3 +333,6 @@ may not be recognised at a later check though nothing changed on them. What the 
 - **A wipe waits for an answer for now only** that is being made: for its fresh keys, four at the most, and no longer. What it deletes besides goes before (unit 3a).
 - **What was seen on emulators** (2027-01-01, CI run 53132625354, before the mends of the review): the pages by taps, whole, on Android 12 with a lasting key that signs and on Android 14 with one that attests. They were looked at by eye on Android 15, and at 200 per cent on 14.
 - **What no test asks:** how the pages look in a right-to-left language, and what a screen reader says on them. `scripts/verify-second-memory.sh` walks the pages by taps, the questions before forgetting and their protection from screenshots among them, in a shard of its own, and says what it leaves out.
+- **Size, the whole of this record** (unsigned release APKs of two runs on GitHub, 53171353968 for 0.3.0 and 53196155096 for the tree of the release after it, with the words of 3b in English alone): Basic 5,690,946
+  to 6,242,744 bytes, 551,798 more (9.7 per cent), nearly all of it this record's. Advanced 17,724,904 to 18,410,310, with four other works of the same release in it. The engine's library on arm64 has 2,093,080 bytes in Advanced, 4,072
+  under its bound of 2 MiB.
