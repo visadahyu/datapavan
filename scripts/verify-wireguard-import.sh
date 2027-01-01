@@ -19,7 +19,8 @@
 # measure ADR 0035 asks of setUnlockedDeviceRequired: a key that needs an unlocked phone does not open while the phone
 # is locked, the network part's own key does, and the time each takes. With the package receiver off, the app installed
 # again is asked of the network part at its first packet and goes through its configuration. Last, key A deleted: the
-# network part holds every app with one notification until the user lets them go on its screen.
+# network part holds every app with one notification until the user lets them go on its screen. At the end the three ways in once more, with "Keep
+# nothing on this phone" on (step 9).
 #
 # Skipped, with a line that says so, only where no lab peer can start (no Docker, Docker not answering, or no
 # wireguard module), as verify-wireguard.sh is, and failed then too with WGLAB_REQUIRED=1, which CI sets (W7, part
@@ -325,21 +326,27 @@ touch_text() {
     y=$((($2 + $4) / 2))
     adb emu event mouse "$x" "$y" 0 1 >/dev/null && adb emu event mouse "$x" "$y" 0 0 >/dev/null
 }
-if [ -n "$android_11" ]; then
-    within 20 has_id com.google.android.documentsui:id/dir_list || fail "the documents screen did not open"
-    LAST_TAP="the documents screen's Show roots"
-    tap_desc "Show roots" || fail "the documents screen has no drawer of its roots"
-    within 10 screen_has "Downloads" || fail "the documents screen's roots have no Downloads"
-    LAST_TAP="the documents screen's Downloads"
-    tap_text "Downloads" || fail "the documents screen's Downloads could not be opened"
-fi
-within 20 screen_has "wg-import-one.conf" || fail "the documents screen does not show the configuration's file"
-if [ -n "$android_11" ]; then
-    LAST_TAP="the configuration's file, touched through the emulator's touch screen"
-    touch_text "wg-import-one.conf" || fail "the configuration's file could not be touched"
-else
-    tap_text "wg-import-one.conf" || fail "the configuration's file could not be picked"
-fi
+# Picks the configuration's file on the documents screen: from where it opened, or from Downloads, as on Android 11 and where the screen opens
+# on the folder it was last left in (step 9, after a picture from Pictures).
+pick_file() {
+    if [ -n "$android_11" ] || ! within 20 screen_has "wg-import-one.conf"; then
+        within 20 has_id com.google.android.documentsui:id/dir_list || has_id com.android.documentsui:id/dir_list ||
+            fail "the documents screen did not open"
+        LAST_TAP="the documents screen's Show roots"
+        tap_desc "Show roots" || fail "the documents screen has no drawer of its roots"
+        within 10 screen_has "Downloads" || fail "the documents screen's roots have no Downloads"
+        LAST_TAP="the documents screen's Downloads"
+        tap_text "Downloads" || fail "the documents screen's Downloads could not be opened"
+    fi
+    within 20 screen_has "wg-import-one.conf" || fail "the documents screen does not show the configuration's file"
+    if [ -n "$android_11" ]; then
+        LAST_TAP="the configuration's file, touched through the emulator's touch screen"
+        touch_text "wg-import-one.conf" || fail "the configuration's file could not be touched"
+    else
+        tap_text "wg-import-one.conf" || fail "the configuration's file could not be picked"
+    fi
+}
+pick_file
 within 20 has_id tunnel-confirm || fail "no confirmation after the file was picked"
 shown=$(screen_text)
 grep -q "Server: $HOST, port $WGLAB_PORT\." <<<"$shown" || fail "the confirmation does not name the server"
@@ -526,25 +533,29 @@ documents_pick() {
     documents_item "" "$PICTURE, " || documents_item "$PICTURE" "" || fail "$PICTURE could not be picked on the documents screen"
     DUMP=$kept
 }
-case $picker in
-    *documentsui) documents_pick ;;
-    *)
-        within 20 tap_desc_prefix "Photo taken on [^\"]*$taken_at" || fail "the photo picker shows no picture taken at $at"
-        # Android 17's picker does not hand the picture over at the tap, though the app asks for one alone
-        # (PickVisualMedia; the picker's log says selectionLimit=1): the tap selects it ("Selected Photo taken on ...")
-        # and shows the selection bar, "1 photos or videos selected" with Preview and Done, and the picture goes to the
-        # app at Done (seen on dp-api37-16k, 2026-12-09, the picker left open for 30 s after the tap). There Done is
-        # tapped once this run's picture shows as the one selected.
-        picture_selected() {
-            dump_screen && grep -q "content-desc=\"Selected Photo taken on [^\"]*$taken_at" <<<"$(adb shell cat "$DUMP")"
-        }
-        if ! sdk_below 37; then
-            within 15 picture_selected || fail "Android 17's photo picker does not show the picture taken at $at as selected"
-            LAST_TAP="the photo picker's Done"
-            tap_text Done || fail "Android 17's photo picker has no Done once the picture was selected"
-        fi
-        ;;
-esac
+# Picks this run's picture on the screen that opened.
+pick_picture() {
+    case $picker in
+        *documentsui) documents_pick ;;
+        *)
+            within 20 tap_desc_prefix "Photo taken on [^\"]*$taken_at" || fail "the photo picker shows no picture taken at $at"
+            # Android 17's picker does not hand the picture over at the tap, though the app asks for one alone
+            # (PickVisualMedia; the picker's log says selectionLimit=1): the tap selects it ("Selected Photo taken on ...")
+            # and shows the selection bar, "1 photos or videos selected" with Preview and Done, and the picture goes to the
+            # app at Done (seen on dp-api37-16k, 2026-12-09, the picker left open for 30 s after the tap). There Done is
+            # tapped once this run's picture shows as the one selected.
+            picture_selected() {
+                dump_screen && grep -q "content-desc=\"Selected Photo taken on [^\"]*$taken_at" <<<"$(adb shell cat "$DUMP")"
+            }
+            if ! sdk_below 37; then
+                within 15 picture_selected || fail "Android 17's photo picker does not show the picture taken at $at as selected"
+                LAST_TAP="the photo picker's Done"
+                tap_text Done || fail "Android 17's photo picker has no Done once the picture was selected"
+            fi
+            ;;
+    esac
+}
+pick_picture
 # Where no confirmation came, the screen's own words say which of the decoder's outcomes it was (QrDecode.Failure, one
 # sentence each: no code, not a picture, too large, too long, too slow, the reader stopped); on CI runs 45591465112 and
 # 50533802716 it was no code, which ZXing's detector gave for about one clean code in a hundred (the decoder's fix).
@@ -885,6 +896,226 @@ workload --es tcp "$HOST:$((PORT + 3))"
 sentinel_saw_tcp() { grep -q '^tcp$' <<<"$(sentinel_since)"; }
 within 10 sentinel_saw_tcp || fail "after the choice the app did not go its way: nothing reached the sentinel directly"
 echo "ok: with key A gone and the marker present, the network part held every app with one notification at a time naming no configuration, the settings' then the configurations'; let go on its screen, the app went its way"
+
+# 9. The three ways in with "Keep nothing on this phone" on (ADR 0047, "As built", 2027-01-01). Until then a configuration could not be added with it
+# on: Android's documents screen stands in Advanced's own task, and the lock that closed as the network screen left for it ended that task (run
+# 53154274473, Android 12 and 15). From an empty store, on the audit's screen as a user has it, with the tunnel running:
+#   a. the documents screen stays, with the lock closed beneath it; Home from it leaves it where it was; the file picked there, the code is asked
+#      first, with no word of a file; a wrong code says none either; the right one brings the confirmation;
+#   b. a picture, by the same way where Android's screen covers the page, and by the picker's sheet, which covers it in part;
+#   c. a photo, where the emulator has a camera;
+#   d. the screen turned off ends everything, with Android's screen on top and with a file waiting for the code, which then brings nothing;
+#   e. Home from the code with a file waiting ends everything too;
+#   f. the network process ended while the documents screen stands: the file is not taken, and the page says so after the code;
+#   g. the switch turned on while the documents screen stands ends both.
+# The phone has a PIN meanwhile, as such a user's has: with the setting on, a configuration is kept under a key that needs an unlocked phone, and
+# Android 12 to 14 make none without a screen lock (step 5b). The panic app's lock and a wipe end every task by one call (ScreenProtection.finishTasks);
+# verify-profile.sh has them, with no screen of Android's on top.
+LOCK_CODE=482913
+locked_began=$SECONDS
+types() { tap_id "$1" && sleep 1 && adb shell input text "$2" </dev/null && sleep 1 && keyboard_away; }
+gives_code() { within 15 has_id lock-code && types lock-code "$1" && tap_id lock-open; }
+opens_lock() { gives_code "$LOCK_CODE" && within 20 gone_id lock-code; }
+# The network screen with the lock open, the code given where it is asked.
+unlocked_screen() {
+    network_screen
+    if within 3 has_id lock-code; then opens_lock || fail "the right code did not open the network screen"; fi
+    scroll_to_top
+}
+lock_closed() { [ "$(sed -n 's/^ *profile-lock //p' <<<"$(dump profile-state)" | cut -d' ' -f4)" = false ]; }
+# What the page was read as at its last leaves, in the debug builds' own words.
+leaves_said() { tag_log DatapavanLeave | tail -3 | paste -sd';' -; }
+# Whether the screen in front is one of Android's for a file or a picture, or the camera's.
+androids_screen() { grep -qiE '^[^/]*(documentsui|photopicker|providers\.media|camera)' <<<"$(resumed_and_focused | sed -n 1p)"; }
+# It is in front, and Advanced's screens are still beneath it.
+androids_screen_stands() { androids_screen && ! no_screen_listed "$PKG"; }
+# Nothing of Advanced's is left on any task, nor what stood on top of one.
+all_ended() { no_screen_listed "$PKG" && ! androids_screen; }
+# The code's page says nothing of what was chosen, by name or in words.
+nothing_told() {
+    local text
+    text=$(screen_text)
+    [ -n "$text" ] && ! grep -qiE 'wg-import|tunnel-confirm|tunnel-message|your choice|WireGuard|QR' <<<"$text"
+}
+code_or_confirmation() { has_id lock-code || has_id tunnel-confirm; }
+# After the right code, no confirmation, which would take the whole screen, and no photo's file: nothing of what was chosen before.
+nothing_waits() {
+    unlocked_screen
+    sleep 3
+    gone_id tunnel-confirm && no_capture
+}
+# The screen turned off and on, and the phone unlocked as its user does.
+off_and_unlocked() {
+    adb shell input keyevent KEYCODE_SLEEP </dev/null
+    sleep 3
+    unlock_by_pin "$PIN" || fail "the phone's keyguard stayed after its PIN (it shows, it is on its way out: $(keyguard_state))"
+}
+# What Android's list of recent tasks holds of Advanced: whether its task is still marked as left out of it, and whether the part Android calls
+# visible, where the version prints one, names it. Said, not judged.
+recents_said() {
+    local recents visible
+    recents=$(adb shell dumpsys activity recents </dev/null | tr -d '\r')
+    visible=$(sed -n '/Visible recent tasks/,$p' <<<"$recents")
+    echo "measure: $1, Advanced's task is $(in_recents "$PKG" && echo "NOT left out of" || echo "left out of") Android's recent tasks; among those Android calls visible it is $(
+        if [ -z "$visible" ]; then echo "not said"; elif grep -qF "$PKG" <<<"$visible"; then echo "listed"; else echo "not listed"; fi)"
+}
+opens_files() { opens_picker tunnel-add-file || fail "$1: the network screen's button for a file opened nothing in three taps"; }
+picks_file() {
+    opens_files "$1"
+    pick_file
+    within 15 has_id lock-code || fail "$1: the code was not asked after the file was picked ($(leaves_said))"
+}
+
+clear_data "$PKG" || fail "the data of $PKG was not cleared"
+allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
+sdk_below 37 || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK </dev/null
+adb shell cmd locale set-app-locales "$PKG" --locales en >/dev/null 2>&1 </dev/null || true
+PIN=4927
+adb shell locksettings set-pin "$PIN" >/dev/null </dev/null
+setup_done "$PKG"
+adb shell run-as "$PKG" sh -c "'printf on > /data/data/$PKG/no_backup/profile'" </dev/null
+clear_log
+# As the app's icon starts it, which also brings its task back as it was left.
+by_icon() { start_w -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -n "$PKG/org.visadahyu.datapavan.MainActivity" >/dev/null; }
+by_icon
+within 60 has_id nav-summary || fail "the audit did not open with the setting on"
+start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+within 20 vpn_up || fail "the tunnel did not come up with the setting on: $VPN_READ"
+within 15 has_id lock-set-code || fail "with the setting on and no code, the network screen asks for none"
+types lock-set-code "$LOCK_CODE" && types lock-set-again "$LOCK_CODE" && tap_id lock-set-save || fail "the code could not be set"
+within 20 gone_id lock-set-code || fail "the code was not set"
+
+# a.
+unlocked_screen
+opens_files "with the setting on"
+sleep 5
+androids_screen_stands || fail "with the setting on, the documents screen did not stay: $(resumed_and_focused | paste -sd' ' -) ($(leaves_said))"
+lock_closed || fail "the lock is open while the documents screen stands"
+recents_said "with the documents screen in front"
+adb shell input keyevent KEYCODE_HOME </dev/null
+sleep 3
+! no_screen_listed "$PKG" || fail "Home from the documents screen ended Advanced's task: the record says that it lies behind until the screen turns off"
+lock_closed || fail "the lock is open after Home from the documents screen"
+recents_said "after Home from the documents screen"
+by_icon
+within 10 androids_screen_stands || fail "the app's icon did not bring the documents screen back: $(resumed_and_focused | paste -sd' ' -)"
+pick_file
+within 15 has_id lock-code || fail "the code is not asked after the file was picked ($(leaves_said))"
+nothing_told || fail "before the code, the page tells of what was chosen"
+gives_code 000000 || fail "the wrong code could not be typed"
+within 10 has_id lock-said || fail "the wrong code was not refused"
+nothing_told || fail "after a wrong code, the page tells of what was chosen"
+opens_lock || fail "the right code did not open the network screen"
+within 25 has_id tunnel-confirm || fail "with the setting on, no confirmation after the file was picked and the code given ($(leaves_said))"
+grep -q 'text="wg-import-one"' <<<"$(screen_text)" || fail "the confirmation is not the picked file's"
+save_confirmation
+within 15 store_has 1 "^tunnel-slot 1 default - name known set routes 1$" || fail "with the setting on, the configuration is not kept and set: $(store_line 1)"
+echo "ok: with the setting on, a file picked on the documents screen, after Home and back, waited for the right code, told nothing before it, and was added"
+
+# b.
+unlocked_screen
+opens_picker tunnel-add-picture || fail "with the setting on, the picture's button opened nothing in three taps"
+within 20 picker_opened || fail "with the setting on, the picture's button opened no picker"
+sleep 5
+androids_screen_stands || fail "with the setting on, the picture's screen did not stay ($(leaves_said))"
+case $picker in
+    *documentsui) ;;
+    *)
+        # The picker's sheet covers the page in part, so the page leaves only at Home, and Home ends everything where Android says that the page's
+        # task left the screen (Android 12L and later; before, as after Home from the documents screen).
+        adb shell input keyevent KEYCODE_HOME </dev/null
+        if sdk_below 32; then
+            sleep 3
+            echo "  note: after Home from the picker on this version, Advanced's task is $(no_screen_listed "$PKG" && echo ended || echo "still there")"
+        else
+            within 10 all_ended || fail "Home from the photo picker did not end Advanced's tasks ($(leaves_said))"
+        fi
+        unlocked_screen
+        opens_picker tunnel-add-picture || fail "the picture's button opened nothing the second time"
+        within 20 picker_opened || fail "the picture's button opened no picker the second time"
+        ;;
+esac
+pick_picture
+within 30 code_or_confirmation || fail "after the picture was picked, neither the code nor the confirmation ($(leaves_said))"
+if has_id lock-code; then
+    nothing_told || fail "before the code, the page tells of the picture"
+    opens_lock || fail "the right code did not open the network screen after the picture"
+fi
+within 30 has_id tunnel-confirm || fail "with the setting on, no confirmation after the picture was picked ($(leaves_said))"
+confirmation_end && swipe_up && has_id tunnel-cancel && tap_dumped_id tunnel-cancel || fail "the picture's confirmation could not be cancelled"
+echo "ok: with the setting on, a picture picked on $picker came to its confirmation"
+
+# c.
+unlocked_screen
+tap_tag tunnel-add-camera || fail "with the setting on, the network screen has no way to take a photo"
+if within 15 has_id "$CAMERA_SHUTTER"; then
+    sleep 3
+    androids_screen_stands || fail "with the setting on, the camera's screen did not stay ($(leaves_said))"
+    [ -n "$(capture_left)" ] || fail "no file waits for the camera's photo"
+    tap_dumped_id "$CAMERA_SHUTTER"
+    within 15 has_id "$CAMERA_DONE" || fail "the camera did not offer its photo"
+    tap_dumped_id "$CAMERA_DONE"
+    within 15 has_id lock-code || fail "the code is not asked after the photo ($(leaves_said))"
+    nothing_told || fail "before the code, the page tells of the photo"
+    opens_lock || fail "the right code did not open the network screen after the photo"
+    within 30 confirmation_or_refusal || fail "with the setting on, the camera's photo was not read after the code"
+    if has_id tunnel-confirm; then confirmation_end && swipe_up && has_id tunnel-cancel && tap_dumped_id tunnel-cancel; fi
+    echo "ok: with the setting on, the camera's photo was read after the code"
+else
+    echo "SKIPPED the camera's photo with the setting on: this emulator has no camera; that its file goes is checked"
+    adb shell input keyevent KEYCODE_BACK </dev/null
+    sleep 2
+    unlocked_screen
+fi
+within 10 no_capture || fail "with the setting on, the camera's photo was not deleted: $(capture_left)"
+
+# d.
+unlocked_screen
+opens_files "before the screen turns off"
+sleep 3
+androids_screen_stands || fail "the documents screen did not stay before the screen's turning off ($(leaves_said))"
+off_and_unlocked
+within 20 all_ended || fail "the screen's turning off did not end Advanced's tasks with the documents screen on top: $(resumed_and_focused | paste -sd' ' -)"
+nothing_waits || fail "after the screen turned off on the documents screen, something of the request is still there"
+picks_file "before the screen turns off at the code"
+off_and_unlocked
+within 20 all_ended || fail "the screen's turning off did not end Advanced's tasks with a file waiting for the code"
+nothing_waits || fail "a file chosen before the screen turned off came after the code"
+echo "ok: the screen's turning off ended everything, with the documents screen on top and with a file waiting for the code, and the code then brought nothing"
+
+# e.
+picks_file "before Home at the code"
+adb shell input keyevent KEYCODE_HOME </dev/null
+within 10 all_ended || fail "Home at the code, with a file waiting, did not end Advanced's tasks ($(leaves_said))"
+nothing_waits || fail "a file chosen before Home at the code came after it"
+echo "ok: Home at the code ended everything, and the file did not come after it"
+
+# f.
+opens_files "before the network process ends"
+sleep 3
+end_network_process "$PKG" || fail "the network process could not be ended"
+within 30 vpn_up || fail "the tunnel did not come back after its process ended: $VPN_READ"
+androids_screen_stands || fail "the documents screen did not outlive the network process"
+pick_file
+within 20 has_id lock-code || fail "after the process ended, the page made anew does not ask for the code"
+nothing_told || fail "before the code, the page made anew tells of what was chosen"
+opens_lock || fail "the right code did not open the page made anew"
+scroll_to "Android closed Datapavan while you were choosing" || fail "the page made anew does not say that the choice was not kept"
+! has_id tunnel-confirm || fail "a file chosen for a process that had ended was taken"
+echo "ok: the network process ended while the documents screen stood, the file was not taken, and the page said so after the code"
+
+# g.
+profile_while_running "$PKG" off || fail "the setting could not be turned off"
+unlocked_screen
+opens_files "before the setting is turned on"
+sleep 3
+profile_while_running "$PKG" on || fail "the setting could not be turned on"
+within 10 all_ended || fail "the setting turned on did not end the documents screen and its task: $(resumed_and_focused | paste -sd' ' -)"
+nothing_waits || fail "a request made before the setting was turned on is still there"
+recents_said "at the end"
+echo "ok: the setting turned on while the documents screen stood ended both"
+adb shell locksettings clear --old "$PIN" >/dev/null </dev/null && PIN=""
+echo "  (step 9 took $((SECONDS - locked_began)) s)"
 no_crash_since "$run_mark" || fail "$(crash_said $? verify-wireguard-import.sh "$PKG")"
 echo "ok: no crash"
 

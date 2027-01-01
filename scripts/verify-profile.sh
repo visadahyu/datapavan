@@ -366,19 +366,6 @@ screen_in_task() {
     screens=$(adb shell dumpsys activity activities </dev/null | tr -d '\r') || return 2
     grep -q "ActivityRecord{[0-9a-f]* u0 $PKG/$1 t$2}" <<<"$screens"
 }
-# Whether Android lists a task of the package $1 in Recents that is not excluded.
-in_recents() {
-    local line flags
-    # Each task's base intent, "intent={flg=0x... cmp=PACKAGE/...}" on Android 10 to 17: a task of the package counts
-    # unless its flags hold FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS (0x00800000), which setExcludeFromRecents sets.
-    while IFS= read -r line; do
-        case $line in *"intent={"*"cmp=$1/"*) ;; *) continue ;; esac
-        flags=$(sed -n 's/.*intent={flg=\(0x[0-9a-f]*\).*/\1/p' <<<"$line")
-        [ -z "$flags" ] && return 0
-        [ $((flags & 0x00800000)) -eq 0 ] && return 0
-    done < <(adb shell dumpsys activity recents </dev/null | tr -d '\r')
-    return 1
-}
 # Whether the input method's dump holds the code's field (a number password, inputType 0x12), or a field of the input
 # type $2, with IME_FLAG_NO_PERSONALIZED_LEARNING (0x1000000) among its options.
 no_learning() {

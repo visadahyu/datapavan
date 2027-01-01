@@ -323,6 +323,20 @@ old_screens_gone() {
     within 10 no_screen_listed "$pkg" || echo "note: Android still lists a screen of $pkg 10 s after its processes ended" >&2
 }
 
+# Whether Android lists a task of the package $1 in Recents that is not excluded.
+in_recents() {
+    local line flags
+    # Each task's base intent, "intent={flg=0x... cmp=PACKAGE/...}" on Android 10 to 17: a task of the package counts
+    # unless its flags hold FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS (0x00800000), which setExcludeFromRecents sets.
+    while IFS= read -r line; do
+        case $line in *"intent={"*"cmp=$1/"*) ;; *) continue ;; esac
+        flags=$(sed -n 's/.*intent={flg=\(0x[0-9a-f]*\).*/\1/p' <<<"$line")
+        [ -z "$flags" ] && return 0
+        [ $((flags & 0x00800000)) -eq 0 ] && return 0
+    done < <(adb shell dumpsys activity recents </dev/null | tr -d '\r')
+    return 1
+}
+
 # Clears the data of the package $1 ($PKG by default) only once Android lists no screen of it: the package is
 # force-stopped, its screens let go (no_screen_listed, at most 10 s), then cleared. A clear removes the package's tasks
 # and ends its processes, and where a task's top screen is still closing, finishing and never stopped, as the screen in
