@@ -76,9 +76,11 @@ class PickedFilesTest {
         assertNull("taken, no handshake", files.standing(1, first))
         files.saw(1, PickedFiles.Taken(first, 2_000), 0, 2_200)
         assertSame(file, files.standing(1, first))
-        // It stays once its session ended or the VPN went off.
-        files.saw(1, null, null, 900_000)
-        assertSame(file, files.standing(1, first))
+        // It stays once its session ended, the VPN went off, or the engine took the same writing again, as at the VPN's next start.
+        for (later in listOf(PickedFiles.Taken(first, 2_000), null, PickedFiles.Taken(first, 800_000))) {
+            files.saw(1, later, null, 900_000)
+            assertSame(file, files.standing(1, first))
+        }
     }
 
     @Test
@@ -117,6 +119,9 @@ class PickedFilesTest {
         answered()
         files.saved(1, null, second)
         assertNull("from a picture", files.standing(1, second))
+        answered()
+        files.saved(1, null, first)
+        assertNull("not only hidden by the mark: forgotten", files.standing(1, first))
         answered()
         // Saved from another file: that one's handshake is waited for.
         files.saved(1, picked(), second)
@@ -235,6 +240,7 @@ class PickedFilesTest {
     @Test
     fun a_hostile_name_breaks_no_sentence() {
         assertEquals("wg-nl 12.conf", PickedFile.shownName("wg-nl 12.conf"))
+        assertEquals("wg.conf", PickedFile.shownName("  wg.conf \n"))
         assertEquals("fnoc.gw a b", PickedFile.shownName("\u202Efnoc.gw\u2069 \n\n a\u2028b\u200F\u0007"))
         for (empty in listOf(null, "", "  ", "\n", "\u200F\u202E\u2066", "\u2029\u00A0")) assertNull(PickedFile.shownName(empty))
         val long = PickedFile.shownName("a".repeat(5_000) + "-the-end.conf")!!
