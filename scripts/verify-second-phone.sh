@@ -11,7 +11,8 @@
 #    say the same of a new question. Android 10's emulator does not tell the state of the start, and there the check says that.
 # 4. The same answer again is refused, since the question had its answer; so is an old answer to a new question.
 # 5. A picture without a code, a file that is no picture, a code that is not ours and a missing code are told apart, and none is a result.
-# 6. Basic answers its own question, with AndroidFreshKeys as Advanced did.
+# 6. Basic answers its own question, with AndroidFreshKeys as Advanced did. Its codes are read as frames of the live camera: through the memory that the
+#    app shares with the isolated process.
 # 7. No key of an answer is left in either app. One that a killed process left is gone soon after the next start, in each edition.
 # 8. The pages of the phone that is checked, in Advanced, from its settings: the words of care first; the digits typed; the codes held, stepped
 #    and made larger; a rotation leaves the answer; the end.
@@ -19,14 +20,21 @@
 #    picker opened. Basic's process is killed there, as Android does for memory: back from the picker the digits and the code read are still
 #    there. The other codes make the result, with the limits under it, which a rotation leaves. The codes come from the lab's folder, handed
 #    over as the picker hands them, since no emulator photographs another, and Android gives no picture of a protected screen.
-# 10. The phone's own camera, where the emulator has one: its photo is read and deleted. A photo from before a start goes under "Keep nothing on this
-#    phone", and stays without it for the page that may come back.
-# 11. No process of the readers' outlives its check, and neither app crashed.
+# 10. The live camera, where the emulator has one: what it is for stands on the page before Android asks; a no leaves the pictures and is asked nothing more;
+#    a yes turns it on, and it says "No code seen" of a scene without one. It goes off as the page is left, behind another app, behind the notifications
+#    and with the screen, and comes back with the page alone. Once no check is open the permission is given back, from Android 13 on. On an emulator without
+#    a camera there is no "Scan".
+# 11. The phone's own camera app, which Android opens for Basic only while it holds that permission: its photo is read and deleted. A photo from before a start
+#    goes under "Keep nothing on this phone", and stays without it for the page that may come back.
+# 12. With SCENE, the live camera reads a whole answer: SCENE names the file on this computer that the emulator shows its camera
+#    (`emulator -camera-back imagefile:FILE`), and the codes are laid into it one after the other. Without it no code is ever seen by a live camera here, and
+#    the last lines say so.
+# 13. No process of the readers' outlives its check, and neither app crashed.
 #
 # Only for emulators. It puts no app there: both editions' debug builds of this tree have to be on it already, Basic's as smoke.sh leaves
 # it and Advanced's as smoke-network.sh does (the proxies shard, scripts/emulator-shard.sh).
 #
-#   scripts/verify-second-phone.sh
+#   [SCENE=FILE] scripts/verify-second-phone.sh
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -199,10 +207,11 @@ says '^picture odd-3.png Code\(read=NOT_OURS, have=0, count=0\)$' || fail "a cod
 says "^picture odd-4.png Code\\(read=NEW, have=1, count=$LARGE\\)\$" || fail "a code of the answer was not read"
 says '^result NotMade\(why=UNREADABLE,' || fail "an answer with codes missing made a result"
 
-echo "== Basic answers"
+echo "== Basic answers, and its codes are read as frames of the live camera"
 answers "$BASIC"
 carry_codes "$BASIC" answer "$MEDIUM" own
-tell "$BASIC" verifier-check own
+tell "$BASIC" verifier-check own frames
+[ "$(grep -c '^picture own-.*read=NEW' <<<"$SAID")" = "$MEDIUM" ] || fail "Basic did not read each of the $MEDIUM codes as a frame"
 judged BASIC || fail "Basic's answer was not read"
 
 echo "== No key is left, and one that a killed process left goes at the next start"
@@ -373,6 +382,13 @@ within 10 scroll_to_id_from_top second-be-checked || fail "the end does not lead
 no_keys "$ADVANCED" || fail "Advanced holds a key of the answer that its pages gave"
 
 echo "== The pages: Basic checks"
+# As a phone has it on which nobody was asked for the camera yet. Android 10 has no word for the second part.
+CAMERA=android.permission.CAMERA
+adb shell pm revoke "$BASIC" "$CAMERA" </dev/null >/dev/null 2>&1 || true
+adb shell pm clear-permission-flags "$BASIC" "$CAMERA" user-set user-fixed </dev/null >/dev/null 2>&1 || true
+camera_held() { grep -q "$CAMERA: granted=true" <<<"$(adb shell dumpsys package "$BASIC" </dev/null | tr -d '\r')"; }
+camera_not_held() { ! camera_held; }
+camera_not_held || fail "Basic holds the camera before anybody was asked"
 start_audit "$BASIC" || fail "Basic did not open"
 open_tab phone || fail "Basic has no page of the phone"
 scroll_to_id_from_top second-check-other || fail "the phone's page has no way to check another phone"
@@ -446,11 +462,94 @@ press second-to-reading
 page second-read 10 "the digits do not lead to the reading again"
 no_photos() { [ -z "$(adb shell "run-as $BASIC ls cache/code-photos 2>/dev/null" </dev/null | tr -d '\r')" ]; }
 
-echo "== The phone's own camera"
+# An emulator without a camera offers none of this, and has a check of its own further down.
+has_camera() { grep -qE 'Number of camera devices: [1-9]' <<<"$(adb shell dumpsys media.camera </dev/null | tr -d '\r')"; }
+# Whether Basic has a camera open now, by the word of Android's own camera service.
+camera_on() { grep -q "Client Package Name: $BASIC," <<<"$(adb shell dumpsys media.camera </dev/null | tr -d '\r')"; }
+camera_off() { ! camera_on; }
+aim() { said_by second-aim; }
+sees_nothing() { [ "$(aim)" = "No code seen" ]; }
+DENY=com.android.permissioncontroller:id/permission_deny_button
+camera_asked() { has_id "$DENY"; }
+# Yes to Android's question, which has another button for it on each side of Android 11.
+camera_allowed() {
+    dump_screen || return 1
+    tap_dumped_id com.android.permissioncontroller:id/permission_allow_foreground_only_button || tap_dumped_id com.android.permissioncontroller:id/permission_allow_button
+}
+# The camera is on again with the page, and sees.
+scans_again() {
+    page second-scanning 20 "$1 the live camera's page was gone"
+    within 20 camera_on || fail "$1 the camera did not come back with its page"
+}
+
+echo "== The live camera"
+if has_camera; then
+    scroll_to "Android first asks you to allow the camera" || fail "the page does not say what the camera is for before it is asked for"
+    scroll_to "Datapavan keeps no picture of it" || fail "the page does not say that no picture is kept"
+    if [ "$SDK" -ge 33 ]; then scroll_to "Datapavan gives the permission back" || fail "the page does not say what becomes of the permission"
+    else scroll_to "Datapavan cannot give the permission back" || fail "the page does not say that the permission stays"; fi
+    scroll_to_id second-read-pick || fail "the page has no way to choose pictures"
+    ! has_id second-read-photo || fail "the page offers the camera app, which Android does not open for an app without the permission"
+    camera_off || fail "the camera is on before anybody asked for it"
+    scroll_to_top
+    press second-scan
+    within 20 camera_asked || fail "Scan asked for nothing"
+    tap_dumped_id "$DENY"
+    within 20 has_id second-refused || fail "after a no the page does not say how to go on"
+    echo "  $(said_by second-refused | cut -c1-90)..."
+    turned 1
+    page second-read 20 "after a rotation the page of the reading was gone"
+    turned 0
+    ! camera_asked || fail "after a no the page asked again by itself"
+    camera_not_held && camera_off || fail "after a no Basic has the camera"
+    scroll_to_id second-read-pick || fail "after a no the way with pictures is gone"
+    scroll_to_top
+    press second-scan
+    within 20 camera_asked || fail "a second tap on Scan asked for nothing"
+    camera_allowed || fail "Android's question has no yes"
+    page second-scanning 20 "after a yes there is no live camera"
+    secure "$BASIC"
+    within 20 camera_on || fail "the live camera's page is open and the camera is not"
+    if [ -z "${SCENE:-}" ]; then
+        # Of a frame that went from the camera through the shared memory to the isolated process, and came back as words.
+        within 30 sees_nothing || fail "of a scene without a code the page says: $(aim)"
+    fi
+    echo "  $(aim)"
+    adb shell input keyevent KEYCODE_HOME </dev/null
+    within 10 camera_off || fail "behind the home screen the camera stayed on"
+    front "$BASIC"
+    scans_again "back from the home screen"
+    adb shell cmd statusbar expand-notifications </dev/null
+    within 10 camera_off || fail "behind the notifications the camera stayed on"
+    adb shell cmd statusbar collapse </dev/null
+    scans_again "back from the notifications"
+    adb shell input keyevent KEYCODE_SLEEP </dev/null
+    within 10 camera_off || fail "with the screen off the camera stayed on"
+    screen_off_on
+    front "$BASIC"
+    scans_again "with the screen on again"
+    turned 1
+    scans_again "after a rotation"
+    turned 0
+    scans_again "after the second rotation"
+    press second-scan-end
+    page second-read 10 "the live camera does not lead back to the reading"
+    within 10 camera_off || fail "back on the page of the reading the camera is on"
+    [ -z "$some" ] || within 10 some_read || fail "the live camera cost the code read before: $(said_by second-count) $(said_by second-said)"
+    echo "  off behind another app, the notifications and a dark screen, and with its page"
+else
+    scroll_to_top
+    ! has_id second-scan || fail "a phone without a camera offers to scan"
+    scroll_to_id second-read-pick || fail "the page has no way to choose pictures"
+    ! has_id second-scan && ! has_id second-read-photo || fail "a phone without a camera offers one"
+    echo "NOT RUN: the live camera, Android's question and the giving back: this emulator has no camera (CI's run with -camera-back none)"
+fi
+
+echo "== The phone's own camera app"
 # A photo of whatever the emulator's camera shows, which is no code: said so, and the codes read before stay. An emulator without a camera is left out here:
 # its camera app crashes as it opens, and Android then ends the screen beneath it too ("force-crash", CI run 53041072769 on Android 12 and 14).
-has_camera() { grep -qE 'Number of camera devices: [1-9]' <<<"$(adb shell dumpsys media.camera </dev/null | tr -d '\r')"; }
 if has_camera; then
+    # There now, since Basic holds the permission.
     press second-read-photo
     within 30 has_id com.android.camera2:id/shutter_button || fail "the camera did not open"
     ! no_photos || fail "no file of Basic's waits for the camera's photo"
@@ -492,7 +591,61 @@ page "$result" 10 "back from the page on a mistake the result was gone"
 press second-leave
 within 10 scroll_to_id_from_top second-check-other || fail "the result does not lead back to the phone's page"
 no_photos || fail "a photo is left in Basic's cache"
+if has_camera; then
+    # No check is open any more. Android takes the permission once Basic is not in front, and ends its processes; where it takes its time, they are ended here.
+    adb shell input keyevent KEYCODE_HOME </dev/null
+    if [ "$SDK" -ge 33 ]; then
+        if within 60 camera_not_held; then echo "  the permission was given back"; else
+            adb shell am kill "$BASIC" </dev/null
+            within 60 camera_not_held || fail "the permission was not given back"
+            echo "  the permission was given back once Basic's processes had ended"
+        fi
+    else
+        camera_held || fail "the permission is gone on a version of Android that has no way to give it back"
+        echo "NOT RUN on API level $SDK: giving the permission back, which Android has from 13 on"
+    fi
+fi
+if [ -n "${SCENE:-}" ]; then
+    echo "== The live camera reads an answer, whose codes are laid into its scene"
+    has_camera || fail "SCENE is given, and the emulator has no camera"
+    adb shell pm grant "$BASIC" "$CAMERA" </dev/null
+    start_audit "$BASIC" || fail "Basic did not open again"
+    open_tab phone || fail "Basic has no page of the phone"
+    scroll_to_id_from_top second-check-other || fail "the phone's page has no way to check another phone"
+    press second-check-other
+    press second-go-on
+    page second-ask 10 "after the yes there are no digits"
+    DIGITS=$(question)
+    tell "$ADVANCED" verifier-answer "$DIGITS"
+    LARGE=$(codes_of large)
+    [ "${LARGE:-0}" -ge 1 ] || fail "Advanced did not answer"
+    front "$BASIC"
+    page second-ask 20 "Basic did not come back to its digits"
+    press second-to-reading
+    page second-read 10 "the digits do not lead to the reading"
+    # The camera is opened anew for each code: the emulator reads the file then.
+    scanned() { [ "$(said_by second-count)" = "Codes read: $1 of $LARGE" ]; }
+    for at in $(seq 1 "$LARGE"); do
+        adb exec-out run-as "$ADVANCED" cat "$LAB/large-$at.png" >"$SCENE" </dev/null
+        scroll_to_top
+        press second-scan
+        if [ "$at" = "$LARGE" ]; then page "$result" 90 "the live camera read no whole answer"; else
+            page second-scanning 20 "Scan did not open the live camera"
+            within 60 scanned "$at" || fail "code $at stands before the camera, and the page says: $(aim) $(said_by second-count)"
+            echo "  $(said_by second-count)"
+            press second-scan-end
+            page second-read 10 "the live camera does not lead back to the reading"
+        fi
+    done
+    within 10 camera_off || fail "the answer is read and the camera is still on"
+    press second-leave
+    within 10 scroll_to_id_from_top second-check-other || fail "the result does not lead back to the phone's page"
+else
+    echo "NOT RUN: a code that a live camera sees: no SCENE is given (an emulator with -camera-back imagefile:FILE, and that file)"
+fi
 if ! has_camera; then
+    # Basic may open the camera app only while it holds the permission, which nobody can give it by "Scan" here.
+    adb shell pm grant "$BASIC" "$CAMERA" </dev/null
     # The app's screen may be ended with the camera's here: whatever becomes of the page, no file is left.
     press second-check-other
     press second-go-on
@@ -508,6 +661,7 @@ if ! has_camera; then
 fi
 
 echo "== A photo from before a start: gone under \"Keep nothing on this phone\", where no page comes back for it, and else left for its page"
+adb shell pm revoke "$BASIC" "$CAMERA" </dev/null >/dev/null 2>&1 || true
 kept_before=$(adb shell run-as "$BASIC" cat no_backup/profile </dev/null 2>/dev/null | tr -d '\r')
 begun_with() {
     adb shell am force-stop "$BASIC" </dev/null
