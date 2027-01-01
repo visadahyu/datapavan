@@ -6,6 +6,28 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Advanced: **internet per app** (ADR 0067). On an app's page you choose "Internet allowed", "Internet only while you use it" or "No internet", and, where it has internet,
+  "Not on mobile data" or "Not on Wi-Fi". What is refused is refused before anything leaves the phone. Nothing is limited until you choose it. One tap on
+  the app's row in "Now" allows it for an hour, and its page for good.
+  - "While you use it" means on the screen, or left at most 30 seconds ago. Music, directions or a call can count too, by a switch for each app. It needs usage access.
+  - It holds only while Datapavan's VPN is on, and not in the moments when Android takes the VPN away. Another app can still fetch something for a limited one: messages that Google
+    Play services bring, a page that opens in the browser.
+  - While any app is limited, traffic that Android names no app for is refused too, which can break something in another app. "Now" says how much that was, and a switch lets it through.
+- Advanced: **apps installed from now on** (ADR 0070). One setting gives every new app the choice you made, from its first packet: "Internet only while you use it" or "No internet". It is off until you choose.
+  For it, Datapavan keeps a list of the apps on the phone with the time each was installed, sealed like the choices.
+- Advanced: **"The last seven days"** (ADR 0069), a page opened from "Now": what Datapavan could see and for how many of the hours, what is new, and which apps sent something while they were not on your screen.
+  It needs the connection log to keep 30 days. It is no check for spying apps, and says so.
+- Advanced: **"Ask the maker what was sent"** (ADR 0068). On an app's page, Datapavan writes a letter to the app's maker that asks, under the GDPR's Article 15, what happened with the data that went to the trackers it saw the app
+  contact. You read it, change it and send it yourself from your own mail app: Datapavan sends nothing and keeps no copy. The letter is in English. The law is that of the EU and the EEA, and many makers do not answer, or not in full.
+- Both editions: **a second phone can check this one** (ADR 0071). Basic on another phone shows 24 digits. This phone's secure hardware signs its answer, shown as QR codes, and the other phone says whether the bootloader is
+  locked, how old the updates are and whether the app that answered is a genuine Datapavan. It works with no network and sends nothing.
+  - For reading the codes, Basic asks for the camera. It asks only on the phone that checks.
+  - It does not find spying apps, nor a break-in that leaves the bootloader locked. At a first check, it cannot tell whether the answer came from the phone in front of you.
+- Both editions: **a phone that was checked can be recognised at the next check,** if its user taps so. Basic remembers such a phone after a tap too, and says at the next check whether the same key answered and what
+  changed. Nothing is kept on either phone without that. Tested on Android's emulators: no phone's own hardware has shown it yet.
+
 ### Fixed
 
 - Advanced: **a WireGuard configuration can be added from a file with "Keep nothing on this phone" on.** Since 0.2.0, Android's screen for choosing the
