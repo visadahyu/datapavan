@@ -82,6 +82,41 @@ class SecondPhoneSourcesTest {
     }
 
     /**
+     * Two people may be looking at the page for the digits (ADR 0071, decision 8, as the maintainer decided it on 2027-01-01): it reads the setting "Keep nothing on this phone" nowhere, so
+     * that its words, its buttons and their tags are one and the same. Behind the button the page without a choice stands in the place of each page that speaks of a new key, has no yes, and
+     * names the setting after a tap on "Why?" alone, for a screen reader too, since what is not drawn is in no tree.
+     */
+    @Test
+    fun theSettingIsNamedBehindATapAlone() {
+        val pages = sources.getValue("SecondPhoneScreens.kt")
+        fun body(source: String, head: String) = source.substringAfter(head).substringBefore("\n}\n").also { assertTrue(head, it.length in 200 until source.length / 2) }
+        val digits = body(pages, "private fun DigitsPage(")
+        for (word in listOf("Profile", "keepsNothing", "second_here_setting", "second_no_choice", "noChoice", "profile_")) assertFalse(word, word in digits)
+        // By their indentation too, which a condition around them would change.
+        val depth = digits.lines().filter { "second-choose" in it || "underTheDigits()" in it }
+        assertEquals(
+            "its words and its button, under no condition but the digits themselves",
+            listOf(
+                "                for (words in SecondPhoneWords.underTheDigits()) Words(words)",
+                "                    Other(R.string.second_choice_open, \"second-choose\", enabled = digits is Question.Typed.Whole && idle) { if (digits is Question.Typed.Whole) flow.choose(digits.question) }",
+            ),
+            depth,
+        )
+        assertEquals("the setting is read once on the phone that is checked", 1, Regex("""\bProfile\.state\b""").findAll(pages).count())
+        stands("for the pages that speak of a new key", "    if (keepsNothing && now.step in NEW_KEYS) {\n        NoChoicePage(flow, insets, onBack)\n        return\n    }\n", body(pages, "private fun CheckedPage("))
+        stands("these three", "private val NEW_KEYS = setOf(Checked.Step.AS_NEW, Checked.Step.NOT_AS_KNOWN, Checked.Step.CHOICE)\n", pages)
+        // The setting's name stands in one sentence, which one page draws, after the tap.
+        assertEquals(listOf("SecondPhoneMemory.kt"), naming("""\bsecond_here_setting\b"""))
+        val none = body(sources.getValue("SecondPhoneMemory.kt"), "internal fun NoChoicePage(")
+        stands("closed as it opens", "    var asks by remember { mutableStateOf(false) }\n", none)
+        stands("by its button alone", "                if (!asks) Other(R.string.second_why, \"second-why\") { asks = true }\n", none)
+        assertEquals(1, Regex("""asks = true""").findAll(none).count())
+        stands("the reason", "        item { Said(listOfNotNull(R.string.second_here_setting.takeIf { asks }), \"second-why-said\") }\n", none)
+        stands("its way on", "                Main(R.string.second_for_now, \"second-for-now\", onClick = flow::forNow)\n", none)
+        for (word in listOf("Yes", "recognise(", "second_choice_yes", "second_try_again", "second_list_unread")) assertFalse(word, word in none)
+    }
+
+    /**
      * A name that is typed for another phone is no word for this phone's keyboard to learn: in its suggestions it would outlive "Forget", whatever the setting says (the review of 3b, 7). And
      * what takes a whole list away stands apart from its entries, in place and look.
      */

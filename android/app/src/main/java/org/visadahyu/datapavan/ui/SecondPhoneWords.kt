@@ -490,6 +490,12 @@ internal object SecondPhoneWords {
         Held.Lost -> R.string.second_lost
     }
 
+    /** Under the digits, whatever the setting "Keep nothing on this phone" says: what "Go on" does, and what the button beneath is for. */
+    fun underTheDigits(): List<SecondItem> = listOf(SecondItem.Line(R.string.second_now_only), SecondItem.Line(R.string.second_choice_help))
+
+    /** Behind that button, where this phone keeps nothing: that there is no choice, and that nothing is lost by it. The reason is none of it. */
+    fun noChoice() = SecondItem.Line(R.string.second_no_choice)
+
     /** The page that says what it means to let the other phone recognise this one; [renews] where it could already. */
     fun choice(renews: Boolean): List<SecondItem> = listOfNotNull(
         SecondItem.Line(R.string.second_choice_help), SecondItem.Line(R.string.second_choice_made), SecondItem.Line(R.string.second_choice_seen), SecondItem.Line(R.string.second_choice_other),

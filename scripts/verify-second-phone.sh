@@ -37,7 +37,7 @@
 #    the last lines say so.
 # 14. The pages of the memory of both phones, by taps: Advanced is let be recognised from the page that says what that is, and Basic remembers it by the button under its result, and
 #    neither does before the tap. A later check begins at the phone's page in Basic's list, and Advanced says that it is known before it answers: no change; as a new phone, not recognised;
-#    beside values that the lab moved, a change, which is remembered by its button. Each side forgets by its list, after a question. Under the setting the choice is not there, and why is.
+#    beside values that the lab moved, a change, which is remembered by its button. Each side forgets by its list, after a question. Under the setting the button leads to a page without a choice, which names the setting after "Why?" alone.
 # 15. No process of the readers' outlives its check, and neither app crashed.
 #
 # Only for emulators. It puts no app there: both editions' debug builds of this tree have to be on it already, Basic's as smoke.sh leaves
@@ -1059,8 +1059,12 @@ if facts_told; then
 
     tell "$ADVANCED" verifier-keep-nothing on
     checked_types
-    scroll_to "With .*Keep nothing on this phone.* that phone cannot recognise this one" || fail "Advanced does not say that it cannot be recognised with the setting on"
-    ! has_id second-choose && ! scroll_to_id_from_top second-choose || fail "with the setting on the choice is there"
+    press second-choose
+    page second-no-choice 30 "with the setting on the button leads to no page that says that there is no choice"
+    screen_has "no other phone can be let recognise it" && has_id second-for-now || fail "the page without a choice does not say so, or has no way on"
+    ! has_id second-recognise && ! screen_has "Keep nothing" || fail "the page without a choice has a yes, or names the setting before anybody asked"
+    press second-why
+    within 10 screen_has "With .*Keep nothing on this phone.* that phone cannot recognise this one" || fail "asked why, the page does not say it"
     start_audit "$BASIC" || fail "Basic did not open"
     tap_id settings || fail "Basic has no settings"
     press profile-switch

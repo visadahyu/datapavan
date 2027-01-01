@@ -130,6 +130,25 @@ internal fun AsNewPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, in
     }
 }
 
+/**
+ * In the place of the choice under "Keep nothing on this phone": that there is none, and the way on. Why stands behind a tap of its own, and not before, for no screen reader either: whoever
+ * asked to be let may be looking on (ADR 0071, decision 8).
+ */
+@Composable
+internal fun NoChoicePage(flow: CheckedFlow<ParcelFileDescriptor>, insets: PaddingValues, onBack: () -> Unit) {
+    var asks by remember { mutableStateOf(false) }
+    StepPage(R.string.second_choice_open, "second-no-choice", insets, onBack) {
+        item { Words(SecondPhoneWords.noChoice()) }
+        item {
+            Buttons {
+                Main(R.string.second_for_now, "second-for-now", onClick = flow::forNow)
+                if (!asks) Other(R.string.second_why, "second-why") { asks = true }
+            }
+        }
+        item { Said(listOfNotNull(R.string.second_here_setting.takeIf { asks }), "second-why-said") }
+    }
+}
+
 /** The phones that can recognise this one: the last digits of each pair, which the other phone shows too, and no name or date (ADR 0071, decision 5). */
 @Composable
 internal fun RecognisersPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, insets: PaddingValues, onBack: () -> Unit) {

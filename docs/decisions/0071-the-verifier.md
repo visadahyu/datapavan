@@ -91,7 +91,9 @@ Nothing is remembered on the checked phone but its key, since unlocking the boot
 
 Both roles are there. The checked phone answers "for now only", as every phone does until its owner chooses otherwise, and does not offer the other choice. The verifying phone remembers until its screen turns off. Turning the setting on, a wipe and the panic answer delete the memory and the lasting keys.
 
-The verifying phone's words never name the setting. The checked phone says before the codes: "With 'Keep nothing on this phone' that phone cannot recognise this one next time. Somebody who checks often, or asks you to let it, can guess that this is on."
+The verifying phone's words never name the setting. **On the checked phone it stands behind a tap of its own** (decided by the maintainer on 2027-01-01, in the place of a sentence on the page for the digits that named it). Two people look at that page, one who reads the digits out and one who types them, so it is the
+same with the setting on and off: the same words, and the button "Let that phone recognise this one" always there. With the setting on, the page behind that button says: "On this phone, no other phone can be let recognise it. The check gives the same result without that." It has "Answer for now only" and no yes. Only a tap on
+"Why?" there says: "With 'Keep nothing on this phone' that phone cannot recognise this one next time. Somebody who checks often, or asks you to let it, can guess that this is on." A screen reader says nothing of it before that tap.
 
 ### 9. The words
 
@@ -299,7 +301,8 @@ may not be recognised at a later check though nothing changed on them. What the 
 - **A photo of the digits' code** fills them into the field and answers nothing by itself: there the choice stands, and the digits can be compared. That is one tap more than in 2a.
 - **Whether the phone that asks can recognise this one** is looked up once the digits are there, by both ways on. Where it can, that is said before anything is answered. Where the keystore does not say, nothing is answered either, by neither way, and the page says so with "Try again": taken for a no,
   this phone would answer as a new one, which the other tells as a serious warning, and nobody would have chosen it. "Answer as a new phone" leads to the same two ways, for now only and a new key, and the page says that the other phone is not told of the old one.
-- **Under "Keep nothing on this phone"** the sentence of decision 8 stands in the place of the choice, on the page for the digits. What an answer leaves on the phone is told by the answer and not by what was tapped.
+- **Under "Keep nothing on this phone"** the page without a choice (decision 8) stands in the place of each page that speaks of a new key: the choice, and "Answer as a new phone" and "This phone cannot answer as before", should the setting be turned on while one of them is open. It gives no error as the cause and no other
+  try, since neither is true. **What is left:** whoever insists on the tap still learns that something stands in the way, and can ask why; and a phone that has the setting on never answers as one that wants to be recognised. What an answer leaves on the phone is told by the answer and not by what was tapped.
 - **"Phones that can recognise this one"** is a button at the end of the first page of "Have this phone checked", in both editions, and nowhere else. No name and no date stands there.
 - **The last two digits of a pair stand in either list,** and more only where two entries of that list end the same, up to all five. Without any nobody could tell which to forget, and whoever compares the two phones compares the endings. Until the review of 3b all five stood there. They are the pair itself: whoever had the
   phone open could compose a question for it, and was told the day that the list leaves out. A screen reader spells the digits on both phones, and the tags of the entries hold no more of them. **What is left:** whoever knows a pair from elsewhere, or tries the thousand that end as the list shows, and has the phone open, is

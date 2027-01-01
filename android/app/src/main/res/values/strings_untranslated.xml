@@ -68,7 +68,10 @@
     <string name="second_choice_open">Let that phone recognise this one</string>
     <string name="second_choice_help">At a later check, that phone could then say whether the same phone answers, and what changed.</string>
 
-    <!-- In the place of the button, with the setting profile_switch on. Only the phone that is checked names it. -->
+    <!-- Behind the button second_choice_open, with the setting profile_switch on: no choice, and the reason after a tap on second_why alone, since somebody else may be looking on. Only the
+        phone that is checked names the setting, and only there. -->
+    <string name="second_no_choice">On this phone, no other phone can be let recognise it. The check gives the same result without that.</string>
+    <string name="second_why">Why?</string>
     <string name="second_here_setting">With \"Keep nothing on this phone\" that phone cannot recognise this one next time. Somebody who checks often, or asks you to let it, can guess that this is on.</string>
 
     <!-- The page with the choice. %1$s in second_choice_undo: second_list_title; %2$s: second_be_checked. -->

@@ -154,6 +154,12 @@ private fun CheckedPage(insets: PaddingValues, onLeave: () -> Unit) {
     val now by flow.state.collectAsState()
     val onBack = { if (!flow.back()) onLeave() }
     BackHandler(onBack = onBack)
+    // Read behind the taps alone that lead to a new key, and by no page before: two people look at the one with the digits (ADR 0071, decision 8).
+    val keepsNothing by Profile.state.collectAsState()
+    if (keepsNothing && now.step in NEW_KEYS) {
+        NoChoicePage(flow, insets, onBack)
+        return
+    }
     when (now.step) {
         Checked.Step.BEFORE -> StepPage(R.string.second_be_checked, "second-before", insets, onLeave) {
             words(SecondPhoneWords.beforeAnswering())
@@ -187,6 +193,9 @@ private fun CheckedPage(insets: PaddingValues, onLeave: () -> Unit) {
     }
 }
 
+/** The pages from which a new key would be made, and that say what becomes of one: under "Keep nothing on this phone" none is, and what they say would be untrue. */
+private val NEW_KEYS = setOf(Checked.Step.AS_NEW, Checked.Step.NOT_AS_KNOWN, Checked.Step.CHOICE)
+
 private fun checkedFlow(context: Context, model: SecondPhoneModel, saved: String?) = CheckedFlow<ParcelFileDescriptor>(
     { QuestionReading.read(context, it) }, { recognisersOnThisPhone(context) }, pageWorker(), { model.typed.value = it }, { standsStill(context) }, saved,
 )
@@ -203,7 +212,6 @@ private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, ty
     val camera = rememberCodeCamera(flow::picture, onNone = { noCamera = true }, onRefused = { photographs = false })
     val idle = now.work == null
     val answer = { if (digits is Question.Typed.Whole) flow.answer(digits.question) }
-    val keepsNothing by Profile.state.collectAsState()
     val keyboard = LocalSoftwareKeyboardController.current
     // What is wrong is said under the field, which the keyboard hides where the text is large: brought above it once its lines are laid out.
     val field = remember { BringIntoViewRequester() }
@@ -256,15 +264,10 @@ private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, ty
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Words(SecondItem.Line(R.string.second_now_only))
-                // Under the setting there is nothing to choose, and that is not hidden (ADR 0071, decision 8).
-                if (keepsNothing) {
-                    Words(SecondItem.Line(R.string.second_here_setting))
-                } else {
-                    Words(SecondItem.Line(R.string.second_choice_help))
-                    Buttons {
-                        Other(R.string.second_choice_open, "second-choose", enabled = digits is Question.Typed.Whole && idle) { if (digits is Question.Typed.Whole) flow.choose(digits.question) }
-                    }
+                // The same under "Keep nothing on this phone", whose page stands behind the button.
+                for (words in SecondPhoneWords.underTheDigits()) Words(words)
+                Buttons {
+                    Other(R.string.second_choice_open, "second-choose", enabled = digits is Question.Typed.Whole && idle) { if (digits is Question.Typed.Whole) flow.choose(digits.question) }
                 }
             }
         }

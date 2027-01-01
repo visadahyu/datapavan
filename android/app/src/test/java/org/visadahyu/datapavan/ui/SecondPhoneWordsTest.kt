@@ -351,7 +351,7 @@ class SecondPhoneWordsTest {
             (states + notMade).map { result(it) } + later.map { result(it) } +
             later.flatMap { told -> listOf(true, false).map { SecondPhoneWords.offer(told, it) } } + listOf(true, false).map(SecondPhoneWords::choice) +
             listOf(today, null).map { SecondPhoneWords.known(Recognisers.Known(it), today) } + listOf(SecondPhoneWords.phone(phone, listOf(phone), today), Checked.Kept.entries.map(SecondPhoneWords::after)) +
-            listOf(listOf(true, false).map(SecondPhoneWords::asNew), Checked.Kept.entries.mapNotNull(SecondPhoneWords::showing), SecondPhoneWords.recognisers())
+            listOf(SecondPhoneWords.underTheDigits(), listOf(SecondPhoneWords.noChoice()), listOf(true, false).map(SecondPhoneWords::asNew), Checked.Kept.entries.mapNotNull(SecondPhoneWords::showing), SecondPhoneWords.recognisers())
         for (item in pages.flatten().distinct()) {
             val (words, values) = when (item) {
                 is SecondItem.Heading -> item.words to 0
@@ -670,6 +670,20 @@ class SecondPhoneWordsTest {
         for (kept in listOf("makes a key", "Five digits", "the day")) assertTrue(kept, kept in text(R.string.second_choice_made))
         // The old key goes as the new answer is shown, and is of no use either where the other phone is not told to remember the new one.
         assertTrue("as soon as the new codes are shown" in text(R.string.second_choice_renews))
+    }
+
+    /**
+     * Two people look at the page for the digits: one reads them out, and the other may have asked to be let. So it says the same with "Keep nothing on this phone" on and off, and the page
+     * behind its button says what is so and not why (decided by the maintainer on 2027-01-01; the review of 3b, 11).
+     */
+    @Test
+    fun `that there is no choice is said without the reason, and with nothing false`() {
+        assertEquals(listOf(R.string.second_now_only, R.string.second_choice_help), words(SecondPhoneWords.underTheDigits()))
+        val said = text(SecondPhoneWords.noChoice().words)
+        assertEquals("On this phone, no other phone can be let recognise it. The check gives the same result without that.", said)
+        // No cause that is none, and no other try: neither would help.
+        for (words in listOf(said, text(R.string.second_why), text(R.string.second_here_setting))) assertFalse(words, Regex("""\b(again|error|restart|cannot be read|just now|setting)\b""", RegexOption.IGNORE_CASE).containsMatchIn(words))
+        assertTrue("can guess that this is on" in text(R.string.second_here_setting))
     }
 
     /** Somebody afraid may find a phone there that they do not know. */
