@@ -117,9 +117,17 @@ internal class CheckingFlow<P>(
     /** When the live camera last read something new, or began. */
     private var newAt = 0L
 
-    /** Whether nothing is left that a camera could read: before there are digits, once every code was read, and once the digits hold no more. */
+    /**
+     * Whether the camera's permission may go as the app is left, with which Android ends the app's process a minute later. So nothing may be left that a camera could read: that is before
+     * there are digits, once every code was read, and once the digits hold no more. And a result on the page has to be one that comes back from what Android keeps for it ([recordOf]): with
+     * one that was held against what is remembered, or could be remembered, the permission stays until its page is left.
+     */
     val isOver: Boolean
-        @Synchronized get() = shown.value.let { it.step !in SCANNED || it.work == Checking.Work.CHECKING } || asked?.holds == false
+        @Synchronized get() {
+            val now = shown.value
+            if (now.step == Checking.Step.RESULT) return now.told?.let(::recordOf) != null
+            return now.step !in SCANNED || now.work == Checking.Work.CHECKING || asked?.holds == false
+        }
 
     /**
      * New digits, and a reader that has read nothing: from the first page for a phone that nothing is remembered of, and later for the one that the digits before were for. Where Android

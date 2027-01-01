@@ -61,7 +61,24 @@ class SayWrongPlacesTest {
     fun theResultOfACheckHasItLast() {
         val result = code(body("SecondPhoneScreens.kt", "private fun ResultPage("))
         assertEquals("item { SayWrongLine(onWrong) }", result.last())
-        assertTrue("SecondPhonePage(it, insets, onLeave = { second = null }, onWrong = onWrong)" in pages.getValue("second != null"))
+        assertTrue("SecondPhonePage(it, insets, onLeave = { second = null }, onWrong = onWrong, isCovered = isCovered)" in pages.getValue("second != null"))
+    }
+
+    /**
+     * Back from the page the result is there again. Of one that was held against what is remembered Android keeps nothing, so the check itself waits beneath the page, as across a rotation:
+     * the check's page is told, as it goes, that this one covers it, and where a shortcut takes the way back away the check ends (the review of 3b, 2). What waits is SecondPhoneModelTest's.
+     */
+    @Test
+    fun theResultOfACheckIsThereAgain() {
+        val check = source("SecondPhoneScreens.kt")
+        assertTrue("if (role == SecondRole.CHECKING && !BuildConfig.ADVANCED) CheckingPage(insets, onLeave, onWrong, isCovered) else CheckedPage(insets, onLeave)" in check)
+        val page = check.substringAfter("private fun CheckingPage(").substringBefore("\n}\n")
+        assertEquals("    WhenLeftForGood(flow) { model.left(flow, isCovered()) }", page.lines().single { "WhenLeftForGood(" in it })
+        assertTrue("the one that waited is taken up again", "{ saved -> model.checking ?: model.begin(checkingOnThisPhone(context, pageWorker())).apply { restore(saved) } }," in page)
+        assertEquals("all three ask the same one", 3, Regex("= secondPhoneModel\\(\\)").findAll(check + app).count())
+        assertTrue("covered by that page alone", "\n    val isCovered = { wrongOpen }\n" in app)
+        val launch = app.substringAfter("LaunchedEffect(launch) {").substringBefore("onLaunched()")
+        assertTrue("a shortcut ends it", "        if (wrongOpen) {\n            beneath.removeState(BENEATH)\n            check.end()\n        }\n" in launch)
     }
 
     /** The four destinations, each with the line or why not. */
@@ -160,6 +177,6 @@ class SayWrongPlacesTest {
         assertTrue("produceState(held.lastUse, app.packageName, round)" in source("LastUseSection.kt"))
         assertTrue("the outcome of an import", "var outcome by rememberSaveable" in own)
         val launch = app.substringAfter("LaunchedEffect(launch) {").substringBefore("onLaunched()")
-        assertTrue("a shortcut leaves it", launch.indexOf("if (wrongOpen) beneath.removeState(BENEATH)") in 0 until launch.indexOf("wrongOpen = false"))
+        assertTrue("a shortcut leaves it", launch.indexOf("if (wrongOpen) {\n            beneath.removeState(BENEATH)\n") in 0 until launch.indexOf("wrongOpen = false"))
     }
 }

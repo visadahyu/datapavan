@@ -23,8 +23,8 @@
     <!-- Only where the camera is not allowed yet. -->
     <string name="second_scan_asks">Android first asks you to allow the camera. Datapavan needs it only to read these codes.</string>
     <string name="second_scan_uses">The camera is on only while you scan. Datapavan keeps no picture of it.</string>
-    <!-- Android 13 and later. -->
-    <string name="second_scan_back">After the check, Datapavan gives the permission back. Android takes it soon after you leave Datapavan.</string>
+    <!-- Android 13 and later. %1$s: the button second_done. -->
+    <string name="second_scan_back">After the check, Datapavan gives the permission back once you tap \"%1$s\" under the result. Android takes it soon after you leave Datapavan.</string>
     <!-- Android 10 to 12, in its place. -->
     <string name="second_scan_stays">On this version of Android, Datapavan cannot give the permission back. You can take it back in Android\'s settings after the check.</string>
     <!-- Android 12 and later: its privacy dashboard. -->
@@ -117,7 +117,8 @@
 
     <!-- The phone that checks: what it remembers of others. %1$s: the button second_phones. -->
     <string name="second_start_known">If this phone remembers the other one, begin with \"%1$s\". Only then are the two checks compared.</string>
-    <string name="second_result_gone">The last result is gone. This phone does not keep such a result once Android has closed the page. Begin again if you need it.</string>
+    <!-- Above the first page of the phone that checks. %1$s: the button second_phones. -->
+    <string name="second_result_gone">The last result is gone: this phone does not keep such a result once its page was closed. If you need it, check that phone again, from \"%1$s\" if it is there.</string>
     <string name="second_asking">Getting new digits…</string>
     <string name="second_memory_busy">One moment…</string>
     <string name="second_phones">Phones that this one remembers</string>

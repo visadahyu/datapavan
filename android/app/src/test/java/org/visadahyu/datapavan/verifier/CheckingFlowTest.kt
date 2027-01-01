@@ -547,6 +547,50 @@ class CheckingFlowTest {
         assertTrue(late.isOver)
     }
 
+    /**
+     * Android ends the process a minute after it takes the permission. A result of which [CheckingFlow.saved] keeps nothing would be gone with it, for whoever left the page to call somebody
+     * (the review of 3b, 2): there it is not over before the page is left.
+     */
+    @Test
+    fun `at a result that cannot come back the check is not over for the camera`() {
+        val later = facts.copy(tied = CheckResult.Tied.Known)
+        val results = mapOf(
+            "no change" to (later to phone), "changed" to (later.copy(bootKey = "bb") to phone), "not recognised" to (facts to phone), "a new key" to (first to phone), "a first one with its key" to (first to null),
+            "for now only" to (facts to null), "not made" to (CheckResult.NotMade(WhyNot.FORGED) to null), "not made, of a phone that is remembered" to (CheckResult.NotMade(WhyNot.FORGED) to phone),
+        )
+        for ((name, given) in results) {
+            next = 0
+            place.held = Held.Phones(listOfNotNull(given.second))
+            val flow = (if (given.second == null) flow().apply { digits() } else atRemembered()).toResult(given.first)
+            assertEquals(name, Step.RESULT, flow.now.step)
+            val back = again(flow).now
+            assertEquals("$name: as it comes back", if (flow.isOver) Step.RESULT else Step.START, back.step)
+            assertEquals(name, name.startsWith("not made") || name == "for now only", flow.isOver)
+            // Half an hour later too: the digits' time has nothing to do with it.
+            val over = flow.isOver
+            clock += Asked.HOLDS_MILLIS + 1
+            assertEquals("$name, later", over, flow.isOver)
+            flow.end()
+            assertTrue("$name: left by its button", flow.isOver)
+        }
+        // Nor once the phone was remembered: its page is still the one that tells it.
+        next = 0
+        place.held = Held.Phones(emptyList())
+        val remembered = flow().apply { digits() }.toResult(first).apply { remember(Yes.given(), "") }
+        assertFalse(remembered.isOver)
+        worker.run()
+        assertFalse(remembered.isOver)
+    }
+
+    /** At the digits for [phone], from its page. */
+    private fun atRemembered() = flow().apply {
+        toPhones()
+        worker.run()
+        open(phone)
+        checkAgain()
+        worker.run()
+    }
+
     @Test
     fun `a reader that breaks ends the scan, and leaves the codes`() {
         val flow = scanning()

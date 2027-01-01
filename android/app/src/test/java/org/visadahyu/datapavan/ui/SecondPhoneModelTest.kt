@@ -101,6 +101,32 @@ class SecondPhoneModelTest {
         assertEquals(true, model.isOver(SecondRole.CHECKING))
     }
 
+    /**
+     * The line under every result leads to the page on Datapavan's mistakes, which takes the whole screen. Of a later result Android keeps nothing, so beneath that page it waits here (the
+     * review of 3b, 2); and it goes with the check's own page, and where the way back to it is gone.
+     */
+    @Test
+    fun `a check waits beneath the page on mistakes, and nowhere else`() {
+        val model = SecondPhoneModel()
+        val flow = model.begin(checking())
+        val seen = flow.state.value
+        model.left(flow, isCovered = true)
+        assertSame("the same one, as it was", flow, model.checking)
+        assertEquals(seen to 0, flow.state.value to closed.size)
+        // Left by its own way out, or by whatever else takes the page away.
+        model.left(flow, isCovered = false)
+        assertNull(model.checking)
+        assertEquals(Checking(Checking.Step.START) to 1, flow.state.value to closed.size)
+        // A page that was left does not take the next one's check with it.
+        val next = model.begin(checking())
+        model.left(flow, isCovered = false)
+        assertSame(next, model.checking)
+        model.left(next, isCovered = true)
+        model.end()
+        assertNull("its way back is gone", model.checking)
+        assertEquals(Checking(Checking.Step.START), next.state.value)
+    }
+
     @Test
     fun `nothing outlives the screen`() {
         for (end in listOf(SecondPhoneModel::end, SecondPhoneModel::onCleared)) {

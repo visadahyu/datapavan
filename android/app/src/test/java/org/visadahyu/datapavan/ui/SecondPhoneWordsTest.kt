@@ -198,7 +198,7 @@ class SecondPhoneWordsTest {
     @Test
     fun `what the camera is for is said before it is asked for`() {
         for (sdk in 29..37) for (held in listOf(true, false)) {
-            val words = SecondPhoneWords.beforeScanning(held, sdk)
+            val words = words(SecondPhoneWords.beforeScanning(held, sdk))
             assertEquals(R.string.second_scan_how, words.first())
             assertEquals("$sdk $held", !held, R.string.second_scan_asks in words)
             assertTrue(R.string.second_scan_uses in words)
@@ -207,9 +207,23 @@ class SecondPhoneWordsTest {
         }
         val asks = text(R.string.second_scan_asks) + text(R.string.second_scan_uses)
         assertTrue("only to read these codes" in asks && "only while you scan" in asks && "keeps no picture" in asks)
+        // With a result that cannot come back the permission stays until that button, so nothing else is promised (CheckingFlow.isOver).
+        assertEquals(listOf(R.string.second_done), SecondPhoneWords.beforeScanning(true, 33).single { it.words == R.string.second_scan_back }.names)
+        assertTrue("gives the permission back once you tap \"%1${'$'}s\" under the result" in text(R.string.second_scan_back))
         // And after a no: what goes on, and what Android keeps from an app that asks for the camera and does not have it.
         val refused = text(R.string.second_scan_refused)
         assertTrue("keeps it from opening your camera app" in refused && "Android's settings" in refused)
+    }
+
+    /** It was not Android alone that closed the page, and "Go on" begins a first check: what is said names the list instead, and nobody as who did it. */
+    @Test
+    fun `where a result is gone the page says what happened and where to check that phone again`() {
+        val gone = SecondPhoneWords.gone()
+        assertEquals(SecondItem.Line(R.string.second_result_gone, names = listOf(R.string.second_phones)), gone)
+        val words = text(gone.words)
+        assertTrue(words, words.startsWith("The last result is gone: this phone does not keep such a result once its page was closed."))
+        assertTrue(words, "check that phone again, from \"%1${'$'}s\"" in words)
+        assertFalse(words, "Android" in words || Regex("""\byou (left|closed)\b""").containsMatchIn(words))
     }
 
     /** What could not be made is never shown as a result, nor a result as what could not be made. */
@@ -329,7 +343,8 @@ class SecondPhoneWordsTest {
 
     @Test
     fun `every text has the values that it asks for`() {
-        val pages = listOf(SecondPhoneWords.beforeAnswering(), SecondPhoneWords.beforeAsking()) + (states + notMade).map { result(it) } + later.map { result(it) } +
+        val pages = listOf(SecondPhoneWords.beforeAnswering(), SecondPhoneWords.beforeAsking(), listOf(SecondPhoneWords.gone()), SecondPhoneWords.beforeScanning(false, 29), SecondPhoneWords.beforeScanning(false, 37)) +
+            (states + notMade).map { result(it) } + later.map { result(it) } +
             later.flatMap { told -> listOf(true, false).map { SecondPhoneWords.offer(told, it) } } + listOf(true, false).map(SecondPhoneWords::choice) +
             listOf(today, null).map { SecondPhoneWords.known(Recognisers.Known(it), today) } + listOf(SecondPhoneWords.phone(phone, today), Checked.Kept.entries.map(SecondPhoneWords::after))
         for (item in pages.flatten().distinct()) {

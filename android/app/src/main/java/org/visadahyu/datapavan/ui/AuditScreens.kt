@@ -399,6 +399,7 @@ private fun AuditApp(
     var numberOpen by rememberSaveable { mutableStateOf(false) }
     // The check from a second phone: which of the two this one is.
     var second by rememberSaveable { mutableStateOf<SecondRole?>(null) }
+    val check = secondPhoneModel()
     GivesCameraBack(second)
     // The page on Android's record, opened from an app's page, to which it leads back.
     var recordOpen by rememberSaveable { mutableStateOf(false) }
@@ -406,6 +407,8 @@ private fun AuditApp(
     // the plan goes on at its card.
     var wrongOpen by rememberSaveable { mutableStateOf(false) }
     val onWrong = { wrongOpen = true }
+    // Asked by a page as it goes: whether that page took its place, so that it is waited for.
+    val isCovered = { wrongOpen }
     val beneath = rememberSaveableStateHolder()
     var tab by rememberSaveable { mutableStateOf(Destination.SUMMARY) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
@@ -435,8 +438,11 @@ private fun AuditApp(
         second = null
         journaling = false
         recordOpen = false
-        // What waited beneath it is left, as any page that a shortcut leaves.
-        if (wrongOpen) beneath.removeState(BENEATH)
+        // What waited beneath it is left, as any page that a shortcut leaves; and a check too, which no page of its own ends there.
+        if (wrongOpen) {
+            beneath.removeState(BENEATH)
+            check.end()
+        }
         wrongOpen = false
         settingsOpen = false
         settingsPage = null
@@ -504,7 +510,7 @@ private fun AuditApp(
     ) { insets ->
         when {
             // Before the audit is there: Android may have closed the app while the camera had the screen, and the photo comes back to this page.
-            second != null -> second?.let { SecondPhonePage(it, insets, onLeave = { second = null }, onWrong = onWrong) }
+            second != null -> second?.let { SecondPhonePage(it, insets, onLeave = { second = null }, onWrong = onWrong, isCovered = isCovered) }
             audit == null -> Loading(insets)
             checked != null -> {
                 val close: () -> Unit = {

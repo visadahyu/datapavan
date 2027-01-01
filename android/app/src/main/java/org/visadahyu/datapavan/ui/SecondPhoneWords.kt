@@ -79,6 +79,9 @@ internal object SecondPhoneWords {
     fun beforeAsking(): List<SecondItem> =
         listOf(R.string.second_safety, R.string.second_intro_other, R.string.second_limits).map { SecondItem.Line(it) } + SecondItem.Line(R.string.second_start_known, names = listOf(R.string.second_phones))
 
+    /** Above all else there, where a result was on the page that this phone does not keep once it was closed: what happened, and where a phone that is remembered is checked again. */
+    fun gone() = SecondItem.Line(R.string.second_result_gone, names = listOf(R.string.second_phones))
+
     /** What the other phone gets, as ADR 0071 lists it under "Privacy". */
     private val LEARNS = listOf(
         R.string.second_learns_lock, R.string.second_learns_system, R.string.second_learns_android, R.string.second_learns_model, R.string.second_learns_edition,
@@ -110,11 +113,11 @@ internal object SecondPhoneWords {
      * What stands above "Scan" on Android's API level [sdk]: what it does, what the camera is for, and what becomes of it afterwards. Where the camera is [held],
      * Android asks nothing any more.
      */
-    fun beforeScanning(held: Boolean, sdk: Int): List<Int> = listOfNotNull(
-        R.string.second_scan_how, R.string.second_scan_asks.takeIf { !held }, R.string.second_scan_uses,
-        // What an app can give back, and what Android shows of its use.
-        if (sdk >= Build.VERSION_CODES.TIRAMISU) R.string.second_scan_back else R.string.second_scan_stays,
-        R.string.second_scan_trace.takeIf { sdk >= Build.VERSION_CODES.S },
+    fun beforeScanning(held: Boolean, sdk: Int): List<SecondItem.Line> = listOfNotNull(
+        SecondItem.Line(R.string.second_scan_how, names = listOf(R.string.second_scan)), SecondItem.Line(R.string.second_scan_asks).takeIf { !held }, SecondItem.Line(R.string.second_scan_uses),
+        // What an app can give back, and what Android shows of its use. Given back for sure is after "Done" alone: with a result that cannot come back it stays (CheckingFlow.isOver).
+        if (sdk >= Build.VERSION_CODES.TIRAMISU) SecondItem.Line(R.string.second_scan_back, names = listOf(R.string.second_done)) else SecondItem.Line(R.string.second_scan_stays),
+        SecondItem.Line(R.string.second_scan_trace).takeIf { sdk >= Build.VERSION_CODES.S },
     )
 
     /** What to do with the live camera, by what its frames come to; in two or three words where a person aims by them. A code that is new is told by its number. */

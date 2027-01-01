@@ -29,6 +29,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import org.visadahyu.datapavan.verifier.CameraRight
+import org.visadahyu.datapavan.verifier.CheckingFlow
 import org.visadahyu.datapavan.verifier.Frame
 import org.visadahyu.datapavan.verifier.LiveCamera
 import org.visadahyu.datapavan.verifier.ScanCamera
@@ -56,7 +57,8 @@ internal fun rememberCameraQuestion(onYes: () -> Unit, onNo: () -> Unit): () -> 
 /**
  * Gives the camera's permission back as the app is left, by whichever way, where the check on its page ([second]) is over or there is none: the home screen over
  * a result is the ordinary way out (ADR 0071, decision 11; the review of 2027-01-01, 2). Not sooner, since Android ends the app's processes once it takes it, a
- * minute after the app is out of sight: behind Android's picker that would end the next check. What is on the page then is a result, which comes back from what was kept for it.
+ * minute after the app is out of sight: behind Android's picker that would end the next check. What is on the page then is a result that comes back from what was kept for it. One of which
+ * nothing is kept would be gone with the process, so there the permission stays ([CheckingFlow.isOver]): it goes as the app is left after "Done", or after its next start, with no check open.
  */
 @Composable
 internal fun GivesCameraBack(second: SecondRole?) {

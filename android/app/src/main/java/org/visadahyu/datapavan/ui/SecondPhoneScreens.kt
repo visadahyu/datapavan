@@ -113,11 +113,21 @@ internal fun SecondPhoneEntry(onOpen: (SecondRole) -> Unit) {
     }
 }
 
-/** The check from a second phone, on this side of it, until [onLeave]. A result has the line that leads to [onWrong], as each page that shows what Datapavan found. */
+/**
+ * The check from a second phone, on this side of it, until [onLeave]. A result has the line that leads to [onWrong], as each page that shows what Datapavan found. That page takes this
+ * one's place, and the check waits beneath it: [isCovered] says, as this page goes, whether it went for that.
+ */
 @Composable
-internal fun SecondPhonePage(role: SecondRole, insets: PaddingValues, onLeave: () -> Unit, onWrong: () -> Unit) {
+internal fun SecondPhonePage(role: SecondRole, insets: PaddingValues, onLeave: () -> Unit, onWrong: () -> Unit, isCovered: () -> Boolean) {
     // Advanced never checks, whatever the state says that Android kept.
-    if (role == SecondRole.CHECKING && !BuildConfig.ADVANCED) CheckingPage(insets, onLeave, onWrong) else CheckedPage(insets, onLeave)
+    if (role == SecondRole.CHECKING && !BuildConfig.ADVANCED) CheckingPage(insets, onLeave, onWrong, isCovered) else CheckedPage(insets, onLeave)
+}
+
+/** What holds the check that is open across its screen's being drawn anew. */
+@Composable
+internal fun secondPhoneModel(): SecondPhoneModel {
+    val activity = LocalActivity.current as ComponentActivity
+    return remember(activity) { ViewModelProvider(activity)[SecondPhoneModel::class.java] }
 }
 
 /** A thread for what blocks on one page, which ends when it is idle. */
@@ -134,8 +144,7 @@ private fun standsStill(context: Context): Boolean =
 @Composable
 private fun CheckedPage(insets: PaddingValues, onLeave: () -> Unit) {
     val context = LocalContext.current.applicationContext
-    val activity = LocalActivity.current as ComponentActivity
-    val model = remember(activity) { ViewModelProvider(activity)[SecondPhoneModel::class.java] }
+    val model = secondPhoneModel()
     val flow = rememberSaveable(
         saver = Saver<CheckedFlow<ParcelFileDescriptor>, String>({ it.saved() }, { saved -> model.checked ?: model.begin(checkedFlow(context, model, saved)) }),
     ) { model.begin(checkedFlow(context, model, null)) }
@@ -356,6 +365,14 @@ internal class SecondPhoneModel : ViewModel() {
         return flow
     }
 
+    /**
+     * The page of [flow] is gone for good, and the check with it. But not where the page on Datapavan's mistakes stands over it ([isCovered]): there it waits here as across a rotation,
+     * since of a result that was held against what is remembered Android keeps nothing that it could come back from. Whoever takes the way back from that page away calls [end].
+     */
+    fun left(flow: CheckingFlow<ParcelFileDescriptor>, isCovered: Boolean) {
+        if (checking === flow && !isCovered) end()
+    }
+
     var checked: CheckedFlow<ParcelFileDescriptor>? = null
         private set
 
@@ -402,17 +419,16 @@ internal class SecondPhoneModel : ViewModel() {
 
 /** The phone that checks, in Basic alone. */
 @Composable
-private fun CheckingPage(insets: PaddingValues, onLeave: () -> Unit, onWrong: () -> Unit) {
+private fun CheckingPage(insets: PaddingValues, onLeave: () -> Unit, onWrong: () -> Unit, isCovered: () -> Boolean) {
     val context = LocalContext.current.applicationContext
-    val activity = LocalActivity.current as ComponentActivity
-    val model = remember(activity) { ViewModelProvider(activity)[SecondPhoneModel::class.java] }
+    val model = secondPhoneModel()
     val flow = rememberSaveable(
         saver = Saver<CheckingFlow<ParcelFileDescriptor>, ArrayList<Any?>>(
             { it.saved() },
             { saved -> model.checking ?: model.begin(checkingOnThisPhone(context, pageWorker())).apply { restore(saved) } },
         ),
     ) { model.begin(checkingOnThisPhone(context, pageWorker())) }
-    WhenLeftForGood(flow) { if (model.checking === flow) model.end() }
+    WhenLeftForGood(flow) { model.left(flow, isCovered()) }
     val now by flow.state.collectAsState()
     BackHandler {
         when (now.step) {
@@ -432,7 +448,7 @@ private fun CheckingPage(insets: PaddingValues, onLeave: () -> Unit, onWrong: ()
     }
     when (now.step) {
         Checking.Step.START -> StepPage(R.string.second_check_other, "second-start", insets, onLeave) {
-            if (now.ended) item { Said(listOf(R.string.second_result_gone), "second-gone") }
+            if (now.ended) item { Column(Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("second-gone")) { Words(SecondPhoneWords.gone()) } }
             words(SecondPhoneWords.beforeAsking())
             if (now.work != null) item { Busy(R.string.second_asking) }
             item {
@@ -540,9 +556,7 @@ private fun ReadPage(now: Checking, flow: CheckingFlow<ParcelFileDescriptor>, in
         if (!idle) item { Busy(if (now.work == Checking.Work.CHECKING) R.string.second_checking else R.string.second_reading) }
         if (scans) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (words in SecondPhoneWords.beforeScanning(held, Build.VERSION.SDK_INT)) {
-                    Text(if (words == R.string.second_scan_how) stringResource(words, stringResource(R.string.second_scan)) else stringResource(words), style = MaterialTheme.typography.bodyLarge)
-                }
+                for (words in SecondPhoneWords.beforeScanning(held, Build.VERSION.SDK_INT)) Words(words)
             }
         }
         if (scans || now.count > 0) item {
