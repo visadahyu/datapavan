@@ -35,7 +35,10 @@
 # 13. With SCENE, the live camera reads a whole answer: SCENE names the file on this computer that the emulator shows its camera
 #    (`emulator -camera-back imagefile:FILE`), and the codes are laid into its middle one after the other. Without it no code is ever seen by a live camera here, and
 #    the last lines say so.
-# 14. No process of the readers' outlives its check, and neither app crashed.
+# 14. The pages of the memory of both phones, by taps: Advanced is let be recognised from the page that says what that is, and Basic remembers it by the button under its result, and
+#    neither does before the tap. A later check begins at the phone's page in Basic's list, and Advanced says that it is known before it answers: no change; as a new phone, not recognised;
+#    beside values that the lab moved, a change, which is remembered by its button. Each side forgets by its list, after a question. Under the setting the choice is not there, and why is.
+# 15. No process of the readers' outlives its check, and neither app crashed.
 #
 # Only for emulators. It puts no app there: both editions' debug builds of this tree have to be on it already, Basic's as smoke.sh leaves
 # it and Advanced's as smoke-network.sh does (the proxies shard, scripts/emulator-shard.sh).
@@ -895,6 +898,179 @@ sleep 3
 ! no_photos || fail "with the setting off, the photo that a page may come back for is gone"
 adb shell am force-stop "$BASIC" </dev/null
 adb shell "run-as $BASIC sh -c 'rm -f cache/code-photos/0123456789abcdef01234567.jpg; printf ${kept_before:-off} > no_backup/profile'" </dev/null
+
+echo "== The pages of the memory of both phones"
+if facts_told; then
+    for app in "$BASIC" "$ADVANCED"; do profile_off "$app"; done
+    gives "$BASIC" verifier-forget-remembered 'forgotten true' || fail "Basic could not forget what it remembers"
+    gives "$ADVANCED" verifier-forget-recognisers 'forgotten true' || fail "Advanced could not forget who recognises it"
+    adb shell "run-as $BASIC sh -c 'mkdir -p $LAB && touch $LAB/test-answers-count $LAB/unlocked-phones-count'" </dev/null
+    checking_begins() {
+        start_audit "$BASIC" || fail "Basic did not open"
+        open_tab phone || fail "Basic has no page of the phone"
+        scroll_to_id_from_top second-check-other || fail "the phone's page has no way to check another phone"
+        press second-check-other
+        page second-start 10 "the way in opened nothing"
+    }
+    checked_begins() {
+        start_audit "$ADVANCED" || fail "Advanced did not open"
+        tap_id settings || fail "Advanced has no settings"
+        scroll_to_id_from_top second-be-checked || fail "Advanced's settings have no way to have this phone checked"
+        press second-be-checked
+        page second-before 10 "the way in opened nothing"
+    }
+    # Advanced's page for the digits, with those that Basic shows.
+    checked_types() {
+        checked_begins
+        press second-go-on
+        page second-digits-page 10 "after the yes there is no page for the digits"
+        type_digits "$DIGITS"
+    }
+    # The page of Basic's list for the phone 1, and its digits.
+    asks_again() {
+        checking_begins
+        press second-to-phones
+        page second-phones 20 "the list of the phones that Basic remembers did not open"
+        press second-phone-1
+        page second-phone 10 "the phone that Basic remembers has no page"
+        scroll_to_top
+        press second-again
+        page second-ask 20 "from the phone's page there are no digits"
+        DIGITS=$(question)
+        [ "${DIGITS:1:5}" = "$PAIR" ] || fail "the phone was asked with the digits $DIGITS, and its pair is $PAIR"
+    }
+    # Basic reads the codes that Advanced's page shows, and its result is on the page $1.
+    reads() {
+        page second-codes 120 "Advanced showed no codes"
+        tell "$ADVANCED" verifier-shown
+        LARGE=$(sed -n 's/^shown codes=\([0-9]*\)$/\1/p' <<<"$SAID")
+        [ "${LARGE:-0}" -ge 1 ] || fail "the lab drew no code of Advanced's page"
+        carry_codes "$ADVANCED" shown "$LARGE" walked
+        front "$BASIC"
+        page second-ask 20 "Basic did not come back to its digits"
+        press second-to-reading
+        page second-read 10 "the digits do not lead to the reading"
+        dump "$BASIC" verifier-pick walked >/dev/null
+        page "$1" 90 "the codes were handed over, and the result is another or none"
+    }
+    remembered_as() { [ "$(said_by second-remembering)" = "Remembered as:" ]; }
+
+    checking_begins
+    press second-to-phones
+    page second-phones 20 "the list of the phones that Basic remembers did not open"
+    scroll_to "This phone remembers no other phone" || fail "an empty list does not say that it is one"
+    checking_begins
+    press second-go-on
+    page second-ask 20 "after the yes there are no digits"
+    DIGITS=$(question)
+    PAIR=${DIGITS:1:5}
+    checked_begins
+    press second-to-list
+    page second-list 20 "the list of the phones that can recognise Advanced did not open"
+    scroll_to "No phone can recognise this one" || fail "an empty list does not say that it is one"
+    checked_types
+    press second-choose
+    page second-choice 30 "the choice did not open"
+    secure "$ADVANCED"
+    scroll_to "This phone.*secure hardware makes a key for that one phone" || fail "the choice does not say what is made"
+    scroll_to "You can end it at any time" || fail "the choice does not say how to end it"
+    gives "$ADVANCED" verifier-recognisers 'recognisers 0' || fail "Advanced made a lasting key before the tap"
+    front "$ADVANCED"
+    page second-choice 10 "the choice was gone"
+    press second-recognise
+    reads second-result
+    secure "$BASIC"
+    scroll_to "Remember this phone" || fail "the result does not offer to remember the phone"
+    gives "$BASIC" verifier-remembered 'remembered 0' || fail "Basic remembered the phone before the tap"
+    front "$BASIC"
+    page second-result 10 "the result was gone"
+    scroll_to_id second-name || fail "there is no field for a name"
+    tap_id second-name || fail "the field for a name could not be tapped"
+    sleep 1
+    adb shell input text Maryam </dev/null
+    press second-remember
+    within 30 remembered_as || fail "after the tap the page says: $(said_by second-remembering)"
+    [ "$(said_by second-phone-name | tr -cd 'A-Za-z')" = Maryam ] || fail "the phone is remembered as $(said_by second-phone-name)"
+    gives "$BASIC" verifier-remembered 'remembered 1' || fail "Basic does not remember the phone"
+    front "$ADVANCED"
+    page second-codes 20 "Advanced's codes were gone"
+    press second-done
+    page second-after 10 "the check did not end"
+    scroll_to "This phone keeps a key" || fail "Advanced does not say that it keeps a key"
+    echo "  remembered on both phones, each by a tap"
+
+    asks_again
+    checked_types
+    press second-answer
+    page second-known 30 "Advanced does not say that the phone that asks knows it"
+    press second-as-known
+    reads second-no-change
+    scroll_to_top
+    screen_has "No change seen" || fail "the page of no change has another title"
+    scroll_to "This check does not find apps that spy" || fail "the limits do not stand under no change"
+    ! scroll_to_id_from_top second-remember || fail "where nothing changed there is something to remember"
+
+    asks_again
+    checked_types
+    press second-answer
+    page second-known 30 "Advanced does not say that the phone that asks knows it"
+    press second-as-new
+    page second-new 10 "\"Answer as a new phone\" opened nothing"
+    press second-for-now
+    reads second-not-recognised
+    scroll_to_top
+    screen_has "Not recognised" || fail "the page of a phone that was not recognised has another title"
+    ! scroll_to "No change" || fail "a phone that was not recognised is told with the words of no change"
+    scroll_to "This check does not find apps that spy" || fail "the limits do not stand under it"
+
+    gives "$BASIC" verifier-alter 'altered 1' || fail "the lab could not move what Basic remembers"
+    asks_again
+    checked_types
+    press second-answer
+    page second-known 30 "Advanced does not say that the phone that asks knows it"
+    press second-as-known
+    reads second-changed
+    scroll_to "Older than at the last check" || fail "an older patch is not told as older"
+    press second-remember
+    within 30 remembered_as || fail "after the tap the page says: $(said_by second-remembering)"
+
+    checking_begins
+    press second-to-phones
+    page second-phones 20 "the list of the phones that Basic remembers did not open"
+    press second-phone-1
+    page second-phone 10 "the phone has no page"
+    press second-forget
+    within 10 has_id second-forget-yes || fail "Basic forgets without a question"
+    ! no_memory_file || fail "Basic forgot before the answer to its question"
+    tap_id second-forget-yes || fail "the question has no yes"
+    page second-phones 20 "after forgetting the list did not come"
+    scroll_to "This phone remembers no other phone" || fail "the phone is in the list still"
+    no_memory_file || fail "the file is there still"
+    checked_begins
+    press second-to-list
+    page second-list 20 "the list did not open"
+    press "second-forget-$PAIR"
+    within 10 has_id second-forget-yes || fail "Advanced forgets without a question"
+    tap_id second-forget-yes || fail "the question has no yes"
+    within 30 scroll_to "No phone can recognise this one" || fail "the phone is in the list still: $(said_by second-said)"
+    gives "$ADVANCED" verifier-recognisers 'recognisers 0' || fail "Advanced has the key still"
+    echo "  forgotten on both phones, each after a question"
+
+    tell "$ADVANCED" verifier-keep-nothing on
+    checked_types
+    scroll_to "With .*Keep nothing on this phone.* that phone cannot recognise this one" || fail "Advanced does not say that it cannot be recognised with the setting on"
+    ! has_id second-choose && ! scroll_to_id_from_top second-choose || fail "with the setting on the choice is there"
+    start_audit "$BASIC" || fail "Basic did not open"
+    tap_id settings || fail "Basic has no settings"
+    press profile-switch
+    within 10 screen_has "It also deletes the phones that this one remembers" || fail "the setting does not say what else it deletes"
+    adb shell input keyevent KEYCODE_BACK </dev/null
+    for app in "$BASIC" "$ADVANCED"; do profile_off "$app"; done
+    adb shell "run-as $BASIC rm -f $LAB/unlocked-phones-count" </dev/null
+    echo "NOT RUN: a memory that cannot be read, a lasting key that Android lets be used no more, and what comes back once Android has ended the app at such a result: the unit tests have them"
+else
+    echo "NOT RUN on API level $SDK: the pages of the memory: this emulator's answer makes no result that could be remembered"
+fi
 
 echo "== The readers' processes end, and nothing crashed"
 no_readers() { ! grep -q ':second_phone' <<<"$(adb shell ps -A -o NAME </dev/null | tr -d '\r')"; }

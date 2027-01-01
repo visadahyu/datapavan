@@ -28,6 +28,7 @@ import kotlin.concurrent.thread
  * - `verifier-check PREFIX [frames]`: reads `PREFIX-1.png` and on, and says what the answer in them says to this phone's question. With `frames`, each as a
  *   frame of the live camera, through the memory that the two processes share.
  * - `verifier-pick PREFIX`: hands `PREFIX-1.png` and on to the page that reads codes now, as the picker hands over what the user marked.
+ * - `verifier-shown`: draws the larger codes that the page of the checked phone shows now as `shown-1.png` and on, since Android gives no picture of a protected screen.
  * - `verifier-leave`: makes a key as an answer does and leaves it, as a killed process would.
  * - `verifier-keys`: how many keys of answers this app's keystore holds.
  *
@@ -39,6 +40,7 @@ import kotlin.concurrent.thread
  * - `verifier-compare PREFIX`: reads the pictures as `verifier-check` does, and says what the answer says beside what is remembered.
  * - `verifier-remember`: a yes to remembering what that answered.
  * - `verifier-remembered`: what this phone remembers, but for its lasting keys. `verifier-forget-remembered`: forgets it.
+ * - `verifier-alter`: has this phone remember each phone as one month of Android's patches ahead, so that the next check tells an older one: an emulator has one state for ever.
  * - `verifier-sealing-key`: whether the keystore holds the key that seals the file of it.
  * - `verifier-keep-nothing on|off`: the setting "Keep nothing on this phone", as its switch sets it. `verifier-wipe`: "Delete everything now", once it was confirmed.
  *
@@ -80,10 +82,18 @@ object VerifierDump {
             "verifier-compare" -> begin { compare(app, args.getOrElse(1) { "answer-in" }) }
             "verifier-remember" -> begin { say("remembering ${told?.let { RememberedPhones(app).remember(it, Yes.given()) }}") }
             "verifier-remembered" -> begin { remembered(app) }
+            "verifier-alter" -> begin { alter(app) }
             "verifier-sealing-key" -> begin { say("sealing key ${Stores.REMEMBERED_PHONES_KEY.name in AndroidFreshKeys(app).aliases()}") }
             "verifier-keep-nothing" -> begin { Profile.set(app, on = args.getOrNull(1) == "on").also { say("keeps nothing ${Profile.on(app)}") } }
             "verifier-wipe" -> begin { Wipe.start(app, Wipe.Kind.FULL) }
             "verifier-forget-remembered" -> begin { say("forgotten ${RememberedPhones(app).forgetAll()}") }
+            "verifier-shown" -> {
+                val codes = shown(context)
+                begin {
+                    codes.forEachIndexed { at, code -> draw(app, "shown-${at + 1}", code) }
+                    say("shown codes=${codes.size}")
+                }
+            }
             "verifier-pick" -> pick(context, args.getOrElse(1) { "answer-in" }, writer)
             "verifier-check" -> begin { check(app, args.getOrElse(1) { "answer-in" }, asFrames = args.getOrNull(2) == "frames") }
             "verifier-leave" -> begin {
@@ -151,6 +161,12 @@ object VerifierDump {
         writer.println("picked ${pictures.size}")
     }
 
+    /** The codes on the page that [context]'s screen shows, all of them, or none where it shows none. */
+    private fun shown(context: Context): List<QrModules> {
+        val codes = ViewModelProvider(context as ComponentActivity)[SecondPhoneModel::class.java].checked?.state?.value?.codes?.resized(DrawnCodes.Size.LARGE) ?: return emptyList()
+        return generateSequence(codes) { it.next() }.take(codes.count).map { it.code }.toList()
+    }
+
     private fun answer(context: Context, digits: String?, answer: (Question) -> Answered) {
         val question = when (val read = if (digits == null) QuestionReading.read(context, open(picture(context, "question-in"))) else QuestionReading.decode(digits.toByteArray(), IntArray(0))) {
             is QuestionReading.Read.Failed -> return say("question ${read.why}")
@@ -194,6 +210,15 @@ object VerifierDump {
                 is Told.NotRecognised -> say("told NotRecognised why=${now.why} ${now.differences} mayRemember=${now.mayRemember}")
             }
         }
+    }
+
+    private fun alter(context: Context) {
+        val place = SealedPhones.of(context)
+        val phones = (place.read() as? Held.Phones)?.phones ?: return say("altered none")
+        // The next month's patch, over the year's end too.
+        fun later(month: Int) = if (month % 100 == 12) month + 89 else month + 1
+        val altered = phones.map { phone -> phone.copy(state = phone.state.copy(osPatchLevel = phone.state.osPatchLevel?.let(::later))) }
+        say("altered ${if (altered != phones && place.write(altered)) phones.size else 0}")
     }
 
     private fun remembered(context: Context) = when (val held = RememberedPhones(context).held()) {
