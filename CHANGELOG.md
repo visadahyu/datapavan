@@ -78,6 +78,11 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 
 ### Changed
 
+- **Words of care come before anything is changed on an app that can read the screen or control the phone,** in both editions. If someone else may have put
+  that app there, they can notice a change. Datapavan said so in the plan alone, after its advice. Now the words stand first on the app's page, above
+  the plan's advice, and before the buttons of the audit that open Android's pages of the app, where "Uninstall" is. The overview does not name such an app any more, since
+  whoever opens Datapavan sees it first, and a finding on VPN apps no longer says to uninstall one.
+- "Open the plan" on an app's page opens it at once; until now it showed only after Back.
 - Advanced: "Now", the summary and the tile say that Datapavan saw no app send, and not that none did, where an app was left out of the
   VPN in the time they speak of, or the VPN came up only within it: Datapavan does not see what is sent then. Until now they said it
   of every app (ADR 0046).
@@ -88,6 +93,8 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 
 ### Fixed
 
+- Where the text is large or the words are long, buttons that stand beside each other go one below the other. At a text size of 200 per cent
+  the second could break inside a word.
 - Advanced: when the resolver you had chosen did not answer and you chose another, the network screen said at once "Your resolver does not answer on this network" of the
   new one, though no name had gone to it yet. It says that only once the new one was asked. Versions up to 0.2.2 have this (read in their code, not measured on them).
 - Advanced: the page that sets Datapavan Advanced's own code now tells a screen reader its name as it opens.
