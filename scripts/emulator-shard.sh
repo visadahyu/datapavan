@@ -51,7 +51,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 . "$ROOT/scripts/adb-ui.sh"
 # shellcheck source=scripts/emulator-networks.sh
 . "$ROOT/scripts/emulator-networks.sh"
-SHARDS="network chain chain-off activity audit audit-data screens dns proxies blocking profile onboarding wireguard"
+SHARDS="network chain chain-off activity audit audit-data screens dns proxies second blocking profile onboarding wireguard"
 
 # The shards of Android version $1, one per line: every version's, and Android 10's own, which is about an error that only
 # that version has.
@@ -112,6 +112,10 @@ checks_of() {
         # 52951399778), the check from a second phone (ADR 0071): both editions installed anew by their smoke tests, in the place of
         # two phones, the answer from end to end and the pages of both roles.
         proxies) echo verify-proxies.sh verify-tool-port.sh verify-local-network.sh smoke.sh smoke-network.sh verify-second-phone.sh ;;
+        # What both phones remember of that check (ADR 0071, unit 3), with both editions again in the place of two phones: a shard of its own, since its
+        # pages alone took 23 to 25 minutes in the proxies shard at their first run (53132625354), beside that shard's other checks. NOT RUN on Android
+        # 10, whose emulator makes no result that could be remembered.
+        second) echo smoke.sh smoke-network.sh verify-second-memory.sh ;;
         # Tracker blocking and its undo (W8, part 3a, ADR 0053): the project's blocking fixture against the blocking lab
         # on this computer (scripts/blocklab.py, Python's standard library alone), skipped, and saying so, where it cannot
         # start, unless BLOCKING_REQUIRED=1, as on CI, where a table with no code-dependent grade fails too. Then internet per

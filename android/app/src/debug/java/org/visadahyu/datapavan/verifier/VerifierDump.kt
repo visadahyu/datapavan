@@ -19,7 +19,7 @@ import kotlin.concurrent.thread
 
 /**
  * Debug builds only: the check from a second phone (ADR 0071) through MainActivity's dump, in both editions, for
- * scripts/verify-second-phone.sh. Everything goes the product's own way, the isolated processes included; only the pictures come from the
+ * scripts/verify-second-phone.sh and scripts/verify-second-memory.sh. Everything goes the product's own way, the isolated processes included; only the pictures come from the
  * lab's folder ([VerifierLab.folder]) in place of a camera or the picker, and go there, since nothing can photograph an emulator's screen.
  *
  * `adb shell dumpsys activity <package>/org.visadahyu.datapavan.MainActivity` and one of:

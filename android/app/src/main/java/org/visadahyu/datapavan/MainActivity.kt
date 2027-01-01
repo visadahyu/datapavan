@@ -113,7 +113,7 @@ class MainActivity : ComponentActivity() {
     /**
      * Debug builds only, for scripts/verify-labels.sh and the coordinator's reading of a maker's names (ADR 0054):
      * `adb shell dumpsys activity org.visadahyu.datapavan/.MainActivity labels-read` and `labels-find`, in
-     * [LabelsLab]; and for scripts/verify-second-phone.sh the check from a second phone (ADR 0071) beside its pages,
+     * [LabelsLab]; and for scripts/verify-second-phone.sh and verify-second-memory.sh the check from a second phone (ADR 0071) beside its pages,
      * `verifier-ask` and the others, in [VerifierDump]. Release builds carry neither. Every other dump is Android's own.
      */
     override fun dump(prefix: String, fd: FileDescriptor?, writer: PrintWriter, args: Array<out String>?) {

@@ -402,7 +402,7 @@ walk_page() {
 }
 # The check from a second phone (ADR 0071), both editions in the place of two phones: every page of the checked one in Advanced, a step to the next code,
 # which has to be heard without looking for it, and of the checking one in Basic up to its result, whose codes the debug builds' dump hands over.
-# Basic's debug build of this tree has to be on the emulator already, as for scripts/verify-second-phone.sh.
+# Basic's debug build of this tree has to be on the emulator already, as for scripts/verify-second-phone.sh and scripts/verify-second-memory.sh.
 second_dump() { adb shell dumpsys activity "$1/$AUDIT" "${@:2}" </dev/null | tr -d '\r' | sed 's/^ *//'; }
 second_front() { start_w -n "$1/$AUDIT" --activity-single-top --activity-clear-top >/dev/null; sleep 3; }
 walk_second() {
