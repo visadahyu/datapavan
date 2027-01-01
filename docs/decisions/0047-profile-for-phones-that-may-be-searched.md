@@ -512,7 +512,7 @@ On the Android 10, 15 and 17 emulators and the Galaxy A40, with debug builds whe
     the clipboard, and is in no card in Recents (`scripts/verify-profile.sh`, step 3a);
   - `dumpsys activity recents` lists no visible task of either app once the user has left it;
   - the plan's round trip to Settings and back still works.
-- **The check from a second phone** (`scripts/verify-second-phone.sh`, by the debug builds' commands until its memory has pages): under the profile a yes makes no lasting key,
+- **The check from a second phone** (`scripts/verify-second-phone.sh`, by the debug builds' commands and by taps): under the profile a yes makes no lasting key, and the page says that it cannot,
   what is remembered is in no file and is gone once the screen was off; turning the profile on, and a wipe, take the file and the lasting keys.
 - **Turning the profile on** deletes, at once, what it would not have kept; **turning it off** restores nothing.
 - **PanicKit:** a test trigger app connected to the responder makes it wipe everything decision 7 names; the same

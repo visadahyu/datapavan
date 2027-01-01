@@ -1,7 +1,7 @@
 # 0071. The Verifier: a second phone checks what this phone's hardware says
 
 - Status: Accepted (by the maintainer on 2026-12-31: «بله، ساخته شود», "yes, build it", with these put to them: begun without a camera, the QR reader new to Basic, nothing kept on the checked phone without a yes, an unlocked phone not remembered, "reported lost" not
-  read but said to be there, and the profile without a memory, which somebody who checks often can guess). For a release after 0.3.0. Built so far: units 1, 2a and 2b, and of unit 3 what lies under its pages ("As built", at the end).
+  read but said to be there, and the profile without a memory, which somebody who checks often can guess). For a release after 0.3.0. Built so far: units 1, 2a, 2b and 3, both parts ("As built", at the end).
 - Date: 2026-12-31
 - Decided by: the maintainer, on a draft made with AI help and audited once by another reader before the build (no critical, 8 major and 9 minor findings, all taken in).
 - Builds on: ADRs [0040](0040-own-safety-in-an-untrusted-environment.md) (decision 6, the check from outside), [0045](0045-three-editions-of-one-app.md) (a mode of Basic; Advanced never asks for the camera), [0025](0025-guided-check-and-traffic-facts.md) (facts, no alarms),
@@ -289,3 +289,24 @@ make a lasting key or remember a phone. **No hardware has shown any of it yet,**
 - **Emulators are unlocked phones,** which nothing remembers. A second switch in the lab's folder lets a debug build remember one, and only a test's. The script asks for the refusal first.
 - **Not known before a phone has shown it,** beside what "Checks" names: whether a phone that offers attest keys makes them in its chip; whether Android still has the lasting key after an update of the system or of Datapavan; and how long a first answer takes, with two keys in an old chip.
 - **Size:** Basic's release APK grew by 18,816 bytes, to 6,140,244. Advanced's is 18,354,554, with 2a's words in all eight languages, which its figure above did not have. Both are of before the mends that the review brought.
+
+**Unit 3b, the memory's pages** (2027-01-01), in `ui/SecondPhoneMemory.kt`, `SecondPhoneScreens.kt` and `SecondPhoneWords.kt`, over `verifier/CheckedFlow.kt` and `CheckingFlow.kt`. In English alone until ADR 0030's round. **No hardware has shown a lasting key yet,** so the offer to remember says that some phones
+may not be recognised at a later check though nothing changed on them. What the decision left open, each taken the careful way:
+
+- **For now only is what "Go on" does,** under the digits, as before. "Let that phone recognise this one" stands beneath it and opens a page: what is made and kept, who can see it, what the other phone keeps, how to end it, and that the check gives the same without it. The button there makes the lasting key, and nothing else does.
+- **A photo of the digits' code** fills them into the field and answers nothing by itself: there the choice stands, and the digits can be compared. That is one tap more than in 2a.
+- **Whether the phone that asks can recognise this one** is looked up once the digits are there, by both ways on. Where it can, that is said before anything is answered. "Answer as a new phone" leads to the same two ways, for now only and a new key, and the page says that the other phone is not told of the old one.
+- **Under "Keep nothing on this phone"** the sentence of decision 8 stands in the place of the choice, on the page for the digits. What an answer leaves on the phone is told by the answer and not by what was tapped.
+- **"Phones that can recognise this one"** is a button at the end of the first page of "Have this phone checked", in both editions, and nowhere else. Each entry is its five digits, which the other phone shows on its page of this one: without them nobody could tell which to forget. No name and no date stands there.
+- **"Phones that this one remembers"** is a button on the first page of "Check another phone", and a later check begins at the page of one. Both buttons are always there, whether or not something is behind them.
+- **No check is begun while what is remembered cannot be read,** and a page says why: without it, every check would look like a first one. One that never opens again can be forgotten there.
+- **Each kind of result is a page of its own,** with a title, a tag and first words that no other has. That nothing differs is not said of a phone that was not recognised. The words of care stand above every change and every phone that was not recognised.
+- **A day that has not come** is not said, on either phone.
+- **A yes is used once,** and made by the tap itself. After a failure the page with the button is asked again.
+- **What outlives a page.** In what Android keeps for a screen there is no name, no pair but in the digits, and no result that was held against what is remembered or could be remembered: where Android ends the app at such a result, the first page says that it is gone. A result for now only, and a check that was not made, come back as before. A
+  name that is typed and the phone whose page is open outlive a rotation in memory alone.
+- **After an answer with a new key whose page Android ended** the checked phone knows that key, and says so at the same digits; the other one remembers nothing for them. Its page says to choose "Answer as a new phone" then.
+- **Forgetting asks once more,** for one and for all, on both phones. What was not done is said, with "Try again".
+- **The phone that checks never names the setting.** That it keeps a phone only until its screen turns off is said, since the sentence on what is kept would be false without it.
+- **A wipe waits for an answer for now only** that is being made: for its fresh keys, four at the most, and no longer. What it deletes besides goes before (unit 3a).
+- **What no test asks:** how the pages look at 200 per cent and in a right-to-left language, what a screen reader says on them, and that the question before forgetting is protected from screenshots as its page is. `scripts/verify-second-phone.sh` walks the pages once by taps and says what it leaves out.
