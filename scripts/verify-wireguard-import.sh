@@ -974,6 +974,8 @@ recents_said() {
     visible=$(sed -n '/Visible recent tasks/,$p' <<<"$recents")
     echo "measure: $1, Advanced's task is $(in_recents "$PKG" && echo "NOT left out of" || echo "left out of") Android's recent tasks; among those Android calls visible it is $(
         if [ -z "$visible" ]; then echo "not said"; elif grep -qF "$PKG" <<<"$visible"; then echo "listed"; else echo "not listed"; fi)"
+    # Which of its tasks, with the flags of each: 0x00800000 is the mark that leaves one out.
+    grep -E "Recent #[0-9]+:|intent=\{" <<<"$recents" | grep -B1 -F "cmp=$PKG/" | sed 's/^ */    /' | cut -c1-200 | head -8 || true
 }
 opens_files() { opens_picker tunnel-add-file || fail "$1: the network screen's button for a file opened nothing in three taps"; }
 picks_file() {
