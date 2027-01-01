@@ -222,9 +222,10 @@ Recents.
 What it costs:
 - the user cannot come back through Recents, only through the app's icon, which opens the same task where it was;
 - on some launchers the card stays until another app is opened;
-- while a screen of Android's stands on the app's task, for a file, a picture or a photo that Datapavan asked for, that task is the one in front or
-  lies behind, so that the list of recent apps can show Datapavan, and whoever takes the unlocked phone then sees that a file is being
-  chosen for it (the maintainer, 2027-01-01). Its card is then not blank: FLAG_SECURE is each window's own, and the one on top is Android's, so that the card can
+- while a screen of Android's stands on the app's task, for a file, a picture or a photo that Datapavan asked for, that task is the one in front, and
+  Android lists the task in front also where it is marked as left out. So the list of recent apps can show Datapavan, and whoever takes the unlocked
+  phone then sees that a file is being chosen for it (the maintainer, 2027-01-01). The mark stands all the while, and after Home Android no longer lists the
+  task (seen on Android 12 and 15, CI run 53191442940; a maker's own launcher was not looked at). Its card is then not blank: FLAG_SECURE is each window's own, and the one on top is Android's, so that the card can
   show the folder's file names or the camera's picture of the code. Android also keeps such a picture on its own disk until the task ends (from memory of its
   code, not seen on a phone);
 - the round trip of the plan (the app opens a Settings screen, the user comes back with Back) has to keep
