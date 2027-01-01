@@ -944,6 +944,8 @@ androids_screen() {
 # It is in front, and Advanced's screens are still beneath it.
 androids_screen_stands() { androids_screen && ! no_screen_listed "$PKG"; }
 # Nothing of Advanced's is left on any task, nor what stood on top of one.
+# Asked for 25 s at each place: where the audit's process is frozen, Android waits 10 s for its screen to end before it takes the record away
+# (run 53179830781, Android 14: every screen was finished 15 ms after the page's leave, the last record went 9 s later).
 all_ended() { no_screen_listed "$PKG" && ! androids_screen; }
 # The code's page says nothing of what was chosen, by name or in words.
 nothing_told() {
@@ -1069,7 +1071,7 @@ case $picker in
             sleep 3
             echo "  note: after Home from the picker on this version, Advanced's task is $(no_screen_listed "$PKG" && echo ended || echo "still there")"
         else
-            within 10 all_ended || fail "Home from the photo picker did not end Advanced's tasks ($(leaves_said))"
+            within 25 all_ended || fail "Home from the photo picker did not end Advanced's tasks ($(leaves_said))"
         fi
         unlocked_screen
         opens_picker tunnel-add-picture || fail "the picture's button opened nothing the second time"
@@ -1131,7 +1133,7 @@ echo "ok: the screen's turning off ended everything, with the documents screen o
 # e.
 picks_file "before Home at the code"
 adb shell input keyevent KEYCODE_HOME </dev/null
-within 10 all_ended || fail "Home at the code, with a file waiting, did not end Advanced's tasks ($(leaves_said))"
+within 25 all_ended || fail "Home at the code, with a file waiting, did not end Advanced's tasks ($(leaves_said))"
 nothing_waits || fail "a file chosen before Home at the code came after it"
 echo "ok: Home at the code ended everything, and the file did not come after it"
 
@@ -1167,7 +1169,7 @@ switch_on() {
     [ "$sent" = 2 ] || { how="the debug builds' dump, with no root shell here"; profile_while_running "$PKG" on; }
 }
 switch_on || fail "the setting could not be turned on"
-within 10 all_ended || fail "the setting turned on did not end the documents screen and its task: $(resumed_and_focused | paste -sd' ' -)"
+within 25 all_ended || fail "the setting turned on did not end the documents screen and its task: $(resumed_and_focused | paste -sd' ' -)"
 nothing_waits || fail "a request made before the setting was turned on is still there"
 recents_said "at the end"
 echo "ok: the setting turned on while the documents screen stood, by $how, ended both"
