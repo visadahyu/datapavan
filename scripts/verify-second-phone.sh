@@ -651,9 +651,9 @@ scans_again() {
 echo "== The live camera"
 if has_camera; then
     scroll_to "Android first asks you to allow the camera" || fail "the page does not say what the camera is for before it is asked for"
-    scroll_to "Datapavan keeps no picture of it" || fail "the page does not say that no picture is kept"
-    if [ "$SDK" -ge 33 ]; then scroll_to "Datapavan gives the permission back" || fail "the page does not say what becomes of the permission"
-    else scroll_to "Datapavan cannot give the permission back" || fail "the page does not say that the permission stays"; fi
+    scroll_to "The camera is on only while you scan. Datapavan keeps no picture of it" || fail "the page does not say that no picture is kept"
+    if [ "$SDK" -ge 33 ]; then scroll_to "After the check, Datapavan gives the permission back" || fail "the page does not say what becomes of the permission"
+    else scroll_to "On this version of Android, Datapavan cannot give the permission back" || fail "the page does not say that the permission stays"; fi
     scroll_to_id second-read-pick || fail "the page has no way to choose pictures"
     ! has_id second-read-photo || fail "the page offers the camera app, which Android does not open for an app without the permission"
     camera_off || fail "the camera is on before anybody asked for it"
@@ -806,7 +806,8 @@ if [ -n "${SCENE:-}" ]; then
     press second-to-reading
     page second-read 10 "the digits do not lead to the reading"
     # The code of the picture $1 in the middle of a wider one, $2, as a phone at a hand's length has it: the scan looks at the middle half of what the camera
-    # sees. Each code is 0.45 of the scene's height.
+    # sees. Each code is 0.45 of the scene's height. The scene lies, four by three, and the code stands in the middle of its left part: of a scene the emulator takes
+    # four by three, and shows an upright phone only what stands at its left, as wide as three quarters of its height (measured on two pictures of 1 January 2027).
     in_scene() {
         python3 -I - "$1" "$2" <<'PNG'
 import struct, sys, zlib
@@ -832,7 +833,7 @@ for y in range(high):
     last = bytes(now)
 tall = int(high / 0.45)
 broad = tall * 4 // 3
-left, top = (broad - wide) // 2, (tall - high) // 2
+left, top = (tall * 3 // 4 - wide) // 2, (tall - high) // 2
 grey = bytes([110]) * broad
 made = b"".join(b"\0" + (grey if not top <= y < top + high else grey[:left] + rows[y - top] + grey[left + wide:]) for y in range(tall))
 part = lambda name, data: struct.pack(">I", len(data)) + name + data + struct.pack(">I", zlib.crc32(name + data))
