@@ -52,6 +52,7 @@ for app in "$BASIC" "$ADVANCED"; do
 done
 WORK=$(mktemp -d)
 cleanup() {
+    adb shell settings put system font_scale 1.0 </dev/null >/dev/null 2>&1 || true
     adb shell "rm -f /data/local/tmp/verifier-lab.png" >/dev/null 2>&1 || true
     local app
     for app in "$BASIC" "$ADVANCED"; do adb shell "run-as $app rm -rf $LAB" >/dev/null 2>&1 || true; done
@@ -296,12 +297,23 @@ type_digits() {
     within 10 digits_typed || fail "the field says: $(said_by second-digits-said)"
 }
 digits_typed() { [[ $(said_by second-digits-said) == "Digits: 24 of 24" ]]; }
-# The last digit wrong at first, then right.
+# The last digit wrong at first, then right. Wrong with the text at 200 per cent: what is said of it stands under the field, where the keyboard hid it
+# (seen on 1 January 2027); "on the screen" is what said_by reads.
+adb shell settings put system font_scale 2.0 </dev/null
+sleep 2
+page second-digits-page 20 "the page for the digits did not outlive a larger text"
+scroll_to_id second-digits || fail "no field for the digits at 200 per cent"
 tap_id second-digits || fail "the field for the digits could not be tapped"
 sleep 1
 adb shell input text "${DIGITS:0:23}$(((${DIGITS:23:1} + 1) % 10))" </dev/null
 digits_refused() { [[ $(said_by second-digits-said) == "These digits do not fit together"* ]]; }
 within 10 digits_refused || fail "a wrong digit was not told: $(said_by second-digits-said)"
+adb shell settings put system font_scale 1.0 </dev/null
+sleep 2
+page second-digits-page 20 "the page for the digits did not outlive the usual text size"
+within 10 digits_refused || fail "the digits did not outlive a change of the text size: $(said_by second-digits-said)"
+tap_id second-digits || fail "the field for the digits could not be tapped again"
+sleep 1
 adb shell input keyevent KEYCODE_MOVE_END KEYCODE_DEL </dev/null
 adb shell input text "${DIGITS:23:1}" </dev/null
 within 10 digits_typed || fail "the field says: $(said_by second-digits-said)"

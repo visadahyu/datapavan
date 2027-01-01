@@ -72,7 +72,8 @@ def tiles(locale):
 HINT = re.compile(r"^(Double-tap|Double-tap and hold) to ")
 # Known gaps, each in docs/ACCESSIBILITY.md, reported apart rather than failed:
 # - the licences are a list of some hundred parts alike, walked for its first steps only;
-PARTIAL = {"settings-licences"}
+# - the code that "Next code" brings, where what is asked is what TalkBack says by itself: two steps are enough;
+PARTIAL = {"settings-licences", "second-next-code"}
 # - TalkBack 17 reads a choice row in the app's language, though each language's name in the language list carries
 #   its own (the walk of 2026-11-23).
 LANGUAGE_NAMES = {"\u2068" + n + "\u2069" for n in ("English", "Français", "Deutsch", "Español", "Русский", "简体中文", "العربية", "فارسی")}

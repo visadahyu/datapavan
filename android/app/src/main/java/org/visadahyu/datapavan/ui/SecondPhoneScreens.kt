@@ -26,6 +26,8 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -47,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -172,6 +175,11 @@ private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, ty
     val camera = rememberCodeCamera(flow::picture, onNone = { noCamera = true }, onRefused = { photographs = false })
     val answer = { if (digits is Question.Typed.Whole) flow.answer(digits.question) }
     val keyboard = LocalSoftwareKeyboardController.current
+    // What is wrong is said under the field, which the keyboard hides where the text is large: brought above it once its lines are laid out.
+    val field = remember { BringIntoViewRequester() }
+    LaunchedEffect(digits == Question.Typed.Wrong) {
+        if (digits == Question.Typed.Wrong) { withFrameNanos { }; field.bringIntoView() }
+    }
     StepPage(R.string.second_type_title, "second-digits-page", insets, onLeave) {
         if (now.ended) item { Said(listOf(R.string.second_ended), "second-ended") }
         item {
@@ -204,7 +212,7 @@ private fun DigitsPage(now: Checked, flow: CheckedFlow<ParcelFileDescriptor>, ty
                 visualTransformation = GroupedDigits,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { answer() }),
-                modifier = Modifier.fillMaxWidth().testTag("second-digits"),
+                modifier = Modifier.fillMaxWidth().bringIntoViewRequester(field).testTag("second-digits"),
             )
         }
         if (now.reading) item { Busy(R.string.second_reading) }
