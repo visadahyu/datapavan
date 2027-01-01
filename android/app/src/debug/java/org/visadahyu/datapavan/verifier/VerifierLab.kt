@@ -23,8 +23,15 @@ internal object VerifierLab {
      */
     fun testAnswersCount(context: Context): Boolean = File(folder(context), SWITCH).isFile
 
+    /**
+     * Whether a test phone may be remembered though it is unlocked, as every emulator says it is: only while the lab has put [UNLOCKED] into its folder, so that the emulator's check sees
+     * the refusal first. Of a phone that is no test's it is never asked.
+     */
+    fun unlockedCounts(context: Context): Boolean = File(folder(context), UNLOCKED).isFile
+
     /** The lab's folder: its pictures, its results and its switch. */
     fun folder(context: Context) = File(context.filesDir, Stores.VERIFIER_LAB.name)
 
     const val SWITCH = "test-answers-count"
+    const val UNLOCKED = "unlocked-phones-count"
 }

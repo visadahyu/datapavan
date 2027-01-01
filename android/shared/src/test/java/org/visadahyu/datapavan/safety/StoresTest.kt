@@ -141,6 +141,7 @@ class StoresTest {
             assertEquals(prefix, fate, Stores.fateOf(Stores.Place.KEY, "$prefix-at-12345-1")?.second)
             assertTrue(prefix, !Stores.keptAlias("$prefix-at-12345-1", keepLock = true))
         }
+        assertTrue(!Stores.keptAlias(Stores.REMEMBERED_PHONES_KEY.name, keepLock = true))
     }
 
     /** One name per place, and the kept list holds only what ADR 0047 decision 7 keeps, with the lock and the pin. */
@@ -152,12 +153,12 @@ class StoresTest {
         assertEquals(setOf("settings", "datapack", "profile", "profile.lock"), kept)
         val lockAndPin = Stores.all.filter { it.fate == Stores.Fate.LOCK_AND_PIN }.map { it.name }.toSet()
         assertEquals(setOf("lock", "network-lock", "panic", "panic.lock"), lockAndPin)
-        // What the profile does not keep (decision 3): the journal, the review, the scan, the log, the baseline and the notice's days, each with its key, and the
+        // What the profile does not keep (decision 3): the journal, the review, the scan, the phones remembered from a check, the log, the baseline and the notice's days, each with its key, and the
         // chain's tool and the apps' proxies' lines, which are parts of their stores, and of the sealed file that holds
         // both (W9, part 3b).
         val profile = Stores.all.filter { it.fate == Stores.Fate.PROFILE || it.fate == Stores.Fate.PROFILE_PART }.map { it.name }.toSet()
         assertEquals(
-            setOf("journal.txt", "sensor_review", "tracker-scan.tsv", "log.db", "network-log", "baseline", "network-baseline", "notice-days", "network-notice-days", "chain", "logged_proxies", "network-settings"),
+            setOf("journal.txt", "sensor_review", "tracker-scan.tsv", "remembered-phones", "datapavan-remembered-phones", "log.db", "network-log", "baseline", "network-baseline", "notice-days", "network-notice-days", "chain", "logged_proxies", "network-settings"),
             profile,
         )
     }

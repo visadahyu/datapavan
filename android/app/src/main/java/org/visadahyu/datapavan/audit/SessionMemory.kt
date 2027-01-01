@@ -14,11 +14,15 @@ import org.visadahyu.datapavan.safety.Stores
 import org.visadahyu.datapavan.safety.SystemBroadcasts
 import org.visadahyu.datapavan.safety.Wipe
 import org.visadahyu.datapavan.verifier.Pictures
+import org.visadahyu.datapavan.verifier.RememberedPhone
+import org.visadahyu.datapavan.verifier.RememberedPhones
+import org.visadahyu.datapavan.verifier.SecondPhoneKept
 import org.visadahyu.datapavan.verifier.SecondPhoneStart
+import org.visadahyu.datapavan.verifier.SessionPhones
 
 /**
  * What the audit keeps in memory alone while ADR 0047's profile is on (W9, part 1, decision 2): the plan's journal,
- * the strict sensor review and the tracker scan's results, each in place of its file. They are cleared when the
+ * the strict sensor review, the tracker scan's results and the phones remembered from a check, each in place of its file. They are cleared when the
  * screen turns off (a receiver while the main process runs) and when the process ends; leaving the app for a
  * Settings screen of the plan keeps them, so the plan still works within a session. The screens that show them
  * read them again when [generation] moves.
@@ -32,6 +36,10 @@ object SessionMemory {
     /** The scan cache's lines as `ScanCache` writes them, with its data version first; null for none. */
     @Volatile
     var scan: String? = null
+
+    /** The other phones that this one remembers from a check, until the screen turns off (ADR 0071, decision 8); through `RememberedPhones` alone. */
+    @Volatile
+    internal var phones: List<RememberedPhone> = emptyList()
 
     private val cleared = MutableStateFlow(0)
 
@@ -58,6 +66,7 @@ object SessionMemory {
             reviews.clear()
             scan = null
         }
+        RememberedPhones.forgetIn(SessionPhones)
         cleared.value++
     }
 }
@@ -175,6 +184,8 @@ object AuditProcess {
             JournalStore.deleteFile(context)
             ReviewStore(context).forgetDisk()
             TrackerScanner.deleteCache(context)
+            // At the process's start on a thread of its own, since the keystore may take its time (SecondPhoneStart).
+            if (started) SecondPhoneKept.forget(context)
             // No page comes back to a photo of a code that the camera took for a process before this one: what Android kept for it is another session's.
             Pictures.photos.deleteLeftovers(context)
         } else {
@@ -212,6 +223,7 @@ object AuditProcess {
             JournalStore.deleteFile(context)
             ReviewStore(context).forgetDisk()
             TrackerScanner.deleteCache(context)
+            SecondPhoneKept.forget(context)
             SensitiveCopy.forget(context)
             Wipe.done(context, Stores.WIPE_AUDIT)
         }

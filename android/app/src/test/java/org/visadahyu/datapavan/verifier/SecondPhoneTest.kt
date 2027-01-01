@@ -351,16 +351,58 @@ class SecondPhoneTest {
         }
     }
 
+    /** What is remembered, in the place of the store: [phones], or why there is nothing to read. */
+    private class Place(var held: Held) : PhonesPlace {
+        override fun read() = held
+        override fun write(phones: List<RememberedPhone>): Boolean {
+            held = Held.Phones(phones)
+            return true
+        }
+        override fun forget(): Boolean = write(emptyList())
+    }
+
+    private val day = LocalDate.of(2027, 1, 1)
     private val known = LastingKey(Way.ATTESTS, MadeStatements.hex(MadeCertificates.newKeys().public.encoded), listOf("1"), test = false)
+    private val phone = RememberedPhone(MadeStatements.QUESTION.pair, 1, null, known, PhoneState(facts), day, day)
+    private fun memory(held: Held) = RememberedPhones({ Place(held) }, { day })
+
+    /** The process is given the key that is remembered for the digits' pair and no other, and told where phones are remembered at all. */
+    @Test
+    fun `a check beside what is remembered asks for that phone's key`() {
+        val answer = byteArrayOf(1)
+        fun told(held: Held, result: CheckResult): Pair<Told, List<Pair<Boolean, LastingKey?>>> {
+            val processes = Processes(emptyList(), answer) { ResultRecord.encode(result) }
+            return processes.reading(asked()).told(memory(held)) to processes.asked
+        }
+        val same = facts.copy(tied = CheckResult.Tied.Known)
+        assertEquals(Told.NoChange(phone, same, emptyList()) to listOf(true to known), told(Held.Phones(listOf(phone.copy(pair = "54321", number = 2), phone)), same))
+        val new = facts.copy(tied = CheckResult.Tied.New(known))
+        assertEquals(Told.First(phone.pair, new, MayRemember.YES) to listOf(true to null), told(Held.Phones(listOf(phone.copy(pair = "54321"))), new))
+        // The page of today, which remembers nothing, says so and has no key.
+        val processes = Processes(emptyList(), answer) { ResultRecord.encode(facts) }
+        assertEquals(facts, processes.reading(asked()).result())
+        assertEquals(listOf(false to null), processes.asked)
+    }
 
     /** What a process says of a lasting key that it was not asked about is no result: it read a stranger's answer. */
     @Test
-    fun `a process that speaks of a lasting key that it was not asked for is not believed`() {
-        for (tied in listOf(CheckResult.Tied.Known, CheckResult.Tied.New(known))) {
-            val processes = Processes(emptyList(), byteArrayOf(1)) { ResultRecord.encode(facts.copy(tied = tied)) }
-            assertEquals(CheckResult.NotMade(WhyNot.READER_STOPPED), processes.reading(asked()).result())
-            assertEquals(listOf(false to null), processes.asked)
+    fun `a process that speaks of another lasting key than it was asked for is not believed`() {
+        fun processes(tied: CheckResult.Tied) = Processes(emptyList(), byteArrayOf(1)) { ResultRecord.encode(facts.copy(tied = tied)) }
+        val stopped = CheckResult.NotMade(WhyNot.READER_STOPPED)
+        for (tied in listOf(CheckResult.Tied.Known, CheckResult.Tied.New(known))) assertEquals(stopped, processes(tied).reading(asked()).result())
+        assertEquals(Told.NotMade(stopped), processes(CheckResult.Tied.Known).reading(asked()).told(memory(Held.Phones(emptyList()))))
+    }
+
+    /** With a memory that cannot be opened a check could not say whether it is a first one, so it is not made, and the answer can be checked once it opens. */
+    @Test
+    fun `a memory that cannot be opened makes no first check`() {
+        val asked = asked()
+        for (held in listOf(Held.Closed, Held.Lost)) {
+            val processes = Processes(emptyList(), byteArrayOf(1)) { throw AssertionError("no check was to be made") }
+            assertEquals(Told.NotMade(CheckResult.NotMade(WhyNot.MEMORY_CLOSED)), processes.reading(asked).told(memory(held)))
         }
+        val first = Processes(emptyList(), byteArrayOf(1)) { ResultRecord.encode(facts) }.reading(asked).told(memory(Held.Phones(emptyList())))
+        assertEquals(Told.First(phone.pair, facts, MayRemember.NO_LASTING_KEY), first)
     }
 
     /** A release build is not told of a test phone, whatever the process says. */

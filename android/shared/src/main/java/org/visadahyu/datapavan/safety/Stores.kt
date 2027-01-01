@@ -78,6 +78,13 @@ object Stores {
     val CODE_PHOTOS = Store("code-photos", Place.CACHE, Owner.AUDIT, Fate.WIPED)
     val DATAPACK = Store("datapack", Place.NO_BACKUP, Owner.BOTH, Fate.KEPT)
 
+    /**
+     * The other phones that this one remembers, each after a yes (ADR 0071, decision 7; verifier/SealedPhones.kt), sealed under a key of their own that works
+     * only on an unlocked phone. There only while one is remembered.
+     */
+    val REMEMBERED_PHONES = Store("remembered-phones", Place.NO_BACKUP, Owner.AUDIT, Fate.PROFILE)
+    val REMEMBERED_PHONES_KEY = Store("datapavan-remembered-phones", Place.KEY, Owner.AUDIT, Fate.PROFILE)
+
     // ADR 0047's switch and the PanicKit pin, read by both processes.
     val PROFILE = Store("profile", Place.NO_BACKUP, Owner.BOTH, Fate.KEPT)
     val PROFILE_LOCK = Store("profile.lock", Place.NO_BACKUP, Owner.BOTH, Fate.KEPT)
@@ -178,7 +185,7 @@ object Stores {
     val TUNNELS_PROBE_KEY = Store("network-tunnels-probe", Place.KEY, Owner.NETWORK, Fate.LAB, advancedOnly = true)
 
     val all: List<Store> = listOf(
-        JOURNAL, SENSOR_REVIEW, TRACKER_SCAN, SETTINGS, CODE_PHOTOS, DATAPACK, PROFILE, PROFILE_LOCK, PANIC, PANIC_LOCK, RECORD, RECORD_LOCK, SETUP, SETUP_LOCK,
+        JOURNAL, SENSOR_REVIEW, TRACKER_SCAN, SETTINGS, CODE_PHOTOS, DATAPACK, REMEMBERED_PHONES, REMEMBERED_PHONES_KEY, PROFILE, PROFILE_LOCK, PANIC, PANIC_LOCK, RECORD, RECORD_LOCK, SETUP, SETUP_LOCK,
         WIPE_AUDIT, WIPE_NETWORK, WIPE_SWEEP,
         LOG_DB, LOG_PREFS, LOG_KEY, BASELINE, BASELINE_KEY, NOTICE_DAYS, NOTICE_DAYS_KEY, SEALED_SETTINGS, SETTINGS_LOST, CHAIN, CHAIN_KEY, TUNNELS, TUNNELS_KEY_A, TUNNELS_KEY_B, LOGGED_PROXIES, LEFT_OUT,
         BLOCKING, NETWORK_PROXY, DNS, NOW_SCREEN, NETWORK_STATE, QR_CAPTURE, LOCK, LOCK_KEY,

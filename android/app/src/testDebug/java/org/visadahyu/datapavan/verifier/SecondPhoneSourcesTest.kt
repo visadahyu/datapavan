@@ -1,8 +1,10 @@
 package org.visadahyu.datapavan.verifier
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.visadahyu.datapavan.safety.Stores
 import java.io.File
 
 /**
@@ -37,6 +39,59 @@ class SecondPhoneSourcesTest {
         // Made with the one clock that its own function gives.
         assertEquals(listOf("Asked.kt"), naming("""\bAsked\((Question|question)"""))
         assertEquals(1, Regex("""SystemClock::elapsedRealtime""").findAll(sources.getValue("Asked.kt")).count())
+    }
+
+    /**
+     * Nothing of a check is remembered, on either phone, without its user's yes (ADR 0071, decisions 5 and 7). The types ask for one; that only a button gives it stands here. No page
+     * has such a button yet, so nothing in the product gives one, and none of its checks is told beside a memory: the debug builds' commands alone do both.
+     */
+    @Test
+    fun aYesIsGivenByNobodyButAButton() {
+        assertEquals("the pages that will have the button are named here", emptyList<String>(), naming("""\bYes\.given\b"""))
+        assertEquals(emptyList<String>(), naming("""\bfirst\(\w+, yes\b|\bremember\(\w+, yes\b""").filter { it !in setOf("Recognisers.kt", "RememberedPhones.kt") })
+        assertEquals("one place makes lasting keys", listOf("AndroidFreshKeys.kt", "Recognisers.kt"), naming("""\bmakeLasting\("""))
+        assertEquals(1, Regex("""\bkeys\.makeLasting\(""").findAll(sources.getValue("Recognisers.kt")).count())
+        // The record of the phones is written by the one class that asks for the yes, and read by nobody beside it.
+        assertEquals(listOf("RememberedPhones.kt"), naming("""SessionMemory\.phones\b"""))
+        assertEquals(listOf("RememberedPhones.kt", "SealedPhones.kt"), naming("""\bplace\.write\(|PhonesRecord\.encode\("""))
+        assertEquals("the pages have no memory", emptyList<String>(), naming("""\bRememberedPhones\(context\)|\.told\((memory|RememberedPhones)"""))
+        stands("a check that nothing can be remembered of", "override fun result(): CheckResult = taken(recognises = false, known = null)", sources.getValue("AnswerReading.kt"))
+    }
+
+    /**
+     * ADR 0047: what is kept of a check goes as the setting "Keep nothing on this phone" is turned on, with every whole wipe, and at the next start where either was cut short. What these
+     * lines call is RememberedPhonesTest's and RecognisersTest's, and what the sweep after a wipe takes is the registry's (WipeTest); that Android's own keys and file go, the emulator's check asks.
+     */
+    @Test
+    fun whatIsKeptOfACheckGoesWithTheSettingAndWithAWipe() {
+        val audit = sources.getValue("SessionMemory.kt")
+        fun function(head: String) = audit.substringAfter(head).substringBefore("\n    }\n").also { assertTrue(head, it.length in 100..3_000) }
+        stands("turned on", "        if (on) {\n", function("fun apply(context: Context) {"))
+        stands("turned on", "            if (started) SecondPhoneKept.forget(context)\n", function("fun apply(context: Context) {").substringAfter("if (on) {").substringBefore("} else {"))
+        val wipe = function("fun wipeIfPending(context: Context) {").substringBefore("Wipe.done(context, Stores.WIPE_AUDIT)")
+        stands("wiped", "            SecondPhoneKept.forget(context)\n", wipe)
+        stands("and the memory of this process", "            SessionMemory.clear()\n", wipe)
+        stands("the screen", "                        SessionMemory.clear()\n", function("private fun start(app: Context) {"))
+        stands("at a start", "{ if (Profile.on(context)) SecondPhoneKept.forget(context) }", sources.getValue("SecondPhoneStart.kt"))
+        stands("both of them", "fun forget(context: Context) = forget(SealedPhones.of(context)) { recognisersOnThisPhone(context).forgetAll() }", sources.getValue("SecondPhoneKept.kt"))
+        stands("under the setting in memory alone", "{ if (Profile.on(context)) SessionPhones else SealedPhones.of(context) }", sources.getValue("RememberedPhones.kt"))
+        stands("under the setting no lasting key", "{ Profile.on(context) }, AndroidFreshKeys::meaning)", sources.getValue("AndroidFreshKeys.kt"))
+    }
+
+    /** What is remembered is in the folder that no backup takes, and the app lets Android back up nothing at all: neither to a cloud nor to another phone. */
+    @Test
+    fun nothingRememberedGoesIntoABackup() {
+        stands("its folder", "File(context.noBackupFilesDir, Stores.REMEMBERED_PHONES.name)", sources.getValue("SealedPhones.kt"))
+        assertEquals(Stores.Place.NO_BACKUP, Stores.REMEMBERED_PHONES.place)
+        val manifest = File("src/main/AndroidManifest.xml").readText()
+        for (line in listOf("android:allowBackup=\"false\"", "android:dataExtractionRules=\"@xml/data_extraction_rules\"", "android:fullBackupContent=\"@xml/backup_rules\"")) stands(line, line, manifest)
+        val rules = File("src/main/res/xml/data_extraction_rules.xml").readText()
+        for (part in listOf(rules.substringAfter("<cloud-backup>").substringBefore("</cloud-backup>"), rules.substringAfter("<device-transfer>").substringBefore("</device-transfer>"), File("src/main/res/xml/backup_rules.xml").readText())) {
+            for (domain in listOf("root", "file", "database", "sharedpref", "external", "device_root", "device_file", "device_database", "device_sharedpref")) {
+                stands(domain, "<exclude domain=\"$domain\" path=\".\" />", part)
+            }
+            assertFalse("<include" in part)
+        }
     }
 
     /** What outlives a page is in the state that Android keeps for it, never in a file; and the pages leave what is kept to the two flows. */
@@ -212,7 +267,8 @@ class SecondPhoneSourcesTest {
     /** The switch that lets test answers count: read where the app asks and where the check is made, and nowhere set by hand. */
     @Test
     fun onlyTheTwoSidesReadTheLabsSwitch() {
-        assertEquals(listOf("AnswerReading.kt", "SecondPhoneService.kt"), naming("""\bVerifierLab\b"""))
+        assertEquals(listOf("AnswerReading.kt", "RememberedPhones.kt", "SecondPhoneService.kt"), naming("""\bVerifierLab\b"""))
+        assertEquals("the other switch, for what may be remembered", listOf("RememberedPhones.kt"), naming("""\bunlockedCounts\("""))
         assertEquals(emptyList<String>(), naming("""testAnswersCount\s*=\s*true"""))
         // The app only tells the process what the lab asks for: a release build's process has no such switch, whoever calls it.
         val service = sources.getValue("SecondPhoneService.kt")

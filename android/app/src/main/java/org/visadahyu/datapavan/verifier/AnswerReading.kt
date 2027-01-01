@@ -87,6 +87,18 @@ internal class AnswerReading(
     @Synchronized
     override fun result(): CheckResult = taken(recognises = false, known = null)
 
+    /**
+     * The same beside what [memory] has of the phone that these digits were for. Where that cannot be opened the check is not made, and the question stays open: it is never told as a
+     * first one.
+     */
+    @Synchronized
+    fun told(memory: RememberedPhones): Told {
+        val pair = asked.question.pair
+        val held = memory.held() as? Held.Phones ?: return Told.NotMade(CheckResult.NotMade(WhyNot.MEMORY_CLOSED))
+        val before = held.phones.firstOrNull { it.pair == pair }
+        return memory.told(pair, before, taken(recognises = true, known = before?.key))
+    }
+
     private fun taken(recognises: Boolean, known: LastingKey?): CheckResult = asked.take { question ->
         val answer = pictures.call { it.answer() }
         if (answer == null || answer.size > AnswerCodes.LONGEST) CheckResult.NotMade(WhyNot.UNREADABLE) else check(question, answer, recognises, known)

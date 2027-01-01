@@ -8,4 +8,8 @@ internal object VerifierLab {
 
     @Suppress("UNUSED_PARAMETER", "FunctionOnlyReturningConstant")
     fun testAnswersCount(context: Context): Boolean = false
+
+    /** Nor is an unlocked phone ever one that can be remembered. */
+    @Suppress("UNUSED_PARAMETER", "FunctionOnlyReturningConstant")
+    fun unlockedCounts(context: Context): Boolean = false
 }
