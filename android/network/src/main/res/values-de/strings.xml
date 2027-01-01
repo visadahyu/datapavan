@@ -191,8 +191,6 @@
     <string name="tunnels_add_file">Aus einer Datei hinzufügen</string>
     <string name="tunnels_add_camera">QR-Code fotografieren</string>
     <string name="tunnels_add_picture">Bild eines QR-Codes auswählen</string>
-    <!-- Shown under the two QR code buttons. -->
-    <string name="tunnels_picture_note">Ein Bild eines QR-Codes enthält den privaten Schlüssel der Konfiguration. Nachdem Sie die Konfiguration hinzugefügt haben, möchten Sie das Bild vielleicht löschen.</string>
     <!-- %d: the most configurations Datapavan keeps (8). -->
     <plurals name="tunnels_full">
         <item quantity="one">Datapavan speichert höchstens %d Konfiguration. Entfernen Sie sie, um eine andere hinzuzufügen.</item>

@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Advanced: under the ways to add a WireGuard configuration, Datapavan now says that the file holds the private key, as a picture of its QR code
+  does, and that you may want to delete it after you added it.
+
 ## [0.3.0] - 2027-01-06
 
 "Behaviour", for both editions.

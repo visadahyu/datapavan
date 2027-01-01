@@ -185,8 +185,6 @@
     <string name="tunnels_add_file">从文件添加</string>
     <string name="tunnels_add_camera">拍一张 QR 码照片</string>
     <string name="tunnels_add_picture">选择一张 QR 码图片</string>
-    <!-- Shown under the two QR code buttons. -->
-    <string name="tunnels_picture_note">QR 码图片中含有该配置的私钥。添加之后，您可以考虑删除这张图片。</string>
     <!-- %d: the most configurations Datapavan keeps (8). -->
     <plurals name="tunnels_full">
         <item quantity="other">Datapavan 最多保存 %d 个配置。要添加新的配置，请先移除一个。</item>

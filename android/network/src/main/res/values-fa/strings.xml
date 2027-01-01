@@ -191,8 +191,6 @@
     <string name="tunnels_add_file">افزودن از فایل</string>
     <string name="tunnels_add_camera">گرفتن عکس از کد QR</string>
     <string name="tunnels_add_picture">انتخاب تصویر کد QR</string>
-    <!-- Shown under the two QR code buttons. -->
-    <string name="tunnels_picture_note">تصویر یک کد QR، کلید خصوصی پیکربندی را در خود دارد. پس از افزودن آن، شاید بخواهید تصویر را پاک کنید.</string>
     <!-- %d: the most configurations Datapavan keeps (8). -->
     <plurals name="tunnels_full">
         <item quantity="one">Datapavan حداکثر %d پیکربندی نگه می‌دارد. برای افزودن پیکربندی دیگر، آن را حذف کنید.</item>
