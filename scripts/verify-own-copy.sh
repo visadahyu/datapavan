@@ -167,9 +167,11 @@ if adb_as_root; then
     [ -n "$pid" ] || fail "Basic does not run"
     adb shell "setsid strace -e trace=none -p $pid >/dev/null 2>&1 </dev/null &" </dev/null
     for _ in $(seq 1 10); do
-        # pidof fails while strace has not started yet, which pipefail would make the check's own stop.
-        tracer=$(adb shell pidof strace </dev/null | tr -d '\r' || true)
-        [ -n "$tracer" ] && break
+        # By the kernel's word on Basic's process, not by name alone: as it starts strace has a helper of the same name for a moment, and two
+        # numbers stood here (CI run 53060894890).
+        tracer=$(adb shell "sed -n 's/^TracerPid:[^0-9]*//p' /proc/$pid/status" </dev/null | tr -d '\r' || true)
+        [ "${tracer:-0}" != 0 ] && [ "$(adb shell cat "/proc/$tracer/comm" </dev/null | tr -d '\r' || true)" = strace ] && break
+        tracer=""
         sleep 0.5
     done
     [ -n "$tracer" ] || fail "strace did not start"
