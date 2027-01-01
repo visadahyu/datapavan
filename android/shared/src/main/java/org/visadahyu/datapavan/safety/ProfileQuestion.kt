@@ -148,6 +148,7 @@ fun ProfileQuestion(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.profile_on_body))
                     if (advanced) Text(stringResource(R.string.profile_on_body_advanced))
+                    Text(stringResource(if (advanced) R.string.profile_on_body_phones_advanced else R.string.profile_on_body_phones))
                 }
             },
             confirmButton = {

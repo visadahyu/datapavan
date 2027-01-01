@@ -75,6 +75,7 @@ fun ProfileSection(on: Boolean, advanced: Boolean, onTurnOn: () -> Unit, onTurnO
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.profile_on_body))
                     if (advanced) Text(stringResource(R.string.profile_on_body_advanced))
+                    Text(stringResource(if (advanced) R.string.profile_on_body_phones_advanced else R.string.profile_on_body_phones))
                 }
             },
             confirmButton = {
@@ -97,6 +98,7 @@ fun ProfileCosts(advanced: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.profile_costs_title), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
         Text(stringResource(R.string.profile_costs), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(if (advanced) R.string.profile_costs_phones_advanced else R.string.profile_costs_phones), style = MaterialTheme.typography.bodyMedium)
         if (advanced) {
             Text(stringResource(R.string.profile_costs_advanced), style = MaterialTheme.typography.bodyMedium)
             // Where the tool connects shows in Now under the profile too (decision 8's fourth limit; W9, part 3).
