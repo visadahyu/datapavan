@@ -3,6 +3,7 @@ package org.visadahyu.datapavan.network
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -39,8 +40,10 @@ class TunnelModelTest {
         val store = ViewModelStore()
         val model = ViewModelProvider.create(store)[TunnelModel::class]
         model.asked.ask()
+        assertNotNull("a file can be picked", model.files.era)
         store.clear()
         assertFalse("nothing is asked any more", model.asked.open)
+        assertNull("no file is remembered any more", model.files.era)
         val text = "[Interface]\nPrivateKey = yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk=\n".toByteArray()
         model.held.hold(Import.Pending(text, described, "one"))
         assertNull(model.held.now)

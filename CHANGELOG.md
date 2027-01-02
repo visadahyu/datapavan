@@ -28,6 +28,14 @@ All notable changes to this project are documented here. The format follows
 - Both editions: **a phone that was checked can be recognised at the next check,** if its user taps so. Basic remembers such a phone after a tap too, and says at the next check whether the same key answered and what
   changed. Nothing is kept on either phone without that. Tested on Android's emulators: no phone's own hardware has shown it yet.
 
+- Advanced: **the file a WireGuard configuration came from can be deleted** (ADR 0072). It holds the private key, and stays where your browser saved it. Once the configuration's
+  server answered for the first time, a button deletes the file you chose, after a question. Datapavan cannot give it back.
+  - It is there only for a file in the phone's own storage that you picked from Downloads or from the phone's folders. A file on a memory card, on a USB stick or in a cloud folder has no such button, nor has a
+    picture, and a file picked from "Recent" may have none.
+  - If an app keeps the file's folder the same on your other devices, the file may be deleted there too. The question says so.
+  - It is there only until you close the page: Datapavan keeps nothing that says where the file is. If the file was changed meanwhile, it is left alone.
+  - It deletes that one file. A second download, a backup or a synced copy still opens the tunnel until whoever gave you the file cancels its key.
+
 ### Fixed
 
 - Advanced: **a WireGuard configuration can be added from a file with "Keep nothing on this phone" on.** Since 0.2.0, Android's screen for choosing the
@@ -52,6 +60,8 @@ All notable changes to this project are documented here. The format follows
 
 - Advanced: under the ways to add a WireGuard configuration, Datapavan now says that the file holds the private key, as a picture of its QR code
   does, and that you may want to delete it after you added it.
+- Advanced: before it adds a WireGuard configuration, Datapavan now asks you to compare the server's address with the page where the file or the code was made, and says that
+  the file's name proves nothing, since any app can save a file under any name. While there is more below, the page says so and where its button is.
 
 ## [0.3.0] - 2027-01-06
 

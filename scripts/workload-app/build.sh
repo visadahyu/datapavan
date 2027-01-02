@@ -22,8 +22,16 @@ keytool -genkeypair -keystore "$OUT/workload.keystore" -storepass workload -keyp
 for suffix in "" b c; do
     name="workload-app${suffix:+-$suffix}"
     rename=()
-    [ -z "$suffix" ] || rename=(--rename-manifest-package "org.visadahyu.datapavan.workload.$suffix")
-    "$TOOLS/aapt2" link -I "$PLATFORM" --manifest "$HERE/AndroidManifest.xml" "${rename[@]}" \
+    manifest="$HERE/AndroidManifest.xml"
+    if [ -n "$suffix" ]; then
+        rename=(--rename-manifest-package "org.visadahyu.datapavan.workload.$suffix")
+        # Without the first copy's place for files: a second app with its authority does not install.
+        mkdir -p "$OUT/copy"
+        manifest="$OUT/copy/AndroidManifest.xml"
+        sed '/<!-- first copy alone:/,/<\/provider>/d' "$HERE/AndroidManifest.xml" >"$manifest"
+        ! grep -q 'provider' "$manifest" || { echo "workload-app/build.sh: the copies still have the first one's provider" >&2; exit 1; }
+    fi
+    "$TOOLS/aapt2" link -I "$PLATFORM" --manifest "$manifest" "${rename[@]}" \
         --min-sdk-version 29 --target-sdk-version 33 --version-code 1 --version-name test -o "$OUT/unsigned.apk"
     (cd "$OUT/dex" && zip -q "$OUT/unsigned.apk" classes.dex)
     "$TOOLS/zipalign" -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"

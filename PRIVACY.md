@@ -318,6 +318,16 @@ from Google Play does not ask for the permission.
   until you give them another way. A photo of a QR code that the phone's camera takes for Datapavan is deleted as
   soon as it is read, also when it holds no code or you cancel; a picture you pick from your gallery stays there,
   and Datapavan says that it holds the configuration's key.
+- **A configuration's file that you choose,** on Android's own screen for files: Datapavan Advanced reads its name and its
+  text, at most 16 kilobytes, and no other file or folder. The file stays where it was, and it holds the private key for
+  anyone who can read it. From the release after 0.3.0 on, Datapavan can delete it for you, once the configuration's server
+  answered for the first time: only that one file, and only after you tapped the button and said yes. Until then it
+  remembers, in memory alone, where the file is, its name and a SHA-256 checksum of it. Just before the deletion it reads
+  the file once more, and leaves it alone if it has changed. It forgets all of this when you close the page, and asks
+  Android for no lasting access to the file. The button is there only if Android says that the file lies in the phone's own
+  storage, and you picked it from Downloads or from the phone's folders; not for a file on a memory card or a USB stick, in
+  a cloud folder, or in another app's own place. If an app keeps the file's folder the same on your other devices, the file
+  may be deleted there too.
 
 ## Datapavan Basic cannot open network connections
 

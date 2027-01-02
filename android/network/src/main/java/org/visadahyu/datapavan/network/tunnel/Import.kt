@@ -155,9 +155,10 @@ object Import {
 
     /**
      * A configuration on its way to the store, held by the network process alone, never in a saved state that Android
-     * would copy out of the process: its bytes, zeroed by [close] once it is saved or cancelled.
+     * would copy out of the process: its bytes, zeroed by [close] once it is saved or cancelled, and the [file] they were
+     * read from, where that one may be deleted later ([PickedFiles]).
      */
-    class Pending(text: ByteArray, val described: Described, val name: String) : AutoCloseable {
+    class Pending(text: ByteArray, val described: Described, val name: String, val file: PickedFile? = null) : AutoCloseable {
         private var held: ByteArray? = text
 
         /** The text, while it is held. */

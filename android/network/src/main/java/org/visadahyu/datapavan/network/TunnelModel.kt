@@ -7,6 +7,7 @@ import java.util.concurrent.ThreadPoolExecutor
 import java.util.concurrent.TimeUnit
 import org.visadahyu.datapavan.network.lock.Asked
 import org.visadahyu.datapavan.network.tunnel.Import
+import org.visadahyu.datapavan.network.tunnel.PickedFiles
 import org.visadahyu.datapavan.network.ui.TunnelsView
 
 /**
@@ -26,6 +27,9 @@ internal class TunnelModel : ViewModel() {
     /** The slot the import under way replaces, or null for a new configuration. */
     var replacing: Int? = null
 
+    /** The files that saved configurations were added from, for the button that deletes one: in memory alone, like [held]. */
+    val files = PickedFiles()
+
     /** What the user picks or takes on a screen of Android's for an import. */
     sealed interface Choice {
         /** A file, from the documents screen. */
@@ -43,6 +47,7 @@ internal class TunnelModel : ViewModel() {
 
     public override fun onCleared() {
         asked.forget()
+        files.end()
         held.end()
     }
 

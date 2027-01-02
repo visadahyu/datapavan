@@ -56,6 +56,9 @@ import java.nio.charset.StandardCharsets;
  * question from a socket of the app's to the server's port 53, never through Android's resolver, so that on Android 10
  * too Android names the app for it. It is done before "fetch", and logs "own-dns NAME ADDRESS", ADDRESS "none" for an
  * answer without one.
+ *
+ * <p>For ADR 0072 (scripts/verify-wireguard-import.sh): "document" (a file in Base64) puts a file in this app's place on Android's
+ * documents screen ({@link WorkDocuments}), and "document-there" logs whether it is still there.
  */
 public final class WorkActivity extends Activity {
     static final String TAG = "DatapavanWorkload";
@@ -86,6 +89,8 @@ public final class WorkActivity extends Activity {
         int fetchWait = getIntent().getIntExtra("fetch-wait", 0);
         int fetchTimeout = getIntent().getIntExtra("fetch-timeout", 8000);
         String fetchPath = getIntent().getStringExtra("fetch-path");
+        String document = getIntent().getStringExtra("document");
+        boolean documentThere = getIntent().getBooleanExtra("document-there", false);
         // Visible again, also after a relaunch, whose stop of the screen before was no leaving.
         stoppedAt = 0;
         if (state != null || getIntent().getBooleanExtra(BEGUN, false)) {
@@ -99,6 +104,8 @@ public final class WorkActivity extends Activity {
             startForegroundService(new android.content.Intent(this, NoticeService.class).putExtra("service", service));
         }
         new Thread(() -> {
+            if (document != null) WorkDocuments.keep(this, document);
+            if (documentThere) WorkDocuments.say(this);
             if (name != null) resolve(name);
             if (names != null) {
                 for (String each : names.split(",")) {
