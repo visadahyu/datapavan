@@ -301,10 +301,10 @@ The items, in order:
 
 ### v0.3 "Guard", in Datapavan Advanced: blocking
 
-- 🔄 Internet per app: allowed, only while you use it, or not at all, and not on Wi-Fi or on mobile data ([ADR 0067](docs/decisions/0067-internet-per-app.md), accepted on 2026-12-30), for a release after 0.3.0. The same choice for apps installed from now on is next ([ADR 0070](docs/decisions/0070-apps-installed-from-now-on.md), accepted on 2026-12-31). Tracker-domain blocking with per-app exceptions came with 0.2.1 (ADR 0053).
+- 🔄 Internet per app: allowed, only while you use it, or not at all, and not on Wi-Fi or on mobile data ([ADR 0067](docs/decisions/0067-internet-per-app.md), accepted on 2026-12-30), and the same choice for apps installed from now on ([ADR 0070](docs/decisions/0070-apps-installed-from-now-on.md), accepted on 2026-12-31): both are built, for the release after 0.3.0. Tracker-domain blocking with per-app exceptions came with 0.2.1 (ADR 0053).
 - Blocking of proxy-like behaviour flagged in v0.2.
-- "Notifications yes, hidden uploads no": per app, network access only while the app is on screen. Push notifications still arrive through the system's push service. Some messengers then fetch the message text themselves, so their notifications may arrive without text or late; the choice is per app.
-- Safe defaults, one-tap undo, and a "this app broke" path.
+- 🔄 "Notifications yes, hidden uploads no": per app, network access only while you use the app, which is one of ADR 0067's choices. Push notifications still arrive through the system's push service. Some messengers then fetch the message text themselves, so their notifications may arrive without text or late; the choice is per app.
+- 🔄 Safe defaults, one-tap undo, and a "this app broke" path: the page "This app does not work" says what Datapavan refused the app and whether data came back for it ([ADR 0073](docs/decisions/0073-what-datapavan-saw-of-an-app.md)). Built, for the release after 0.3.0.
 
 ### v0.4 "Report", in Datapavan Advanced
 
@@ -314,7 +314,7 @@ The items, in order:
 
 ### The Verifier, the check from a second phone, in Datapavan Basic
 
-🔄 In progress, for a release after 0.3.0 ([ADR 0071](docs/decisions/0071-the-verifier.md), accepted on 2026-12-31); decided on 2026-11-12 ([ADR 0040](docs/decisions/0040-own-safety-in-an-untrusted-environment.md)), and a
+🔄 Built, for the release after 0.3.0, and tried on emulators alone: no two real phones have checked each other yet ([ADR 0071](docs/decisions/0071-the-verifier.md), accepted on 2026-12-31); decided on 2026-11-12 ([ADR 0040](docs/decisions/0040-own-safety-in-an-untrusted-environment.md)), and a
 mode of Datapavan Basic since [ADR 0045](docs/decisions/0045-three-editions-of-one-app.md). It checks a phone's
 hardware attestation from a second phone by QR codes, as GrapheneOS's Auditor does: first by typed digits and
 photographed codes, then with a live camera, then with a memory that shows a change. Only this mode uses the camera, so Datapavan Advanced never asks for it. A copy of Datapavan cannot prove its own environment from inside (ADR 0024);
