@@ -1342,7 +1342,8 @@
     <string name="second_choice_yes">Dieses Telefon wiedererkennen lassen</string>
     <string name="second_for_now">Nur für dieses Mal antworten</string>
     <string name="second_known_title">Ein Telefon, dem dieses bekannt ist, fragt erneut</string>
-    <string name="second_known_since">Es kann dieses Telefon seit dem %1$s wiedererkennen.</string>
+    <!-- "seit dem" before a date, as above. -->
+    <string name="second_known_since" tools:ignore="Typos">Es kann dieses Telefon seit dem %1$s wiedererkennen.</string>
     <string name="second_known_before">Jemand hat ihm bei einer früheren Prüfung erlaubt, dieses Telefon wiederzuerkennen.</string>
     <string name="second_known_go_on">Wenn Sie fortfahren, kann es sehen, dass derselbe Schlüssel antwortet und was von dem abweicht, was es sich von diesem Telefon gemerkt hat.</string>
     <string name="second_known_new">Wenn Sie als neues Telefon antworten, sagt das andere Telefon, dass es dieses nicht wiedererkennt. Es nennt mehrere Ursachen, und eine davon ist, dass jemand das gewählt hat. Es erfährt nicht, dass dieses Telefon wie zuvor hätte antworten können.</string>
