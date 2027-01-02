@@ -95,6 +95,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Advanced, seen on Android 16: **Private DNS set to a provider whose name gets no answer is recognised in more cases.** If it got none as the VPN came up, no app got a site's address, and Datapavan said
+  that names went by its own encrypted way. Now it names the provider and says what you can do, where Android names the provider for the network beneath the VPN. Where Android does not, the older
+  sentence still stands.
 - Where the text is large or the words are long, buttons that stand beside each other go one below the other. At a text size of 200 per cent
   the second could break inside a word.
 - Advanced: when the resolver you had chosen did not answer and you chose another, the network screen said at once "Your resolver does not answer on this network" of the

@@ -357,6 +357,8 @@ class NetworkVpnService : VpnService() {
             // to the tunnel: the tunnel is set up again with the other set (ADR 0041).
             if (addressesNow() !== addresses) main.post { setUpAgain() }
             if (network != current) return
+            beneathProperties = properties
+            readPrivateDns()
             meetFirstHop(network)
             // The network's search domains, but for public suffixes (W8's fix round, review S-C1): a name under one
             // goes to the network's resolver only when the encrypted way says it does not exist.
@@ -382,6 +384,7 @@ class NetworkVpnService : VpnService() {
             // In the same order as onAvailable's.
             current = null
             beneathState.value = false
+            beneathProperties = null
             networkGeneration++
             // The switch's hold where the switch was on, so that no app goes directly before the next network's own
             // settle (S2's review, m2); else none.
@@ -400,6 +403,24 @@ class NetworkVpnService : VpnService() {
     }
 
     /**
+     * The last properties of the network part's own network and of the one beneath it, as Android's callbacks gave them. A lost network's go
+     * with it, since it no longer hears of a change of the setting; what was said stays until either network's next properties.
+     */
+    @Volatile
+    private var ownProperties: LinkProperties? = null
+
+    @Volatile
+    private var beneathProperties: LinkProperties? = null
+
+    /** Private DNS as both say it, once the network part's own network is known ([PrivateDns.of]). */
+    private fun readPrivateDns() {
+        val own = ownProperties ?: return
+        val was = dnsState.value
+        dnsState.value = PrivateDns.of(own, beneathProperties)
+        if ((was is PrivateDns.Strict) != (dnsState.value is PrivateDns.Strict)) main.post { if (active) applyProxies().also { askRelay() } }
+    }
+
+    /**
      * Follows Private DNS on the network part's own default network, which is its VPN while the tunnel is up:
      * what Android does with the lookups of every app in the tunnel.
      */
@@ -411,9 +432,8 @@ class NetworkVpnService : VpnService() {
         }
 
         override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
-            val was = dnsState.value
-            dnsState.value = PrivateDns.of(properties)
-            if ((was is PrivateDns.Strict) != (dnsState.value is PrivateDns.Strict)) main.post { if (active) applyProxies().also { askRelay() } }
+            ownProperties = properties
+            readPrivateDns()
             // The tunnel is this process's default network now: Android's own setting, for "Now", and the global proxy
             // for the resolver, which reads none before.
             main.post { publishProxyContext() }
@@ -2929,6 +2949,8 @@ class NetworkVpnService : VpnService() {
         active = false
         state.value = false
         strangerState.value = false
+        ownProperties = null
+        beneathProperties = null
         dnsState.value = null
         namesWereOut = false
         if (live === this) live = null
