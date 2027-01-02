@@ -400,6 +400,8 @@ provider_before_the_network() {
         fail "the provider set, then the network made anew, then the VPN: the network part does not read the provider: $(dump | grep private-dns | paste -sd ';' -)"
     from=$(read_from)
     [[ "$from" == "setting provider networks "* ]] || fail "a provider before the network: it was not read from Android's setting: '$from'"
+    # What Android makes of a network where the provider does not answer: the page "This app does not work" says that Android could not confirm it (ADR 0073), and not why.
+    echo "  measure: with a provider that does not answer, Android confirms the network beneath (1) or not (0): $(sed -n 's/^ *dns-validated //p' <<<"$(dump)" | grep . || echo "not said")"
     # Where a network names the provider as well, this shows that the setting is read, and not that it was needed.
     case ${from##* } in
         -) ok "the provider set, then the network made anew, then the VPN: no network names the provider, and the network part reads it from Android's setting" ;;
