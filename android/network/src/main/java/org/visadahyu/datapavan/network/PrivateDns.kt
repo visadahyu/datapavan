@@ -23,12 +23,21 @@ sealed interface PrivateDns {
     data class Strict(val host: String) : PrivateDns
 
     companion object {
-        /** What the link properties of the network part's own network say. */
-        fun of(properties: LinkProperties): PrivateDns {
-            val host = properties.privateDnsServerName
+        /**
+         * What the link properties of the network part's own network, [own], say, and those of the network beneath it. Android applies a
+         * provider that the user set to both, and writes it into a network's properties as it next writes them: for a VPN that came up where
+         * the provider does not answer, never, since what makes Android write them again is the provider's answer (Android 16, seen on
+         * 2 January 2027). The network beneath has the provider's name then. Its own "automatic" says nothing of the VPN.
+         */
+        fun of(own: LinkProperties, beneath: LinkProperties?): PrivateDns =
+            of(own.privateDnsServerName, own.isPrivateDnsActive, beneath?.privateDnsServerName)
+
+        /** The same, by the values alone. */
+        internal fun of(host: String?, active: Boolean, beneathHost: String?): PrivateDns {
+            val provider = host ?: beneathHost
             return when {
-                host != null -> Strict(host)
-                properties.isPrivateDnsActive -> Network
+                provider != null -> Strict(provider)
+                active -> Network
                 else -> Plain
             }
         }
