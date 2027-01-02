@@ -35,6 +35,12 @@ All notable changes to this project are documented here. The format follows
   - If an app keeps the file's folder the same on your other devices, the file may be deleted there too. The question says so.
   - It is there only until you close the page: Datapavan keeps nothing that says where the file is. If the file was changed meanwhile, it is left alone.
   - It deletes that one file. A second download, a backup or a synced copy still opens the tunnel until whoever gave you the file cancels its key.
+- Advanced: **"This app does not work"** (ADRs 0067 and 0073), on an app's page. It says first what holds for the whole phone, such as a network that wants a sign-in, and what Datapavan itself refused the app. Then it says
+  whether data came back for the app in the last ten minutes, and whether it did for other apps that go the same way. Then come the settings of yours that may be the cause, each with its undo, and what helps to find out.
+  - It says what was seen, and never why. A server, a network, a tool and an app that stopped look alike from the phone.
+  - It sends nothing for it. What it needs is in memory for ten minutes at most, and it names no place.
+  - A server that says nothing shows there only after up to two minutes, and through a WireGuard configuration it may not show at all.
+  - It advises turning Datapavan's VPN off only where that uncovers no other app. Else it says how to leave the one app out for a moment.
 
 ### Fixed
 

@@ -1,7 +1,7 @@
 # 0073. "This app does not work" says what Datapavan saw
 
 - Status: Accepted (by the maintainer on 2027-01-02: «بله، قدم اول», "yes, the first step", to the release after 0.3.0 with what is built and this step alone of
-  the check of the user's own network; no packet is sent for it). For the release after 0.3.0. Not built yet.
+  the check of the user's own network; no packet is sent for it). For the release after 0.3.0. Built on 2027-01-02 (["As built"](#as-built-2-january-2027)); not yet seen on an emulator or a phone.
 - Date: 2027-01-02
 - Decided by: the maintainer, on a draft made with AI help and audited once by another reader against the code before the build (3 critical, 10 major and
   10 minor findings, all taken in; the draft counted connections, which would have said "answered" of a WireGuard tunnel whose server is dead). The maintainer accepted the step;
@@ -68,6 +68,57 @@ datagram without an answer is never counted against a place, since not every one
 phone", at the screen's turning off. Nothing is written, and the connection log does not change.
 
 **11. The account stands still while it is read.** It is made as the page opens and at a tap on "Look again", so that a screen reader does not read it aloud again and again.
+
+## As built (2 January 2027)
+
+The rule is `ui/AppAccount.kt`, without Android: it takes the live view, what is held of the tries, the phone's state and the app's way, and gives the sentences as values.
+`activity/AccountReader.kt` reads what it needs, at the page's opening and at "Look again"; `activity/TriedPlaces.kt` holds the tries; `ui/NotWorking.kt` draws. The engine
+is as it was. Where a decision could not be built truly as it is written, this was built in its place:
+
+- **The first sentence of decision 4 is off** (`AppAccount.SILENT_SAID`) until ordinary apps that work were looked at. Off, the page says "Data came back for this app. That
+  does not mean that the app works." wherever data came from any place, also where it came from each: a sentence that stood only where no place was silent would give the
+  others away. That none came back from any place is said in both cases, with its number.
+- **"Datapavan has seen nothing of this app" would not be true** of one whose lookups it saw, or that opened a connection and sent nothing on it. The page says: "Since
+  14:02, Datapavan has seen no data pass for this app. Open the app, try again, then look again."
+- **A connection that opened and carried nothing is not counted.** Its record cannot be told from the idle end of an older connection.
+- **The number leaves out what Datapavan refused, and datagrams that got no answer,** and the page says so of each. A place that the app tried again after Datapavan's last
+  refusal, and that failed, is counted: the user has let it through since.
+- **What Datapavan refused** is known by the records, and in two cases by what the engine counts. The limit of an app's internet refuses most at the lookup, which leaves no
+  record, and writes a refused connection once in ten minutes: a limit that stands and has refused something since the live view was last cleared is said first too. A
+  tracker refused at its first bytes looks silent until its record comes, up to a minute later: the count of blocking stands in for it. Then the last sentence of the
+  account begins with "Apart from what Datapavan refused".
+- **No number either where there were more places than are held:** 128 for an app, in the live view and among the tries, and 2,048 tries in all. The page then says whether
+  any data came back, and that it does not hold every place.
+- **Names without an answer** are known only where the user allows no other way for them: else the network's resolver is asked, and nothing tells how it does. They are said
+  of every app that goes directly, and of every app only under Private DNS with a provider, since the tool and a WireGuard configuration look names up themselves. So that
+  line stands on no other app's page. That the phone has no network at all is said as well.
+- **The time.** The ten minutes are those of "Now": this minute and the nine before it. The page names the moment of the look, since the account stands still: "Datapavan
+  saw this in the ten minutes before 14:12", or "from 14:08 to 14:12", or that it began to watch less than a minute ago. An app that was taken back into the VPN is watched
+  since then. Where the phone's clock was set, it begins anew.
+- **The VPN off** is advised where decision 7 allows it, where no setting of the user's is left to change first, as before, and not under Android's "Block connections
+  without VPN", where no app would have internet and the trial would tell nothing. In its place, for an app that goes directly: to leave this one app out for a moment, with
+  what the network then sees. That only where Android says
+  that it does not block: with the block the app would have no internet at all, so where Android did not answer, it is not advised. An app whose internet is limited, and the tool itself, are never told to go out.
+- **Android 10:** by whether Android is asked now (`Owners.asks`), which ends at the first stage for a user without rules, not by the stop alone.
+- **In memory:** of each try the app, the place, the way, whether it got
+  no answer, was a datagram, or was refused for the limit or as a tracker, and the minute. It goes when its ten minutes are
+  over, whether anybody looks or not, by a timer that wakes no phone: while the phone sleeps, it goes as the phone wakes. It goes with the engine's live view in one place
+  (`NetworkProcess.forgetLive`). A record of before the last clear is dropped.
+
+What cannot be helped without the engine, and is not said on the page:
+- A record's time is that at which its try failed. One that began before a clear and failed after it is counted, as "Now" goes on showing a connection that is open over a
+  clear.
+- A connection that failed is named as it fails, up to a minute after the try, by the last name that any app was given for its address. On an address that serves many
+  names, another name can stand for it: the number can be off by that place.
+- Where the user changed the app's way within the ten minutes, the account is of both ways.
+
+**Checked by** JVM tests: `AppAccountTest` holds each sentence, in English, in each state, `TriedPlacesTest` what is held and what takes it away, and `AppAccountWiringTest`
+reads in the sources that the service, the clears and the page are tied to them, that nothing of a try is in a file, a saved state, the log or the dump, and that nothing
+that runs each second changes the account. Mutants of the rule and of the ties, each failed by a test. On an emulator, `scripts/app-account.sh`. In the shard `chain-off`: an
+app tries four servers on this computer, one that answers, one that refuses, one that closes after the first message and one that says nothing; the VPN off and on again;
+and an app through the tool, after which no page advises turning the VPN off. One look each in the shards `wireguard`, while the peers do not answer, and `dns`, while names
+have no answer. *Not yet run there.* Not looked at on an emulator: a network without IPv6, a clear while a record is on its way, and Android 10 after its stop, which the JVM
+tests alone hold.
 
 ## What it costs
 
