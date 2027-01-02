@@ -47,11 +47,15 @@ print("\n".join(said))
 PY
 }
 
+account_now() { [ "$(resumed_and_focused | sed -n 1p)" = "$PKG/org.visadahyu.datapavan.network.NowActivity" ]; }
 # Opens the page of the app $1 by its row in "Now", and "This app does not work" on it, and reads what it says into $ACCOUNT. $2 names the dumps.
 account_of() {
     local step dumps=() last="" keep=${SCREENS:-$WORK}
-    network_now "$PKG" "$1" "$keep/account-$2-now.xml" >/dev/null
-    tap_holding "$1" || fail "no row of $1 to tap in \"Now\""
+    # Not by network_now, which waits for the row's bytes: an app to which nothing came back has none, and it went twenty rounds for them, over four minutes a page
+    # (CI run 53282446533, Android 12: the first tries were more than ten minutes old as the page was read).
+    start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top --ez now true --es now_package "$1" >/dev/null
+    within 20 account_now || fail "\"Now\" did not open for $1: $(resumed_and_focused | paste -sd ' ' -)"
+    within 40 tap_holding "$1" || fail "no row of $1 to tap in \"Now\""
     within 15 screen_has "History of" || fail "the page of $1 did not open"
     # By half screens, which do not fling.
     for _ in $(seq 1 12); do has_id not-working && break; drag_up; done

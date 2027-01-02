@@ -666,7 +666,7 @@ if [ "$SDK" -ge 31 ]; then
     within 20 has_id setup-open || fail "the network screen has no way to the checklist"
     tap_id setup-open
     within 20 has_id setup-checklist || fail "the network screen's way in did not open the checklist"
-    scroll_to_id setup-unused-off || fail "the checklist does not say that Pause app activity if unused is off"
+    scroll_to_id_from_top setup-unused-off || fail "the checklist does not say that Pause app activity if unused is off"
     adb shell appops set "$PKG" AUTO_REVOKE_PERMISSIONS_IF_UNUSED default </dev/null
     ok "a running tunnel skipped, a stopped Advanced hibernated, the user's switch keeps it, the checklist says so"
 else
@@ -837,7 +837,7 @@ adb shell am start -n "$PKG/$NETWORK_SCREEN" >/dev/null </dev/null
 within 20 has_id setup-open || fail "the network screen did not open after the restart"
 tap_id setup-open
 within 20 has_id setup-checklist || fail "the checklist did not open"
-scroll_to_id setup-item-always-on-attention || fail "the checklist's always-on does not need a look after the restart"
+scroll_to_id_from_top setup-item-always-on-attention || fail "the checklist's always-on does not need a look after the restart"
 adb shell input keyevent KEYCODE_HOME
 # Review T1: always-on with lockdown turned on in Android's VPN settings while the tunnel runs, as the checklist tells
 # the user to: Android does not start the tunnel again, and the tile's Off reads lockdown again and asks first. The app
