@@ -994,6 +994,20 @@ What was chosen where this ADR left room, and why.
   network signature have a company this way (Meta 7, Google 6, Amazon 1); Google's DoubleClick, whose website
   is on a domain of its own, shares signatures with AdMob and keeps both names. `\.google\.com` (Google Ads)
   marks every host under google.com, as `re.search` does; for Google's own apps that is "same company".
+  **Amended on 2027-01-02, by the maintainer («بله، عوض شود»):** a map or a sign-in with Google is no advertising, so
+  such a host no longer reads "Tracker in the εxodus list: Google Ads". Two trackers of the list have signatures that
+  match all that a company has under one domain (`TrackerMarks.TOO_BROAD`: `\.google\.com`; `login\.microsoftonline\.com`
+  and `management\.azure\.com`, "Mobile Engagement", for analytics). The mark says: "An address of Google. The εxodus
+  list counts every address under google.com as Google Ads." It is true of an advertising host there as of a map. Where
+  the same name matches a signature of its own too, as `ads\.google\.com` does, that tracker alone is the mark. The host
+  decides, since a signature matches anywhere in a name: `accounts.google.com.example` is a stranger's, and stays as the
+  list has it; so do Google's country names, and a proxied flow of which the engine kept the tracker's id and no host.
+  Nothing is hidden, and blocking goes by a table of its own (ADR 0053). What an app sends to such an address counts with
+  the trackers whose kind the list leaves open, as what goes to Google did; so a sign-in with Microsoft is no longer
+  analytics (ADR 0061), though the list states that kind. A day can still be marked as the first on which an app sent to
+  a tracker of an open kind for a Google address alone, as before. Of the lists that other apps use, DuckDuckGo's,
+  Disconnect's and X-Ray's, none calls all of google.com advertising (read on 2027-01-02); Disconnect names four hosts
+  under it as advertising or analytics.
 - **"Now"** (`NowActivity`, `ui/NowScreen.kt`, the rules in `activity/NowRows.kt`). Its windows are 10 minutes,
   an hour and since the screen came on. **The order** (the maintainer, 2026-11-19): an app's group is decided by
   the bytes it **sent**, above `NowRows.SENT_FLOOR`, one constant that the lab run of decision 4 sets with the

@@ -11,6 +11,7 @@ import org.junit.Test
 import org.visadahyu.datapavan.network.activity.History
 import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.Snapshot
+import org.visadahyu.datapavan.network.activity.TrackerMarks
 import org.visadahyu.datapavan.network.activity.TrackerMarks.Mark
 import org.visadahyu.datapavan.network.activity.TrackerMarks.Match
 import org.visadahyu.datapavan.network.log.LogRecord
@@ -79,7 +80,7 @@ class MakerLetterTest {
             "login.microsoftonline.com", "s3.amazonaws.com", "www.amazon.com", "api.twitter.com", "yandex.ru", "api.vk.com", "api.line.me", "kakao.com", "naver.com", "baidu.com", "qq.com", "api.stripe.com", "www.paypal.com",
         )
         for (host in everyday) assertEquals(host, emptyList<Match>(), MakerLetter.certain(matches(host)))
-        for ((signature, id) in MakerLetter.TOO_BROAD) assertTrue(signature, rows.any { it[0].toInt() == id && signature in it[5].split('|') })
+        assertEquals("nor is it a mark's service", emptyList<String>(), MakerLetter.services(listOf(listOf(Mark.Broad(TrackerMarks.Everyday("Google", "google.com"), "Google Ads")))))
         assertEquals("one with a signature of its own stays", listOf("AppsFlyer"), MakerLetter.certain(matches("t.appsflyer.com")).map { it.name })
         assertTrue("Google's advertising, by its own addresses", MakerLetter.certain(matches("googleads.g.doubleclick.net")).isNotEmpty())
         assertEquals(setOf(12), MakerLetter.certain(setOf(12, 63, 71)))

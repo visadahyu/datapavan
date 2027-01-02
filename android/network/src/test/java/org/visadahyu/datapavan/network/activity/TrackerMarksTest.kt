@@ -45,6 +45,55 @@ class TrackerMarksTest {
         assertEquals(emptyList<Mark>(), marks(emptyList(), app = "meta"))
     }
 
+    private val google = TrackerMarks.TOO_BROAD.getValue("\\.google\\.com")
+    private val microsoft = TrackerMarks.TOO_BROAD.getValue("login\\.microsoftonline\\.com")
+
+    /**
+     * A map, a sign-in or a search is no advertising: where only a signature that matches all that a company has under a domain gave the tracker, the mark names the company
+     * and what the list counts every address there as (the maintainer, 2027-01-02). It hides nothing: what another signature names stays.
+     */
+    @Test
+    fun anEverydayAddressIsToldAsThat() {
+        val ads = match(71, "Google Ads", "https://admob.google.com/ads", "\\.google\\.com").copy(under = google)
+        val admob = match(312, "Google AdMob", "https://admob.google.com", "ads\\.google\\.com")
+        val engagement = match(63, "Mobile Engagement", "https://docs.example", "login\\.microsoftonline\\.com").copy(under = microsoft)
+        val other = match(9, "Other", "https://other.example", "other\\.example")
+        val known = mapOf(ads.website to "alphabet", admob.website to "alphabet")
+        fun marks(vararg of: Match, app: String? = null) = TrackerMarks.marks(of.toList(), app, { known[it.website] }, { it })
+        assertEquals(listOf(Mark.Broad(google, "Google Ads")), marks(ads))
+        assertEquals(listOf(Mark.Broad(microsoft, "Mobile Engagement")), marks(engagement))
+        assertEquals("a tracker of another company is beside it", listOf(Mark.Tracker("Other"), Mark.Broad(google, "Google Ads")), marks(ads, other))
+        assertEquals("the app's own company", listOf(Mark.SameCompany("alphabet")), marks(ads, app = "alphabet"))
+        assertEquals("by the id alone, the host not known, as the list has it", listOf(Mark.Tracker("Google Ads")), marks(ads.copy(alternative = "", under = null)))
+
+        fun ofHost(vararg of: Match, groups: Map<String, String> = known) = TrackerMarks.ofHost(of.toList()) { groups[it.website] }
+        assertEquals("an advertising address of its own", listOf(admob), ofHost(ads, admob))
+        assertEquals(listOf(ads, other), ofHost(ads, other))
+        assertEquals("where no company is known, both", listOf(ads, admob), ofHost(ads, admob, groups = emptyMap()))
+        assertEquals(listOf(ads), ofHost(ads))
+    }
+
+    /** A signature matches anywhere in a name, so the host decides whose address it is: a stranger's that only holds the name stays as the list has it. */
+    @Test
+    fun aStrangersHostIsNoAddressOfTheCompany() {
+        fun under(signature: String, host: String) = TrackerMarks.parse("71\u001fGoogle Ads\u001f\u001f$signature", host).single().under
+        for (host in listOf("accounts.google.com", "www.google.com")) assertEquals(host, google, under("\\.google\\.com", host))
+        for (host in listOf("accounts.google.com.collect.example", "docs.google.company", "www.google.com.tr", "")) assertEquals(host, null, under("\\.google\\.com", host))
+        for (host in listOf("login.microsoftonline.com", "eu.login.microsoftonline.com")) assertEquals(host, microsoft, under("login\\.microsoftonline\\.com", host))
+        for (host in listOf("login.microsoftonline.com.evil.example", "mylogin.microsoftonline.com")) assertEquals(host, null, under("login\\.microsoftonline\\.com", host))
+        assertEquals("another signature of that tracker, should it get one", null, under("pagead\\.google\\.com", "pagead.google.com"))
+    }
+
+    /** The list as it is: each of these signatures is of one of these trackers, and they have no other, or an id alone would say less than it does. */
+    @Test
+    fun theSignaturesThatAreTooBroadAreTheListsOwn() {
+        val rows = java.io.File("../../data/exodus/trackers.tsv").readLines().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }.filter { it.size >= 6 && it[5].isNotEmpty() }
+        val (broad, others) = rows.partition { it[0].toInt() in TrackerMarks.TOO_BROAD_IDS }
+        assertEquals(TrackerMarks.TOO_BROAD_IDS.size, broad.size)
+        assertEquals(TrackerMarks.TOO_BROAD.keys, broad.flatMap { it[5].split('|') }.toSet())
+        assertEquals(emptyList<String>(), others.flatMap { it[5].split('|') }.filter { it in TrackerMarks.TOO_BROAD })
+    }
+
     /** One line of the library's answer, its malformed entries skipped. */
     @Test
     fun aLineOfMatchesReadsBack() {

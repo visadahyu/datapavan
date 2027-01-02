@@ -146,6 +146,17 @@ class DayCounterTest {
         assertEquals("it holds no kind out of the comparison", 0L, day.getValue(app).leftOut)
     }
 
+    /** A sign-in makes no app a sender to analytics trackers, as the list would have it: what it sent counts with the trackers whose kind is left open, as what goes to Google does. */
+    @Test
+    fun aSignInMakesNoAppASenderToAnalytics() {
+        fun day(name: String, state: Int = AppState.BACKGROUND) = counted(listOf(MadeUpList.segment(name, tls, 100, state)))
+        for (name in listOf("login.microsoftonline.com", "accounts.google.com")) {
+            assertEquals(name, mapOf(total to 100L, leftOpen to 100L) to emptyMap<Int, Long>(), day(name).let { it.numbers(State.BACKGROUND) to it.maybe() })
+            assertEquals("$name, with its notification", mapOf(total to 100L, leftOpen to 100L), day(name, AppState.NOTIFICATION).numbers(State.NOTIFICATION))
+        }
+        assertEquals("an advertising address", mapOf(total to 100L, advertising to 100L), day("ads.google.com").numbers(State.BACKGROUND))
+    }
+
     /**
      * A record from before the engine told them apart (version 9) counts as not on the list too, and beside it every kind that it leaves
      * open: of one tracker its own; of several each one's, and none that all of them state; of as many as a record holds, any.

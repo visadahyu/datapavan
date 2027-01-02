@@ -138,6 +138,7 @@
     <string name="now_organisation">شبکه: %1$s</string>
     <string name="now_tracker">ردیاب در فهرست εxodus: %1$s</string>
     <string name="now_tracker_company">ردیاب‌های %1$s در فهرست εxodus</string>
+    <string name="now_tracker_broad">نشانی‌ای از %1$s. فهرست εxodus هر نشانی زیر %2$s را %3$s می‌شمارد.</string>
     <string name="now_same_company">از همان شرکت صاحب برنامه: %1$s</string>
     <string name="now_destination_bytes">%1$s ارسال، %2$s دریافت</string>
     <plurals name="now_more_destinations">

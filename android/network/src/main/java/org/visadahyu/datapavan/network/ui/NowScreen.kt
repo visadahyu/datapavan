@@ -155,12 +155,13 @@ internal fun marksOf(
     /** The trackers the engine matched on a proxied flow's names before it left them out (ADR 0052), by id. */
     kept: List<Int> = emptyList(),
 ): List<TrackerMarks.Mark> {
+    val groupOf = { match: TrackerMarks.Match -> companies?.groupOfWebsite(match.website) }
     val matched = hosts.flatMap { trackers[it].orEmpty() }.distinct()
     val engine = org.visadahyu.datapavan.network.NowActivity.trackersOf(kept).filter { e -> matched.none { it.id == e.id } }
     return TrackerMarks.marks(
-        matched + engine,
+        hosts.flatMap { TrackerMarks.ofHost(trackers[it].orEmpty(), groupOf) }.distinct() + engine,
         appGroup,
-        { match -> companies?.groupOfWebsite(match.website) },
+        groupOf,
         { group -> companies?.name(group) ?: group },
     )
 }
@@ -847,6 +848,7 @@ private fun MarkLines(marks: List<TrackerMarks.Mark>) {
         val line = when (mark) {
             is TrackerMarks.Mark.Tracker -> stringResource(R.string.now_tracker, isolate(mark.name))
             is TrackerMarks.Mark.Company -> stringResource(R.string.now_tracker_company, isolate(mark.name))
+            is TrackerMarks.Mark.Broad -> stringResource(R.string.now_tracker_broad, isolate(mark.of.company), isolateLtr(mark.of.domain), isolate(mark.product))
             is TrackerMarks.Mark.SameCompany -> stringResource(R.string.now_same_company, isolate(mark.name))
         }
         Text(line, style = MaterialTheme.typography.bodySmall)

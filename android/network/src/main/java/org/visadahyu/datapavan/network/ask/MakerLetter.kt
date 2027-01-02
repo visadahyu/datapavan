@@ -3,6 +3,7 @@ package org.visadahyu.datapavan.network.ask
 import org.visadahyu.datapavan.network.activity.History
 import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.activity.Split
+import org.visadahyu.datapavan.network.activity.TrackerMarks
 import org.visadahyu.datapavan.network.activity.TrackerMarks.Mark
 import org.visadahyu.datapavan.network.activity.TrackerMarks.Match
 import org.visadahyu.datapavan.network.proxy.ProxyChoice
@@ -54,17 +55,11 @@ internal object MakerLetter {
      */
     data class Looked(val logDays: Int, val closed: Int, val memory: Boolean, val untold: Boolean)
 
-    /**
-     * Signatures of the list that name one product and match much more than it, each with its tracker's id: every host under google.com is "Google Ads" by the first,
-     * signing in and maps among them, and Microsoft's sign-in is "Mobile Engagement" by the second. "Now" shows the list as it is; a letter to a maker does not say it.
-     */
-    val TOO_BROAD: Map<String, Int> = mapOf("\\.google\\.com" to 71, "login\\.microsoftonline\\.com" to 63)
-
-    /** Of what the list said of one host, what names a service for certain. */
-    fun certain(matches: List<Match>): List<Match> = matches.filter { it.alternative !in TOO_BROAD }
+    /** Of what the list said of one host, what names a service for certain: a signature that matches all that a company has under a domain ([TrackerMarks.TOO_BROAD]) does not. */
+    fun certain(matches: List<Match>): List<Match> = matches.filter { it.alternative !in TrackerMarks.TOO_BROAD }
 
     /** The same of the trackers known by their ids alone, where it is not known which signature matched. */
-    fun certain(ids: Set<Int>): Set<Int> = ids - TOO_BROAD.values.toSet()
+    fun certain(ids: Set<Int>): Set<Int> = ids - TrackerMarks.TOO_BROAD_IDS
 
     /**
      * The names of the services that [marks] stand for, one mark's list for each destination: a tracker's as the public list has it, or its company's where one
@@ -75,7 +70,7 @@ internal object MakerLetter {
         when (mark) {
             is Mark.Tracker -> mark.name
             is Mark.Company -> mark.name
-            is Mark.SameCompany -> null
+            is Mark.Broad, is Mark.SameCompany -> null
         }
     }.distinct().sortedBy { it.lowercase() }
 

@@ -150,6 +150,7 @@
     <string name="now_organisation">الشبكة: %1$s</string>
     <string name="now_tracker">أداة تتبّع في قائمة εxodus: %1$s</string>
     <string name="now_tracker_company">أدوات تتبّع تابعة لـ %1$s في قائمة εxodus</string>
+    <string name="now_tracker_broad">عنوان تابع لـ %1$s. تعدّ قائمة εxodus كل عنوان تحت %2$s ضمن %3$s.</string>
     <string name="now_same_company">الشركة نفسها التي يتبع لها التطبيق: %1$s</string>
     <string name="now_destination_bytes">أُرسل %1$s، واستُلم %2$s</string>
     <plurals name="now_more_destinations">

@@ -135,6 +135,7 @@
     <string name="now_organisation">网络：%1$s</string>
     <string name="now_tracker">εxodus 列表中的跟踪器：%1$s</string>
     <string name="now_tracker_company">εxodus 列表中 %1$s 的跟踪器</string>
+    <string name="now_tracker_broad">%1$s 的一个地址。εxodus 列表将 %2$s 下的所有地址都计为 %3$s。</string>
     <string name="now_same_company">与此应用属于同一公司：%1$s</string>
     <string name="now_destination_bytes">发送 %1$s，接收 %2$s</string>
     <plurals name="now_more_destinations">

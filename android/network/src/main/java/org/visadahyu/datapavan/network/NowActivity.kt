@@ -1392,7 +1392,7 @@ class NowActivity : ComponentActivity() {
             if (hosts.isEmpty() || !trackersLoaded) return emptyMap()
             val asked = hosts.take(TRACKERS_KEPT)
             val lines = Engine.nativeTrackersOf(asked.joinToString("\n")).split('\n')
-            return asked.withIndex().associate { (i, host) -> host to TrackerMarks.parse(lines.getOrNull(i).orEmpty()) }
+            return asked.withIndex().associate { (i, host) -> host to TrackerMarks.parse(lines.getOrNull(i).orEmpty(), host.substringBefore('\t')) }
         }
 
         private const val TRACKERS = "exodus/trackers.tsv"

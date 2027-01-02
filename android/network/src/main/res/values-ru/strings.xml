@@ -144,6 +144,7 @@
     <string name="now_organisation">Сеть: %1$s</string>
     <string name="now_tracker">Трекер в списке εxodus: %1$s</string>
     <string name="now_tracker_company">Трекеры компании %1$s в списке εxodus</string>
+    <string name="now_tracker_broad">Адрес компании %1$s. Список εxodus относит любой адрес в домене %2$s к %3$s.</string>
     <string name="now_same_company">Та же компания, что и у приложения: %1$s</string>
     <string name="now_destination_bytes">Отправлено %1$s, получено %2$s</string>
     <plurals name="now_more_destinations">

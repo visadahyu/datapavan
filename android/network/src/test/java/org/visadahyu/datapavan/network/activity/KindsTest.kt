@@ -68,6 +68,21 @@ class KindsTest {
         assertEquals(Kinds.Told(setOf(Kind.SAME_COMPANY), setOf(Kind.OTHER), byDns = true), told(dns, "a.counts.example", group = "counting"))
     }
 
+    /**
+     * An everyday address, as Microsoft's sign-in, has none of the kinds that the list states of the tracker it counts it as: its kind is left open. A stranger's host that
+     * only holds the name stays as the list has it, and so does what a signature of its own names.
+     */
+    @Test
+    fun anEverydayAddressLeavesItsKindOpen() {
+        fun sure(kind: Kind) = Kinds.Told(setOf(kind), setOf(kind), byDns = false)
+        for (name in listOf("login.microsoftonline.com", "management.azure.com", "accounts.google.com")) assertEquals(name, sure(Kind.LEFT_OPEN), told(tls, name))
+        assertEquals(sure(Kind.ANALYTICS), told(tls, "login.microsoftonline.com.evil.example"))
+        assertEquals(sure(Kind.ADVERTISEMENT), told(tls, "ads.google.com"))
+        assertEquals(sure(Kind.SAME_COMPANY), told(tls, "accounts.google.com", group = "counting"))
+        assertEquals("by its id, which a stranger's host and a sign-in share", setOf(Kind.LEFT_OPEN), Kinds.ofKept(listOf(63), null, MadeUpList.trackers))
+        assertEquals("as before for these two", setOf(Kind.LEFT_OPEN), Kinds.ofKept(listOf(71, 72), null, MadeUpList.trackers))
+    }
+
     /** The address says where a connection went only where the connection sent no name; it is sure, since no lookup gives it. */
     @Test
     fun theAddressCountsOnlyWhereTheConnectionSentNoName() {
@@ -168,11 +183,19 @@ class KindsTest {
         )
         assertEquals("with no signature it tells nothing", emptyList<Int>(), with(5, row(6, "Location", "")))
         assertEquals((1 until SendMarks.NUMBERS).toList(), changed(of(rows, companies = "y")))
+        assertEquals("one that matches everyday addresses tells no kind of its own", always, changed(of(rows + row(63, "Analytics", "login\\.microsoftonline\\.com"))))
+        // The nine numbers that the rule before 2027-01-02 gave these two rows, by Python's hashlib: of them all, analytics and the kind left open are told otherwise now.
+        val old = listOf(
+            -8511911642921578933L, -2634177170866355064L, -2634177170866355064L, -2634177170866355064L, 7248633445965318807L,
+            -2634177170866355064L, -8511911642921578933L, -8511911642921578933L, -8511911642921578933L,
+        )
+        val now = of(listOf(row(1, "Analytics,Location", "one\\.example"), row(63, "Analytics", "login\\.microsoftonline\\.com|management\\.azure\\.com")))
+        assertEquals(listOf(SendMarks.ANALYTICS, SendMarks.NO_STATED_KIND), old.indices.filter { old[it] != now[it] }.map { it + 1 })
         val own = File("../../data/exodus/trackers.tsv").readText()
         // The review's minor 4: a host that a tracker of a stated kind and one of none both match, by two signatures, is left open once the first leaves the list.
         val overlap = listOf(row(1, "Analytics", "ads\\.example"), row(2, "", "\\.example"))
         assertTrue(SendMarks.NO_STATED_KIND - 1 in before.indices.filter { of(overlap)[it] != of(overlap.drop(1))[it] })
-        assertEquals("the list as it is, the last three being of all of it", SendMarks.NUMBERS - 3, Kinds.byPlace(own, emptyList()).toSet().size)
+        assertEquals("the list as it is, the last two being of all of it, and the kind left open of the everyday addresses too", SendMarks.NUMBERS - 2, Kinds.byPlace(own, emptyList()).toSet().size)
     }
 
     /**

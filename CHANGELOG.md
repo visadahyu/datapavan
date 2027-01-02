@@ -45,6 +45,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Advanced: **a map or a sign-in with Google is no longer called "Google Ads",** nor a sign-in with Microsoft "Mobile Engagement". The εxodus list counts every address under google.com as the one, and Microsoft's
+  sign-in as the other. "Now" and an app's history say so now: "An address of Google. The εxodus list counts every address under google.com as Google Ads." Addresses that the list names as advertising by themselves, such as
+  ads.google.com, keep their name. What an app sends to Microsoft's sign-in no longer counts as sent to analytics, but with the trackers whose kind is left open, as what goes to Google does. Blocking is as before.
 - Advanced: **a WireGuard configuration can be added from a file with "Keep nothing on this phone" on.** Since 0.2.0, Android's screen for choosing the
   file closed by itself within seconds there, and so could its screen for a picture or a photo of a QR code. Now it stays open. Where it covers all of Datapavan's
   screen, Datapavan locks at once, as before. When you come back it asks for its code, and only then shows what you chose.

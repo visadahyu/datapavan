@@ -30,6 +30,9 @@ internal object MadeUpList {
         15	Half two	Advertisement,Location	$OTHER		half\.example
         16	Shared own	Analytics	$COUNTING		shared\.example
         17	Shared other	Advertisement	$OTHER		shared\.example
+        63	Mobile Engagement	Analytics	$OTHER		login\.microsoftonline\.com|management\.azure\.com
+        71	Google Ads		$COUNTING		\.google\.com
+        72	Ads themselves	Advertisement	$COUNTING		ads\.google\.com
     """.trimIndent()
 
     private val byId = TrackerMarks.byId(table)
@@ -47,7 +50,7 @@ internal object MadeUpList {
         matching = { hosts ->
             hosts.associateWith { asked ->
                 val (host, port) = asked.split('\t')
-                alternatives.filter { (_, name, only) -> name.containsMatchIn(host) && (only == null || only == port) }.map { it.first }
+                alternatives.filter { (_, name, only) -> name.containsMatchIn(host) && (only == null || only == port) }.map { (match) -> TrackerMarks.parse(listOf(match.id, match.name, match.website, match.alternative).joinToString("\u001f"), host).single() }
             }
         },
         byId = byId::get,

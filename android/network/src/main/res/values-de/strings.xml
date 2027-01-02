@@ -138,6 +138,7 @@
     <string name="now_organisation">Netzwerk: %1$s</string>
     <string name="now_tracker">Tracker in der εxodus-Liste: %1$s</string>
     <string name="now_tracker_company">Tracker von %1$s in der εxodus-Liste</string>
+    <string name="now_tracker_broad">Eine Adresse von %1$s. Die εxodus-Liste zählt jede Adresse unter %2$s als %3$s.</string>
     <string name="now_same_company">Dieselbe Firma wie die App: %1$s</string>
     <string name="now_destination_bytes">%1$s gesendet, %2$s empfangen</string>
     <plurals name="now_more_destinations">

@@ -173,6 +173,8 @@
     <string name="now_organisation">Network: %1$s</string>
     <string name="now_tracker">Tracker in the εxodus list: %1$s</string>
     <string name="now_tracker_company">Trackers of %1$s in the εxodus list</string>
+    <!-- A host that a signature of the εxodus list matches with all that a company has under one domain. %1$s: the company, as Google; %2$s: the domain, as google.com; %3$s: what the list counts it as, as Google Ads. -->
+    <string name="now_tracker_broad">An address of %1$s. The εxodus list counts every address under %2$s as %3$s.</string>
     <string name="now_same_company">Same company as the app: %1$s</string>
     <string name="now_destination_bytes">Sent %1$s, received %2$s</string>
     <plurals name="now_more_destinations">

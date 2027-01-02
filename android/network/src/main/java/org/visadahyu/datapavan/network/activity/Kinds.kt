@@ -17,6 +17,8 @@ import org.visadahyu.datapavan.network.log.LogRecord
  * **Which kinds a match has.** Several trackers can share one alternative of the list's signatures, as seven of Facebook's share
  * `\.facebook\.com`, and Datapavan cannot tell which of them was reached: only the kinds that every one of them states are told
  * of that alternative. The kinds of all the alternatives that matched count together, and [Kind.LEFT_OPEN] where none is left.
+ *
+ * **An everyday address** ([TrackerMarks.TOO_BROAD]: a sign-in, a map) has none of the kinds that the list states of the tracker it counts it as: its kind is left open.
  */
 internal object Kinds {
     /**
@@ -74,8 +76,10 @@ internal object Kinds {
     data class Told(val kinds: Set<Kind>, val sure: Set<Kind>, val byDns: Boolean)
 
     /** [Trackers.lists] of [tables], each whole. */
-    fun lists(tables: List<ByteArray>): String = java.security.MessageDigest.getInstance("SHA-256").run {
-        update(RULE)
+    fun lists(tables: List<ByteArray>): String = digest(RULE, tables)
+
+    private fun digest(rule: Byte, tables: List<ByteArray>): String = java.security.MessageDigest.getInstance("SHA-256").run {
+        update(rule)
         for (table in tables) {
             update(java.nio.ByteBuffer.allocate(4).putInt(table.size).array())
             update(table)
@@ -89,25 +93,29 @@ internal object Kinds {
      * an alternative with one of them, since such a one can take the kind away; for [Kind.LEFT_OPEN], the app's own company and what is not on
      * the list, every one: a host that one tracker with a kind and one with none both match, by two signatures, is left open once the first
      * is not on the list any more. The [companies]' tables are part of all, since they can turn a tracker of any kind into one of the app's
-     * own company.
+     * own company. An everyday address ([TrackerMarks.TOO_BROAD]) is left open, so its signature is of that place alone, and a tracker's only by its others.
      */
     fun byPlace(table: String, companies: List<ByteArray>): List<Long> {
         val rows = table.lineSequence().filter { it.isNotBlank() && !it.startsWith("#") }.map { it.split('\t') }.filter { it.size >= 6 && it[5].isNotEmpty() }.toList()
         val stated = byId(table)
-        val sharing = rows.flatMap { row -> row[5].split('|').map { it to row } }.groupBy({ it.first }, { it.second }).values
+        val sharing = rows.flatMap { row -> row[5].split('|').map { it to row } }.filter { it.first !in TrackerMarks.TOO_BROAD }.groupBy({ it.first }, { it.second }).values
+        val broad = TrackerMarks.TOO_BROAD.keys.sorted()
         fun kinds(row: List<String>) = row[0].toIntOrNull()?.let(stated::get).orEmpty()
         fun told(place: Int): Collection<List<String>> = when (place) {
             in SendMarks.FIRST_KIND until SendMarks.LAST_KIND -> Kind.entries[place - 1].let { kind -> sharing.filter { rows -> rows.any { kind in kinds(it) } }.flatten().toSet() }
             else -> rows
         }
         return (SendMarks.FIRST_KIND until SendMarks.NUMBERS).map { place ->
-            val lines = told(place).map { row -> listOf(row[0], row[2], row[3], row[5]).joinToString("\t") }.distinct().sorted()
-            lists(listOf(lines.joinToString("\n").toByteArray()) + companies).take(16).toULong(16).toLong()
+            val lines = told(place).map { row -> listOf(row[0], row[2], row[3], row[5]).joinToString("\t") }.distinct().sorted() + if (place == SendMarks.NO_STATED_KIND) broad else emptyList()
+            digest(PLACES, listOf(lines.joinToString("\n").toByteArray()) + companies).take(16).toULong(16).toLong()
         }
     }
 
     /** The rule of this file and of [Split.went], one more with each change that moves bytes from one kind to another. */
-    private const val RULE: Byte = 4
+    private const val RULE: Byte = 5
+
+    /** The same of [byPlace], one more with a change that is of every kind: what is of some alone is in their lines, so that the others' baselines go on. */
+    private const val PLACES: Byte = 4
 
     /** The kinds the table (`exodus/trackers.tsv`, six columns) states of each tracker, by its id; one with a word unknown here has the others. */
     fun byId(table: String): Map<Int, Set<Kind>> = table.lineSequence()
@@ -179,7 +187,7 @@ internal object Kinds {
         if (matches.any(::own)) kinds += Kind.SAME_COMPANY
         // One of the app's own company that shares the alternative may be the one reached, so its word is asked too.
         if (others.isNotEmpty()) {
-            kinds += others.flatMap { sharing -> sharing.map { trackers.kindsOf(it.id) }.reduce(Set<Kind>::intersect) }.ifEmpty { listOf(Kind.LEFT_OPEN) }
+            kinds += others.flatMap { sharing -> sharing.map { if (TrackerMarks.certain(it)) trackers.kindsOf(it.id) else emptySet() }.reduce(Set<Kind>::intersect) }.ifEmpty { listOf(Kind.LEFT_OPEN) }
         }
         return kinds
     }
