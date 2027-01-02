@@ -101,7 +101,8 @@ checks_of() {
         # DNSLAB_REQUIRED=1, as on CI. Then Android's Private DNS in strict mode with an app routed the user's way, to the
         # lab's DNS over TLS (ADR 0058, decision 2), which makes the lab's test CA one of the system's for the run alone.
         # Each ends with a step of "Only Oblivious DoH" (scripts/only-odoh.sh): airplane mode, some two minutes, and a provider whose
-        # own name has no answer, some four, and on Android 12 and 15 some four more.
+        # own name has no answer, some four, and on Android 12 and 15 some four more; then that provider set before its network came, three
+        # at the most.
         dns) echo verify-dns.sh verify-private-dns.sh ;;
         # Apps' built-in proxies named (W8, part 2a, ADR 0052): the proxy lab's own check, then the project's proxy
         # fixture through the lab's SOCKS5, HTTP and MTProto proxies on this computer, skipped, and saying so, where
