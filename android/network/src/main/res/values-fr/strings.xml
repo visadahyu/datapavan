@@ -2039,4 +2039,79 @@
         <item quantity="many">%1$d nouvelles applis ont essayé d\'atteindre Internet. Votre choix pour les nouvelles applis les en a empêchées. Appuyez pour les voir.</item>
         <item quantity="other">%1$d nouvelles applis ont essayé d\'atteindre Internet. Votre choix pour les nouvelles applis les en a empêchées. Appuyez pour les voir.</item>
     </plurals>
+
+    <!-- Texts of the release after 0.3.0, translated on 2027-01-02 (ADR 0030); the comments on each stand in values/strings.xml. -->
+    <string name="tunnels_key_note">Un fichier de configuration, ou une image de son code QR, contient la clé privée. Une fois la configuration ajoutée, vous voudrez peut-être supprimer le fichier ou l\'image.</string>
+    <string name="import_not_kept">Android a fermé Datapavan pendant que vous choisissiez : votre choix n\'a donc pas été gardé. Rien n\'a été ajouté. Veuillez choisir de nouveau.</string>
+    <string name="tunnels_not_saved_no_lock">Non enregistré. Ce téléphone n\'a pas de verrouillage de l\'écran. Avec « Ne rien garder sur ce téléphone » activé, Datapavan ne peut pas conserver de configuration sur ce téléphone sans verrouillage de l\'écran. Définissez un code PIN, un schéma ou un mot de passe dans les paramètres du téléphone, puis ajoutez de nouveau la configuration.</string>
+    <string name="tunnel_file_delete">Supprimer le fichier d\'origine</string>
+    <string name="tunnel_file_title">Supprimer ce fichier ?</string>
+    <string name="tunnel_file_title_unnamed">Supprimer le fichier que vous avez choisi ?</string>
+    <string name="tunnel_file_body">La configuration reste dans Datapavan. Datapavan ne peut pas restituer le fichier. Gardez le fichier si un autre appareil en a besoin, ou si vous ne pouviez pas en obtenir un nouveau. Si une appli garde ce dossier identique sur vos autres appareils, il se peut que le fichier y soit supprimé aussi.</string>
+    <string name="tunnel_file_confirm">Supprimer le fichier</string>
+    <string name="tunnel_file_deleted">Android indique avoir supprimé le fichier de l\'endroit où vous l\'avez choisi. Toute autre copie ouvre encore ce tunnel, jusqu\'à ce que la personne qui vous a donné le fichier annule la clé qu\'il contient.</string>
+    <string name="tunnel_file_another">Non supprimé. Ce fichier n\'est plus celui que vous avez ajouté : Datapavan n\'y a donc pas touché.</string>
+    <string name="tunnel_file_not_confirmed">Android n\'a pas confirmé que le fichier est supprimé. Cherchez-le là où vous l\'avez choisi, dans le gestionnaire de fichiers de votre téléphone. S\'il y est encore, vous pouvez l\'y supprimer.</string>
+    <string name="import_file_name">Le nom du fichier :</string>
+    <string name="import_file_name_note">N\'importe quelle appli peut enregistrer un fichier sous n\'importe quel nom : le nom ne prouve donc rien.</string>
+    <string name="import_compare_file">Comparez l\'adresse du serveur avec le texte de la page où ce fichier a été créé, ou demandez à la personne qui vous l\'a donné.</string>
+    <string name="import_compare_code">Si la page où ce code a été créé affiche aussi l\'adresse du serveur, comparez-les. Ou demandez à la personne qui vous l\'a donné.</string>
+    <string name="import_more_below">La suite est plus bas. « Enregistrer » se trouve à la fin.</string>
+    <string name="saw_no_network">Ce téléphone n\'est connecté à aucun réseau en ce moment : aucune appli n\'obtient donc de réponse. Activez le Wi-Fi ou les données mobiles, puis regardez de nouveau.</string>
+    <string name="saw_sign_in">Android indique que ce réseau veut que vous vous identifiiez d\'abord. Tant que vous ne l\'avez pas fait, il se peut que les applis n\'obtiennent pas de réponse. Vous pouvez vous identifier depuis le message d\'Android lui-même, ou depuis les paramètres Wi-Fi du téléphone.</string>
+    <string name="saw_no_internet">Android n\'a pas trouvé Internet sur ce réseau. C\'est ce que dit Android : il n\'interroge que quelques serveurs, et un réseau peut empêcher l\'accès à ceux-là seulement. Essayez un autre réseau si vous le pouvez.</string>
+    <string name="saw_provider">Android n\'a pas pu confirmer que ce réseau a Internet. Un fournisseur de DNS privé est défini dans Android. Si ce fournisseur ne répond pas ici, aucune appli ne trouve ses serveurs. Vous pouvez changer cela dans les paramètres réseau du téléphone.</string>
+    <string name="saw_names">Depuis %1$s, les recherches de noms restent sans réponse, pour toutes les applis qui passent directement. Sans réponse, les applis ne peuvent pas trouver leurs serveurs. Plus bas, vous pouvez changer la façon dont les noms sont recherchés.</string>
+    <string name="saw_names_all">Depuis %1$s, les recherches de noms restent sans réponse, pour toutes les applis. Sans réponse, les applis ne peuvent pas trouver leurs serveurs. Plus bas, vous pouvez changer la façon dont les noms sont recherchés.</string>
+    <string name="saw_tunnel">Cette appli passe par WireGuard : %1$s.</string>
+    <string name="saw_tunnel_closed">Cette appli passe par une configuration WireGuard.</string>
+    <string name="saw_refused_internet">C\'est Datapavan lui-même qui a empêché cette appli d\'accéder à Internet, parce que vous l\'avez limitée.</string>
+    <string name="saw_refused_trackers">C\'est Datapavan lui-même qui a refusé des connexions de cette appli à des traceurs. Certaines applis cessent de fonctionner quand un traceur ne répond pas.</string>
+    <string name="saw_refused_names">C\'est Datapavan lui-même qui n\'a donné à cette appli aucune adresse pour certains traceurs.</string>
+    <plurals name="saw_addresses">
+        <item quantity="one">Cette appli a essayé %1$d adresse sur Internet.</item>
+        <item quantity="many">Cette appli a essayé %1$d adresses sur Internet.</item>
+        <item quantity="other">Cette appli a essayé %1$d adresses sur Internet.</item>
+    </plurals>
+    <plurals name="saw_addresses_near">
+        <item quantity="one">Cette appli a essayé %1$d adresse.</item>
+        <item quantity="many">Cette appli a essayé %1$d adresses.</item>
+        <item quantity="other">Cette appli a essayé %1$d adresses.</item>
+    </plurals>
+    <string name="saw_none_of_one">Aucune donnée n\'est arrivée de là.</string>
+    <string name="saw_none_of_all">Aucune donnée n\'est arrivée d\'aucune de ces adresses.</string>
+    <plurals name="saw_silent">
+        <item quantity="one">De %1$d de ces adresses, aucune donnée n\'est arrivée.</item>
+        <item quantity="many">De %1$d de ces adresses, aucune donnée n\'est arrivée.</item>
+        <item quantity="other">De %1$d de ces adresses, aucune donnée n\'est arrivée.</item>
+    </plurals>
+    <string name="saw_back_from_one">À un moment donné pendant ces minutes, des données sont arrivées de là.</string>
+    <string name="saw_back_from_each">À un moment donné pendant ces minutes, des données sont arrivées de chacune de ces adresses.</string>
+    <string name="saw_back">À un moment donné pendant ces minutes, des données sont arrivées pour cette appli.</string>
+    <string name="saw_none_back">Aucune donnée n\'est arrivée pour cette appli.</string>
+    <string name="saw_not_works">Cela ne signifie pas qu\'elle fonctionne maintenant.</string>
+    <string name="saw_nothing">Datapavan a regardé en arrière jusqu\'à %1$s et n\'a vu arriver aucune donnée pour cette appli pendant cette période. Ouvrez l\'appli, réessayez, puis regardez de nouveau.</string>
+    <string name="saw_nothing_beside">Datapavan a regardé en arrière jusqu\'à %1$s et n\'a vu arriver aucune donnée pour cette appli pendant cette période. Ce que Datapavan a refusé peut en être la seule raison. Ouvrez l\'appli, réessayez, puis regardez de nouveau.</string>
+    <string name="saw_udp_alone">Cette appli a envoyé des données d\'une façon qui n\'obtient pas toujours de réponse (UDP). Rien n\'est arrivé en retour.</string>
+    <string name="saw_udp">Elle a aussi envoyé des données d\'une façon qui n\'obtient pas toujours de réponse (UDP). Cela n\'est pas compté ici.</string>
+    <string name="saw_ten_minutes">Datapavan a vu cela pendant les dix minutes avant %1$s.</string>
+    <string name="saw_between">Datapavan a vu cela de %1$s à %2$s.</string>
+    <string name="saw_short">Datapavan a commencé à observer il y a moins d\'une minute.</string>
+    <string name="saw_late">Un essai auquel personne ne répond peut mettre jusqu\'à deux minutes à apparaître ici.</string>
+    <string name="saw_late_tunnel">Par une configuration WireGuard, il se peut qu\'un essai auquel personne ne répond n\'apparaisse pas ici.</string>
+    <string name="saw_unasked">Jusqu\'au redémarrage du téléphone, Datapavan ne demande pas à Android à quelle appli appartient une connexion. Il ne peut donc pas dire ce qu\'il a vu de cette appli.</string>
+    <string name="saw_together">Android compte cette appli avec d\'autres du même éditeur. Ce qui figure ici les concerne toutes.</string>
+    <string name="saw_others_back">À un moment donné pendant ces minutes, des données sont arrivées pour d\'autres applis qui accèdent à Internet par la même voie que celle-ci. Il se peut que cela se soit arrêté depuis.</string>
+    <string name="saw_others_none">Pendant ces minutes, d\'autres applis qui accèdent à Internet par la même voie que celle-ci ont essayé aussi, et aucune donnée n\'est arrivée pour elles.</string>
+    <string name="saw_cannot_tell">La cause peut être le réseau, le serveur de l\'appli, un outil de contournement ou l\'appli elle-même. Datapavan ne peut pas savoir lequel.</string>
+    <string name="saw_cannot_tell_below">La cause peut être le réseau, le serveur de l\'appli, un outil de contournement, l\'appli elle-même ou l\'un de vos réglages ci-dessous. Datapavan ne peut pas savoir lequel.</string>
+    <string name="saw_cannot_tell_beside">La cause peut être ce que Datapavan a refusé. Elle peut aussi être le réseau, le serveur de l\'appli, un outil de contournement ou l\'appli elle-même. Datapavan ne peut pas savoir lequel.</string>
+    <string name="saw_cannot_tell_beside_below">La cause peut être ce que Datapavan a refusé, et aussi l\'un de vos réglages ci-dessous. Elle peut aussi être le réseau, le serveur de l\'appli, un outil de contournement ou l\'appli elle-même. Datapavan ne peut pas savoir lequel.</string>
+    <string name="saw_again">Regarder de nouveau</string>
+    <string name="not_working_vpn_off">Pour autant que Datapavan puisse le savoir, rien de ce que vous y avez réglé n\'arrête cette appli. Pour vous en assurer, désactivez un instant le VPN de Datapavan et essayez l\'appli. Tant qu\'il est désactivé, aucun de vos choix ne s\'applique, et le réseau peut voir les noms que vos applis recherchent. Si l\'appli ne fonctionne toujours pas, la cause est probablement ailleurs.</string>
+    <string name="not_working_no_setting">Pour autant que Datapavan puisse le savoir, rien de ce que vous y avez réglé n\'arrête cette appli.</string>
+    <string name="not_working_tunnel_closed">Cette appli passe par une configuration WireGuard qui ne peut pas être ouverte pour l\'instant : l\'appli n\'a donc pas Internet. Vous pouvez faire passer l\'appli par une autre voie.</string>
+    <string name="not_working_other_network">Essayez aussi l\'appli sur un autre réseau : les données mobiles au lieu du Wi-Fi, ou l\'inverse. Vous voyez ainsi si cela n\'arrive que sur ce réseau.</string>
+    <string name="not_working_through_tool">Vous pouvez aussi faire passer un instant cette appli par votre outil de contournement. L\'opérateur de l\'outil voit alors où l\'appli se connecte.</string>
+    <string name="not_working_leave_out">Pour vous en assurer, laissez un instant cette seule appli hors du VPN de Datapavan et essayez-la. Cela se trouve sur l\'écran Réseau, sous « Les applis et le VPN ». Tant qu\'elle est hors du VPN, aucun de vos choix ne s\'applique à elle, et le réseau voit où elle se connecte. Désactiver tout le VPN laisserait aussi vos autres applis à découvert.</string>
 </resources>

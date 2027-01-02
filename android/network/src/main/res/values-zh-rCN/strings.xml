@@ -1906,4 +1906,73 @@
     <plurals name="new_apps_notice_text">
         <item quantity="other">%1$d 个新应用尝试访问互联网。您为新应用所做的选择阻止了它们。点按即可查看。</item>
     </plurals>
+
+    <!-- Texts of the release after 0.3.0, translated on 2027-01-02 (ADR 0030); the comments on each stand in values/strings.xml. -->
+    <string name="tunnels_key_note">配置文件或其 QR 码的图片包含私钥。添加之后，您可能会想删除该文件或图片。</string>
+    <string name="import_not_kept">在您选择期间，Android 关闭了 Datapavan，因此您的选择没有保留。没有添加任何内容。请重新选择。</string>
+    <string name="tunnels_not_saved_no_lock">未保存。这部手机没有设置屏幕锁定。开启“不在这部手机上保留任何内容”后，如果没有屏幕锁定，Datapavan 就无法在这部手机上保存配置。请在手机的设置中设置 PIN 码、图案或密码，然后再次添加该配置。</string>
+    <string name="tunnel_file_delete">删除此配置的来源文件</string>
+    <string name="tunnel_file_title">删除此文件？</string>
+    <string name="tunnel_file_title_unnamed">删除您选择的文件？</string>
+    <string name="tunnel_file_body">配置会留在 Datapavan 中。Datapavan 无法恢复该文件。如果其他设备需要该文件，或者您无法再获取新的文件，请保留它。如果有应用让此文件夹在您的其他设备上保持一致，那么那里的文件可能也会被删除。</string>
+    <string name="tunnel_file_confirm">删除文件</string>
+    <string name="tunnel_file_deleted">Android 表示，已从您选取文件的位置将其删除。在给您文件的人取消其中的密钥之前，任何其他副本仍然可以打开此隧道。</string>
+    <string name="tunnel_file_another">未删除。该文件已不是您添加时的那个文件，因此 Datapavan 没有动它。</string>
+    <string name="tunnel_file_not_confirmed">Android 没有确认文件已被删除。请在手机的文件管理器中，到您选取它的位置查看。如果它还在，您可以在那里将其删除。</string>
+    <string name="import_file_name">文件名：</string>
+    <string name="import_file_name_note">任何应用都可以用任何名称保存文件，因此名称不能证明什么。</string>
+    <string name="import_compare_file">请将服务器的地址与生成此文件的页面上的文字进行比较，或者询问给您文件的人。</string>
+    <string name="import_compare_code">如果生成此 QR 码的页面也显示了服务器的地址，请将两者进行比较。或者询问给您 QR 码的人。</string>
+    <string name="import_more_below">下方还有内容。“保存”在最后。</string>
+    <string name="saw_no_network">这部手机现在没有连接任何网络，因此没有应用能得到回应。请开启 WLAN 或移动数据，然后重新查看。</string>
+    <string name="saw_sign_in">Android 表示，此网络要求您先登录。在您登录之前，应用可能得不到回应。您可以通过 Android 自己的消息登录，也可以在手机的 WLAN 设置中登录。</string>
+    <string name="saw_no_internet">Android 在此网络上没有发现互联网连接。这是 Android 的说法：它只询问少数几个服务器，而一个网络也可以仅仅让这几个服务器无法访问。如果可以，请试试其他网络。</string>
+    <string name="saw_provider">Android 无法确认此网络已连接到互联网。Android 中设置了“专用 DNS”的提供商。如果该提供商在这里没有响应，就没有应用能找到自己的服务器。您可以在手机的网络设置中更改此项。</string>
+    <string name="saw_names">自 %1$s 起，所有直接连接的应用查询名称都没有得到回应。得不到回应，应用就无法找到它们的服务器。您可以在下方更改查询名称的方式。</string>
+    <string name="saw_names_all">自 %1$s 起，所有应用查询名称都没有得到回应。得不到回应，应用就无法找到它们的服务器。您可以在下方更改查询名称的方式。</string>
+    <string name="saw_tunnel">此应用通过 WireGuard 连接：%1$s。</string>
+    <string name="saw_tunnel_closed">此应用通过一个 WireGuard 配置连接。</string>
+    <string name="saw_refused_internet">是 Datapavan 自己没有让此应用联网，因为您限制了它。</string>
+    <string name="saw_refused_trackers">是 Datapavan 自己拒绝了此应用与跟踪器的连接。有些应用会在跟踪器没有响应时停止工作。</string>
+    <string name="saw_refused_names">是 Datapavan 自己没有向此应用提供某些跟踪器的地址。</string>
+    <plurals name="saw_addresses">
+        <item quantity="other">此应用尝试连接了 %1$d 个互联网地址。</item>
+    </plurals>
+    <plurals name="saw_addresses_near">
+        <item quantity="other">此应用尝试连接了 %1$d 个地址。</item>
+    </plurals>
+    <string name="saw_none_of_one">没有收到从那里传来的任何数据。</string>
+    <string name="saw_none_of_all">没有收到从其中任何一个地址传来的数据。</string>
+    <plurals name="saw_silent">
+        <item quantity="other">其中有 %1$d 个地址没有传来任何数据。</item>
+    </plurals>
+    <string name="saw_back_from_one">在这几分钟内的某个时候，收到过从那里传来的数据。</string>
+    <string name="saw_back_from_each">在这几分钟内的某个时候，收到过从其中每个地址传来的数据。</string>
+    <string name="saw_back">在这几分钟内的某个时候，收到过发给此应用的数据。</string>
+    <string name="saw_none_back">没有收到发给此应用的任何数据。</string>
+    <string name="saw_not_works">这并不意味着它现在可以正常使用。</string>
+    <string name="saw_nothing">Datapavan 往回查看到 %1$s，在这段时间内没有看到有数据传到此应用。请打开该应用，再试一次，然后重新查看。</string>
+    <string name="saw_nothing_beside">Datapavan 往回查看到 %1$s，在这段时间内没有看到有数据传到此应用。Datapavan 所拒绝的内容可能是唯一的原因。请打开该应用，再试一次，然后重新查看。</string>
+    <string name="saw_udp_alone">此应用以一种并不总能得到回应的方式（UDP）发送了数据。没有收到任何返回的数据。</string>
+    <string name="saw_udp">它还以一种并不总能得到回应的方式（UDP）发送了数据。这部分没有计算在内。</string>
+    <string name="saw_ten_minutes">这是 Datapavan 在 %1$s 之前的十分钟内看到的情况。</string>
+    <string name="saw_between">这是 Datapavan 从 %1$s 到 %2$s 看到的情况。</string>
+    <string name="saw_short">Datapavan 开始观察还不到一分钟。</string>
+    <string name="saw_late">没有得到任何回应的尝试，最多可能要过两分钟才会显示在这里。</string>
+    <string name="saw_late_tunnel">经由 WireGuard 配置时，没有得到任何回应的尝试可能不会显示在这里。</string>
+    <string name="saw_unasked">在手机重启之前，Datapavan 不会询问 Android 某个连接属于哪个应用。因此，它无法说明看到了此应用的哪些情况。</string>
+    <string name="saw_together">Android 将此应用与同一开发方的其他应用合在一起计算。这里的内容涉及所有这些应用。</string>
+    <string name="saw_others_back">在这几分钟内的某个时候，与此应用以相同方式联网的其他应用收到过数据。此后可能已经停止。</string>
+    <string name="saw_others_none">在这几分钟内，与此应用以相同方式联网的其他应用也尝试过连接，但没有收到任何数据。</string>
+    <string name="saw_cannot_tell">原因可能是网络、应用的服务器、绕过网络限制的工具或应用本身。Datapavan 无法判断是哪一个。</string>
+    <string name="saw_cannot_tell_below">原因可能是网络、应用的服务器、绕过网络限制的工具、应用本身，或者下方您的某项设置。Datapavan 无法判断是哪一个。</string>
+    <string name="saw_cannot_tell_beside">Datapavan 所拒绝的内容可能是原因。网络、应用的服务器、绕过网络限制的工具或应用本身也可能是原因。Datapavan 无法判断是哪一个。</string>
+    <string name="saw_cannot_tell_beside_below">Datapavan 所拒绝的内容可能是原因，下方您的某项设置也可能是原因。网络、应用的服务器、绕过网络限制的工具或应用本身同样可能是原因。Datapavan 无法判断是哪一个。</string>
+    <string name="saw_again">重新查看</string>
+    <string name="not_working_vpn_off">就 Datapavan 所知，您在其中的任何设置都没有妨碍此应用。要确认这一点，请将 Datapavan 的 VPN 关闭片刻，然后试一试该应用。VPN 关闭期间，您的所有选择都不起作用，而且网络可以看到您的应用所查询的名称。如果该应用仍然无法正常使用，原因很可能在别处。</string>
+    <string name="not_working_no_setting">就 Datapavan 所知，您在其中的任何设置都没有妨碍此应用。</string>
+    <string name="not_working_tunnel_closed">此应用通过一个现在无法打开的 WireGuard 配置连接，因此无法联网。您可以让此应用改用其他方式连接。</string>
+    <string name="not_working_other_network">也请在其他网络上试一试此应用：用移动数据代替 WLAN，或者反过来。这样您就能看出是否只在此网络上才会这样。</string>
+    <string name="not_working_through_tool">您也可以让此应用暂时通过您用来绕过网络限制的工具连接。这样，该工具的运营方就会看到此应用连接到哪里。</string>
+    <string name="not_working_leave_out">要确认这一点，请将这一个应用暂时排除在 Datapavan 的 VPN 之外，然后试一试。该选项在“网络”页面的“应用与 VPN”下。排除期间，您的所有选择都对它不起作用，而且网络会看到它连接到哪里。如果关闭整个 VPN，您的其他应用也将不再受它覆盖。</string>
 </resources>

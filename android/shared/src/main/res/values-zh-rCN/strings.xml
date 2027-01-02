@@ -96,4 +96,11 @@
     <string name="say_wrong_mail">请写邮件至 %1$s。邮件并非全程加密，因此请不要写入必须保密的内容。</string>
     <string name="say_wrong_issue">或者在 %1$s 提交 issue。任何人都能看到 issue，因此请不要写入不应让他人知道的内容。如果这个错误可能被用来对付他人，请写邮件，不要提交 issue。</string>
     <string name="say_wrong_answer">本项目会阅读收到的内容，但可能无法回复。其隐私政策说明了您的邮件会被如何处理：%1$s。</string>
+
+    <!-- Texts of the release after 0.3.0, translated on 2027-01-02 (ADR 0030); the comments on each stand in values/strings.xml. -->
+    <string name="profile_limit_camera">如果您为了检查另一部手机而扫描它的二维码，Android 会记录 Datapavan 使用过相机，这条记录会保留一段时间。任何打开这部手机设置的人都能看到。</string>
+    <string name="profile_on_body_phones">它还会删除这部手机在检查中记住的手机，以及其他手机用来认出这部手机的密钥。这样，那些手机在下一次检查时会表示认不出这部手机。</string>
+    <string name="profile_on_body_phones_advanced">它还会删除其他手机在检查中用来认出这部手机的密钥。这样，那些手机在下一次检查时会表示认不出这部手机。</string>
+    <string name="profile_costs_phones">如果您让 Datapavan 记住您检查过的手机，它只会记到屏幕关闭为止。在以后的检查中，没有其他手机可以认出这部手机。</string>
+    <string name="profile_costs_phones_advanced">在以后的检查中，没有其他手机可以认出这部手机。</string>
 </resources>

@@ -96,4 +96,11 @@
     <string name="say_wrong_mail">Écrivez à %1$s. Un e-mail n\'est pas chiffré de bout en bout, n\'y mettez donc pas ce qui doit rester secret.</string>
     <string name="say_wrong_issue">Ou ouvrez un ticket sur %1$s. Tout le monde peut lire un ticket, n\'y mettez donc pas ce que d\'autres ne doivent pas savoir. Si l\'erreur peut être utilisée contre des personnes, écrivez un e-mail et non un ticket.</string>
     <string name="say_wrong_answer">Le projet lit ce qu\'il reçoit, et ne pourra peut-être pas répondre. Sa politique de confidentialité dit ce que devient votre e-mail : %1$s.</string>
+
+    <!-- Texts of the release after 0.3.0, translated on 2027-01-02 (ADR 0030); the comments on each stand in values/strings.xml. -->
+    <string name="profile_limit_camera">Si vous scannez les codes d\'un autre téléphone pour le vérifier, Android note que Datapavan a utilisé l\'appareil photo, et garde cette trace pendant un certain temps. Toute personne qui ouvre les paramètres de ce téléphone peut la voir.</string>
+    <string name="profile_on_body_phones">Il supprime aussi les téléphones que ce téléphone a mémorisés lors d\'une vérification, et les clés par lesquelles d\'autres téléphones peuvent le reconnaître. À sa prochaine vérification, un tel téléphone dit alors qu\'il ne reconnaît pas celui-ci.</string>
+    <string name="profile_on_body_phones_advanced">Il supprime aussi les clés par lesquelles d\'autres téléphones peuvent reconnaître celui-ci lors d\'une vérification. À sa prochaine vérification, un tel téléphone dit alors qu\'il ne reconnaît pas celui-ci.</string>
+    <string name="profile_costs_phones">Si vous laissez Datapavan mémoriser un téléphone que vous avez vérifié, il ne le fait que jusqu\'à ce que l\'écran s\'éteigne. Aucun autre téléphone ne peut reconnaître celui-ci lors d\'une vérification ultérieure.</string>
+    <string name="profile_costs_phones_advanced">Aucun autre téléphone ne peut reconnaître celui-ci lors d\'une vérification ultérieure.</string>
 </resources>

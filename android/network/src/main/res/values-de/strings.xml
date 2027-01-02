@@ -1972,4 +1972,76 @@
         <item quantity="one">%1$d neue App hat versucht, das Internet zu erreichen. Ihre Auswahl für neue Apps hat das verhindert. Tippen Sie, um sie zu sehen.</item>
         <item quantity="other">%1$d neue Apps haben versucht, das Internet zu erreichen. Ihre Auswahl für neue Apps hat das verhindert. Tippen Sie, um sie zu sehen.</item>
     </plurals>
+
+    <!-- Texts of the release after 0.3.0, translated on 2027-01-02 (ADR 0030); the comments on each stand in values/strings.xml. -->
+    <string name="tunnels_key_note">Eine Konfigurationsdatei oder ein Bild ihres QR-Codes enthält den privaten Schlüssel. Nach dem Hinzufügen möchten Sie die Datei oder das Bild vielleicht löschen.</string>
+    <string name="import_not_kept">Android hat Datapavan geschlossen, während Sie ausgewählt haben, daher wurde Ihre Auswahl nicht behalten. Es wurde nichts hinzugefügt. Bitte wählen Sie noch einmal.</string>
+    <string name="tunnels_not_saved_no_lock">Nicht gespeichert. Dieses Telefon hat keine Displaysperre. Wenn „Nichts auf diesem Telefon behalten“ an ist, kann Datapavan ohne sie keine Konfiguration auf diesem Telefon speichern. Legen Sie in den Einstellungen des Telefons eine PIN, ein Muster oder ein Passwort fest und fügen Sie die Konfiguration dann noch einmal hinzu.</string>
+    <string name="tunnel_file_delete">Ursprüngliche Datei löschen</string>
+    <string name="tunnel_file_title">Diese Datei löschen?</string>
+    <string name="tunnel_file_title_unnamed">Die von Ihnen ausgewählte Datei löschen?</string>
+    <string name="tunnel_file_body">Die Konfiguration bleibt in Datapavan. Datapavan kann die Datei nicht zurückholen. Behalten Sie die Datei, wenn ein anderes Gerät sie braucht oder wenn Sie keine neue bekommen könnten. Wenn eine App diesen Ordner auf Ihren anderen Geräten gleich hält, wird die Datei möglicherweise auch dort gelöscht.</string>
+    <string name="tunnel_file_confirm">Datei löschen</string>
+    <string name="tunnel_file_deleted">Android meldet, dass es die Datei dort gelöscht hat, wo Sie sie ausgewählt haben. Jede andere Kopie öffnet diesen Tunnel weiterhin, bis die Person oder Stelle, von der Sie die Datei haben, den Schlüssel darin ungültig macht.</string>
+    <string name="tunnel_file_another">Nicht gelöscht. Die Datei ist nicht mehr die, die Sie hinzugefügt haben, daher hat Datapavan sie nicht angerührt.</string>
+    <string name="tunnel_file_not_confirmed">Android hat nicht bestätigt, dass die Datei gelöscht ist. Suchen Sie sie im Dateimanager Ihres Telefons dort, wo Sie sie ausgewählt haben. Wenn sie noch da ist, können Sie sie dort löschen.</string>
+    <string name="import_file_name">Der Name der Datei:</string>
+    <string name="import_file_name_note">Jede App kann eine Datei unter jedem Namen speichern, daher beweist der Name nichts.</string>
+    <string name="import_compare_file">Vergleichen Sie die Adresse des Servers mit dem Text auf der Seite, auf der diese Datei erstellt wurde, oder fragen Sie die Person, die sie Ihnen gegeben hat.</string>
+    <string name="import_compare_code">Wenn die Seite, auf der dieser Code erstellt wurde, auch die Adresse des Servers zeigt, vergleichen Sie die beiden. Oder fragen Sie die Person, die ihn Ihnen gegeben hat.</string>
+    <string name="import_more_below">Weiter unten steht noch mehr. „Speichern“ ist am Ende.</string>
+    <string name="saw_no_network">Dieses Telefon ist gerade mit keinem Netzwerk verbunden, daher bekommt keine App eine Antwort. Schalten Sie WLAN oder mobile Daten ein und sehen Sie dann noch einmal nach.</string>
+    <string name="saw_sign_in">Android meldet, dass Sie sich in diesem Netzwerk zuerst anmelden sollen. Bis Sie das tun, bekommen Apps möglicherweise keine Antwort. Sie können sich über die Meldung von Android selbst oder in den WLAN-Einstellungen des Telefons anmelden.</string>
+    <string name="saw_no_internet">Android hat in diesem Netzwerk kein Internet gefunden. Das sagt Android: Es fragt nur wenige Server, und ein Netzwerk kann gerade den Weg zu diesen versperren. Versuchen Sie es mit einem anderen Netzwerk, wenn Sie können.</string>
+    <string name="saw_provider">Android konnte nicht bestätigen, dass dieses Netzwerk Internet hat. In Android ist ein Anbieter für privates DNS eingestellt. Wenn dieser Anbieter hier nicht antwortet, findet keine App ihre Server. Sie können das in den Netzwerkeinstellungen des Telefons ändern.</string>
+    <string name="saw_names">Seit %1$s bekommen Namensabfragen keine Antwort, und zwar bei allen Apps, die direkt gehen. Ohne Antwort können Apps ihre Server nicht finden. Weiter unten können Sie ändern, wie Namen nachgeschlagen werden.</string>
+    <string name="saw_names_all">Seit %1$s bekommen Namensabfragen keine Antwort, und zwar bei allen Apps. Ohne Antwort können Apps ihre Server nicht finden. Weiter unten können Sie ändern, wie Namen nachgeschlagen werden.</string>
+    <string name="saw_tunnel">Diese App geht über WireGuard: %1$s.</string>
+    <string name="saw_tunnel_closed">Diese App geht über eine WireGuard-Konfiguration.</string>
+    <string name="saw_refused_internet">Datapavan selbst hat diese App nicht ins Internet gelassen, weil Sie sie eingeschränkt haben.</string>
+    <string name="saw_refused_trackers">Datapavan selbst hat Verbindungen dieser App zu Trackern abgelehnt. Manche Apps funktionieren nicht mehr, wenn ein Tracker nicht antwortet.</string>
+    <string name="saw_refused_names">Datapavan selbst hat dieser App für einige Tracker keine Adresse gegeben.</string>
+    <plurals name="saw_addresses">
+        <item quantity="one">Diese App hat es bei %1$d Adresse im Internet versucht.</item>
+        <item quantity="other">Diese App hat es bei %1$d Adressen im Internet versucht.</item>
+    </plurals>
+    <plurals name="saw_addresses_near">
+        <item quantity="one">Diese App hat es bei %1$d Adresse versucht.</item>
+        <item quantity="other">Diese App hat es bei %1$d Adressen versucht.</item>
+    </plurals>
+    <string name="saw_none_of_one">Von dort kamen keine Daten an.</string>
+    <string name="saw_none_of_all">Von keiner dieser Adressen kamen Daten an.</string>
+    <plurals name="saw_silent">
+        <item quantity="one">Von %1$d dieser Adressen kamen keine Daten an.</item>
+        <item quantity="other">Von %1$d dieser Adressen kamen keine Daten an.</item>
+    </plurals>
+    <string name="saw_back_from_one">Irgendwann in diesen Minuten kamen von dort Daten an.</string>
+    <string name="saw_back_from_each">Irgendwann in diesen Minuten kamen von jeder dieser Adressen Daten an.</string>
+    <string name="saw_back">Irgendwann in diesen Minuten kamen Daten für diese App an.</string>
+    <string name="saw_none_back">Für diese App kamen keine Daten an.</string>
+    <string name="saw_not_works">Das heißt nicht, dass es jetzt funktioniert.</string>
+    <string name="saw_nothing">Datapavan hat bis %1$s zurückgeschaut und in dieser Zeit keine Daten für diese App ankommen sehen. Öffnen Sie die App, versuchen Sie es noch einmal und sehen Sie dann wieder nach.</string>
+    <string name="saw_nothing_beside">Datapavan hat bis %1$s zurückgeschaut und in dieser Zeit keine Daten für diese App ankommen sehen. Was Datapavan abgelehnt hat, kann der einzige Grund sein. Öffnen Sie die App, versuchen Sie es noch einmal und sehen Sie dann wieder nach.</string>
+    <string name="saw_udp_alone">Diese App hat Daten auf eine Weise gesendet, auf die nicht immer eine Antwort kommt (UDP). Es kam nichts zurück.</string>
+    <string name="saw_udp">Sie hat auch Daten auf eine Weise gesendet, auf die nicht immer eine Antwort kommt (UDP). Das ist hier nicht mitgezählt.</string>
+    <string name="saw_ten_minutes">Datapavan hat das in den zehn Minuten vor %1$s gesehen.</string>
+    <string name="saw_between">Datapavan hat das von %1$s bis %2$s gesehen.</string>
+    <string name="saw_short">Datapavan beobachtet erst seit weniger als einer Minute.</string>
+    <string name="saw_late">Ein Versuch, auf den niemand antwortet, erscheint hier möglicherweise erst nach bis zu zwei Minuten.</string>
+    <string name="saw_late_tunnel">Über eine WireGuard-Konfiguration erscheint ein Versuch, auf den niemand antwortet, hier möglicherweise nicht.</string>
+    <string name="saw_unasked">Bis das Telefon neu startet, fragt Datapavan Android nicht, zu welcher App eine Verbindung gehört. Daher kann es nicht sagen, was es von dieser App gesehen hat.</string>
+    <string name="saw_together">Android zählt diese App zusammen mit anderen desselben Herstellers. Was hier steht, betrifft sie alle.</string>
+    <string name="saw_others_back">Irgendwann in diesen Minuten kamen Daten für andere Apps an, die auf demselben Weg ins Internet gehen wie diese. Seitdem kann das aufgehört haben.</string>
+    <string name="saw_others_none">In diesen Minuten haben es auch andere Apps versucht, die auf demselben Weg ins Internet gehen wie diese, und für sie kamen keine Daten an.</string>
+    <string name="saw_cannot_tell">Die Ursache kann das Netzwerk, der Server der App, ein Umgehungs-Tool oder die App selbst sein. Datapavan kann nicht erkennen, was davon.</string>
+    <string name="saw_cannot_tell_below">Die Ursache kann das Netzwerk, der Server der App, ein Umgehungs-Tool, die App selbst oder eine Ihrer Einstellungen unten sein. Datapavan kann nicht erkennen, was davon.</string>
+    <string name="saw_cannot_tell_beside">Was Datapavan abgelehnt hat, kann die Ursache sein. Auch das Netzwerk, der Server der App, ein Umgehungs-Tool oder die App selbst kann es sein. Datapavan kann nicht erkennen, was davon.</string>
+    <string name="saw_cannot_tell_beside_below">Was Datapavan abgelehnt hat, kann die Ursache sein, und ebenso eine Ihrer Einstellungen unten. Auch das Netzwerk, der Server der App, ein Umgehungs-Tool oder die App selbst kann es sein. Datapavan kann nicht erkennen, was davon.</string>
+    <string name="saw_again">Noch einmal nachsehen</string>
+    <string name="not_working_vpn_off">Soweit Datapavan erkennen kann, hält nichts, was Sie darin eingestellt haben, diese App auf. Um sicherzugehen, schalten Sie das VPN von Datapavan einen Moment lang aus und probieren Sie die App aus. Solange es aus ist, gilt nichts von dem, was Sie gewählt haben, und das Netzwerk kann die Namen sehen, die Ihre Apps nachschlagen. Wenn die App immer noch nicht funktioniert, liegt die Ursache wahrscheinlich woanders.</string>
+    <string name="not_working_no_setting">Soweit Datapavan erkennen kann, hält nichts, was Sie darin eingestellt haben, diese App auf.</string>
+    <string name="not_working_tunnel_closed">Diese App geht über eine WireGuard-Konfiguration, die sich derzeit nicht öffnen lässt, daher hat die App kein Internet. Sie können die App über einen anderen Weg leiten.</string>
+    <string name="not_working_other_network">Probieren Sie die App auch in einem anderen Netzwerk aus: mobile Daten statt WLAN oder umgekehrt. Dann sehen Sie, ob es nur in diesem Netzwerk passiert.</string>
+    <string name="not_working_through_tool">Sie können diese App auch einen Moment lang über Ihr Umgehungs-Tool leiten. Der Betreiber des Tools sieht dann, wohin sich die App verbindet.</string>
+    <string name="not_working_leave_out">Um sicherzugehen, schließen Sie nur diese eine App einen Moment lang vom VPN von Datapavan aus und probieren Sie sie aus. Sie finden das auf dem Bildschirm „Netzwerk“ unter „Apps und das VPN“. Solange sie ausgeschlossen ist, gilt für sie nichts von dem, was Sie gewählt haben, und das Netzwerk sieht, wohin sie sich verbindet. Das ganze VPN auszuschalten würde auch Ihre anderen Apps ungedeckt lassen.</string>
 </resources>

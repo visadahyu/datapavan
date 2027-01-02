@@ -149,4 +149,12 @@
     <string name="say_wrong_issue">Or open an issue at %1$s. Anyone can read an issue, so leave out what others should not know. If the mistake could be used against people, write a mail and not an issue.</string>
     <!-- %1$s: the address of the privacy policy on the project's website. -->
     <string name="say_wrong_answer">The project reads what it gets, and may not be able to answer. Its privacy policy says what happens to your mail: %1$s.</string>
+
+    <!-- Under profile_limit_title, "What it cannot hide", after profile_limit_found: in Datapavan Basic, from Android 12 on, whose privacy dashboard shows it (ADR 0071, unit 2b). -->
+    <string name="profile_limit_camera">If you scan another phone\'s codes to check it, Android notes for a while that Datapavan used the camera. Anyone who opens this phone\'s settings can see that.</string>
+    <!-- What the setting deletes and costs, beside profile_on_body and profile_costs: of a check from a second phone (ADR 0071, unit 3b). Datapavan Basic has both lists, Advanced the second alone. -->
+    <string name="profile_on_body_phones">It also deletes the phones that this one remembers from a check, and the keys by which other phones can recognise this one. At its next check, such a phone then says that it does not recognise this one.</string>
+    <string name="profile_on_body_phones_advanced">It also deletes the keys by which other phones can recognise this one at a check. At its next check, such a phone then says that it does not recognise this one.</string>
+    <string name="profile_costs_phones">If you let Datapavan remember a phone that you checked, it does so only until the screen turns off. No other phone can recognise this one at a later check.</string>
+    <string name="profile_costs_phones_advanced">No other phone can recognise this one at a later check.</string>
 </resources>

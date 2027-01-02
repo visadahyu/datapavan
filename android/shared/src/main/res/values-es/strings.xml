@@ -96,4 +96,11 @@
     <string name="say_wrong_mail">Escribe a %1$s. El correo no va cifrado durante todo el trayecto, así que no incluyas lo que deba permanecer en secreto.</string>
     <string name="say_wrong_issue">O abre una incidencia (issue) en %1$s. Cualquiera puede leer una incidencia, así que no incluyas lo que otros no deban saber. Si el error pudiera usarse contra personas, escribe un correo y no una incidencia.</string>
     <string name="say_wrong_answer">El proyecto lee lo que recibe, y es posible que no pueda responder. Su política de privacidad dice qué pasa con tu correo: %1$s.</string>
+
+    <!-- Texts of the release after 0.3.0, translated on 2027-01-02 (ADR 0030); the comments on each stand in values/strings.xml. -->
+    <string name="profile_limit_camera">Si escaneas los códigos de otro teléfono para comprobarlo, Android anota que Datapavan usó la cámara y conserva esa anotación durante un tiempo. Cualquiera que abra los ajustes de este teléfono puede verla.</string>
+    <string name="profile_on_body_phones">También borra los teléfonos que este teléfono recuerda de una comprobación, y las claves con las que otros teléfonos pueden reconocer este. Entonces, en su próxima comprobación, un teléfono así dice que no reconoce este.</string>
+    <string name="profile_on_body_phones_advanced">También borra las claves con las que otros teléfonos pueden reconocer este en una comprobación. Entonces, en su próxima comprobación, un teléfono así dice que no reconoce este.</string>
+    <string name="profile_costs_phones">Si dejas que Datapavan recuerde un teléfono que comprobaste, lo hace solo hasta que se apague la pantalla. Ningún otro teléfono puede reconocer este en una comprobación posterior.</string>
+    <string name="profile_costs_phones_advanced">Ningún otro teléfono puede reconocer este en una comprobación posterior.</string>
 </resources>

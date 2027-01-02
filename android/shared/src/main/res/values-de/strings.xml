@@ -96,4 +96,11 @@
     <string name="say_wrong_mail">Schreiben Sie an %1$s. E-Mails sind nicht auf dem ganzen Weg verschlüsselt, lassen Sie also weg, was geheim bleiben muss.</string>
     <string name="say_wrong_issue">Oder eröffnen Sie ein Issue unter %1$s. Ein Issue kann jeder lesen, lassen Sie also weg, was andere nicht wissen sollen. Falls der Fehler gegen Menschen verwendet werden könnte, schreiben Sie eine E-Mail und kein Issue.</string>
     <string name="say_wrong_answer">Das Projekt liest, was es bekommt, und kann vielleicht nicht antworten. Was mit Ihrer E-Mail geschieht, steht in seinen Hinweisen zum Datenschutz: %1$s.</string>
+
+    <!-- Texts of the release after 0.3.0, translated on 2027-01-02 (ADR 0030); the comments on each stand in values/strings.xml. -->
+    <string name="profile_limit_camera">Wenn Sie die Codes eines anderen Telefons scannen, um es zu prüfen, vermerkt Android, dass Datapavan die Kamera genutzt hat, und behält diesen Vermerk eine Zeit lang. Wer die Einstellungen dieses Telefons öffnet, kann ihn sehen.</string>
+    <string name="profile_on_body_phones">Es löscht auch die Telefone, die sich dieses Telefon bei einer Prüfung gemerkt hat, und die Schlüssel, an denen andere Telefone dieses wiedererkennen können. Ein solches Telefon sagt dann bei seiner nächsten Prüfung, dass es dieses nicht wiedererkennt.</string>
+    <string name="profile_on_body_phones_advanced">Es löscht auch die Schlüssel, an denen andere Telefone dieses bei einer Prüfung wiedererkennen können. Ein solches Telefon sagt dann bei seiner nächsten Prüfung, dass es dieses nicht wiedererkennt.</string>
+    <string name="profile_costs_phones">Wenn Sie zulassen, dass sich Datapavan ein Telefon merkt, das Sie geprüft haben, merkt es sich das nur, bis der Bildschirm ausgeht. Kein anderes Telefon kann dieses bei einer späteren Prüfung wiedererkennen.</string>
+    <string name="profile_costs_phones_advanced">Kein anderes Telefon kann dieses bei einer späteren Prüfung wiedererkennen.</string>
 </resources>
