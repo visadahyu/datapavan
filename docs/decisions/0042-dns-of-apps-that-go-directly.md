@@ -603,6 +603,12 @@ configuration's server's and for the provider's own; apps of another user or a w
    after a wipe. An answer frees the pair and has Android look; it is no name's answer, and ends no pause. Silence changes nothing. The
    pairs take turns, so that names are back within a minute or two of the relays, and up to four with a tool on. Android is told of an
    answer once a minute at most.
+   **That a provider is set** is read from Android's own setting, `private_dns_mode` and `private_dns_specifier`, which Android 10 to 17 let
+   every app read, with an observer while the tunnel runs (`PrivateDns.kt`, `PrivateDnsSetting.kt`; 2027-01-02). The networks' link
+   properties said it until then. From Android 16 on a network that came up after the setting may never name the provider there, if the provider's name
+   gets no answer, and Datapavan then said that names went its own way. The properties still say whether a server encrypts on "automatic", and a
+   provider named by the VPN's own network counts also where the setting has none: up to Android 16 a late answer for the provider's name puts
+   it back on that one network, for apps' lookups too. Where the setting cannot be read, they answer alone, the network's beneath among them.
    Without a network beneath, as in airplane mode, nothing is said: apps ask for names there too, and the relays are not why none
    has an answer.
 8. **The notifications** name no setting, and there is none under the profile or after a wipe: one that names get no answer, after

@@ -477,7 +477,8 @@ left unread, every hello offering ECH as Chrome's GREASE does.
 Private DNS, the same evening. On the Android 17 emulator, Android applies strict Private DNS to the VPN's
 network as to any other: the resolver (UID 1051) sends every app's lookups to the provider over DNS over
 TLS, through the tunnel but past the tunnel's resolver, and Advanced names those connections only by the
-provider. The network part reads the setting from its own network's link properties and, while it is on,
+provider. The network part reads the setting from Android itself (`PrivateDnsSetting.kt`; until 2027-01-02 from its own
+network's link properties alone, which from Android 16 on may never name a provider whose own name gets no answer) and, while it is on,
 says on the network screen what this hides and what it still names; it does not ask the user to turn Private DNS off,
 since that would show the lookups to the network as well (W9's onboarding guides the choice). The note
 also covers "automatic" on a network whose DNS server encrypts, which the emulator cannot show: its
