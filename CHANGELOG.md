@@ -70,6 +70,8 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- Both editions, from Android 14 on: the page of "Keep nothing on this phone" says that Android may tell an app in the background only later that the screen turned off. What goes when the
+  screen turns off then stays until you next open Datapavan or Android ends it. Until now only the website said so.
 - Advanced: under the ways to add a WireGuard configuration, Datapavan now says that the file holds the private key, as a picture of its QR code
   does, and that you may want to delete it after you added it.
 - Advanced: before it adds a WireGuard configuration, Datapavan now asks you to compare the server's address with the page where the file or the code was made, and says that

@@ -200,7 +200,8 @@ process, never a screen opened since: in the task in front, only the receiving p
 that a network screen Android put on the audit's task of before stays (`ScreenProtection.finishTasksAtScreenOff`). One
 that lands while the screen in front was not yet stopped, the screen turned off and on within moments while its process
 was in front so that nothing was held, keeps that screen. Whether a frame of before draws is BH1's follow-up
-(DESIGN §13.3). Seen on 2026-12-12 in CI and reproduced on 2026-12-13 (docs/ci-flakes.md).
+(DESIGN §13.3). Seen on 2026-12-12 in CI and reproduced on 2026-12-13 (docs/ci-flakes.md). Since 2027-01-02 the switch's own
+page says it too, from Android 14 on (`profile_costs_late`), beside the lines that say "until the screen turns off".
 
 ### 4. Turning it on and off
 
