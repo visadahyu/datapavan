@@ -871,6 +871,7 @@ class MainActivity : ComponentActivity(), AsksAndroid {
     private val tunnelActions = TunnelActions(
         onAddFile = { askForFile() },
         onAddCamera = ::takeQrPhoto,
+        onMessageShown = { tunnels.value = tunnels.value.copy(messageNew = false) },
         onAddPicture = {
             askAndroid {
                 replacing = null
@@ -1459,7 +1460,7 @@ class MainActivity : ComponentActivity(), AsksAndroid {
 
     /** Shows why an import gave no configuration. Any thread. */
     private fun say(words: String) {
-        runOnUiThread { tunnels.value = tunnels.value.copy(message = words, reading = false) }
+        runOnUiThread { tunnels.value = tunnels.value.copy(message = words, messageNew = true, reading = false) }
     }
 
     /**

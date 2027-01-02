@@ -50,6 +50,8 @@ All notable changes to this project are documented here. The format follows
     phone down. Tested on Android's emulators, not on a phone.
   - While you choose, the phone's list of recent apps can show Datapavan, with the names of your files. If you leave Android's screen with Home, it stays open behind until
     the phone's screen turns off.
+- Advanced: after you chose a file, a picture or a photo for a WireGuard configuration and it could not be used, the page goes to the sentence that says why. With "Keep nothing on this phone" on, that
+  sentence stood far below what you saw.
 - Advanced: on Android 12 to 14, a phone without a screen lock cannot keep a WireGuard configuration with "Keep nothing on this phone" on. Datapavan now says so, where
   it only asked you to try again.
 

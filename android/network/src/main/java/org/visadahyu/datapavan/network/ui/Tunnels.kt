@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -41,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -128,6 +130,8 @@ internal data class TunnelsView(
     val full: Boolean = false,
     /** What the last import said when it gave no configuration, in words. */
     val message: String? = null,
+    /** Whether the page has yet to go to [message]: once, as it is said. */
+    val messageNew: Boolean = false,
     val reading: Boolean = false,
     val photoDeleted: Boolean = false,
     val pending: PendingView? = null,
@@ -161,6 +165,8 @@ internal class TunnelActions(
     val onAddFile: () -> Unit,
     val onAddCamera: () -> Unit,
     val onAddPicture: () -> Unit,
+    /** The page went to the message. */
+    val onMessageShown: () -> Unit,
     val onReplace: (Int) -> Unit,
     val onDefault: (Int) -> Unit,
     val onRename: (Int, String) -> Unit,
@@ -270,11 +276,22 @@ internal fun TunnelsSection(
             else -> view.message
         }
         if (said != null) {
+            // Under "Keep nothing on this phone" the code comes before what was chosen is read, and behind it the page begins at its top, with this
+            // far below: nobody would learn that a photo held no code that could be read (an emulator with a camera, 2 January 2027).
+            val place = remember { BringIntoViewRequester() }
+            LaunchedEffect(said, view.messageNew) {
+                if (view.messageNew && !view.reading) {
+                    // Once it is laid out.
+                    withFrameNanos { }
+                    place.bringIntoView()
+                    actions.onMessageShown()
+                }
+            }
             Text(
                 said,
                 style = MaterialTheme.typography.bodyMedium,
                 color = if (view.message != null && !view.reading) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("tunnel-message"),
+                modifier = Modifier.bringIntoViewRequester(place).semantics { liveRegion = LiveRegionMode.Polite }.testTag("tunnel-message"),
             )
         }
         // The camera's photo is gone once it was read, whatever it held.
