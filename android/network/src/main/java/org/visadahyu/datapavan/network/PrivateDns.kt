@@ -45,14 +45,14 @@ sealed interface PrivateDns {
 
     companion object {
         /**
-         * What Private DNS is on a network whose link properties are [own]. Android's own [setting] goes first, null where it could not be read:
-         * Android applies a provider to every network that carries the internet, an app's VPN too (Android 10 to 17), but may write a new
-         * network's properties before it has the provider for it, and the name comes in only as it next writes them (seen on Android 16,
-         * 2 January 2027; that part of Android also comes by Play's system updates). Where the provider's name has no answer, nothing does.
+         * What Private DNS is on a network whose link properties are [own]. A provider named there goes first: Android wrote it from what it gave
+         * its resolver for that very network, which up to Android 16 can outlast the setting, when the look-up of the provider's name ends
+         * after the change. Android's own [setting], null where it could not be read, stands in where [own] names none: Android applies a
+         * provider to every network that carries the internet, an app's VPN too (Android 10 to 17), but may write a new network's properties
+         * before it has the provider for it, and the name comes in only as it next writes them (seen on Android 16, 2 January 2027; that part of
+         * Android also comes by Play's system updates). Where the provider's name has no answer, nothing does.
          *
-         * A provider in [own] counts where the setting has none: Android wrote it there from what it gave its resolver for that very
-         * network, which up to Android 16 can outlast the setting, when the look-up of the provider's name ends after the change. The
-         * provider of [beneath], the network beneath a VPN, stands in only for a setting that could not be read. Whether a server encrypts on
+         * The provider of [beneath], the network beneath a VPN, stands in only for a setting that could not be read. Whether a server encrypts on
          * "automatic" is said by [own] alone.
          */
         fun of(setting: Setting?, own: LinkProperties?, beneath: LinkProperties? = null): PrivateDns =
@@ -60,7 +60,7 @@ sealed interface PrivateDns {
 
         /** The same, by the values alone. */
         internal fun of(setting: Setting?, host: String?, active: Boolean, beneathHost: String?): PrivateDns {
-            val provider = setting?.provider ?: host ?: beneathHost.takeIf { setting == null }
+            val provider = host ?: setting?.provider ?: beneathHost.takeIf { setting == null }
             return when {
                 provider != null -> Strict(provider)
                 active -> Network

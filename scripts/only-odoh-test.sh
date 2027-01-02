@@ -428,9 +428,9 @@ provider keeps-names "the pause ended and Android asking anew: .* got '10"
 provider same-network 'the VPN is on the network it was on'
 provider words-late 'does not say again'
 anew() { try provider_before_the_network "$@"; }
-anew "" "ok: the provider set, then the network made anew, then the VPN: .* from Android's setting \(networks that name it too: -\)"
+anew "" "ok: the provider set, then the network made anew, then the VPN: no network names the provider, .* from Android's setting"
 anew by-networks 'the network part does not read the provider: +private-dns plain; +private-dns-from setting provider networks -'
-anew refused "it was not read from Android's setting: 'setting unread networks -'"
+anew refused "Android's setting was not read: 'setting unread networks own,beneath'"
 anew deaf 'the setting off again, .* still reads: +private-dns strict p.test'
 for WIFI_ILL in stays gone unrouted; do
     anew "" 'NOT RUN: a provider set before the network came: .* \(network 100 before, now (10[07] WIFI CONNECTED;)?102 VPN'

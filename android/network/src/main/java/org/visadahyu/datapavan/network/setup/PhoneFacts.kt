@@ -78,7 +78,8 @@ internal object PhoneFacts {
     private fun strictBefore(context: Context): Boolean {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         val active = connectivity?.getLinkProperties(connectivity.activeNetwork)
-        return PrivateDns.of(PrivateDnsSetting.read(context), active) is PrivateDns.Strict
+        // As the network beneath, which it is about to be: a provider left behind on it is not the tunnel's.
+        return PrivateDns.of(PrivateDnsSetting.read(context), null, active) is PrivateDns.Strict
     }
 
     fun battery(context: Context): Checklist.Battery {

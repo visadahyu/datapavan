@@ -366,7 +366,7 @@ wifi_is_new() {
 }
 wifi_anew() {
     adb shell svc wifi disable </dev/null
-    within 20 wifi_is_gone || return 1
+    within 20 wifi_is_gone || { adb shell svc wifi enable </dev/null; return 1; }
     adb shell svc wifi enable </dev/null
     within 15 wifi_is_new "$1" && return 0
     # Android does not join by itself a network it found without internet a moment ago.
@@ -380,6 +380,8 @@ provider_before_the_network() {
     local provider=$1 before from
     within 10 reads_provider "$provider" || fail "a provider before the network: Private DNS is not set to it: $(dump | grep private-dns)"
     dump dns-only-odoh on >/dev/null
+    # Whether this Android lets the setting be read at all, also where the step below cannot run, as on Android 10.
+    [[ "$(read_from)" == "setting provider "* ]] || fail "a provider before the network: Android's setting was not read: '$(read_from)'"
     within 10 switch_is_on || fail "a provider before the network: \"Only Oblivious DoH\" did not come on: $(only_odoh)"
     "$LAB" censor relay reset >/dev/null
     adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez stop true </dev/null >/dev/null
@@ -398,7 +400,11 @@ provider_before_the_network() {
         fail "the provider set, then the network made anew, then the VPN: the network part does not read the provider: $(dump | grep private-dns | paste -sd ';' -)"
     from=$(read_from)
     [[ "$from" == "setting provider networks "* ]] || fail "a provider before the network: it was not read from Android's setting: '$from'"
-    ok "the provider set, then the network made anew, then the VPN: the network part reads the provider from Android's setting (networks that name it too: ${from##* })"
+    # Where a network names the provider as well, this shows that the setting is read, and not that it was needed.
+    case ${from##* } in
+        -) ok "the provider set, then the network made anew, then the VPN: no network names the provider, and the network part reads it from Android's setting" ;;
+        *) ok "the setting is read, but the networks named the provider too (${from##* }): the provider set, then the network made anew, then the VPN" ;;
+    esac
 
     adb shell settings put global private_dns_mode off </dev/null
     within 20 reads_plain || fail "the setting off again, which no network tells that never named the provider: the network part still reads: $(dump | grep private-dns | paste -sd ';' -)"

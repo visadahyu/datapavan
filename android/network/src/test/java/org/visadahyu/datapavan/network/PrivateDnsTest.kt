@@ -17,13 +17,14 @@ class PrivateDnsTest {
     private val none = Setting(null)
 
     @Test
-    fun theSettingsProviderGoesFirst() {
+    fun theSettingsProviderStandsInWhereTheNetworkNamesNone() {
         // Android 16: both networks came up before Android had the provider for them, and neither names it.
         assertEquals(provider, PrivateDns.of(set, null, false, null))
         assertEquals(provider, PrivateDns.of(set, null, true, null))
         assertEquals(provider, PrivateDns.of(set, "dns.example", true, "dns.example"))
-        // Changed a moment ago, from one provider to another: the networks follow.
-        assertEquals(provider, PrivateDns.of(set, "old.example", true, "old.example"))
+        // From one provider to another: what the own network names is what its look-ups go by until Android writes it anew.
+        assertEquals(PrivateDns.Strict("old.example"), PrivateDns.of(set, "old.example", true, "old.example"))
+        assertEquals(provider, PrivateDns.of(set, null, false, "old.example"))
     }
 
     /** Up to Android 16 an answer for the provider's name that comes after the change puts the provider back on that one network, for its look-ups too. */
@@ -187,6 +188,11 @@ class PrivateDnsTest {
             ).containsMatchIn(service),
         )
         val follow = service.substringAfter("private fun followPrivateDns(handler: Handler) {").substringBefore("\n    }\n")
+        assertTrue("kept, to be read and to be ended", "dnsSetting = watch\n" in follow && "dnsSettingEnd = PrivateDnsSetting.follow(" in follow)
+        assertTrue(
+            "the properties' own values, each in its place",
+            "of(setting, own?.privateDnsServerName, own?.isPrivateDnsActive == true, beneath?.privateDnsServerName)" in source("PrivateDns.kt"),
+        )
         assertTrue("read on its own thread", "PrivateDnsWatch({ PrivateDnsSetting.read(this) }, dnsSettingReads, { handler.post(it) }, ::readPrivateDns)" in follow)
         assertTrue("heard of before it is read, so that no change falls between", Regex("""PrivateDnsSetting\.follow\(this, handler, watch::look\)\s+watch\.look\(\)""").containsMatchIn(follow))
         assertTrue("with the networks' callbacks", Regex("""registerDefaultNetworkCallback\(ownNetwork, handler\)\s+followPrivateDns\(handler\)""").containsMatchIn(service))
@@ -205,7 +211,7 @@ class PrivateDnsTest {
     /** The two readers beside the service's own, each off the main thread: the checklist before the tunnel, and the engine's look-up of a WireGuard server's name. */
     @Test
     fun theOtherReadersGoByTheSameRule() {
-        assertTrue("PrivateDns.of(PrivateDnsSetting.read(context), active) is PrivateDns.Strict" in source("setup/PhoneFacts.kt"))
+        assertTrue("the active network as the one beneath", "PrivateDns.of(PrivateDnsSetting.read(context), null, active) is PrivateDns.Strict" in source("setup/PhoneFacts.kt"))
         val resolve = source("NetworkVpnService.kt").substringAfter("fun resolveEndpoint(name: String): String? {").substringBefore("\n    }\n")
         assertTrue("PrivateDns.of(PrivateDnsSetting.read(this), connectivity.getLinkProperties(network)) != PrivateDns.Plain" in resolve)
         // Android's own two words for it, and not this code's "PrivateDnsServerName".
