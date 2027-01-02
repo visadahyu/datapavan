@@ -25,7 +25,9 @@
   with how long "Now" holds the sensor log (ADR 0060); and the same day, with what Datapavan Advanced keeps of Android's
   record of last use, how exact a time an app's page gives, and the yes that Datapavan asks for before it reads any of it
   (ADR 0060); and 2026-12-27, with what 0.3.0 counts of how an app sends, and what the connection log holds so that an
-  app's days can be compared (ADRs 0037 and 0061); and 2026-12-28, with what happens to mail that you write to the project
+  app's days can be compared (ADRs 0037 and 0061); and 2026-12-28, with what happens to mail that you write to the project;
+  and 2027-01-02, with what the release after 0.3.0 brings, each marked so: the check from a second phone with its camera and what stays
+  after a yes (ADR 0071), less internet for an app, what new apps may do, the letter to a maker and the last seven days (ADRs 0067 to 0070)
 - **Responsible:** the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established
 
 **Datapavan collects no data about you.**
@@ -78,7 +80,7 @@ language settings, the data packs, the proofs you imported and the panic app you
 Advanced it also keeps Advanced's own code. While Advanced's VPN runs, what it needs to go on as before stays in memory until the VPN stops,
 so that no app goes out directly meanwhile: turn the VPN off to delete that too. It holds which apps go through your
 tool or a WireGuard configuration and which you left out, your tool with its password, the resolver and the proxies
-you chose, and tracker blocking's settings with the scan's results. Android keeps a copy of that in its own memory, in
+you chose, and tracker blocking's settings with the scan's results; from the release after 0.3.0 also which apps you gave less internet. Android keeps a copy of that in its own memory, in
 case Datapavan's process ends; a WireGuard configuration is not in the copy. Nothing of it is written to storage.
 
 **A panic app you connect,** such as Ripple: Datapavan keeps its package name, the fingerprint of its signing
@@ -120,6 +122,51 @@ keeps for this is your answer, and whether it ever had the permission. With "Kee
 shows only what Android's own privacy screens show to anyone who unlocks the phone: the past 24 hours on Android 12 and
 later, nothing on 10 and 11, and nothing of the clipboard, of which Android's screens show no record. Datapavan Basic
 from Google Play does not ask for the permission.
+
+**A check from a second phone** (from the release after 0.3.0): one phone, with Datapavan Basic, asks another one's secure
+hardware how its system was started. Neither phone connects to anything of Datapavan's for it: 24 digits and a few
+square codes go from screen to screen. **The phone that is checked** shows its answer only after you have read what is in
+it and said yes. The answer holds whether the bootloader is locked, whose system was started and exactly which build of
+it, on newer hardware a hash of the modules that its core loaded, Android's version and its security patches, the maker
+and the model where the hardware confirms them, which edition and version of Datapavan answered, when the answer's key
+was made, and that phone's certificates from Google or its maker. The certificates can name the phone or its batch by a number, say about how many certificates it was given
+in the last 30 days, and whether it was reported lost. Datapavan does not show that part, but another program that reads
+the codes could. The answer holds nothing about your apps, about what Datapavan found, or about how you use the phone.
+Whoever has read the codes keeps what they say: it cannot be taken back. The key made for the answer is deleted at
+once, and Datapavan keeps nothing of the check on that phone. **The phone that checks** holds the digits, the codes and
+the result in memory while the page is open. Where Android closes Datapavan meanwhile, as it can while the camera app is
+open, Android itself keeps them for the page until you come back or leave it; with "Keep nothing on this phone" they are
+gone. A photo of a code that the phone's camera app takes for Datapavan is deleted as soon as it is read, also when it
+holds no code or you cancel. A picture you pick from your gallery stays there, and so does any copy that your camera app
+keeps; both can reach a cloud, with the other phone's certificates in them. On some phones Android has to fetch a key
+from Google before the phone can answer; Android does that itself, over its own connection, as for the hardware check.
+
+Datapavan Basic can read the codes with the camera itself, if you allow it. No picture is kept or sent. If you do not allow it, or take the
+permission back, Android also keeps Datapavan Basic from opening your camera app. You can then photograph the codes
+yourself and choose the pictures. Such pictures stay in your gallery until you delete them.
+
+**If you let another phone recognise this one** (from the release after 0.3.0), this phone's secure hardware makes a key for that one phone
+and keeps it. Five digits that stand for the two phones are in the key's name, and Android keeps the day on which it was
+made. Datapavan writes nothing else down: no name, and no list of checks. It shows how many phones can recognise this
+one, by the last two digits of each (more where two end the same), and not whose they are. Only the phone that asks is
+told: it sees whether you let it. The key is made only after you tap "Let it recognise this phone"; if you go back before
+the codes are shown, nothing is kept. You can forget each one, or all, under "Phones that can recognise this one". At its
+next check, that phone then says that it does not recognise yours.
+
+**If you have this phone remember another one** (Datapavan Basic, from the release after 0.3.0), it keeps what that phone's hardware said at the
+check, its model where the hardware confirmed it, the public half of its key, the numbers of its certificates, the same
+five digits, two days, and a name if you type one. The two days are the one on which you had it remembered, or
+remembered anew, and the one of the check that the rest is of. It keeps no list of checks: also not that one of them
+found a change which you did not accept. The keyboard is asked not to learn the name. All of it is in one file, encrypted
+under a key that Android's keystore keeps, and is never backed up or moved to another phone. It is written only after you
+tap "Remember this phone". Whoever opens Datapavan on this phone can see it, and so learns whose phone you checked, and
+when. The file opens only while the phone is unlocked, but not on Android 12 to 14: there someone who can run code as
+Datapavan can open it on the locked phone too.
+
+With "Keep nothing on this phone" no other phone can recognise this one, and this phone remembers another one only until
+its screen turns off. The page with the digits, which two people may look at, is the same with that setting on and off.
+Whoever asks to be let learns on the next page that it is not possible on this phone; the setting is named only after a
+tap on "Why?". Turning it on deletes what was remembered and the keys, and so does "Delete everything now".
 
 **Datapavan Advanced, from 0.2.0, also keeps:**
 
@@ -266,6 +313,26 @@ from Google Play does not ask for the permission.
   phone, so the firewall keeps its own copy of them in memory, for the apps installed now, never written anywhere,
   until the VPN stops; until your apps have been checked, the trackers it blocks only in apps whose code was checked
   are not blocked, and its section says so.
+- **Which apps you gave less internet** (from the release after 0.3.0): each app's name with your choice, "Internet only while you use
+  it", "No internet", "Not on mobile data" or "Not on Wi-Fi", and when an hour that you allowed ends. They are encrypted,
+  as tracker blocking's settings are, and stay for an app that you remove, so that the choice holds if it is installed
+  again. To know whether you are using an app, Datapavan reads Android's record of the apps on your screen at the moment
+  that such an app connects, and keeps nothing of the answer. How often it refused an app is counted in memory alone, and
+  goes at the latest when the VPN stops.
+- **What new apps may do, only if you set it** (from the release after 0.3.0): your choice for apps installed from now on; and, while it is
+  not "Internet allowed", a list of the apps on this phone that can use the internet, with the time at which each was
+  installed, by which Datapavan knows a new one, and the names of the new ones that you have not looked at yet. Both are
+  encrypted in the same way. The list goes when you turn the setting off. The notification that a new app tried to
+  connect does not name it. With "Keep nothing on this phone" your choices for apps stay, as tracker blocking's settings
+  do, and the list and the new names are in memory alone.
+- **A letter to an app's maker** (from the release after 0.3.0): if you ask for it, Datapavan writes a letter that asks the maker which data
+  about you the app sent, and to whom. It names the app and the companies' services that Datapavan saw it contact, from
+  your connection log and from what "Now" holds. It has no time, no address of a server and nothing that identifies you.
+  Datapavan sends nothing: you copy the letter or open your mail app with it, and that app keeps its own copy. Datapavan
+  keeps neither the letter nor a list of whom you wrote to. A button opens the app's page in your store. With "Keep
+  nothing on this phone" there is no such letter.
+- **The last seven days** (from the release after 0.3.0): a page that sums up what your connection log already holds. It is made when you
+  open it, and nothing new is kept for it.
 - **Datapavan Advanced's own code, if you set one** (needed with "Keep nothing on this phone"): never the code itself,
   only a value that checks it, made with a key that the phone's secure hardware keeps, and the count of wrong tries
   and how long Advanced locks after you leave it.
@@ -446,7 +513,7 @@ lookups go to your default configuration's DNS server (unless "Only Oblivious Do
 also those that apps you send through a circumvention tool look up. While that server does not answer, the lookups go
 by Datapavan's encrypted ways. Where the configuration names its server by a host name, Datapavan looks it up by the
 same encrypted ways; only when none answers, and "Strict" and "Only Oblivious DoH" are off, does your network's
-resolver, which can then see which provider you use, and Datapavan says so. Datapavan reads a QR code
+resolver, which can then see which provider you use, and Datapavan says so. Datapavan Advanced reads a QR code
 without the camera permission: the phone's own camera app takes the photo for it, or you pick a picture.
 
 ## Permissions and why they are needed
@@ -465,6 +532,7 @@ without the camera permission: the phone's own camera app takes the photo for it
 | Local network (granted by you, from Android 17, which lists it under "Nearby devices") | From Android 17, Android checks the traffic that apps send to your local network (a printer, a TV, the router's page) as Datapavan Advanced's, since it leaves the phone through Datapavan's VPN. With this permission, Datapavan passes that traffic on for the apps that hold the permission themselves, and refuses it for the others, as Android would. Datapavan asks for it during set-up and in "Now" | Datapavan Advanced, from 0.2.0 |
 | Android's record of app operations (`GET_APP_OPS_STATS`; granted by you over USB, from a computer, never in the app) | Reading each app's last use of the microphone and cameras, and when Android last recorded it reading the clipboard (on Android 10, asking for it) or being told that it changed (never what the clipboard held), from Android's own record, one kind of use at a time. Whoever holds this permission could read every app's last use of every kind of access, such as location, contacts, SMS or the call log, and, on Android 11 to 16, an app built for that purpose could also read Android's history of that use; Datapavan is not built to read that history and reads only the last use of the microphone, the cameras and the clipboard. It does nothing until you grant it and agree in the app, and you can take it back with a computer, as the app's guide shows, or by uninstalling | Both editions from 0.3.0, from GitHub, F-Droid and Obtainium; not Datapavan Basic from Google Play |
 | Change network state | On Android 10 and 11 only: following the network beneath the VPN (Wi-Fi or mobile data) as it changes, since Datapavan's own connections run inside its own VPN. From Android 12 it is not requested | Datapavan Advanced, from 0.2.0 |
+| Camera (granted by you, when you tap "Scan") | Reading the square codes of another phone in a check from a second phone. Datapavan uses the camera only while that page is open and in front, and keeps no picture: each one goes to a separate process of Datapavan's on this phone, which has no permissions and no network, is looked at there for a code, and is then overwritten. Datapavan works without it: you can choose pictures in its place. From Android 13 on, Datapavan gives the permission back after "Done" under the result, and as you leave the app with no check open; Android takes it soon after you leave Datapavan. If you leave in the middle of a check, or at the result of a phone that is remembered or could be, that happens the next time you open Datapavan and leave it again. On Android 10 to 12 it stays until you take it back in Android's settings. Android itself notes that Datapavan used the camera, and from Android 12 on shows that in its settings for a while. Datapavan Basic installs on phones without a camera too | Datapavan Basic, from the release after 0.3.0; never Datapavan Advanced |
 
 ## Optional updates of tracker lists (planned)
 
