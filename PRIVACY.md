@@ -249,10 +249,11 @@ tap on "Why?". Turning it on deletes what was remembered and the keys, and so do
   while the screen was off stays until the screen next goes off. On Android 10 alone, it also keeps in memory when Android last
   told of a change to four kinds of another app's access that it lets no app read there (display over other apps, usage access,
   installing unknown apps, and starting a VPN), until you looked at Android's page or the VPN stops. Nothing of it is written anywhere.
-  From the release after 0.3.0 it also keeps in memory, for ten minutes at most, which places each app tried without an answer, or was
-  refused by Datapavan itself, and in which minute, whatever your connection log keeps. By that and by what "Now" holds, an app's page can say
-  under "This app does not work" whether data came back for the app; it names no place there. It is never written anywhere, and goes when the
-  VPN stops and, with "Keep nothing on this phone", when the screen turns off.
+  From the release after 0.3.0 it also keeps in memory, for ten minutes, or until the phone next wakes, which places each app tried without an
+  answer, or was refused by Datapavan itself: the name or address, whether it is on your own network, by which way the app went (directly, through
+  your tool or through a WireGuard configuration), and the minute, whatever your connection log keeps. By that and by what "Now" holds, an app's
+  page can say under "This app does not work" whether data came back for the app; it names no place there. It is never written anywhere, and goes
+  when the VPN stops and, with "Keep nothing on this phone", when the screen turns off.
 - **The sensor log** (from 0.3.0): when the microphone or a camera was in use, from what Android tells every app without
   naming the app; the audio source, whether Android gave the recording silence, whether a call was up, whether the
   screen was on and the phone locked, and the apps that may have recorded, inferred from what was on screen and which
