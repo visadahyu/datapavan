@@ -389,6 +389,7 @@ class NetworkVpnService : VpnService() {
             current = null
             applyInternet()
             beneathState.value = false
+            beneathProperties = null
             networkGeneration++
             // The switch's hold where the switch was on, so that no app goes directly before the next network's own
             // settle (S2's review, m2); else none.
@@ -407,8 +408,8 @@ class NetworkVpnService : VpnService() {
     }
 
     /**
-     * The last properties of the network part's own network and of the one beneath it, as Android's callbacks gave them. A network that
-     * is lost leaves its own here until the next one's come: the setting is the phone's, and not the network's.
+     * The last properties of the network part's own network and of the one beneath it, as Android's callbacks gave them. A lost network's go
+     * with it, since it no longer hears of a change of the setting; what was said stays until either network's next properties.
      */
     @Volatile
     private var ownProperties: LinkProperties? = null

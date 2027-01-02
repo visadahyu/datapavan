@@ -34,5 +34,8 @@ class PrivateDnsTest {
         val own = service.substringAfter("private val ownNetwork = object").substringBefore("private val main = ")
         assertTrue(Regex("""ownProperties = properties\s+readPrivateDns\(\)""").containsMatchIn(own))
         assertEquals("one place writes it, one clears it", 2, Regex("""dnsState\.value = """).findAll(service).count())
+        assertTrue("both networks", "PrivateDns.of(own, beneathProperties)" in service.substringAfter("private fun readPrivateDns()").substringBefore("private val ownNetwork"))
+        assertTrue("a lost network's go", Regex("""beneathState\.value = false\s+beneathProperties = null""").containsMatchIn(beneath))
+        assertTrue("both go with the run", Regex("""ownProperties = null\s+beneathProperties = null\s+dnsState\.value = null""").containsMatchIn(service))
     }
 }
