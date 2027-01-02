@@ -117,7 +117,8 @@ account_of_four_servers() {
         account_first "This app tried 4 places. From 3 of them no data came back."
     else
         account_first "Data came back for this app. That does not mean that the app works."
-        account_never_says "no data came back"
+        # Not of other apps, of which the page may say that none came back.
+        account_never_says "of them no data came back"
     fi
     grep -qE '^saw-app: Datapavan saw this (from .* to .*|in the ten minutes before .*)\.$' <<<"$ACCOUNT" || fail "the page does not say of when it is"
     account_says "saw-app: $ACCOUNT_LATE"
