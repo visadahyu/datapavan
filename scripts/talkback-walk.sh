@@ -493,7 +493,13 @@ memory_reads() {
     rm -f "$OUT/code.png"
     PKG=$BASIC
     second_front "$BASIC"
-    begin; second_dump "$BASIC" verifier-pick walked >/dev/null; sleep 25; walk "$1"
+    # From its digits to the page that reads, which alone takes the pictures; on the digits they were let go, and the walk took that page for the result.
+    click second-to-reading
+    begin; second_dump "$BASIC" verifier-pick walked >/dev/null; sleep 25
+    tell tree
+    sleep 2
+    ! adb logcat -d -s DatapavanTree:I | tr -d '\r' | grep_whole -qE '([0-9] ){3}[0-9](, ([0-9] ){3}[0-9]){5}' || fail "Basic still shows its digits in the place of $1 in $locale"
+    walk "$1"
 }
 walk_memory() {
     local at lab=files/verifier-lab DIGITS
