@@ -143,7 +143,7 @@ fun ProfileQuestion(
     if (confirming) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.profile_on_title)) },
+            title = { Text(stringResource(R.string.profile_on_title), Modifier.semantics { heading() }) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.profile_on_body))

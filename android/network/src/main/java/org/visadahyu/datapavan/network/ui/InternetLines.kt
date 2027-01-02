@@ -261,7 +261,7 @@ internal fun InternetSection(context: Context, internet: AppInternet, packages: 
         AlertDialog(
             onDismissRequest = { asking = null },
             modifier = Modifier.semantics { testTagsAsResourceId = true },
-            title = { Text(stringResource(R.string.internet_play_title)) },
+            title = { Text(stringResource(R.string.internet_play_title), Modifier.semantics { heading() }) },
             text = { Text(stringResource(R.string.internet_play_body)) },
             confirmButton = {
                 TextButton(

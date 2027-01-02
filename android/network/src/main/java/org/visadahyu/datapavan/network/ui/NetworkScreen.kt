@@ -443,7 +443,7 @@ internal fun ShorterLogDialog(shorter: ShorterLog, onYes: () -> Unit, onNo: () -
         onDismissRequest = onNo,
         // The dialog is a window of its own: its tags as resource ids too, for the emulator check.
         modifier = Modifier.semantics { testTagsAsResourceId = true },
-        title = { Text(stringResource(R.string.log_shorter_title)) },
+        title = { Text(stringResource(R.string.log_shorter_title), Modifier.semantics { heading() }) },
         text = {
             Text(
                 shorter.lost?.let { pluralStringResource(R.plurals.log_shorter_days, it, it, choice) } ?: stringResource(R.string.log_shorter_unknown, choice),

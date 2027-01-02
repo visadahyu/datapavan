@@ -71,7 +71,7 @@ fun ProfileSection(on: Boolean, advanced: Boolean, onTurnOn: () -> Unit, onTurnO
     if (confirming) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.profile_on_title)) },
+            title = { Text(stringResource(R.string.profile_on_title), Modifier.semantics { heading() }) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.profile_on_body))
@@ -146,7 +146,7 @@ fun WipeButton(advanced: Boolean, onWipe: () -> Unit) {
     if (confirming) {
         AlertDialog(
             onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.wipe_title)) },
+            title = { Text(stringResource(R.string.wipe_title), Modifier.semantics { heading() }) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.wipe_body))
@@ -275,7 +275,7 @@ fun PanicSection(view: PanicView, actions: PanicActions, codeSet: Boolean = true
 fun PanicDisconnectDialog(name: String, advanced: Boolean, onYes: () -> Unit, onNo: () -> Unit) {
     AlertDialog(
         onDismissRequest = onNo,
-        title = { Text(stringResource(R.string.panic_disconnect_title, isolate(name))) },
+        title = { Text(stringResource(R.string.panic_disconnect_title, isolate(name)), Modifier.semantics { heading() }) },
         text = { Text(stringResource(if (advanced) R.string.panic_disconnect_body_advanced else R.string.panic_disconnect_body_basic)) },
         confirmButton = { TextButton(onClick = onYes, modifier = Modifier.testTag("panic-disconnect-confirm")) { Text(stringResource(R.string.panic_disconnect)) } },
         dismissButton = { TextButton(onClick = onNo) { Text(stringResource(R.string.profile_cancel)) } },

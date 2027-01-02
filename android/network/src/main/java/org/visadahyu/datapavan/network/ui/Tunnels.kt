@@ -433,7 +433,7 @@ private fun RemoveDialog(name: String, onRemove: (Boolean) -> Unit, onCancel: ()
     var wait by rememberSaveable { mutableStateOf<Boolean?>(null) }
     AlertDialog(
         onDismissRequest = onCancel,
-        title = { Text(stringResource(R.string.tunnels_remove_title, name)) },
+        title = { Text(stringResource(R.string.tunnels_remove_title, name), Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.selectableGroup().semantics { testTagsAsResourceId = true }) {
                 for ((value, words) in listOf(true to R.string.tunnels_remove_wait, false to R.string.tunnels_remove_other_way)) {

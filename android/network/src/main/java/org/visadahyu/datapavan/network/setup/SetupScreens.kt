@@ -389,7 +389,7 @@ internal fun OtherVpnDialog(onYes: () -> Unit, onNo: () -> Unit, maybe: Boolean 
         onDismissRequest = onNo,
         // The dialog is a window of its own: its tags as resource ids too, for the emulator check.
         modifier = Modifier.semantics { testTagsAsResourceId = true },
-        title = { Text(stringResource(if (maybe) R.string.other_vpn_maybe_title else R.string.other_vpn_title)) },
+        title = { Text(stringResource(if (maybe) R.string.other_vpn_maybe_title else R.string.other_vpn_title), Modifier.semantics { heading() }) },
         text = {
             Text(
                 stringResource(if (maybe) R.string.other_vpn_maybe_words else R.string.other_vpn_words),
@@ -411,7 +411,7 @@ internal fun LockdownStopDialog(onYes: () -> Unit, onNo: () -> Unit) {
     AlertDialog(
         onDismissRequest = onNo,
         modifier = Modifier.semantics { testTagsAsResourceId = true },
-        title = { Text(stringResource(R.string.lockdown_stop_title)) },
+        title = { Text(stringResource(R.string.lockdown_stop_title), Modifier.semantics { heading() }) },
         text = { Text(stringResource(R.string.lockdown_stop_body)) },
         confirmButton = { TextButton(onClick = onYes, modifier = Modifier.testTag("lockdown-stop-confirm")) { Text(stringResource(R.string.lockdown_stop_confirm)) } },
         dismissButton = { TextButton(onClick = onNo) { Text(stringResource(org.visadahyu.datapavan.shared.R.string.profile_cancel)) } },

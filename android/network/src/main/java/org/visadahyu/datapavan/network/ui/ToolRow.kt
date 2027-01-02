@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
@@ -151,7 +152,7 @@ internal fun ToolLogSwitch(name: String, chosen: Boolean, switchOn: Boolean, sto
 internal fun ToolChoiceDialog(name: String, packages: List<String>, onYes: () -> Unit, onNo: () -> Unit) {
     AlertDialog(
         onDismissRequest = onNo,
-        title = { Text(profileString(R.string.tool_log_title, name)) },
+        title = { Text(profileString(R.string.tool_log_title, name), Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(profileString(R.string.tool_log_body, name), style = MaterialTheme.typography.bodyMedium)

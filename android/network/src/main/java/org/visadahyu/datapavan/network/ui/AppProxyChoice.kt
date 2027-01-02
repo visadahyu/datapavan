@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.proxy.LoggedApps
@@ -167,7 +169,7 @@ internal fun ChoiceLink(choice: Choice, onClick: () -> Unit) {
 internal fun AppProxyChoiceDialog(name: String, packages: List<String>, sdkRuntime: Boolean, onYes: () -> Unit, onNo: () -> Unit) {
     AlertDialog(
         onDismissRequest = onNo,
-        title = { Text(profileString(R.string.proxy_app_log_title, name)) },
+        title = { Text(profileString(R.string.proxy_app_log_title, name), Modifier.semantics { heading() }) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(profileString(R.string.proxy_app_log_body, name), style = MaterialTheme.typography.bodyMedium)

@@ -32,6 +32,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.collectionInfo
 import androidx.compose.ui.semantics.collectionItemInfo
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
@@ -72,7 +73,7 @@ internal fun DigitsLine(item: SecondItem.Digits) {
 private fun ForgetDialog(@StringRes title: Int, @StringRes body: Int, onYes: () -> Unit, onNo: () -> Unit) = AlertDialog(
     onDismissRequest = onNo,
     modifier = Modifier.semantics { testTagsAsResourceId = true },
-    title = { Text(stringResource(title)) },
+    title = { Text(stringResource(title), Modifier.semantics { heading() }) },
     text = { Text(stringResource(body)) },
     confirmButton = { TextButton(onClick = onYes, modifier = Modifier.testTag("second-forget-yes")) { Text(stringResource(R.string.second_forget)) } },
     dismissButton = { TextButton(onClick = onNo, modifier = Modifier.testTag("second-forget-no")) { Text(stringResource(SharedR.string.profile_cancel)) } },

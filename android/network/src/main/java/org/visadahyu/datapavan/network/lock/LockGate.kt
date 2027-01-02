@@ -477,7 +477,7 @@ private fun Forgot() {
         val profile = Profile.on(context)
         AlertDialog(
             onDismissRequest = { asking = false },
-            title = { Text(stringResource(R.string.lock_forgot_title)) },
+            title = { Text(stringResource(R.string.lock_forgot_title), Modifier.semantics { heading() }) },
             text = { Text(stringResource(if (profile) R.string.lock_forgot_body_profile else R.string.lock_forgot_body)) },
             confirmButton = {
                 TextButton(
