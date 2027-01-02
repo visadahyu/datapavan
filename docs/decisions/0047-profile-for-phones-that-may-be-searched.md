@@ -924,6 +924,8 @@ are tied to it) and `scripts/verify-import-locked.sh`, in the `blocking` shard o
 a file and a picture, since CI's emulators have no camera and the photo is checked only where one has it; Home from Android's screen, the phone turned at the code, a wrong code first, the screen turned off with
 Android's screen on top and with a file waiting, Home from the code, the process ended, and the switch turned on meanwhile; and, on Android 14 and 15, the screen turned off with the VPN off, of which it says what it
 sees and fails only where a file picked after it is taken. It also prints what `dumpsys activity recents` says of Advanced's task while Android's screen stands on it.
+On 2 January 2027 it ran on ready emulators outside CI too: on Android 13 and 17, and on Android 15 with a camera, where the photo was taken, the code asked and the photo read after it. There the sentence on a photo without a readable code
+stood far below the top at which the page begins behind the code; the page goes to such a sentence once since then (`TunnelsView.messageNew`). No phone has shown any of it.
 
 ## Settled by the maintainer on 2026-11-14
 
