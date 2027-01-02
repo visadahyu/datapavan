@@ -57,6 +57,24 @@ class OwnFilterTest {
         assertEquals("notifications allowed only later", listOf(null, true, true, null), run(Said.HELD, Said.HELD, Said.HELD, Said.HELD) { it >= 2 })
     }
 
+    /** What the page of an app says (ADR 0073): as the notice, and still once that was told. */
+    @Test
+    fun aPageSaysItForAsLongAsItHolds() {
+        fun stands(vararg looks: Said): List<Boolean> {
+            var held = false
+            var stands = false
+            return looks.map { said ->
+                stands = OwnFilter.stands(said, again = held, stands)
+                held = said == Said.HELD
+                stands
+            }
+        }
+        assertEquals("one yes is not enough", listOf(false, true, true, true), stands(Said.HELD, Said.HELD, Said.HELD, Said.HELD))
+        assertEquals("no word changes nothing", listOf(false, true, true, true), stands(Said.HELD, Said.HELD, Said.UNKNOWN, Said.HELD))
+        assertEquals("nor makes two of one", listOf(false, false, false, true), stands(Said.HELD, Said.UNKNOWN, Said.HELD, Said.HELD))
+        assertEquals(listOf(false, true, false, false), stands(Said.HELD, Said.HELD, Said.CLEAR, Said.HELD))
+    }
+
     @Test
     fun theLibrarysAnswersAreReadAsItMeansThem() {
         assertEquals(listOf(Said.HELD, Said.CLEAR, Said.UNKNOWN, Said.UNKNOWN), listOf(1, 0, -1, 7).map(Said::of))

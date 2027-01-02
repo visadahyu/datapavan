@@ -90,6 +90,12 @@ internal data class HistoryView(
     val namesHeld: Boolean = false,
     /** Whether its maker can be asked what was sent ([MakerLetter.offered]; ADR 0068). */
     val asks: Boolean = false,
+    /**
+     * Whether "This app does not work" stands open and asked what Datapavan saw, and what it was told then (ADR 0073): of the engine's memory and never of the log, made once and
+     * left as it is until it is asked again. Null while it is being read.
+     */
+    val looks: Boolean = false,
+    val account: Account? = null,
 )
 
 /**
@@ -137,6 +143,8 @@ internal fun HistoryScreen(
     onOnly: (String) -> Unit = {},
     onNetwork: () -> Unit = {},
     onAsk: (Int?) -> Unit = {},
+    /** "This app does not work" opened, or "Look again" was tapped there (ADR 0073). */
+    onLook: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val names = RowNames(blocking.facts, companies, trackers)
@@ -174,7 +182,7 @@ internal fun HistoryScreen(
                 InternetSection(context, blocking.internet.of(view.app.uid, view.app.packages), view.app.packages, behind = view.way != AppWay.Direct, blockingActions.internet)
                 NotWorking(
                     context, view.app.packages, blocking,
-                    appBlocking(blocking, view.app.uid, view.app.packages, { names.name(it, view.hideHosts) }, names::company, view.hideHosts), view, blockingActions, onNetwork,
+                    appBlocking(blocking, view.app.uid, view.app.packages, { names.name(it, view.hideHosts) }, names::company, view.hideHosts), view, blockingActions, onNetwork, onLook,
                 )
                 // Of now, and so above the days.
                 SendingLines(view.sending.orEmpty(), "history-sending")

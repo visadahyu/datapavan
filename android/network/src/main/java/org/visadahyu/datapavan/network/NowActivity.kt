@@ -125,6 +125,9 @@ class NowActivity : ComponentActivity() {
     /** Reads the log's days for their comparison, on a thread of its own ([PastReader]). */
     private val pastReader by lazy { PastReader(this, { trackerList() }, ::groupOfPackages) }
 
+    /** Reads what "This app does not work" says that Datapavan saw (ADR 0073). */
+    private val accounts by lazy { org.visadahyu.datapavan.network.activity.AccountReader(this) }
+
     /** The apps marked today or yesterday, by UID ([refreshMarks]), when they were read, and the reading under way. */
     private val marked = mutableStateOf<Map<Int, Compared.Marked>>(emptyMap())
     private var markedAt: Long? = null
@@ -386,6 +389,7 @@ class NowActivity : ComponentActivity() {
                     onLogSwitch = { startActivity(MainActivity.logSwitchIntent(this)) },
                     onNetwork = { startActivity(Intent(this, MainActivity::class.java)) },
                     onAsk = { uid -> uid?.let { startActivity(AskMakerActivity.intent(this, it)) } },
+                    onLook = ::look,
                     blockingActions = blockingActions,
                     proxyActions = proxyActions,
                     toolActions = toolActions,
@@ -411,6 +415,10 @@ class NowActivity : ComponentActivity() {
         // And at a wipe, whenever it comes: the log's copy here goes with what it was copied from, a paused view's too.
         lifecycleScope.launch {
             NetworkProcess.forgets.drop(1).collect { if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) dropSensors() else dropCopy() }
+        }
+        // What was read of an app once, and would stand ("This app does not work"), goes with any of it, and is read anew.
+        lifecycleScope.launch {
+            NetworkProcess.forgets.drop(1).collect { history.value = history.value?.copy(account = null) }
         }
         // What was kept beneath the page "If Datapavan is wrong" goes as that page leaves the screen for anything but this one, at Home and at a
         // screen-off, and as the profile turns on.
@@ -451,6 +459,9 @@ class NowActivity : ComponentActivity() {
                     if (open && history.value == null && !page && (!paused.value || snapshot.value == null)) refresh()
                     if (open && history.value == null && !page && (!paused.value || markedAt == null)) refreshMarks()
                     if (open && history.value?.let { !paused.value || it.sending == null } == true) refreshSending()
+                    // Not each second: once it was asked for and is not there, as after a screen-off; and gone with the VPN.
+                    if (!NetworkVpnService.running.value) history.value = history.value?.copy(account = null)
+                    if (open && history.value?.let { it.looks && it.account == null } == true) refreshLook()
                     if (open && history.value == null && (page || !paused.value || sensors.view.now == null)) refreshSensors() else if (open) forgetSensors()
                     // Also while the counts are stopped: it says why nothing connects.
                     if (open) readOnlyOdoh()
@@ -510,7 +521,7 @@ class NowActivity : ComponentActivity() {
         snapshot.value = null
         splits.value = emptyMap()
         trackers.clear()
-        history.value = history.value?.copy(day = null, split = null, past = null, sending = null, reading = false, closed = false)
+        history.value = history.value?.copy(day = null, split = null, past = null, sending = null, account = null, reading = false, closed = false)
         dropMarks()
         blocking.value = blocking.value.copy(tallies = emptyList())
         dropSensors()
@@ -835,6 +846,37 @@ class NowActivity : ComponentActivity() {
         history.value = history.value?.takeIf { it.app.uid == uid }?.copy(sending = sendingOf(app)) ?: return
     }
 
+    /** "This app does not work" stands open, or "Look again" was tapped there. */
+    private fun look() {
+        history.value = history.value?.copy(looks = true) ?: return
+        lifecycleScope.launch { refreshLook() }
+    }
+
+    /**
+     * What Datapavan saw of the app whose page is open (ADR 0073), made once: it stands there until it is asked again. The settings it is read beside are read with it, since
+     * the user may have been on the network screen meanwhile. Nothing is read, or taken, where "Now" would not be: behind the lock, before this screen-on's clear has run, and
+     * over a clear.
+     */
+    private suspend fun refreshLook() {
+        val shown = history.value ?: return
+        val screen = NetworkProcess.screen.value
+        val forgets = NetworkProcess.forgets.value
+        if (org.visadahyu.datapavan.network.lock.AppLock.gate.value != org.visadahyu.datapavan.network.lock.AppLock.Gate.OPEN ||
+            !org.visadahyu.datapavan.network.lock.LockGate.screenCleared(this, screen)
+        ) {
+            return
+        }
+        val (way, blocked, account) = withContext(worker) {
+            val way = wayOf(shown.app.packages)
+            val blocked = readBlocking()
+            Triple(way, blocked, accounts.read(shown.app, shown.tool, way, blocked))
+        }
+        if (cleared(screen) || NetworkProcess.forgets.value != forgets || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        val now = history.value?.takeIf { it.app.uid == shown.app.uid } ?: return
+        blocking.value = blocked
+        history.value = now.copy(way = way, namesHeld = namesHeld(way), account = account)
+    }
+
     /** What the page of [app] says of it, if it kept sending; empty for an app that is not in "Now". */
     private fun sendingOf(app: Snapshot.App?): List<SendingSay> =
         app?.let { SendingRows.page(it, window.intValue, opensAsTool(it, choices.value), snapshot.value?.let { now -> SendingRows.lasts(now, window.intValue) }) }.orEmpty()
@@ -988,11 +1030,18 @@ class NowActivity : ComponentActivity() {
             return org.visadahyu.datapavan.network.ui.AppWay.Tunnel(null)
         }
         return when {
-            slot != null -> org.visadahyu.datapavan.network.ui.AppWay.Tunnel((store.name(slot) as? org.visadahyu.datapavan.network.tunnel.TunnelStore.Name.Known)?.name?.let { org.visadahyu.datapavan.ui.isolate(it) })
+            slot != null -> org.visadahyu.datapavan.network.ui.AppWay.Tunnel(
+                (store.name(slot) as? org.visadahyu.datapavan.network.tunnel.TunnelStore.Name.Known)?.name?.let { org.visadahyu.datapavan.ui.isolate(it) }, slot,
+            )
             chain.on && chain.lastTool?.packageName !in packages && (chain.allApps || packages.any { it in chain.apps }) -> org.visadahyu.datapavan.network.ui.AppWay.Tool
             else -> org.visadahyu.datapavan.network.ui.AppWay.Direct
         }
     }
+
+    /** Whether a name that an app which goes [way] looks up can get no answer, as the user set it. */
+    private fun namesHeld(way: org.visadahyu.datapavan.network.ui.AppWay): Boolean = org.visadahyu.datapavan.network.ui.namesHeld(
+        org.visadahyu.datapavan.network.dns.DnsSettings.of(this).let { it.strict || it.onlyOdoh || it.only }, way, provider = NetworkVpnService.privateDns.value is PrivateDns.Strict,
+    )
 
     private class Fetched(
         val snapshot: Snapshot?,
@@ -1079,10 +1128,7 @@ class NowActivity : ComponentActivity() {
                         proxiesSeen = seen,
                         leftOut = LeftOut.holds(this@NowActivity, uid, named.packages),
                         way = way,
-                        namesHeld = org.visadahyu.datapavan.network.ui.namesHeld(
-                            org.visadahyu.datapavan.network.dns.DnsSettings.of(this@NowActivity).let { it.strict || it.onlyOdoh || it.only }, way,
-                            provider = NetworkVpnService.privateDns.value is PrivateDns.Strict,
-                        ),
+                        namesHeld = namesHeld(way),
                         past = if (Split.hasStates(uid)) pastReader.before() else null,
                         asks = org.visadahyu.datapavan.network.ask.MakerLetter.offered(
                             uid, named.packages, packageName, carrier = tool || chosen.isTool(uid) || browses(named.packages), profile = Profile.on(this@NowActivity),
@@ -1097,8 +1143,9 @@ class NowActivity : ComponentActivity() {
                 view
             }
             // What the page says already, or what the rows did: the same app opened again at midnight, and a view whose updates are paused.
-            val sending = history.value?.takeIf { it.app.uid == uid }?.sending ?: snapshot.value?.let { now -> sendingOf(now.apps.find { it.uid == uid }) }
-            history.value = shown.copy(sending = sending)
+            val before = history.value?.takeIf { it.app.uid == uid }
+            val sending = before?.sending ?: snapshot.value?.let { now -> sendingOf(now.apps.find { it.uid == uid }) }
+            history.value = shown.copy(sending = sending, looks = before?.looks == true, account = before?.account)
             // With no day kept, today beside the baseline, where there is one.
             if (shown.days.isNotEmpty()) showDay(index.coerceIn(0, shown.days.size - 1)) else readPast(uid, null, tool)
         }

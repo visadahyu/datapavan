@@ -296,6 +296,7 @@ class NetworkVpnService : VpnService() {
     private data class DnsNetwork(val portal: Boolean, val validated: Boolean, val domains: String)
 
     /** Whether the network beneath is behind a captive portal, whether Android validated it, its search domains. */
+    @Volatile
     private var toldDnsNetwork: DnsNetwork? = null
 
     /**
@@ -606,6 +607,7 @@ class NetworkVpnService : VpnService() {
         val out = now - leftOutTaken
         val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
         if (out.any { it in chain.apps }) chain.apps = chain.apps - out
+        org.visadahyu.datapavan.network.activity.TriedPlaces.current.returned((leftOutTaken - now).mapNotNull(::uidOfApp))
         leftOutTaken = now
         DayMarks.current.took(now, ::uidOfApp)
         leftOutTurn = LeftOutTurn.NONE
@@ -2410,6 +2412,7 @@ class NetworkVpnService : VpnService() {
         countersSince = SystemClock.elapsedRealtime()
         upSince = countersSince
         active = true
+        org.visadahyu.datapavan.network.activity.TriedPlaces.current.begin()
         state.value = true
         org.visadahyu.datapavan.network.outside.Outside
             .started(this, begun, leftOutside, Stretches.began(System.currentTimeMillis(), SystemClock.elapsedRealtime()))
@@ -2445,7 +2448,11 @@ class NetworkVpnService : VpnService() {
             },
         )
         DayMarks.current.begin()
-        val states = org.visadahyu.datapavan.network.activity.StateTracker(this, watch, DayMarks.current) { Engine.nativeStates(it) }
+        val states = org.visadahyu.datapavan.network.activity.StateTracker(this, watch, DayMarks.current) {
+            // Each reading, some seconds apart while anything goes on: a clock that was set is seen soon.
+            org.visadahyu.datapavan.network.activity.TriedPlaces.current.look()
+            Engine.nativeStates(it)
+        }
         tracker = states
         // The sensors first, so that they follow the tracker's first reading, which goes back to the phone's start.
         sensors = watch.also { it.start(states) }
@@ -2844,6 +2851,10 @@ class NetworkVpnService : VpnService() {
     private val ownFilterLook = Any()
     private var ownFilterWaits = false
     private var ownFilterHeld = false
+
+    /** Whether the page of an app says that it does ([OwnFilter.stands]). */
+    @Volatile
+    private var ownFilterStands = false
     private var ownFilterTold = false
     private var ownFilterAsked = 0
     private var ownFilterSaid: OwnFilter.Said? = null
@@ -2871,6 +2882,7 @@ class NetworkVpnService : VpnService() {
         ownFilterAsked++
         ownFilterSaid = said
         val again = ownFilterHeld
+        ownFilterStands = OwnFilter.stands(said, again, ownFilterStands)
         ownFilterHeld = said == OwnFilter.Said.HELD
         val shown = OwnFilter.notice(said, again, ownFilterTold, silent = TunnelState.leavesNoTrace)
         shown?.let { Notices.show(this, Notices.Kind.CUT_OFF, it) }
@@ -3076,6 +3088,7 @@ class NetworkVpnService : VpnService() {
         main.removeCallbacksAndMessages(ownFilterLook)
         ownFilterWaits = false
         ownFilterHeld = false
+        ownFilterStands = false
         ownFilterTold = false
         Notices.show(this, Notices.Kind.CUT_OFF, false)
         wholeSince = null
@@ -3136,6 +3149,7 @@ class NetworkVpnService : VpnService() {
         leftOutside = null
         noteOutside()
         Engine.nativeStop()
+        org.visadahyu.datapavan.network.activity.TriedPlaces.current.end()
         // With the engine's last batch: the process may end now.
         org.visadahyu.datapavan.network.activity.BaselineStore.of(this).settle()
         // The encrypted resolver's connections go with the run, closed off the main thread: the engine is gone.
@@ -3485,11 +3499,15 @@ class NetworkVpnService : VpnService() {
         }
     }
 
-    /** Called by the engine with a batch of finished records for the connection log (ADR 0037), and for the baseline where it is on (ADR 0061, decision 4). */
+    /**
+     * Called by the engine with a batch of finished records for the connection log (ADR 0037), for the baseline where it is on (ADR 0061, decision 4), and for what apps tried in
+     * vain in the last ten minutes (ADR 0073, decision 10), whatever the log keeps.
+     */
     @Suppress("unused")
     fun logRecords(batch: ByteArray) {
         ConnectionLog.of(this).write(batch)
         org.visadahyu.datapavan.network.activity.BaselineStore.of(this).take(batch)
+        org.visadahyu.datapavan.network.activity.TriedPlaces.current.take(batch)
     }
 
     /**
@@ -5116,6 +5134,15 @@ class NetworkVpnService : VpnService() {
                 null
             }
         }
+
+        /**
+         * What Android says of the network beneath the running tunnel, for the page of an app (ADR 0073): whether it wants a sign-in, and whether Android found internet on it;
+         * null while it said nothing. Android's word alone: what it asks can itself be what a network stops.
+         */
+        internal fun androidSays(): Pair<Boolean, Boolean>? = live?.toldDnsNetwork?.let { it.portal to it.validated }
+
+        /** Whether Android holds the network part's own packets back, for the same page ([OwnFilter.stands]). */
+        internal val ownHeld: Boolean get() = live?.ownFilterStands == true
 
         private val heldState = MutableStateFlow(false)
 
