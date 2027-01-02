@@ -131,7 +131,7 @@ account_of_four_servers() {
         account_never_says "of them no data came back"
         account_never_says "$ACCOUNT_LATE"
     fi
-    grep -qE '^saw-app: Datapavan saw this (from .* to .*|in the ten minutes before .*)\.$' <<<"$ACCOUNT" || fail "the page does not say of when it is"
+    grep -qE '^saw-app: Datapavan (saw this (from .* to .*|in the ten minutes before .*)|began to watch less than a minute ago)\.$' <<<"$ACCOUNT" || fail "the page does not say of when it is"
     account_blames_nobody
     account_says "$ACCOUNT_OFF"
     account_says "the network can see the names that your apps look up"
@@ -198,7 +198,7 @@ account_of_a_dead_tunnel() {
     dump dns-validated on >/dev/null
     account_of "$WORKLOAD" dead
     dump dns-validated android >/dev/null
-    account_begins "saw-phone: This app goes through the WireGuard configuration *:"
+    account_begins "saw-phone: This app goes through WireGuard: *."
     [ "$(sed -n 2p <<<"$ACCOUNT")" = "saw-phone: The server does not answer. Its apps wait, and nothing of theirs goes out directly." ] || fail "the page does not say next that the server does not answer: $(sed -n 2p <<<"$ACCOUNT")"
     account_says "saw-app: Through a WireGuard configuration, a try that nobody answers may not show here."
     account_never_says "$ACCOUNT_LATE"
@@ -213,6 +213,8 @@ account_without_names() {
     local began=$SECONDS
     # Something of the app's that passes, so that "Now" has a row to open its page by: a connection that needs no name.
     account_lab_on
+    # The step before gave up on a lookup that the app can still be waiting for, and its activity then passes a new task by (run 53272331947, Android 10).
+    adb shell am force-stop "$WORKLOAD" </dev/null
     start_w -n "$WORKLOAD/.WorkActivity" --es tcp "10.0.2.2:$ACCOUNT_ANSWERS" >/dev/null
     within 20 account_answered || fail "the workload app did not reach the server on this computer"
     kill "$ACCOUNT_LAB" 2>/dev/null || true
