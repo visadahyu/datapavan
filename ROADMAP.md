@@ -175,25 +175,20 @@ time, and every release costs an offline signing session and texts reviewed in e
    pair made on the phone, for whoever runs a server, would be a record of its own.
 
    Never: storing a provider's password or account number, driving its sign-in page, or solving its CAPTCHAs.
-5. **The release after 0.3.0: a check of the user's own network** (proposed on 2026-12-15; made that release's main subject by
-   the maintainer on 2026-12-27; research and an ADR come first). In Advanced, it says whether the network the phone is on
-   blocks or tampers with connections, and how: names changed in DNS, server names refused in TLS, addresses blocked, QUIC
-   or other UDP refused, transfers cut or slowed after a few kilobytes. From that it says which kinds of tunnel are likely
-   to pass, matches them against the table of tools, and adds what is known about each way still open: whether it is
-   encrypted end to end, and the flaws on record for the tools that use it. Once the user turned a tool on, it checks
-   whether that tool passes. It has three layers:
-   - what the engine sees of the person's own traffic while the VPN is on, with nothing sent for it: how connections end,
-     and whether the same name passes by another way or on another network;
-   - published measurements of the user's network from OONI's open data, which send no test over the network;
-   - tests of its own, run only when the user asks and after a plain statement that the network's operator can see
-     them, and that the law of some places punishes such tools; never in the background, and with no list of forbidden sites.
+5. **A check of the user's own network, in three steps** (proposed on 2026-12-15; made the main subject of the release after 0.3.0 by the
+   maintainer on 2026-12-27, and cut into steps on 2027-01-02, after an audit; only the first is in that release):
+   - **First, in the release after 0.3.0: no packet sent.** The page "This app does not work" says what Datapavan saw of the app's own
+     connections: how many got no answer, were refused, or ended right after the app's first message, and what Datapavan itself refused. A
+     fact with a count, never a culprit.
+   - **Later, one look at a tap,** about what a visit does: the phone's own resolver and an encrypted one asked for one name, and the addresses
+     opened once. It finds a false answer.
+   - **Later, a closer look:** another name sent to the same address, in an order drawn by chance, which shows whether an end hangs on the
+     name. Not before people outside the project, who know cases of harm, have given their opinion in writing: whoever runs the network sees the
+     name asked for, and in some places asking can be held against somebody. Without that it is in no release.
 
-   Every finding carries how sure it is and its date, stays on the phone, and is said as likely, never as a promise that a
-   tool will pass. The methods are published so that anyone can repeat them. Open questions for the research first: how
-   reliably a phone can tell kinds of blocking apart, and from ordinary congestion or a server that refuses by itself; how
-   findings map to the tools that work, against measured ground truth; and how the risk of a way left open is stated. If the
-   telling proves weak, the first layer alone is built. OONI's own engine is GPL-3.0, so whether any of it can be reused is
-   part of the ADR.
+   What an app's connections look like from the phone cannot tell a filter from a server that fails, so Datapavan never says "filtered" from
+   what it watched, and says of no tool that it will pass. Published measurements (OONI's) are not fetched, since asking for one network's tells
+   which network the user is on.
 
 The milestones of 0.2.0, W1 to W9, with what each must show before it counts as done, are in
 [DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools).
