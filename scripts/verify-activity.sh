@@ -341,9 +341,16 @@ within 15 has_id history || fail "a rotation closed the app's history"
 adb shell settings put system user_rotation 0
 sleep 3
 within 15 has_id history || fail "a rotation back closed the app's history"
+# The screen made anew again before the page was read: it had nothing to save then, and came back to "Now" (seen on 2 January 2027 in run 53284880156, a language and a larger text
+# right after each other). Twelve new starts in three rounds, so that some fall into the reading.
+for _ in 1 2 3; do
+    adb shell "cmd uimode night yes; sleep 0.2; settings put system font_scale 1.15; sleep 0.2; cmd uimode night no; sleep 0.2; settings put system font_scale 1.0" </dev/null >/dev/null
+    sleep 2
+    within 15 has_id history || fail "new starts of the screen right after each other closed the app's history"
+done
 adb shell input keyevent KEYCODE_BACK
 within 10 window_chosen "The last hour" || fail "back from the history, \"Now\" lost the window chosen"
-echo "ok: the history stays open over a rotation, and \"Now\" keeps its window after it"
+echo "ok: the history stays open over a rotation and over new starts of the screen right after each other, and \"Now\" keeps its window after them"
 # Back on the network screen, its screenshot setting acts on its own window, after "Now" closed (review c1, m1). The
 # network screen is known by its activity resumed with the focus: a protected window alone is "Now"'s too (run 3 of
 # the network shard on the size pass, 2026-11-27, found no screenshot setting here).

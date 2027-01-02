@@ -209,6 +209,15 @@ class NowActivity : ComponentActivity() {
      */
     private val tunnelNames = mutableStateMapOf<Long, String>()
     private val history = mutableStateOf<HistoryView?>(null)
+
+    /**
+     * What [openHistory] is reading for, until its page stands: a screen that Android makes anew twice in a row, as at two quick rotations, would else save no page the second time,
+     * and come back to "Now".
+     */
+    private var historyAsked: HistoryAsked? = null
+
+    private class HistoryAsked(val uid: Int?, val day: Int, val tool: Boolean)
+
     private val only = mutableStateOf<String?>(null)
     private val window = mutableIntStateOf(Snapshot.TEN_MINUTES)
     private val order = NowRows.Order()
@@ -486,11 +495,11 @@ class NowActivity : ComponentActivity() {
         outState.putIntArray(SAVED_ORDER, NowRows.Order.save(order))
         outState.putString(SAVED_ONLY, only.value)
         outState.putBoolean(SAVED_WEEK, week.value != null)
-        history.value?.let {
+        (history.value?.let { HistoryAsked(it.app.uid, it.index, it.tool) } ?: historyAsked)?.let {
             outState.putBoolean(SAVED_HISTORY, true)
-            outState.putBoolean(SAVED_HISTORY_NO_APP, it.app.uid == null)
-            outState.putInt(SAVED_HISTORY_UID, it.app.uid ?: 0)
-            outState.putInt(SAVED_HISTORY_DAY, it.index)
+            outState.putBoolean(SAVED_HISTORY_NO_APP, it.uid == null)
+            outState.putInt(SAVED_HISTORY_UID, it.uid ?: 0)
+            outState.putInt(SAVED_HISTORY_DAY, it.day)
             outState.putBoolean(SAVED_HISTORY_TOOL, it.tool)
         }
         sensors.view.asked?.let {
@@ -1107,6 +1116,8 @@ class NowActivity : ComponentActivity() {
      * screens, nit 11: the Keystore was asked on it).
      */
     private fun openHistory(uid: Int?, index: Int, tool: Boolean) {
+        val asked = HistoryAsked(uid, index, tool)
+        historyAsked = asked
         lifecycleScope.launch {
             val shown = withContext(worker) {
                 val named = names[uid] ?: appNames.of(uid)
@@ -1148,6 +1159,7 @@ class NowActivity : ComponentActivity() {
             history.value = shown.copy(sending = sending, looks = before?.looks == true, account = before?.account)
             // With no day kept, today beside the baseline, where there is one.
             if (shown.days.isNotEmpty()) showDay(index.coerceIn(0, shown.days.size - 1)) else readPast(uid, null, tool)
+            if (historyAsked === asked) historyAsked = null
         }
     }
 

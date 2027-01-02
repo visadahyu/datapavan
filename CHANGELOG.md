@@ -67,6 +67,7 @@ All notable changes to this project are documented here. The format follows
 - Advanced, on Android 10 and 11: **the page that asks for Datapavan's code ignores your touches while another app's window lies over it.** This was meant to be so before,
   and was so only with "Keep nothing on this phone" on. On later versions Datapavan hides such windows.
 - Both editions: a screen reader says the title of a question that stands in a window of its own as a heading, and can jump to it.
+- Advanced: an app's page in "Now" stays open when the screen is set up anew twice in a row, as by two quick turns of the phone. Before, the second time could lead back to "Now".
 
 ### Changed
 
