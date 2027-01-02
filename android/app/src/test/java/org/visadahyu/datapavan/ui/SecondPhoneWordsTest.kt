@@ -225,8 +225,8 @@ class SecondPhoneWordsTest {
         val gone = SecondPhoneWords.gone()
         assertEquals(SecondItem.Line(R.string.second_result_gone, names = listOf(R.string.second_phones)), gone)
         val words = text(gone.words)
-        assertTrue(words, words.startsWith("The last result is gone: this phone does not keep such a result once its page was closed."))
-        assertTrue(words, "check that phone again, from \"%1${'$'}s\"" in words)
+        assertTrue(words, words.startsWith("The last result is gone: this phone does not keep such a result once its page is closed."))
+        assertTrue(words, "If this phone remembers that one, begin with \"%1${'$'}s\"" in words)
         assertFalse(words, "Android" in words || Regex("""\byou (left|closed)\b""").containsMatchIn(words))
     }
 
@@ -369,13 +369,13 @@ class SecondPhoneWordsTest {
     @Test
     fun `each sentence names the buttons in the order in which they are tapped`() {
         fun said(item: SecondItem?) = read(listOfNotNull(item)).single()
-        val there = "tap \"Have this phone checked\", and then \"Phones that can recognise this one\"."
+        val there = "tap \"Have this phone checked\", then \"Phones that can recognise this one\", and forget"
         assertTrue(there in said(SecondPhoneWords.choice(renews = false).single { it is SecondItem.Line && it.words == R.string.second_choice_undo }))
         assertTrue(there in said(SecondPhoneWords.after(Checked.Kept.NEW_KEY)))
         assertTrue("nobody taps \"Remember this from now on\" there" in said(SecondPhoneWords.choice(renews = true).single { it is SecondItem.Line && it.words == R.string.second_choice_renews }))
         assertTrue("tap \"Answer as a new phone\" and \"Let that phone recognise this one\" there" in said(result(notRecognised.last()).single { it is SecondItem.Line && it.words == R.string.second_not_another_key }))
         assertTrue("begin with \"Phones that this one remembers\"" in said(SecondPhoneWords.beforeAsking().last()))
-        assertTrue("from \"Phones that this one remembers\" if it is there" in said(SecondPhoneWords.gone()))
+        assertTrue("begin with \"Phones that this one remembers\"" in said(SecondPhoneWords.gone()))
         assertTrue("under \"Phones that this one remembers\"" in said(SecondPhoneWords.offer(firsts[0], false).last()))
         assertTrue("tap \"Scan\" and hold" in said(SecondPhoneWords.beforeScanning(false, 33).first()).replaceFirstChar(Char::lowercase))
         assertTrue("once you tap \"Done\" under" in said(SecondPhoneWords.beforeScanning(false, 33).single { it.words == R.string.second_scan_back }))
@@ -458,10 +458,10 @@ class SecondPhoneWordsTest {
         // And what was not recognised says so before anything that its hardware says.
         for (told in notRecognised) {
             val page = words(result(told))
-            val why = page.indexOfFirst { text(it).startsWith("The other phone did not answer as the one you remember") }
+            val why = page.indexOfFirst { NOT_THE_ONE.containsMatchIn(text(it)) }
             assertTrue("$told", why in 0..3 && (R.string.second_says !in page || why < page.indexOf(R.string.second_says)))
         }
-        assertEquals("each way in which it was not has its own words", 5, notRecognised.mapNotNull { told -> words(result(told)).firstOrNull { "did not answer as the one" in text(it) } }.toSet().size)
+        assertEquals("each way in which it was not has its own words", 5, notRecognised.mapNotNull { told -> words(result(told)).firstOrNull { NOT_THE_ONE.containsMatchIn(text(it)) } }.toSet().size)
     }
 
     /** What is remembered, in this test's memory alone, and the day on this phone. */
@@ -502,7 +502,7 @@ class SecondPhoneWordsTest {
      */
     @Test
     fun `no day is said of a time in which a change may have been found`() {
-        fun days(anew: String, of: String) = listOf("Remembered, or remembered anew, on: $anew", "What stands below is of the check of: $of")
+        fun days(anew: String, of: String) = listOf("Remembered, or remembered anew, on: $anew", "The lines below are of the check on: $of")
         fun page(anew: String, of: String) {
             val page = phonesPage()
             assertEquals("the page's first two lines", days(anew, of), page.take(2))
@@ -522,7 +522,9 @@ class SecondPhoneWordsTest {
         same(3, 15, from = "2027-03-12")
         page("2027-03-12", "2027-03-15")
         // A change that was not accepted, and the page straight after it.
-        assertTrue(check(3, 20, same.copy(osPatchLevel = 202_601)) is Told.Changed)
+        val older = check(3, 20, same.copy(osPatchLevel = 202_601))
+        assertTrue(older is Told.Changed)
+        assertTrue("with the day of what is remembered", "The same key answered, but what that phone's hardware says differs from the check of 2027-03-15." in read(SecondPhoneWords.result(older, now)))
         page("2027-03-12", "2027-03-15")
         // A phone that was not recognised: for now only, and with a key that nobody accepted.
         for (facts in listOf(sound, new)) assertTrue(check(3, 25, facts) is Told.NotRecognised)
@@ -730,7 +732,7 @@ class SecondPhoneWordsTest {
         // The two phones may show one more than the other, and the words say what to do then.
         assertTrue("compare their ends" in text(R.string.second_phone_digits) && "the same ending" in text(R.string.second_list_intro))
         // Whoever can open the other phone too can compare.
-        assertTrue("this list alone does not tell whom you asked" in text(R.string.second_list_intro))
+        assertTrue("this list alone does not tell whose phones they are" in text(R.string.second_list_intro))
         for (page in listOf(read(SecondPhoneWords.phone(phone, listOf(phone), today)), read(SecondPhoneWords.recognisers()))) assertTrue("$page", page.none { phone.pair in it })
     }
 
@@ -742,6 +744,8 @@ class SecondPhoneWordsTest {
 
     private companion object {
         /** That nothing changed, in the forms that a text here has for it: of a result without a change alone. */
+        /** How each of the five begins that were not the phone that is remembered. */
+        val NOT_THE_ONE = Regex("""^The other phone (did not answer|answered (for now only|with a new key), and not) as the one you remember\b""")
         val NOTHING_CHANGED = Regex("""\b[Nn]o change\b|not changed|\b[Nn]othing (but|else|changed|differs)\b""")
     }
 }

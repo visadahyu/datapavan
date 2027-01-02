@@ -116,10 +116,13 @@ private fun Settings(context: Context, packages: List<String>, blocking: Blockin
             Cause.UNNAMED -> InternetUnnamed(blocking.internet.unnamedLet, actions.internet.onUnnamed)
             Cause.WAY -> {
                 val way = view.way
-                Text(
-                    if (way is AppWay.Tunnel) stringResource(R.string.not_working_tunnel, way.name ?: stringResource(R.string.tunnel_closed_name)) else stringResource(R.string.not_working_tool),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                val name = (way as? AppWay.Tunnel)?.name
+                val words = when {
+                    name != null -> stringResource(R.string.not_working_tunnel, name)
+                    way is AppWay.Tunnel -> stringResource(R.string.not_working_tunnel_closed)
+                    else -> stringResource(R.string.not_working_tool)
+                }
+                Text(words, style = MaterialTheme.typography.bodyMedium)
             }
             Cause.NAMES -> Text(stringResource(R.string.not_working_names), style = MaterialTheme.typography.bodyMedium)
         }

@@ -54,7 +54,8 @@ that data came back, or that none did from any place.
 **5. Then the other apps,** only where some of them tried: whether data came back for them in the same minutes, by the same way. It parts "this phone" from "this app" and costs no packet.
 
 **6. Beneath it, always:** "The network, the app's server, a tool or the app itself can be the cause. Datapavan cannot tell which." Where settings of the user's stand below it, they are in that sentence too, and where Datapavan
-refused something, it begins with "Apart from what Datapavan refused". Only where the cause is known, since Android holds Datapavan's own packets back, it is not said.
+refused something, it begins with "What Datapavan refused can be the cause." Only where the cause is known it is not said: where Android holds Datapavan's own packets back, and where the user gave the app no internet
+at all and something of it was refused.
 
 **7. Then the user's other settings that may be the cause,** as before, and what helps to find out, only what fits: another network; for an app that goes directly, the user's tool where one is set up, with what its operator then sees.
 
@@ -85,8 +86,8 @@ follows is the form after it. Where a decision could not be built truly as it is
 - **The first sentence of decision 4 is off** (`AppAccount.SILENT_SAID`) until ordinary apps that work were looked at. Off, the page says "At some time in these minutes,
   data came back for this app. That does not mean that it works now." wherever data came from any place, also where it came from each: a sentence that stood only where no
   place was silent would give the others away. That none came back from any place is said in both cases, with its number.
-- **"Datapavan has seen nothing of this app" would not be true** of one whose lookups it saw, or that opened a connection and sent nothing on it. The page says: "Since
-  14:02, Datapavan has seen no data arrive for this app. Open the app, try again, then look again."
+- **"Datapavan has seen nothing of this app" would not be true** of one whose lookups it saw, or that opened a connection and sent nothing on it. The page says: "Datapavan looked back to
+  14:02 and saw no data arrive for this app in that time. Open the app, try again, then look again." Where the app has no internet at all by the user's choice, that is said and nothing of trying again.
 - **A connection that opened and carried nothing is not counted.** Its record cannot be told from the idle end of an older connection.
 - **Nor is one that answered within the hour and in these minutes only sent,** where no try failed since: an app that closes an idle connection sends some bytes and waits
   for none.

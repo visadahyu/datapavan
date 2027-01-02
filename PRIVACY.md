@@ -159,7 +159,7 @@ five digits, two days, and a name if you type one. The two days are the one on w
 remembered anew, and the one of the check that the rest is of. It keeps no list of checks: also not that one of them
 found a change which you did not accept. The keyboard is asked not to learn the name. All of it is in one file, encrypted
 under a key that Android's keystore keeps, and is never backed up or moved to another phone. It is written only after you
-tap "Remember this phone". Whoever opens Datapavan on this phone can see it, and so learns whose phone you checked, and
+tap "Remember that phone". Whoever opens Datapavan on this phone can see it, and so learns whose phone you checked, and
 when. The file opens only while the phone is unlocked, but not on Android 12 to 14: there someone who can run code as
 Datapavan can open it on the locked phone too.
 

@@ -106,7 +106,7 @@ internal class RememberedPhones(
     }
 
     /**
-     * "Remember this phone", under the name [name] if the user gives one, and after a change "Remember this from now on": [told]'s values stand in the place of
+     * "Remember that phone", under the name [name] if the user gives one, and after a change "Remember this from now on": [told]'s values stand in the place of
      * those before, and its days begin anew, since both are days of those values. The phone keeps its number, and its name too where no [name] is given; an empty one takes it away.
      */
     fun remember(told: Told, yes: Yes, name: String? = null): Remembering {

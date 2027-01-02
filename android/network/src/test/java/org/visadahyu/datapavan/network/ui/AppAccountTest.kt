@@ -42,7 +42,7 @@ class AppAccountTest {
             val all = Regex("<plurals name=\"${name(words.id, R.plurals::class.java)}\">(.*?)</plurals>", RegexOption.DOT_MATCHES_ALL).find(texts)!!.groupValues[1]
             Regex("quantity=\"${if (words.count == 1) "one" else "other"}\">(.*?)</item>").find(all)!!.groupValues[1].replace("%1\$d", "${words.count}")
         }
-        val with = words.times.map { Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalTime().toString().take(5) } + listOfNotNull(words.tunnel?.let { it.name ?: "(closed)" })
+        val with = words.times.map { Instant.ofEpochMilli(it).atOffset(ZoneOffset.UTC).toLocalTime().toString().take(5) } + listOfNotNull(words.tunnel)
         return with.foldIndexed(text.replace("\\'", "'").replace("\\\"", "\"")) { i, said, value -> said.replace("%${i + 1}\$s", value) }.also { assertFalse(it, "%" in it) }
     }
 
@@ -50,7 +50,7 @@ class AppAccountTest {
     private val late = "A try that nobody answers shows here only after up to two minutes."
     private val throughTunnel = "Through a WireGuard configuration, a try that nobody answers may not show here."
     private val cannotTell = "The network, the app's server, a tool or the app itself can be the cause. Datapavan cannot tell which."
-    private val beside = "Apart from what Datapavan refused, the network, the app's server, a tool or the app itself can be the cause. Datapavan cannot tell which."
+    private val beside = "What Datapavan refused can be the cause. So can the network, the app's server, a tool or the app itself. Datapavan cannot tell which."
     private val tenMinutes = "Datapavan saw this in the ten minutes before 14:12."
     private val works = "That does not mean that it works now."
     private val back = "At some time in these minutes, data came back for this app. $works"
@@ -60,7 +60,7 @@ class AppAccountTest {
     private fun none(n: Int) = "${addresses(n)} No data came back from ${if (n == 1) "there" else "any of them"}."
     private fun each(n: Int) = "${addresses(n)} At some time in these minutes, data came back from ${if (n == 1) "there" else "each of them"}. $works"
     private fun some(n: Int, silent: Int) = "${addresses(n)} From $silent of them no data came back."
-    private fun nothing(since: String = "14:03") = "Since $since, Datapavan has seen no data arrive for this app. Open the app, try again, then look again."
+    private fun nothing(since: String = "14:03") = "Datapavan looked back to $since and saw no data arrive for this app in that time. Open the app, try again, then look again."
 
     private fun to(
         name: String, up: Long = 100, down: Long = 0, protocol: Int = 6, namedBy: Int = 1, dnsName: String = "", address: String = "192.0.2.1", via: Int = 0, tunnel: Long = 0, earlier: Long = 0,
@@ -238,7 +238,7 @@ class AppAccountTest {
 
     @Test
     fun appsThatShareANumberAreSaidToCountTogether() {
-        val together = "Android counts some apps of one maker together. This is of all of them."
+        val together = "Android counts this app together with others of the same maker. What stands here is of all of them."
         assertEquals(listOf(none(1), tenMinutes, late, together, cannotTell), said(look(snapshot(app(app, to("a.example"))), together = true)))
     }
 
@@ -276,7 +276,7 @@ class AppAccountTest {
 
     // --- What Datapavan refused (decision 3) ---
 
-    private val nothingBeside = "Apart from that, Datapavan has seen no data arrive for this app since 14:03. Open the app, try again, then look again."
+    private val nothingBeside = "Datapavan looked back to 14:03 and saw no data arrive for this app in that time. What Datapavan refused can be the only reason. Open the app, try again, then look again."
     private fun above(account: Account) = lines(account).filter { it.first.tag == "saw-refused" }.map { (line, words) -> line.undo to words }
     private val limit = Cause.INTERNET to "Datapavan itself kept this app from the internet, because you limited it."
     private val trackers = Cause.TRACKERS to "Datapavan itself refused connections of this app to trackers. Some apps stop when a tracker does not answer."
@@ -309,7 +309,18 @@ class AppAccountTest {
     fun aLimitThatRefusedIsSaidByItsCountToo() {
         val account = look(snapshot(), limits = true)
         assertEquals(listOf(limit), above(account))
-        assertEquals(nothingBeside, said(account).first())
+    }
+
+    /** With "No internet" and something refused the cause is known: no other is named, and nobody is sent to try again what cannot succeed. */
+    @Test
+    fun whereTheAppHasNoInternetByChoiceNothingElseIsBlamed() {
+        for (below in listOf(false, true)) {
+            assertEquals(emptyList<String>(), said(look(snapshot(), limits = true), below))
+            assertEquals("what came before the choice is said", listOf(each(1), tenMinutes), said(look(snapshot(app(app, to("a.example", down = 1))), limits = true), below))
+            assertEquals(listOf("This app sent data in a way that does not always get an answer (UDP). Nothing came back.", tenMinutes, late), said(look(snapshot(), tried(null, How.DATAGRAM), limits = true), below))
+            assertEquals("on an Android 10 too", 1, said(look(snapshot(), asks = false, limits = true), below).size)
+        }
+        assertEquals("a limit that holds only at times leaves the others", beside, said(look(snapshot(), tried(null, How.LIMITED))).last())
     }
 
     /** One that the app tried again after the user let it through is a try like any other; and so is not one refused after. */
@@ -365,8 +376,8 @@ class AppAccountTest {
 
     // --- The other apps (decision 5) ---
 
-    private val othersBack = "At some time in these minutes, data came back for other apps that go the same way. It may have stopped since."
-    private val othersNone = "In these minutes, other apps that go the same way tried too, and no data came back for them."
+    private val othersBack = "At some time in these minutes, data came back for other apps that go to the internet the same way as this one. It may have stopped since."
+    private val othersNone = "In these minutes, other apps that go to the internet the same way as this one tried too, and no data came back for them."
     private fun others(vararg apps: Snapshot.App, way: AppWay = AppWay.Direct, tried: Array<Tried> = emptyArray(), carriers: Set<Int> = emptySet()) =
         said(look(snapshot(*apps), *tried, way = way, carriers = carriers)).dropLast(1).last().takeIf { "other apps" in it }
 
@@ -447,16 +458,16 @@ class AppAccountTest {
     /** Android asks on every new network, and that takes some seconds: a moment without its word is no news. */
     @Test
     fun androidsWordIsGivenTenSeconds() {
-        val noInternet = "Android found no internet on this network. That is Android's word: it asks one server, and a network can stop just that. Try another network if you can."
+        val noInternet = "Android found no internet on this network. That is Android's word: it asks only a few servers, and a network can stop just those. Try another network if you can."
         assertEquals(listOf(emptyList(), listOf(noInternet), listOf(noInternet)), listOf(9L, 10L, 600L).map { phone(PhoneNow(unconfirmed = it)) })
-        val provider = "Android could not confirm that this network has internet. You set a Private DNS provider in Android. If that provider does not answer here, no app finds its servers. You can change it in the phone's network settings."
+        val provider = "Android could not confirm that this network has internet. A Private DNS provider is set in Android. If that provider does not answer here, no app finds its servers. You can change this in the phone's network settings."
         assertEquals("the provider may be all that does not answer", listOf(provider), phone(PhoneNow(unconfirmed = 10, provider = true)))
         assertEquals(emptyList<String>(), phone(PhoneNow(provider = true)) + phone(PhoneNow(unconfirmed = 9, provider = true)))
     }
 
     @Test
     fun namesWithoutAnAnswerAreSaidOfTheAppsThatAreWithoutThem() {
-        val names = "Since 14:09, names have had no answer, for every app that goes directly. Without them, apps cannot find their servers. You allow only your own way for names. You can change that below."
+        val names = "Since 14:09, names have had no answer, for every app that goes directly. Without an answer, apps cannot find their servers. Below you can change how names are looked up."
         assertEquals(listOf(names), phone(PhoneNow(namesOut = 180)))
         assertEquals("a moment without one is no news", listOf(0, 1), listOf(9L, 10L).map { phone(PhoneNow(namesOut = it)).size })
         assertEquals("the tool and a configuration look names up themselves", listOf(0, 0), listOf(AppWay.Tool, home).map { phone(PhoneNow(namesOut = 180), it).size })
@@ -467,7 +478,7 @@ class AppAccountTest {
 
     @Test
     fun aConfigurationThatDoesNotAnswerOrCannotBeUsedIsSaidOfItsApps() {
-        val begins = "This app goes through the WireGuard configuration home: "
+        val begins = "This app goes through WireGuard: home. "
         val silent = listOf(Kind.NOT_ANSWERING, Kind.NAME_UNANSWERED)
         val useless = listOf(Kind.MISSING, Kind.LOCKED, Kind.UNAVAILABLE, Kind.LOST)
         fun of(now: PhoneNow) = Kind.entries.filter { kind -> phone(now.copy(tunnel = kind), home).any { it.startsWith(begins) } }
@@ -475,6 +486,8 @@ class AppAccountTest {
         assertEquals("no server answers a phone that has no network, or whose packets Android holds", listOf(useless.toSet(), useless.toSet()), listOf(PhoneNow(network = false), PhoneNow(ownHeld = true)).map { of(it).toSet() })
         for (kind in Kind.entries) assertEquals("an app that goes another way", emptyList<String>(), phone(PhoneNow(tunnel = kind)))
         assertEquals("${begins}The server does not answer. Its apps wait, and nothing of theirs goes out directly.", phone(PhoneNow(tunnel = Kind.NOT_ANSWERING), home).single())
+        val nameless = phone(PhoneNow(tunnel = Kind.LOST), AppWay.Tunnel(null, 4)).single()
+        assertTrue(nameless, nameless.startsWith("This app goes through a WireGuard configuration. ") && "$" !in nameless)
     }
 
     // --- What it cannot tell (decision 6) ---
@@ -485,9 +498,9 @@ class AppAccountTest {
         val seen = snapshot(app(app, to("a.example")))
         assertEquals(cannotTell, said(look(seen)).last())
         assertEquals("The network, the app's server, a tool, the app itself or one of your settings below can be the cause. Datapavan cannot tell which.", said(look(seen), below = true).last())
-        assertEquals(beside, said(look(seen, limits = true)).last())
+        assertEquals(beside, said(look(seen, namesRefused = true)).last())
         assertEquals(
-            "Apart from what Datapavan refused, the network, the app's server, a tool, the app itself or one of your settings below can be the cause. Datapavan cannot tell which.",
+            "What Datapavan refused can be the cause, and so can one of your settings below. So can the network, the app's server, a tool or the app itself. Datapavan cannot tell which.",
             said(look(seen, namesRefused = true), below = true).last(),
         )
         val held = look(seen, phone = PhoneNow(ownHeld = true))

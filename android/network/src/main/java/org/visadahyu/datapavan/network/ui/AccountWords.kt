@@ -4,10 +4,10 @@ import android.content.Context
 import org.visadahyu.datapavan.network.R
 
 /** Words with what stands in them: a [count], of which they are the plural; the [times] of day; or the name of the configuration that the app goes through. */
-internal data class Words(val id: Int, val count: Int? = null, val times: List<Long> = emptyList(), val tunnel: AppWay.Tunnel? = null) {
+internal data class Words(val id: Int, val count: Int? = null, val times: List<Long> = emptyList(), val tunnel: String? = null) {
     fun text(context: Context): String = when {
         count != null -> context.resources.getQuantityString(id, count, count)
-        tunnel != null -> context.getString(id, tunnel.name ?: context.getString(R.string.tunnel_closed_name))
+        tunnel != null -> context.getString(id, tunnel)
         else -> context.getString(id, *times.map { whenText(context, it) }.toTypedArray())
     }
 }
@@ -33,7 +33,8 @@ internal fun phoneWords(fact: PhoneFact): List<Words> = when (fact) {
     PhoneFact.NoInternet -> listOf(Words(R.string.saw_no_internet))
     PhoneFact.Provider -> listOf(Words(R.string.saw_provider))
     is PhoneFact.Names -> listOf(Words(if (fact.all) R.string.saw_names_all else R.string.saw_names, times = listOf(fact.since)))
-    is PhoneFact.Tunnel -> listOf(Words(R.string.saw_tunnel, tunnel = fact.way), Words(kindWords(fact.kind)))
+    // One that cannot be opened has no name to say.
+    is PhoneFact.Tunnel -> listOf(if (fact.way.name == null) Words(R.string.saw_tunnel_closed) else Words(R.string.saw_tunnel, tunnel = fact.way.name), Words(kindWords(fact.kind)))
 }
 
 internal fun refusedWords(refused: Refused): Int = when (refused) {

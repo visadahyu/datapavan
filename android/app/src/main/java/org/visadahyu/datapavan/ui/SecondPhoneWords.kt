@@ -187,7 +187,7 @@ internal object SecondPhoneWords {
         is Told.NotMade -> notMade(told.result)
         is Told.First -> facts(told.facts, today, about = first(told))
         is Told.NoChange -> facts(told.facts, today, lead = noChange(told, today), about = beside(told))
-        is Told.Changed -> facts(told.facts, today, warning = R.string.second_next_warning, lead = changed(told), about = listOf(SecondItem.Line(R.string.second_same_key)) + newer(told.differences.newer))
+        is Told.Changed -> facts(told.facts, today, warning = R.string.second_next_warning, lead = changed(told, today), about = listOf(SecondItem.Line(R.string.second_same_key)) + newer(told.differences.newer))
         is Told.NotRecognised -> notRecognised(told, today)
     }
 
@@ -198,12 +198,16 @@ internal object SecondPhoneWords {
 
     private fun noChange(told: Told.NoChange, today: LocalDate): List<SecondItem> = buildList {
         addAll(compared(told.phone))
-        // The day of the check that this one was held against, and no "since": what was found in between and not accepted is not in what is remembered. And none that has not come, by a clock
-        // that was wrong then.
-        val from = told.phone.last.takeIf { it <= today }
-        add(if (from == null) SecondItem.Line(R.string.second_no_change) else SecondItem.Line(R.string.second_no_change_from, from.toString()))
+        add(lastOr(told.phone, today, R.string.second_no_change_from, R.string.second_no_change))
         if (!told.isWritten) add(SecondItem.Line(R.string.second_not_written))
     }
+
+    /**
+     * The line [from] with the day of the check that this one was held against, and no "since": what was found in between and not accepted is not in what is remembered. And [without] it where that
+     * day has not come, by a clock that was wrong then.
+     */
+    private fun lastOr(phone: RememberedPhone, today: LocalDate, @StringRes from: Int, @StringRes without: Int): SecondItem =
+        phone.last.takeIf { it <= today }?.let { SecondItem.Line(from, it.toString()) } ?: SecondItem.Line(without)
 
     private fun beside(told: Told.NoChange): List<SecondItem> = listOf(SecondItem.Line(R.string.second_same_key)) + newer(told.newer)
 
@@ -213,8 +217,8 @@ internal object SecondPhoneWords {
     /** What only an update makes: quietly, among what is said about the check. */
     private fun newer(values: List<Value>): List<SecondItem> = if (values.isEmpty()) emptyList() else listOf(SecondItem.Line(R.string.second_newer)) + values.map { SecondItem.Listed(name(it)) }
 
-    private fun changed(told: Told.Changed): List<SecondItem> =
-        compared(told.phone) + SecondItem.Line(R.string.second_changed) + changes(told.phone.state, PhoneState(told.facts), told.differences.changes) +
+    private fun changed(told: Told.Changed, today: LocalDate): List<SecondItem> =
+        compared(told.phone) + lastOr(told.phone, today, R.string.second_changed_from, R.string.second_changed) + changes(told.phone.state, PhoneState(told.facts), told.differences.changes) +
             SecondItem.Line(R.string.second_changed_means)
 
     private fun notRecognised(told: Told.NotRecognised, today: LocalDate): List<SecondItem> {

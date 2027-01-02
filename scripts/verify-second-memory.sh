@@ -368,7 +368,7 @@ tapped second-recognise
 reads second-result
 secure "$BASIC"
 read_down second-name || fail "there is no field for a name"
-read_has '^Remember this phone\?$' || fail "the result does not offer to remember the phone"
+read_has '^Remember that phone\?$' || fail "the result does not offer to remember the phone"
 gives "$BASIC" verifier-remembered 'remembered 0' || fail "Basic remembered the phone before the tap"
 page second-result 10 "the result was gone"
 scroll_to_id second-name || fail "there is no field for a name"
@@ -523,7 +523,7 @@ tapped second-phone-1
 page second-phone 10 "the phone has no page"
 secure "$BASIC"
 read_down second-forget || fail "the phone's page has no way to forget it"
-read_has "^Remembered, or remembered anew, on: $today\$" && read_has "^What stands below is of the check of: $today\$" || fail "the phone's page does not say of which day it is"
+read_has "^Remembered, or remembered anew, on: $today\$" && read_has "^The lines below are of the check on: $today\$" || fail "the phone's page does not say of which day it is"
 read_has "the last digits ${PAIR:3}\\." || fail "the phone's page does not show the last two digits alone"
 ! read_has "$PAIR" || fail "the phone's page shows the whole pair"
 press second-forget

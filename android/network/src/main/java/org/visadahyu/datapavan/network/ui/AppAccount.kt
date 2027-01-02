@@ -181,12 +181,19 @@ internal fun refusesNow(view: BlockingView, uid: Int, packages: List<String>): (
 internal fun namesRefused(view: BlockingView, uid: Int, packages: List<String>): Boolean = view.stands(packages) && view.counted(uid, packages).any { it.lookups > 0 }
 
 /** What the page says at one look: of the phone, what Datapavan refused, and of the app. */
-internal data class Account(val phone: List<PhoneFact>, val refused: List<Refused>, val said: List<Said>, val facts: HelpFacts = HelpFacts()) {
+internal data class Account(
+    val phone: List<PhoneFact>,
+    val refused: List<Refused>,
+    val said: List<Said>,
+    val facts: HelpFacts = HelpFacts(),
+    /** Whether the user gave the app no internet at all, and something of it was refused for that: the cause is known. */
+    val noInternet: Boolean = false,
+) {
     /**
      * The account's last sentence, which is always there (ADR 0073, decision 6): what it cannot tell, with the user's settings where any stand [below]. Not where Android holds
-     * Datapavan's own packets back: there the cause is known.
+     * Datapavan's own packets back, or the app has no internet by the user's choice: there the cause is known.
      */
-    fun cannotTell(below: Boolean): Said? = if (PhoneFact.OwnHeld in phone) null else Said.CannotTell(beside = refused.isNotEmpty(), below)
+    fun cannotTell(below: Boolean): Said? = if (PhoneFact.OwnHeld in phone || noInternet) null else Said.CannotTell(beside = refused.isNotEmpty(), below)
 }
 
 /**
@@ -237,7 +244,9 @@ internal object AppAccount {
             if (asked.limits || places.limited) add(Refused.INTERNET)
             if (places.blocked) add(Refused.TRACKERS) else if (asked.namesRefused) add(Refused.TRACKER_NAMES)
         }
-        if (!asked.asks) return Account(phone, refused, listOf(Said.Unasked), facts)
+        if (!asked.asks) return Account(phone, refused, listOf(Said.Unasked), facts, asked.limits)
+        // No try brings it anything while it has no internet, and there is nothing to look for.
+        if (asked.limits && places.nothing && !places.datagrams) return Account(phone, refused, emptyList(), facts, noInternet = true)
         val start = TriedPlaces.firstMinute(at) * MINUTE_MS
         val since = maxOf(start, asked.held.since, asked.held.back[ProxyChoice.appOf(asked.uid)] ?: 0)
         val first = when {
@@ -264,7 +273,7 @@ internal object AppAccount {
             if (asked.together) add(Said.Together)
             others(asked)?.let(::add)
         }
-        return Account(phone, refused, said, facts)
+        return Account(phone, refused, said, facts, asked.limits)
     }
 
     /** What holds for the whole phone at [at], for an app that goes [way]. */
