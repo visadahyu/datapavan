@@ -21,7 +21,7 @@
 # the import of a WireGuard configuration and the questions in windows of their own (walk_rest, which wants the project's own panic app on the emulator:
 # scripts/panic-fixture/build.sh, the fixture named a), WALK_ONLY=second the check from a second phone (walk_second, which wants Basic's debug build there), WALK_ONLY=memory what both phones remember of it (walk_memory, the same),
 # WALK_ONLY=after the last seven days, an app's page with its internet and "This app does not work", and the letter to its maker (walk_after, which wants the
-# project's own blocking fixture on the emulator: scripts/blocking-fixture/build.sh, the fixture named a); WALK_PAGES="number settings:privacy" walks those of the audit's pages. Without it every screen is walked, the first two last.
+# project's own blocking fixture on the emulator: scripts/blocking-fixture/build.sh, the fixture named a; AFTER_ONLY_EVERYDAY=yes its first page alone); WALK_PAGES="number settings:privacy" walks those of the audit's pages. Without it every screen is walked, the first two last.
 #
 # Needs ANDROID_SERIAL set to an emulator with TalkBack, Advanced's debug APK and build/speech-log/speech-log.apk
 # (scripts/speech-log/build.sh). Every setting it changes is put back at the end.
@@ -506,6 +506,11 @@ walk_after() {
             after_dump log-sends "$day" 6 | grep_whole -q "^log-sends $day hours 6 sends 0$" || fail "no made-up day $day"
         fi
     done
+    # A sign-in with Google, by its name alone: the line that says whose address it is and what the tracker list counts it as (ADR 0046, 2027-01-02).
+    after_says accounts.google.com
+    begin; start_activity "$NETWORK" --activity-clear-top --ez now true --es now_package "$AFTER"; sleep 6; WALK_MAX=${WALK_MAX:-160} walk now-everyday
+    grep -P '^Speech\t[^\t]+\t.*google\.com.*Google Ads' "$OUT/$locale-now-everyday.txt" >/dev/null || fail "\"Now\" does not say what the list counts google.com as in $locale"
+    [ -z "${AFTER_ONLY_EVERYDAY:-}" ] || return 0
     python3 -I "$ROOT/scripts/sends-lab.py" send 9000 api.mixpanel.com "$OUT/sends.bin"
     adb push "$OUT/sends.bin" /data/local/tmp/walk-sends.bin >/dev/null
     timeout 30 adb shell "nc -w 5 10.0.2.2 $AFTER_PORT </data/local/tmp/walk-sends.bin; rm -f /data/local/tmp/walk-sends.bin" </dev/null >/dev/null || true
