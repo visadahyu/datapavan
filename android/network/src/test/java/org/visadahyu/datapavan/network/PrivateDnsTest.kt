@@ -192,6 +192,16 @@ class PrivateDnsTest {
         assertTrue("with the networks' callbacks", Regex("""registerDefaultNetworkCallback\(ownNetwork, handler\)\s+followPrivateDns\(handler\)""").containsMatchIn(service))
     }
 
+    /** Read in the source: Android's observer hears each of the three keys, on the handler it is given, and is taken back. */
+    @Test
+    fun everyKeyIsHeard() {
+        val follow = source("PrivateDnsSetting.kt").substringAfter("fun follow(").substringBefore("\n    }\n}")
+        assertTrue("object : ContentObserver(handler)" in follow)
+        assertTrue("override fun onChange(selfChange: Boolean) = changed()" in follow)
+        assertTrue("for (key in listOf(MODE, DEFAULT_MODE, SPECIFIER)) resolver.registerContentObserver(Settings.Global.getUriFor(key), false, observer)" in follow)
+        assertTrue("return { resolver.unregisterContentObserver(observer) }" in follow)
+    }
+
     /** The two readers beside the service's own, each off the main thread: the checklist before the tunnel, and the engine's look-up of a WireGuard server's name. */
     @Test
     fun theOtherReadersGoByTheSameRule() {
