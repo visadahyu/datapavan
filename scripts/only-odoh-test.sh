@@ -23,6 +23,8 @@ LAB=lab
 FAULT=""
 # Whether Android's log says nothing of its asks, as Android 15's.
 QUIET=""
+# What keeps the emulator's Wi-Fi from coming up anew: it "stays" though turned off, is "gone" for good, or is back "unrouted".
+WIFI_ILL=""
 KNOWN_FAULTS=" "
 
 # The phone's state, a file each in WORK, a folder of the case's own, since a lookup is asked in a subshell.
@@ -35,7 +37,7 @@ fresh_phone() {
     local pair
     WORK=$(mktemp -d "$T/case.XXXXXX")
     for pair in clock=1000 net=up relay=pass switch=off since= vpn=up provider=none address=no vpn_on=102 next=0 gap=1 way=none page=0 tool=in \
-        stage=all count=100 flood=0 out_at=0 screen=on asked=0 asked_at=0; do
+        stage=all count=100 flood=0 out_at=0 screen=on asked=0 asked_at=0 wifi=100 wifi_named=yes data=on setting=yes; do
         put "${pair%%=*}" "${pair#*=}"
     done
 }
@@ -162,7 +164,8 @@ dump() {
         esac
         shift
     done
-    echo "  private-dns $(if is provider none; then echo plain; else echo "strict $(get provider)"; fi)"
+    echo "  private-dns $(if reads_it; then echo "strict $(get provider)"; else echo plain; fi)"
+    echo "  private-dns-from setting $(if fault refused; then echo unread; elif is provider none || is setting no; then echo none; else echo provider; fi) networks $(if is wifi_named yes; then echo own,beneath; else echo -; fi)"
     echo "  dns-only-odoh $(if is switch paused; then echo "paused 3600"; else get switch; fi)"
     echo "  dns-notify $(if is switch off || fault notify-off; then echo off; else echo on; fi)"
     echo "  dns-answers odoh 3 doh 0 dot 0 network $(if fault in-plain; then echo 1; else echo 0; fi) failed 2 local 0 stale 0 cached 0"
@@ -171,13 +174,21 @@ dump() {
     echo "  owner-stage losing true stage $(get stage) tool-out $(if is tool out; then echo true; else echo false; fi)"
     is flood 0 || echo "  owner-flood kind tcp of 4000 done true"
 }
+# The network part goes by Android's setting; as it was before, by the networks alone ("by-networks"), or not told of a change ("deaf").
+reads_it() {
+    ! is provider none || return 1
+    if fault by-networks; then is wifi_named yes; else is setting yes || fault deaf; fi
+}
 stage_is() { [ "$(dump | sed -n "s/^ *owner-stage .*$1 \([a-z-]*\).*/\1/p")" = "$2" ]; }
 networks() {
     ! fault no-list || return 0
-    if is net up || fault wifi-stays; then echo -n "100 WIFI CONNECTED;101 MOBILE[LTE] CONNECTED;"; fi
+    if is net up || fault wifi-stays; then
+        is wifi off || echo -n "$(get wifi) WIFI CONNECTED;"
+        is data off || echo -n "101 MOBILE[LTE] CONNECTED;"
+    fi
     echo "$(get vpn_on) VPN CONNECTED"
 }
-default_network() { echo 100; }
+default_network() { if is wifi off; then echo 101; else get wifi; fi; }
 vpn_is_up() { is vpn up; }
 vpn_is_down() { is vpn down; }
 
@@ -311,6 +322,17 @@ adb() {
             network_changes up
             : >"$WORK/was-down"
             ;;
+        "shell svc data disable") put data off ;;
+        "shell svc data enable")
+            put data on
+            : >"$WORK/data-back"
+            ;;
+        "shell svc wifi disable") [ "$WIFI_ILL" = stays ] || put wifi off ;;
+        # The new network came after the setting, and never names the provider. Android joins none by itself that had no internet a moment ago.
+        "shell svc wifi enable") put wifi_named no ;;
+        "shell cmd wifi connect-network AndroidWifi open") [ "$WIFI_ILL" = gone ] || put wifi 107 ;;
+        "shell ip -4 route show table all dev wlan0") is wifi off || [ "$WIFI_ILL" = unrouted ] || echo "default via 10.0.2.2" ;;
+        "shell settings put global private_dns_mode off") put setting no ;;
         "shell input keyevent KEYCODE_SLEEP") fault stays-on || put screen off ;;
         "shell input keyevent KEYCODE_WAKEUP") put screen on ;;
         "shell dumpsys power") echo "  mWakefulness=$(if is screen on; then echo Awake; else echo Asleep; fi)" ;;
@@ -357,13 +379,16 @@ try_alone() {
     local status=0 out
     fresh_phone
     FAULT=$2
-    if [ "$1" = only_odoh_under_a_provider ]; then
+    if [ "$1" = only_odoh_under_a_provider ] || [ "$1" = provider_before_the_network ]; then
         put provider p.test
         put address yes
     elif [ "$1" = asks_a_relay_itself ]; then
         names_are_out
     fi
-    out=$(if [ "$1" = only_odoh_under_a_provider ]; then "$1" p.test org.example.app; else "$1"; fi 2>&1) || status=$?
+    # Its step keeps Android's log from before the VPN on; the one after it does not ask when Android asked.
+    [ "$1" != provider_before_the_network ] || : >"$WORK/provider-asks.txt"
+    out=$(if [ "$1" = only_odoh_under_a_provider ]; then "$1" p.test org.example.app; else "$1" p.test; fi 2>&1) || status=$?
+    if [ "$1" = provider_before_the_network ] && [ "$status" = 0 ] && ! been data-back; then out+=$'\nmobile data was left off' status=8; fi
     if [ -z "$2" ]; then
         if [ "$status" = 0 ] && grep -qE -- "$3" <<<"$out"; then return; fi
     else
@@ -402,6 +427,15 @@ provider pause-notice-stays 'the notification of the pause stayed'
 provider keeps-names "the pause ended and Android asking anew: .* got '10"
 provider same-network 'the VPN is on the network it was on'
 provider words-late 'does not say again'
+anew() { try provider_before_the_network "$@"; }
+anew "" "ok: the provider set, then the network made anew, then the VPN: no network names the provider, .* from Android's setting"
+anew by-networks 'the network part does not read the provider: +private-dns plain; +private-dns-from setting provider networks -'
+anew refused "Android's setting was not read: 'setting unread networks own,beneath'"
+anew deaf 'the setting off again, .* still reads: +private-dns strict p.test'
+for WIFI_ILL in stays gone unrouted; do
+    anew "" 'NOT RUN: a provider set before the network came: .* \(network 100 before, now (10[07] WIFI CONNECTED;)?102 VPN'
+done
+WIFI_ILL=""
 itself() { try asks_a_relay_itself "$@"; }
 itself asked-unsaid 'does not say how often it did'
 itself stays-on 'the screen did not go off'
@@ -445,7 +479,7 @@ tool screen-unread 'does not say that it holds for the tool.s names: \(not read'
 # Every case has ended, and ran.
 wait
 tried=$(find "$T" -mindepth 1 -maxdepth 1 -name 'case.*' | wc -l)
-[ "$tried" = "$(($(wc -w <<<"$KNOWN_FAULTS") + 9))" ] || { echo "only-odoh-test.sh: $tried cases ran, not every one" >&2; failed=1; }
+[ "$tried" = "$(($(wc -w <<<"$KNOWN_FAULTS") + 13))" ] || { echo "only-odoh-test.sh: $tried cases ran, not every one" >&2; failed=1; }
 for one in "$T"/case.*/wrong; do
     [ -e "$one" ] || continue
     cat "$one" >&2

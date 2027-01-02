@@ -55,6 +55,8 @@ All notable changes to this project are documented here. The format follows
 - Advanced: on Android 12 to 14, a phone without a screen lock cannot keep a WireGuard configuration with "Keep nothing on this phone" on. Datapavan now says so, where
   it only asked you to try again.
 
+- Advanced, seen on Android 16: **Private DNS set to a provider whose name gets no answer is recognised.** If it got none as the VPN came up, no app got a site's address, and Datapavan said that names
+  went by its own encrypted way. Now it reads Android's own setting, names the provider and says what you can do, also where Android names the provider for none of its networks.
 - Advanced, on Android 10 and 11: **the page that asks for Datapavan's code ignores your touches while another app's window lies over it.** This was meant to be so before,
   and was so only with "Keep nothing on this phone" on. On later versions Datapavan hides such windows.
 - Both editions: a screen reader says the title of a question that stands in a window of its own as a heading, and can jump to it.

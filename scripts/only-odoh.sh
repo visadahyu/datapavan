@@ -1,18 +1,21 @@
 # "Only Oblivious DoH" (ADR 0042) as the person sees it, for the emulator checks: what the names' section of the network screen says
-# and which of its notifications Android shows, and the three steps that the review of 2026-12-26 found no phone had seen:
+# and which of its notifications Android shows, and the three steps that the review of 2026-12-26 found no phone had seen, with a
+# fourth of the review of 2027-01-02:
 #
 #   only_odoh_under_a_provider NAME APP
 #                                     Private DNS set to the provider NAME, by the check, whose own name Android looks up through the tunnel: with the
 #                                     relay blocked as the VPN is turned on (scripts/verify-private-dns.sh); APP, installed and of no
 #                                     other use in it, is left out of the VPN near its end. On Android 12 and 15 it goes on for some four
 #                                     minutes more: the relay answers again, and nobody but the engine asks it (asks_a_relay_itself);
+#   provider_before_the_network NAME  Private DNS set to the provider NAME first, whose own name has no answer, and the network made anew after it, then the
+#                                     VPN: Datapavan reads the provider, from Android's setting, and its end (scripts/verify-private-dns.sh);
 #   only_odoh_without_a_network       airplane mode (scripts/verify-dns.sh);
 #   only_odoh_with_the_tool_out       Android 10, once the user's tool is left out of the VPN and before the questions to Android stop
 #                                     (ADR 0066; scripts/verify-owner-stages.sh).
 #
-# Sourced, after adb-ui.sh and, for the first two, emulator-networks.sh. A step ends the check through its fail, with what the screen
+# Sourced, after adb-ui.sh and, for the first three, emulator-networks.sh. A step ends the check through its fail, with what the screen
 # said; scripts/only-odoh-test.sh turns each one red with a phone made up for it. Each asks the check for PKG, NETWORK_SCREEN, dump
-# (the network part's dump with a debug command), ok and fail; the first two also for LAB, WORK, way and lookup, the third for stage_is.
+# (the network part's dump with a debug command), ok and fail; the first three also for LAB, WORK, way and lookup, the last for stage_is.
 #
 # A reading has three ends, never two: 0 found, 1 read and not there, 2 not read. "Nothing is said" is only what was read whole.
 
@@ -338,6 +341,75 @@ only_odoh_under_a_provider() {
     ok "under a provider, the pause ended: once Android asks for the provider's name again no app has a name, and the screen and the notification say so"
     if { ! sdk_below 31 && sdk_below 33; } || { ! sdk_below 35 && sdk_below 36; }; then asks_a_relay_itself; fi
     asks_end
+}
+
+# ---- Private DNS set to a provider before the network came ----
+# Android may write a new network's properties before it has the provider for it, and where the provider's name gets no answer it never writes
+# them again: no network names the provider then, neither the one beneath the VPN nor the VPN's own (Android 16; the review of 2027-01-02, major 1).
+# Datapavan reads it from Android's setting. So here the provider is set, and no network knows its name, nor has the relay an answer; Wi-Fi
+# is made anew, mobile data off meanwhile, so that nothing older is beneath; then the VPN comes up. Which networks name the provider
+# is said, since where one does, 0.3.0 would have read it too. Then the setting goes off: a network that never named the provider has nothing to
+# tell of it, and only the setting's own change does. Some three minutes at the most; Private DNS is off as it ends.
+DATA_OFF=""
+data_on() {
+    adb shell svc data enable </dev/null >/dev/null 2>&1 || true
+    DATA_OFF=""
+}
+# The id of Wi-Fi's network, by Android's list; nothing where it has none.
+wifi_network() { networks | tr ';' '\n' | awk '$2 ~ /^WIFI/ && $3 == "CONNECTED" { print $1 }' | tail -1; }
+wifi_is_gone() { [ -z "$(wifi_network)" ]; }
+# Whether Wi-Fi is up on another network than $1, with its routes, and Android's default.
+wifi_is_new() {
+    local now
+    now=$(wifi_network)
+    [ -n "$now" ] && [ "$now" != "$1" ] && wifi_routed && [ "$(default_network)" = "$now" ]
+}
+wifi_anew() {
+    adb shell svc wifi disable </dev/null
+    within 20 wifi_is_gone || { adb shell svc wifi enable </dev/null; return 1; }
+    adb shell svc wifi enable </dev/null
+    within 15 wifi_is_new "$1" && return 0
+    # Android does not join by itself a network it found without internet a moment ago.
+    sdk_below 30 || adb shell cmd wifi connect-network AndroidWifi open </dev/null >/dev/null 2>&1 || true
+    within 30 wifi_is_new "$1"
+}
+# What the network part read Private DNS from: "setting WORD networks WHICH".
+read_from() { sed -n 's/^ *private-dns-from //p' <<<"$(dump)"; }
+reads_plain() { grep -q 'private-dns plain$' <<<"$(dump)"; }
+provider_before_the_network() {
+    local provider=$1 before from
+    within 10 reads_provider "$provider" || fail "a provider before the network: Private DNS is not set to it: $(dump | grep private-dns)"
+    dump dns-only-odoh on >/dev/null
+    # Whether this Android lets the setting be read at all, also where the step below cannot run, as on Android 10.
+    [[ "$(read_from)" == "setting provider "* ]] || fail "a provider before the network: Android's setting was not read: '$(read_from)'"
+    within 10 switch_is_on || fail "a provider before the network: \"Only Oblivious DoH\" did not come on: $(only_odoh)"
+    "$LAB" censor relay reset >/dev/null
+    adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez stop true </dev/null >/dev/null
+    within 30 tunnel_gone || fail "a provider before the network: the tunnel did not go down: $VPN_READ"
+    before=$(wifi_network)
+    DATA_OFF=1
+    adb shell svc data disable </dev/null
+    if [ -z "$before" ] || ! wifi_anew "$before"; then
+        echo "NOT RUN: a provider set before the network came: the emulator's Wi-Fi did not come up anew as Android's default network, with its routes (network ${before:-none} before, now $(networks))"
+        data_on
+        return 0
+    fi
+    start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+    within 25 tunnel_up || fail "a provider before the network: the tunnel did not come up: $VPN_READ"
+    within 20 reads_provider "$provider" ||
+        fail "the provider set, then the network made anew, then the VPN: the network part does not read the provider: $(dump | grep private-dns | paste -sd ';' -)"
+    from=$(read_from)
+    [[ "$from" == "setting provider networks "* ]] || fail "a provider before the network: it was not read from Android's setting: '$from'"
+    # Where a network names the provider as well, this shows that the setting is read, and not that it was needed.
+    case ${from##* } in
+        -) ok "the provider set, then the network made anew, then the VPN: no network names the provider, and the network part reads it from Android's setting" ;;
+        *) ok "the setting is read, but the networks named the provider too (${from##* }): the provider set, then the network made anew, then the VPN" ;;
+    esac
+
+    adb shell settings put global private_dns_mode off </dev/null
+    within 20 reads_plain || fail "the setting off again, which no network tells that never named the provider: the network part still reads: $(dump | grep private-dns | paste -sd ';' -)"
+    ok "the setting off again: the network part reads it (from: $(read_from))"
+    data_on
 }
 
 # ---- Airplane mode ----

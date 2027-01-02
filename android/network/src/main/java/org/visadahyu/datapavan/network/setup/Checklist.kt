@@ -127,8 +127,8 @@ object Checklist {
 
     /**
      * Private DNS as the checklist can know it (the audit's minor 10): once the tunnel runs, as `PrivateDns.of` reads the
-     * VPN's own network ([underTunnel], as NetworkVpnService publishes it); before, only strict, from the active network's
-     * `privateDnsServerName` ([strictBefore]).
+     * setting and the VPN's own network ([underTunnel], as NetworkVpnService publishes it); before, only strict, by the same
+     * reading of the setting and the active network ([strictBefore]).
      */
     fun dns(running: Boolean, underTunnel: org.visadahyu.datapavan.network.PrivateDns?, strictBefore: Boolean): Dns = when {
         running && underTunnel is org.visadahyu.datapavan.network.PrivateDns.Strict -> Dns.STRICT

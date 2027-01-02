@@ -25,8 +25,9 @@
 # reset as the VPN is turned on, Android learns no address of the provider's and no app has a name. The screen says so and the
 # notification comes, the screen's button gives names back, and after the pause's end they are gone once Android asks anew. How long
 # Android takes to ask for the provider's name again is measured and said. Then, on Android 12 and 15, the relay answers again and nobody
-# but the engine asks it: names are back within 75 s, and with the screen off it asked nothing. Not with PRIVATE_DNS_DOH=1, whose names
-# are not the lab's.
+# but the engine asks it: names are back within 75 s, and with the screen off it asked nothing. Last, the same provider with the network made
+# anew after it was set, which then may never name it: the network part reads it from Android's setting, and its end. Neither with
+# PRIVATE_DNS_DOH=1, whose names are not the lab's.
 #
 #   scripts/verify-private-dns.sh [path/to/Datapavan-Advanced-debug.apk]
 #
@@ -84,6 +85,7 @@ BESIDE=""
 
 cleanup() {
     asks_end
+    [ -z "$DATA_OFF" ] || data_on
     [ -z "$BESIDE" ] || kill "$BESIDE" 2>/dev/null || true
     if [ -n "$PRIVATE_MODE" ]; then
         adb shell settings put global private_dns_mode "${PRIVATE_MODE/null/off}" >/dev/null 2>&1 || true
@@ -496,6 +498,7 @@ fi
 # "Only Oblivious DoH" under the same provider, with no app sent through the tool any more, whose relay's pairs would answer.
 grep -q "chain-stored off" <<<"$(dump chain-stored off)" || fail "the chain's stored setting could not be turned off"
 only_odoh_under_a_provider resolver.dnslab.test "$TOOL"
+provider_before_the_network resolver.dnslab.test
 
 no_crash_since "$run_mark" || fail "$(crash_said $? verify-private-dns.sh "$PKG")"
 echo "ok: no crash"

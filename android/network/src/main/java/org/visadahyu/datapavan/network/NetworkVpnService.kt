@@ -361,6 +361,9 @@ class NetworkVpnService : VpnService() {
             // to the tunnel: the tunnel is set up again with the other set (ADR 0041).
             if (addressesNow() !== addresses) main.post { setUpAgain() }
             if (network != current) return
+            beneathProperties = properties
+            dnsSetting?.look()
+            readPrivateDns()
             meetFirstHop(network)
             // The network's search domains, but for public suffixes (W8's fix round, review S-C1): a name under one
             // goes to the network's resolver only when the encrypted way says it does not exist.
@@ -387,6 +390,7 @@ class NetworkVpnService : VpnService() {
             current = null
             applyInternet()
             beneathState.value = false
+            beneathProperties = null
             networkGeneration++
             // The switch's hold where the switch was on, so that no app goes directly before the next network's own
             // settle (S2's review, m2); else none.
@@ -405,6 +409,44 @@ class NetworkVpnService : VpnService() {
     }
 
     /**
+     * The last properties of the network part's own network and of the one beneath it, as Android's callbacks gave them. A lost network's go
+     * with it, since it no longer hears of a change of the setting; what was said stays until either network's next properties.
+     */
+    @Volatile
+    private var ownProperties: LinkProperties? = null
+
+    @Volatile
+    private var beneathProperties: LinkProperties? = null
+
+    /** Android's own setting of Private DNS, followed while the tunnel runs, and what ends its observer. Main thread only. */
+    private var dnsSetting: PrivateDnsWatch? = null
+    private var dnsSettingEnd: (() -> Unit)? = null
+
+    /** Reads that setting, off the main thread and one at a time; nothing else waits for it, nor it for anything else. */
+    private val dnsSettingReads = java.util.concurrent.Executors.newSingleThreadExecutor { task ->
+        Thread(task, "network-dns-setting").apply { isDaemon = true }
+    }
+
+    private fun followPrivateDns(handler: Handler) {
+        val watch = PrivateDnsWatch({ PrivateDnsSetting.read(this) }, dnsSettingReads, { handler.post(it) }, ::readPrivateDns)
+        dnsSetting = watch
+        dnsSettingEnd = PrivateDnsSetting.follow(this, handler, watch::look)
+        watch.look()
+    }
+
+    /**
+     * Private DNS as Android's setting and both networks say it ([PrivateDns.of]), once the setting was read, or refused, and the network
+     * part's own network is known: until then nothing is said, rather than "off" for the moment that the reading takes. Main thread only.
+     */
+    private fun readPrivateDns() {
+        val setting = dnsSetting?.last ?: return
+        val own = ownProperties ?: return
+        val was = dnsState.value
+        dnsState.value = PrivateDns.of(setting.setting, own, beneathProperties)
+        if ((was is PrivateDns.Strict) != (dnsState.value is PrivateDns.Strict)) main.post { if (active) applyProxies().also { askRelay() } }
+    }
+
+    /**
      * Follows Private DNS on the network part's own default network, which is its VPN while the tunnel is up:
      * what Android does with the lookups of every app in the tunnel.
      */
@@ -416,9 +458,9 @@ class NetworkVpnService : VpnService() {
         }
 
         override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
-            val was = dnsState.value
-            dnsState.value = PrivateDns.of(properties)
-            if ((was is PrivateDns.Strict) != (dnsState.value is PrivateDns.Strict)) main.post { if (active) applyProxies().also { askRelay() } }
+            ownProperties = properties
+            dnsSetting?.look()
+            readPrivateDns()
             // The tunnel is this process's default network now: Android's own setting, for "Now", and the global proxy
             // for the resolver, which reads none before.
             main.post { publishProxyContext() }
@@ -2432,6 +2474,7 @@ class NetworkVpnService : VpnService() {
             connectivity.requestNetwork(request, network, handler)
         }
         connectivity.registerDefaultNetworkCallback(ownNetwork, handler)
+        followPrivateDns(handler)
     }
 
     /**
@@ -3140,6 +3183,12 @@ class NetworkVpnService : VpnService() {
         active = false
         state.value = false
         strangerState.value = false
+        dnsSettingEnd?.invoke()
+        dnsSettingEnd = null
+        dnsSetting?.end()
+        dnsSetting = null
+        ownProperties = null
+        beneathProperties = null
         dnsState.value = null
         namesWereOut = false
         if (live === this) live = null
@@ -3193,6 +3242,7 @@ class NetworkVpnService : VpnService() {
         measuring.shutdownNow()
         resolverProxyLookups.shutdownNow()
         toolLookups.shutdownNow()
+        dnsSettingReads.shutdownNow()
         blocking.shutdown()
         synchronized(labWorkers) { labWorkers.values.forEach { it.shutdown() } }
         // Debug builds: BH2's spike observes only while the tunnel's service lives (a no-op in release builds).
@@ -3267,12 +3317,13 @@ class NetworkVpnService : VpnService() {
      * tunnel, so that the user's Private DNS applies to it. Returns `encrypted` or `plain`, as Android says it
      * resolves on that network, then the addresses; null where there is no network beneath, and the engine then
      * asks the network's resolver itself, in plain DNS, and says so. Android's "automatic" mode may fall back
-     * to plain DNS when the server's DNS over TLS fails (ADR 0035).
+     * to plain DNS when the server's DNS over TLS fails (ADR 0035). Under a provider it never does, whatever the network's
+     * properties say yet ([PrivateDns.of]).
      */
     @Suppress("unused")
     fun resolveEndpoint(name: String): String? {
         val network = current ?: return null
-        val encrypted = connectivity.getLinkProperties(network)?.isPrivateDnsActive == true
+        val encrypted = PrivateDns.of(PrivateDnsSetting.read(this), connectivity.getLinkProperties(network)) != PrivateDns.Plain
         val word = if (encrypted) "encrypted" else "plain"
         return try {
             (listOf(word) + network.getAllByName(name).mapNotNull { it.hostAddress }).joinToString(" ")
@@ -3516,6 +3567,13 @@ class NetworkVpnService : VpnService() {
             is PrivateDns.Strict -> if (debuggable) "strict ${mode.host}" else "strict"
         }
         writer.println("private-dns $dns")
+        // Debug builds: what it was read from, without the provider's name. "unread" is a phone that refuses the setting, where the
+        // networks' properties answer alone; "-" is no tunnel, or no reading yet.
+        if (debuggable) {
+            val setting = dnsSetting?.last?.let { if (it.setting == null) "unread" else if (it.setting.provider != null) "provider" else "none" } ?: "-"
+            val named = listOf("own" to ownProperties, "beneath" to beneathProperties).filter { it.second?.privateDnsServerName != null }.map { it.first }
+            writer.println("private-dns-from setting $setting networks ${named.ifEmpty { listOf("-") }.joinToString(",")}")
+        }
         // Always-on and lockdown as the running tunnel reads them now (W9, part 2; review T1), and the tiles as Android
         // told them.
         val (alwaysOn, lockdown) = TunnelState.read(this)

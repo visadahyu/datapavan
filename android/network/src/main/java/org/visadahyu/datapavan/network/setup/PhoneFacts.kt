@@ -14,6 +14,8 @@ import android.os.Bundle
 import android.os.PowerManager
 import android.provider.Settings
 import org.visadahyu.datapavan.network.NetworkVpnService
+import org.visadahyu.datapavan.network.PrivateDns
+import org.visadahyu.datapavan.network.PrivateDnsSetting
 import org.visadahyu.datapavan.network.TunnelState
 import org.visadahyu.datapavan.network.activity.BaselineStore
 import org.visadahyu.datapavan.network.chain.ToolSearch
@@ -72,10 +74,12 @@ internal object PhoneFacts {
         context.checkSelfPermission(NetworkVpnService.LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED
     }
 
-    /** Before the tunnel, only strict can be known: the active network's provider (the audit's minor 10). */
+    /** Before the tunnel, only strict can be known: by Android's setting, else the active network's provider (the audit's minor 10). */
     private fun strictBefore(context: Context): Boolean {
-        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return false
-        return connectivity.getLinkProperties(connectivity.activeNetwork)?.privateDnsServerName != null
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        val active = connectivity?.getLinkProperties(connectivity.activeNetwork)
+        // As the network beneath, which it is about to be: a provider left behind on it is not the tunnel's.
+        return PrivateDns.of(PrivateDnsSetting.read(context), null, active) is PrivateDns.Strict
     }
 
     fun battery(context: Context): Checklist.Battery {
