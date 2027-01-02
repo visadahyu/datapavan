@@ -97,6 +97,8 @@ red() {
 data_gates() {
     echo "== Data: licence and source of every bundled dataset (ADR 0015)"
     local failed=0 reds="" dir file
+    echo "== no file holds the marks of a merge that was not finished"
+    if git -C "$ROOT" grep -nE '^(<{7}|>{7}) ' -- . >&2; then echo "RED: marks of an unfinished merge (above)" >&2; failed=1; fi
     for dir in "$ROOT"/data/*/; do
         for file in LICENSE SOURCE; do
             if ! grep -q 'SPDX-License-Identifier:' "$dir$file" 2>/dev/null; then
