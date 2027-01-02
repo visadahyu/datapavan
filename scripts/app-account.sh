@@ -187,7 +187,7 @@ account_beside_the_tool() {
     account_first "$ACCOUNT_BACK"
     account_never_says "This app tried"
     account_blames_nobody
-    [[ "$(ping_from_shell)" == *pong* ]] || fail "the shell's request did not reach the server"
+    [[ "$(ping_from_shell "$HOST")" == *pong* ]] || fail "the shell's request did not reach the server"
     account_of com.android.shell direct
     account_never_says "$ACCOUNT_OFF"
     account_says "not-working-says: As far as Datapavan can tell, nothing that you set in it stops this app."
