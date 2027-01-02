@@ -117,7 +117,7 @@ If 1 or 2 fails on a version, that version has the sentence alone.
 
 ## Units
 0. The sentence (built).
-1. The button that deletes (decision 1) and the line on comparing (5): Kotlin alone. (Built, "As built" below; not yet seen on a device.)
+1. The button that deletes (decision 1) and the line on comparing (5): Kotlin alone. (Built, "As built" below; seen on CI's emulators, on no phone.)
 2. The provider's page (2): the address column, its check, the buttons, the first folder.
 
 With each: its strings in eight languages by two readers, `PRIVACY.md` and its page, `docs/VPN.md`, the guide for a phone that may be
@@ -175,3 +175,10 @@ engine's new tunnel has none by the time the screen is read; and the app of step
 - Adding a file stays longer than in clients that take "open with".
 - `docs/DATA-PACKS.md` said that a pack changes the tools' facts, ports and guides. Both apps read them from the APK, and it says so now.
 - ROADMAP.md, v0.2, item 4 is rewritten by decisions 1 to 4.
+
+**Seen on CI's emulators with Android 10, 12, 14 and 15** (2 January 2027, run 53220699269, with the packages of run 53216320618; `scripts/verify-wireguard-import.sh`, steps 1 to 1d): no button before the first handshake;
+after it the button; "Cancel" and Back kept the file, the yes took it out of Downloads and of MediaStore; a file written anew at the same place was left alone; a file from an installed app's own place, which says that it may be deleted, had no button.
+- Android's provider for Downloads answered for the file on all four, as a system app. The descriptor's link named the phone's own storage on all four, or no button would have come.
+- After the deletion the documents screen, which opened in Downloads, listed nothing. It opened there by itself, as the place last used.
+- Android's leave to the document was gone 3 s after the page was left on 12, 14 and 15, and still stood then on 10.
+- *Not seen:* a phone; a maker's file provider or its bin; a file that a browser saved (the check lays its files there by `adb`); Android 11, 13, 16 and 17; the recent files; TalkBack; the button under the profile.
