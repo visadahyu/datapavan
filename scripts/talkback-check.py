@@ -35,7 +35,7 @@ CODES = {"fa": ("fa", "fas"), "ar": ("ar", "ara")}
 # Screens opened by a click, where TalkBack should say something on arriving.
 # Not "now-paused": its confirmation is a line shown only while the VPN runs, and the walk runs with the VPN off.
 # Advanced's onboarding and checklist (W9, part 2) open as windows of their own, named by their window's title.
-CLICKED = re.compile(r"^(apps|phone|network|settings.*|review|app|check|setup-what|microphone|cameras|history|lock-set|import-confirm|panic-asked|profile-panic|profile-on)$")
+CLICKED = re.compile(r"^(apps|phone|network|settings.*|review|app|check|setup-what|microphone|cameras|history|lock-set|import-confirm|panic-asked|profile-panic|profile-on|week|week-not|ask)$")
 # A question in a window of its own: a few lines, whose title TalkBack says as it opens ("Dialog", then the title), so there is no heading to go by.
 DIALOGS = {"log-shorter", "panic-connect", "profile-question", "lock-forgot", "panic-disconnect", "wipe-question", "tunnel-remove"}
 # Reached by a tap that Datapavan refuses: what it says of it is a live region, which TalkBack must say with no swipe.
@@ -94,6 +94,9 @@ def check(path):
     said = [s for s in speech if "\t" in s]
     if any("nlabel" in s.lower() for s in said):
         problems.append("TalkBack calls an item unlabelled")
+    # Another app's window over the page: what came after it is not the page's (run 53308720788, read as good before this line).
+    if any("keeps stopping" in s or "isn't responding" in s for s in said):
+        problems.append("a system dialog stood over the screen: walk it again")
     nodes = [t.split("|") for t in tree if t.count("|") >= 12]
     ends = [s.split(" ", 2)[2] for s in speech if s.startswith("gesture end ")]
     if ends and ends[-1] == "cap" and screen not in PARTIAL:

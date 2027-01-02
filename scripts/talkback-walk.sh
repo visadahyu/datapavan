@@ -19,7 +19,9 @@
 # subtitle TalkBack says (W9 part 2's S-tier verdict). WALK_ONLY=new walks only the pages since 0.2.2 (walk_new), and
 # WALK_ONLY=network the network screen alone, WALK_ONLY=rest the code, "Keep nothing on this phone", the panic app, the apps chosen one by one,
 # the import of a WireGuard configuration and the questions in windows of their own (walk_rest, which wants the project's own panic app on the emulator:
-# scripts/panic-fixture/build.sh, the fixture named a), WALK_ONLY=second the check from a second phone (walk_second, which wants Basic's debug build there), WALK_ONLY=memory what both phones remember of it (walk_memory, the same); WALK_PAGES="number settings:privacy" walks those of the audit's pages. Without it every screen is walked, the first two last.
+# scripts/panic-fixture/build.sh, the fixture named a), WALK_ONLY=second the check from a second phone (walk_second, which wants Basic's debug build there), WALK_ONLY=memory what both phones remember of it (walk_memory, the same),
+# WALK_ONLY=after the last seven days, an app's page with its internet and "This app does not work", and the letter to its maker (walk_after, which wants the
+# project's own blocking fixture on the emulator: scripts/blocking-fixture/build.sh, the fixture named a); WALK_PAGES="number settings:privacy" walks those of the audit's pages. Without it every screen is walked, the first two last.
 #
 # Needs ANDROID_SERIAL set to an emulator with TalkBack, Advanced's debug APK and build/speech-log/speech-log.apk
 # (scripts/speech-log/build.sh). Every setting it changes is put back at the end.
@@ -45,12 +47,30 @@ GESTURES=org.visadahyu.datapavan.speechlog/org.visadahyu.datapavan.speechlog.Ges
 ACTION=org.visadahyu.datapavan.speechlog.GESTURE
 # The app whose guided check is walked: TalkBack itself, an accessibility service on every phone that has it.
 CHECKED=com.google.android.marvin.talkback
+# The app that walk_after opens: the project's own blocking fixture.
+AFTER=org.visadahyu.datapavan.blockfixture.a
+AFTER_LAB=""
+CLOCK_AUTO=""
 APK="$ROOT/android/app/build-advanced/outputs/apk/debug/app-debug.apk"
 LOG_APK="$ROOT/build/speech-log/speech-log.apk"
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
 
-fail() { echo "TALKBACK WALK FAILED: $*" >&2; exit 1; }
+# What stood on the screen is kept as its tree: the app lets nobody take a picture of its screens.
+fail() {
+    echo "TALKBACK WALK FAILED: $*" >&2
+    if [ -d "$OUT" ] && [ -n "${ANDROID_SERIAL:-}" ]; then
+        adb shell am broadcast -a "$ACTION" --es do tree >/dev/null 2>&1 || true
+        sleep 2
+        { adb shell dumpsys activity activities </dev/null | grep -E 'ResumedActivity|mFocusedApp' || true
+          adb shell settings get secure enabled_accessibility_services </dev/null || true
+          adb shell dumpsys accessibility </dev/null | grep -iE 'bound services|enabled services|binding services|crashed services|touchExploration' | cut -c1-600 || true
+          adb logcat -d -b crash </dev/null | tail -60 || true
+          adb logcat -d </dev/null | grep -iE 'speechlog|AccessibilityManager|AccessibilityUser|marvin.talkback' | tail -80 || true
+          adb logcat -d -s DatapavanSpeech:I DatapavanTree:I | tr -d '\r' | tail -400 || true; } >"$OUT/failed.log" 2>/dev/null || true
+    fi
+    exit 1
+}
 [ -n "${ANDROID_SERIAL:-}" ] || fail "set ANDROID_SERIAL to the emulator to walk"
 is_emulator || fail "emulators only: it replaces the speech engine and turns on accessibility services"
 adb shell pm path com.google.android.marvin.talkback | grep_whole -q . || fail "no TalkBack on this image (Google Play images have it)"
@@ -59,19 +79,29 @@ adb shell pm path com.google.android.marvin.talkback | grep_whole -q . || fail "
 old_tts=$(adb shell settings get secure tts_default_synth | tr -d '\r')
 old_services=$(adb shell settings get secure enabled_accessibility_services | tr -d '\r')
 old_enabled=$(adb shell settings get secure accessibility_enabled | tr -d '\r')
+# "Google Play services keeps stopping", on an emulator without an account, stood over a page half walked, and the walk went on in it (run 53308720788).
+old_errors=$(adb shell settings get global hide_error_dialogs | tr -d '\r')
 # The settings as they were: an emulator may carry accessibility services of its own.
 put_back() {
     if [ "$2" = null ]; then adb shell settings delete secure "$1" >/dev/null 2>&1 || true
     else adb shell settings put secure "$1" "$2" >/dev/null 2>&1 || true; fi
 }
 restore() {
+    [ -z "$AFTER_LAB" ] || kill "$AFTER_LAB" 2>/dev/null || true
+    if [ -n "$CLOCK_AUTO" ]; then
+        adb shell cmd alarm set-time "$(($(date +%s) * 1000))" >/dev/null 2>&1 || true
+        adb shell settings put global auto_time "$CLOCK_AUTO" >/dev/null 2>&1 || true
+    fi
     put_back enabled_accessibility_services "$old_services"
     put_back accessibility_enabled "$old_enabled"
     put_back tts_default_synth "$old_tts"
+    if [ "$old_errors" = null ]; then adb shell settings delete global hide_error_dialogs >/dev/null 2>&1 || true
+    else adb shell settings put global hide_error_dialogs "$old_errors" >/dev/null 2>&1 || true; fi
     adb shell cmd locale set-app-locales "$PKG" --locales en >/dev/null 2>&1 || true
     adb shell rm -f /sdcard/Download/walk-import.conf >/dev/null 2>&1 || true
 }
 trap restore EXIT
+adb shell settings put global hide_error_dialogs 1
 
 adb install -r -g "$APK" >/dev/null
 # ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
@@ -95,14 +125,23 @@ spoken() { adb logcat -d -s DatapavanSpeech:I | grep -c $'\t' || true; }
 # What TalkBack said since the last gesture: the utterances after the last "gesture" line.
 said_last() { adb logcat -d -s DatapavanSpeech:I | tr -d '\r' | sed -n 's/^.* DatapavanSpeech: //p' | awk '/^gesture /{block=""; next} /^load /{next} {block=block $0 "|"} END{print block}'; }
 
+# Right after the install Android may not know the walk's own service yet, and then takes it off the list again, TalkBack left alone on it (Android 15 and
+# 16 on GitHub, run 53308108095), so the list is written again for as long as it lacks it.
 talkback_on() {
-    adb shell settings put secure enabled_accessibility_services "$TALKBACK:$GESTURES"
-    adb shell settings put secure accessibility_enabled 1
-    for _ in $(seq 1 20); do
-        adb logcat -d -s DatapavanSpeech:I | grep_whole -q 'gestures ready' && break
+    local _
+    listed() { adb shell settings get secure enabled_accessibility_services | grep_whole -q "${GESTURES%%/*}"; }
+    for _ in $(seq 1 60); do
+        if adb logcat -d -s DatapavanSpeech:I | grep_whole -q 'gestures ready'; then
+            sleep 4
+            ! listed || return 0
+        fi
+        if ! listed; then
+            adb shell settings put secure enabled_accessibility_services "$TALKBACK:$GESTURES"
+            adb shell settings put secure accessibility_enabled 1
+        fi
         sleep 1
     done
-    sleep 4
+    fail "the walk's own accessibility service did not start"
 }
 
 # A click by test tag, with TalkBack on; fails the walk if the element is not there.
@@ -400,6 +439,104 @@ walk_page() {
     audited
     walk "$name"
 }
+# The pages since 0.3.0 that stand behind an app's row in "Now" or beside it, with the VPN on: the last seven days (ADR 0069) with 30 days kept and with 7, an
+# app's page with a marked day and its internet (ADR 0067), "This app does not work" on it (ADR 0073), the letter to its maker with each page (ADR 0068),
+# and the app once it is limited, on its page and in "Now". The app is the project's own blocking fixture, the one named a (scripts/blocking-fixture/build.sh),
+# which has to be on the emulator already. It says a tracker's name to the lab on this computer (scripts/blocklab.py), as in scripts/verify-maker-letter.sh:
+# nothing of the walk leaves this computer. Its days are made up by the debug builds' dump.
+after_dump() { adb shell dumpsys activity service "$PKG/$SERVICE" "$@" </dev/null | tr -d '\r' | sed 's/^ *//'; }
+after_lab() {
+    local _
+    [ -z "${AFTER_PORT:-}" ] || return 0
+    adb shell pm path "$AFTER" | grep_whole -q . || fail "the project's blocking fixture ($AFTER) is not on the emulator"
+    python3 -I "$ROOT/scripts/blocklab.py" "$OUT/lab-events.log" >"$OUT/lab.out" 2>"$OUT/lab.err" &
+    AFTER_LAB=$!
+    for _ in $(seq 1 20); do grep -q '^BLOCKLAB ' "$OUT/lab.out" && break; sleep 0.25; done
+    AFTER_PORT=$(sed -n 's/^BLOCKLAB dns=[0-9]* tcp=\([0-9]*\) udp=[0-9]*$/\1/p' "$OUT/lab.out")
+    [ -n "$AFTER_PORT" ] || fail "the lab did not start"
+    sdk_below 37 || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
+}
+# The fixture says the name $1 to the lab. Its own word of it is not read, since a limited app's try fails on purpose.
+after_says() {
+    adb shell am force-stop "$AFTER"
+    adb shell am start -n "$AFTER/org.visadahyu.datapavan.blockfixture.BlockActivity" --es action hello --es name "$1" --es host 10.0.2.2 --es port "$AFTER_PORT" </dev/null >/dev/null
+    sleep 6
+    after_dump activity-read >/dev/null
+    after_dump log-flush >/dev/null
+}
+# The page of the app $1, from its row in "Now", which then shows that app alone.
+after_page() {
+    start_activity "$NETWORK" --activity-clear-top --ez now true --es now_package "$1"; sleep 6
+    begin; click now-app; sleep 4
+}
+# The days compared and the week tell nothing of an app from before its installation, and a fresh image's own apps are as old as its first boot: its clock
+# goes 40 days on, as in scripts/verify-sends.sh, here by Android's own command, since a Google Play image has no root.
+after_clock() {
+    local since now
+    now=$(adb shell date +%s </dev/null | tr -d '\r')
+    since=$(adb shell dumpsys package com.android.shell </dev/null | tr -d '\r' | sed -n 's/^.*firstInstallTime=\([-0-9]* [:0-9]*\).*/\1/p' | sed -n 1p)
+    since=$(adb shell "date -d '$since' +%s" </dev/null | tr -d '\r')
+    [ $((now - since)) -lt $((31 * 86400)) ] || return 0
+    CLOCK_AUTO=$(adb shell settings get global auto_time </dev/null | tr -d '\r')
+    adb shell settings put global auto_time 0
+    adb shell cmd alarm set-time "$(((now + 40 * 86400) * 1000))" </dev/null || true
+    now=$(adb shell date +%s </dev/null | tr -d '\r')
+    [ $((now - since)) -ge $((39 * 86400)) ] || fail "the emulator's clock was not moved: $(adb shell date </dev/null)"
+}
+walk_after() {
+    local today day through label
+    after_lab
+    adb shell am force-stop "$PKG"
+    after_clock
+    allow_vpn "$PKG" || fail "Android's VPN consent could not be given"
+    adb shell appops set "$PKG" GET_USAGE_STATS allow
+    start_activity "$NETWORK" --ez start true
+    within 30 vpn_is_up "$PKG" || fail "the tunnel did not come up in $locale: $VPN_READ"
+    # The emulator stands in the zone that puts it near midday, so that the day in UTC is the local one.
+    today=$(adb shell date +%Y-%m-%d </dev/null | tr -d '\r')
+    today=$(($(date -u -d "$today" +%s) / 86400))
+    after_dump log-wipe | grep_whole -q '^log-wiped true$' || fail "the log could not be wiped"
+    after_dump log-retention 30 | grep_whole -q '^log-retention 30 set$' || fail "the log's retention was not set"
+    for day in $(seq $((today - 14)) "$today"); do
+        if [ "$day" = $((today - 3)) ]; then
+            # Of the shell, which was there on that day: what stands from before an app's install is not told of it.
+            after_dump log-sends "$day" 6 "2000:12000:background:api.mixpanel.com" "2000:4000000:notification:files.sends.example" |
+                grep_whole -q "^log-sends $day hours 6 sends 2$" || fail "no made-up day $day"
+        else
+            after_dump log-sends "$day" 6 | grep_whole -q "^log-sends $day hours 6 sends 0$" || fail "no made-up day $day"
+        fi
+    done
+    python3 -I "$ROOT/scripts/sends-lab.py" send 9000 api.mixpanel.com "$OUT/sends.bin"
+    adb push "$OUT/sends.bin" /data/local/tmp/walk-sends.bin >/dev/null
+    timeout 30 adb shell "nc -w 5 10.0.2.2 $AFTER_PORT </data/local/tmp/walk-sends.bin; rm -f /data/local/tmp/walk-sends.bin" </dev/null >/dev/null || true
+    after_says app.adjust.com
+    through=$SECONDS
+    start_activity "$NETWORK" --activity-clear-top --ez now true; sleep 6
+    begin; click now-week; sleep 8; WALK_MAX=${WALK_MAX:-160} walk week
+    grep -q '|week-app$' "$OUT/$locale-week.txt" || fail "no app stands on the page of the week in $locale"
+    after_page com.android.shell; WALK_MAX=${WALK_MAX:-240} walk history-days
+    after_page "$AFTER"; begin; click not-working; sleep 4; WALK_MAX=${WALK_MAX:-240} walk not-working
+    after_page "$AFTER"; begin; click history-ask; sleep 4; walk ask
+    begin; click ask-letter; sleep 3; walk ask-letter
+    begin; click ask-answers; sleep 3; walk ask-answers
+    after_page "$AFTER"; click internet-never
+    after_says app.adjust.com
+    after_page "$AFTER"; WALK_MAX=${WALK_MAX:-240} walk history-limited
+    begin; start_activity "$NETWORK" --activity-clear-top --ez now true --es now_package "$AFTER"; sleep 6; WALK_MAX=${WALK_MAX:-160} walk now-limited
+    # Ten minutes after the last bytes that came through for it, a limited app has no row any more, and stands under the apps with its tries.
+    while [ "$SECONDS" -lt $((through + 630)) ]; do sleep 5; done
+    after_says app.adjust.com
+    begin; start_activity "$NETWORK" --activity-clear-top --ez now true --es now_package "$AFTER"; sleep 6; WALK_MAX=${WALK_MAX:-160} walk now-quiet
+    # From there to its page, whose choice is given back for the next language.
+    label=$'\u2068Datapavan blocking fixture\u2069'
+    told click "$label" --es text "'$label'"; sleep 4
+    click internet-always
+    after_dump log-retention 7 | grep_whole -q '^log-retention 7 set$' || fail "the log's retention was not set"
+    start_activity "$NETWORK" --activity-clear-top --ez now true; sleep 6
+    begin; click now-week; sleep 6; walk week-not
+    start_activity "$NETWORK" --activity-clear-top --ez stop true
+}
+
 # The check from a second phone (ADR 0071), both editions in the place of two phones: every page of the checked one in Advanced, a step to the next code,
 # which has to be heard without looking for it, and of the checking one in Basic up to its result, whose codes the debug builds' dump hands over.
 # Basic's debug build of this tree has to be on the emulator already, as for scripts/verify-second-phone.sh and scripts/verify-second-memory.sh.
@@ -587,6 +724,9 @@ for locale in ${WALK_LOCALES:-en fa ar}; do
         continue
     elif [ "${WALK_ONLY:-}" = memory ]; then
         walk_memory
+        continue
+    elif [ "${WALK_ONLY:-}" = after ]; then
+        walk_after
         continue
     elif [ -n "${WALK_PAGES:-}" ]; then
         for page in $WALK_PAGES; do walk_page "$page"; done
