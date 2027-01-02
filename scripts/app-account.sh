@@ -111,6 +111,15 @@ account_try() {
 }
 account_silent_over() { flows | awk -v at="$HOST:$ACCOUNT_SILENT" -v uid="$WORKLOAD_UID" '$1 == "tcp" && $3 == at && $4 == uid && $5 == "unreachable" { found = 1 } END { exit !found }'; }
 
+# The VPN off and on again: nothing of before is held, no try and no name.
+# The app's page stands on the network screen, in its task: a plain start brings that task forward as it is, and the word to stop reaches nobody (CI run 53266696070).
+account_vpn_anew() {
+    start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top --ez stop true >/dev/null
+    within 20 vpn_is_down "$PKG" || fail "the network part's tunnel did not go down: $VPN_READ"
+    start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top --ez start true >/dev/null
+    within 25 vpn_up || fail "the network part's tunnel did not come up again: $VPN_READ"
+    routes_settled "$PKG" || fail "the tunnel's routes were not made whole again"
+}
 account_of_four_servers() {
     local began=$SECONDS
     account_lab_on
@@ -139,12 +148,7 @@ account_of_four_servers() {
     echo "ok: one server of three answered, and the page says that data came back for the app, names nobody and no place, and advises turning the VPN off with what that shows"
 
     # The VPN off and on again: nothing of before is held, and the page says since when.
-    # The app's page stands on the network screen, in its task: a plain start brings that task forward as it is, and the word to stop reaches nobody (CI run 53266696070).
-    start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top --ez stop true >/dev/null
-    within 20 vpn_is_down "$PKG" || fail "the network part's tunnel did not go down: $VPN_READ"
-    start_w -n "$PKG/$NETWORK_SCREEN" --activity-clear-top --ez start true >/dev/null
-    within 25 vpn_up || fail "the network part's tunnel did not come up again: $VPN_READ"
-    routes_settled "$PKG" || fail "the tunnel's routes were not made whole again"
+    account_vpn_anew
     account_lab_names
     account_try refuses "$ACCOUNT_REFUSES" 'failed: .*refused'
     account_try closes "$ACCOUNT_CLOSES" 'no pong$'
@@ -171,6 +175,8 @@ account_of_four_servers() {
     account_first "This app tried 3$ACCOUNT_NEAR"
     account_blames_nobody
     account_lab_off
+    # This computer's address has the servers' names in the engine, and the steps after this one look for it by its number.
+    account_vpn_anew
     account_leave
     echo "ok: a server that says nothing is the third ($((SECONDS - began)) s for all three)"
 }
