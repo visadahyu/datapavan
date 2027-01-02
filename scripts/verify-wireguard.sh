@@ -40,6 +40,8 @@ HOST=10.0.2.2
 . "$ROOT/scripts/host-ports.sh"
 # shellcheck source=scripts/emulator-networks.sh
 . "$ROOT/scripts/emulator-networks.sh"
+# shellcheck source=scripts/app-account.sh
+. "$ROOT/scripts/app-account.sh"
 PEER_DIR="$ROOT/spikes/wireguard-core/peer"
 compose=(docker compose -f "$PEER_DIR/compose.yaml" -f "$PEER_DIR/compose.publish.yaml")
 WORK="$(mktemp -d)"
@@ -354,6 +356,8 @@ if sdk_below 30; then
     echo "ok: Android 10: with the peers not answering, the resolver's lookups went by the encrypted way (encrypted tool plain failed: $(unnamed_counts))"
 fi
 echo "ok: with the peers not answering, the routed apps' packets$(sdk_below 30 || echo ' and lookups') waited, past the tunnel saying so, and nothing of theirs left directly"
+# What the app's page says of it meanwhile (ADR 0073).
+account_of_a_dead_tunnel
 for service in peer peer2; do in_peer "$service" wg set wg0 listen-port 51820; done
 back=""
 for _ in $(seq 1 6); do

@@ -80,6 +80,8 @@ LAB="$ROOT/scripts/dnslab.sh"
 . "$ROOT/scripts/emulator-networks.sh"
 # shellcheck source=scripts/only-odoh.sh
 . "$ROOT/scripts/only-odoh.sh"
+# shellcheck source=scripts/app-account.sh
+. "$ROOT/scripts/app-account.sh"
 
 ONLY="${DNSLAB_ONLY:-}"
 case $ONLY in "" | odoh) ;; *) echo "DNSLAB_ONLY is odoh or unset, not $ONLY" >&2; exit 2 ;; esac
@@ -600,6 +602,8 @@ expect "strict, every way down: the app gets no address" "$(lookup "$name")" fai
 asked resolver "$name" "$resolver_mark" && fail "strict: the network's resolver saw $name"
 [[ "$(way)" == failing* ]] || fail "strict: the state does not say failing: $(way)"
 ok "strict sent nothing to the network's resolver, and the network part's state says $(way)"
+# What an app's page says of it meanwhile (ADR 0073).
+account_without_names
 expect "strict: a local name still goes to the network's resolver" "$(lookup printer.home.arpa)" 192.168.1.50
 
 # The fallback's.
