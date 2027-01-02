@@ -64,6 +64,16 @@ internal object OwnFilter {
     }
 
     /**
+     * Whether a page says that Android holds Datapavan's own packets back (ADR 0073), where it was said [before] a look that [said] this: as the notice, once a second look in
+     * a row says so ([again]), and no longer once one is clear. One that cannot tell changes nothing. Unlike the notice it does not go once it was told.
+     */
+    fun stands(said: Said, again: Boolean, before: Boolean): Boolean = when (said) {
+        Said.CLEAR -> false
+        Said.HELD -> before || again
+        Said.UNKNOWN -> before
+    }
+
+    /**
      * Whether the user has been told in this run of the tunnel, [before] a look and after what it made of the notice, [shown]. Not
      * where Android shows none of Advanced's notifications, which is what [reaches] says: a user who allows them meanwhile is told at
      * the next look.

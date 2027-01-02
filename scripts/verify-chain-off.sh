@@ -5,14 +5,19 @@
 # connection shows there only, for its window, and is logged with its address only with "Log where apps connect ..." on. Then an
 # app is left out of the tunnel on the screen (ADR 0041): the network part sets its tunnel up again, the app reaches the server and
 # the network part no longer sees it; taken back, the network part sees it again. Last ADR 0047's profile, turned on while the
-# chain is on and that switch stored on. Nothing is left running, and the tool is uninstalled.
+# chain is on and that switch stored on. Before all of it, and once an app goes through the tool, the page "This app does not work"
+# and what it says that Datapavan saw (ADR 0073, scripts/app-account.sh). Nothing is left running, and the tool is uninstalled.
 #
 #   scripts/verify-chain-off.sh [path/to/Datapavan-Advanced-debug.apk]
 # shellcheck source=scripts/chain-check.sh
 . "$(dirname "${BASH_SOURCE[0]}")/chain-check.sh"
+# shellcheck source=scripts/app-account.sh
+. "$ROOT/scripts/app-account.sh"
 
 # The screens in English, as every step below reads them.
 adb shell cmd locale set-app-locales "$PKG" --locales en-US >/dev/null 2>&1 || true
+# First, while nothing else has passed: it counts an app's places. It ends with the VPN off and on again.
+account_of_four_servers
 grep -q "log-retention 1 set" <<<"$(dump log-retention 1)" || fail "the log's retention was not set"
 grep -q 'activity-read true' <<<"$(dump activity-read)" || fail "the tracker of the apps' states did not read"
 # The tool's own row while it is not chained (the proxy record's unit D, R10; audit-D m14): no chain is on, and the test tool
@@ -148,6 +153,7 @@ chained_again() {
 }
 within 30 chained_again || fail "with the chain on again, the workload app's request did not go through the tool"
 echo "ok: the chain is on again, the workload app's request going through the tool"
+account_beside_the_tool
 
 # ADR 0047's profile (W9, part 3; ADR 0046 decision 3, ADR 0052 R3), turned on while the tunnel runs with "Log where apps
 # connect ..." stored on (the audit's critical 1): the switch is handed as off at once, so that no chained destination is

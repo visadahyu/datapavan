@@ -220,6 +220,10 @@ data_gates() {
     # The steps of "Only Oblivious DoH" that the review of 2026-12-26 found no phone had seen fail on a phone that says nothing, or
     # too much, or that cannot be read: with a phone made up for the test and a fault of its own each time. Half a minute.
     "$ROOT/scripts/only-odoh-test.sh" || red "$LINENO"
+    # What the page "This app does not work" says that Datapavan saw (ADR 0073), as the chain's second check reads it: on screens made up for the test; and
+    # the four servers that an app tries there.
+    "$ROOT/scripts/app-account-test.sh" || red "$LINENO"
+    python3 -I "$ROOT/scripts/account-lab.py" --self-test || red "$LINENO"
     # An element is tapped once it is whole on the screen (adb-ui.sh's tap_whole_id), one that the dump has with an empty place
     # below the foot among them (CI run 52101487227).
     "$ROOT/scripts/tap-whole-test.sh" || red "$LINENO"

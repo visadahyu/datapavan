@@ -241,6 +241,8 @@ internal fun NowScreen(
     /** From an app's history, the network screen, where its way and the names' way are set. */
     onNetwork: () -> Unit = {},
     onAsk: (Int?) -> Unit = {},
+    /** From an app's history: what Datapavan saw of it is asked for, or asked for again (ADR 0073). */
+    onLook: () -> Unit = {},
     /** The history of an app that is marked and has no row: by its UID, at the day of the mark. */
     onMarked: (Int, Int) -> Unit = { _, _ -> },
 ) {
@@ -285,7 +287,7 @@ internal fun NowScreen(
             BackHandler(onBack = onCloseHistory)
             HistoryScreen(
                 history, view.groups[history.app.uid], view.trackers, view.companies, onDay, onCloseHistory, backWords(view.week != null || view.sensors.asked != null), view.tunnelNames, onLogSwitch,
-                view.blocking, blockingActions, view.proxies, view.choices, onChoice, onToolChoice, view.sensors, onOnly, onNetwork, onAsk,
+                view.blocking, blockingActions, view.proxies, view.choices, onChoice, onToolChoice, view.sensors, onOnly, onNetwork, onAsk, onLook,
             )
         } else if (view.sensors.asked != null) {
             // Before the week, from whose apps' pages it opens too: Back leads there again.

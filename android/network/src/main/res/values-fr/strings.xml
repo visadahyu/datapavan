@@ -1859,7 +1859,6 @@
     <string name="internet_refused_unnamed">Refusée : Android n\'a nommé aucune appli pour elle, et vous aviez limité l\'accès à Internet d\'une appli.</string>
     <string name="not_working">Cette appli ne fonctionne pas</string>
     <string name="not_working_try">Ces réglages que vous avez faits peuvent empêcher une appli de fonctionner. Le plus probable vient en premier. Changez-en un, puis essayez de nouveau l\'appli.</string>
-    <string name="not_working_nothing">Pour autant que Datapavan puisse le savoir, rien de ce que vous y avez réglé n\'arrête cette appli. Pour vous en assurer, désactivez un instant le VPN de Datapavan et essayez l\'appli. Tant qu\'il est désactivé, aucun de vos choix ne s\'applique. Si l\'appli ne fonctionne toujours pas, la cause est probablement ailleurs.</string>
     <string name="not_working_trackers">Datapavan bloque les traceurs dans cette appli. Certaines applis cessent de fonctionner quand un traceur ne répond pas.</string>
     <string name="not_working_tool">Cette appli passe par votre outil de contournement. Si l\'outil ne répond pas, l\'appli n\'a pas Internet. Vous pouvez faire passer l\'appli par une autre voie.</string>
     <string name="not_working_tunnel">Cette appli passe par la configuration WireGuard %1$s. Si le serveur de cette configuration ne répond pas, l\'appli n\'a pas Internet. Vous pouvez faire passer l\'appli par une autre voie.</string>

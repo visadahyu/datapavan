@@ -177,9 +177,9 @@ time, and every release costs an offline signing session and texts reviewed in e
    Never: storing a provider's password or account number, driving its sign-in page, or solving its CAPTCHAs.
 5. **A check of the user's own network, in three steps** (proposed on 2026-12-15; made the main subject of the release after 0.3.0 by the
    maintainer on 2026-12-27, and cut into steps on 2027-01-02, after an audit; only the first is in that release):
-   - **First, in the release after 0.3.0: no packet sent.** The page "This app does not work" says what Datapavan saw of the app's own
-     connections: how many got no answer, were refused, or ended right after the app's first message, and what Datapavan itself refused. A
-     fact with a count, never a culprit.
+   - **First, in the release after 0.3.0: no packet sent.** The page "This app does not work" says what Datapavan saw of the app
+     ([ADR 0073](docs/decisions/0073-what-datapavan-saw-of-an-app.md)): from how many of the places it tried data came back, whether it came back
+     for other apps, what holds for the whole phone, and what Datapavan itself refused. Never a culprit.
    - **Later, one look at a tap,** about what a visit does: the phone's own resolver and an encrypted one asked for one name, and the addresses
      opened once. It finds a false answer.
    - **Later, a closer look:** another name sent to the same address, in an order drawn by chance, which shows whether an end hangs on the

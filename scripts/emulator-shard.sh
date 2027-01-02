@@ -71,6 +71,9 @@ checks_of() {
         # that screen longer, and on Android 10 it took 38 minutes by itself. Its second half, with the chain off, an app left out
         # and the profile, has a shard of its own since run 51979512863, where Android 10 took the whole past 44 minutes again.
         chain) echo verify-chain.sh ;;
+        # Since ADR 0073 it also reads the page "This app does not work" four times (scripts/app-account.sh), some six minutes by reckoning: the shard took 16 to
+        # 22 minutes of its 44 before it (run 53196155096), and it has the app, the tool and the chain that the page is asked about. The wireguard and dns
+        # shards, with 19 to 29 and 11 to 13 minutes, read it once each, a minute or so.
         chain-off) echo verify-chain-off.sh ;;
         # The network part's live counters by the apps' states, its connection log, and its release build as users get
         # it: out of the network shard since W9 parts 3 and 3b, whose CI run (46591677927) reached the emulator step's 35

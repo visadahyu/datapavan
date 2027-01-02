@@ -1802,7 +1802,6 @@
     <string name="internet_refused_unnamed">Abgelehnt: Android hat ihr keine App zugeordnet, und Sie hatten den Internetzugriff einer App eingeschränkt.</string>
     <string name="not_working">Diese App funktioniert nicht</string>
     <string name="not_working_try">Diese Einstellungen von Ihnen können verhindern, dass eine App funktioniert. Die wahrscheinlichste steht zuerst. Ändern Sie eine und probieren Sie die App dann noch einmal aus.</string>
-    <string name="not_working_nothing">Soweit Datapavan erkennen kann, hält nichts, was Sie darin eingestellt haben, diese App auf. Um sicherzugehen, schalten Sie das VPN von Datapavan einen Moment lang aus und probieren Sie die App aus. Solange es aus ist, gilt nichts von dem, was Sie gewählt haben. Wenn die App immer noch nicht funktioniert, liegt die Ursache wahrscheinlich woanders.</string>
     <string name="not_working_trackers">Datapavan blockiert Tracker in dieser App. Manche Apps funktionieren nicht mehr, wenn ein Tracker nicht antwortet.</string>
     <string name="not_working_tool">Diese App geht über Ihr Umgehungs-Tool. Wenn das Tool nicht antwortet, hat die App kein Internet. Sie können die App über einen anderen Weg leiten.</string>
     <string name="not_working_tunnel">Diese App geht über die WireGuard-Konfiguration %1$s. Wenn der Server dieser Konfiguration nicht antwortet, hat die App kein Internet. Sie können die App über einen anderen Weg leiten.</string>

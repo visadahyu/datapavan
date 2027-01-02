@@ -1857,7 +1857,6 @@
     <string name="internet_refused_unnamed">Rechazada: Android no indicó ninguna app para ella, y habías limitado el acceso a internet de una app.</string>
     <string name="not_working">Esta app no funciona</string>
     <string name="not_working_try">Estos ajustes tuyos pueden impedir que una app funcione. El más probable va primero. Cambia uno y vuelve a probar la app.</string>
-    <string name="not_working_nothing">Hasta donde Datapavan puede saber, nada de lo que configuraste en él detiene esta app. Para asegurarte, desactiva la VPN de Datapavan un momento y prueba la app. Mientras está desactivada, no se aplica ninguna de tus elecciones. Si la app sigue sin funcionar, la causa probablemente está en otra parte.</string>
     <string name="not_working_trackers">Datapavan bloquea rastreadores en esta app. Algunas apps dejan de funcionar cuando un rastreador no responde.</string>
     <string name="not_working_tool">Esta app pasa por tu herramienta para eludir bloqueos. Si la herramienta no responde, la app no tiene internet. Puedes enviar la app por otra vía.</string>
     <string name="not_working_tunnel">Esta app pasa por la configuración de WireGuard %1$s. Si el servidor de esa configuración no responde, la app no tiene internet. Puedes enviar la app por otra vía.</string>

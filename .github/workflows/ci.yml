@@ -449,8 +449,9 @@ jobs:
   #   destinations, each flow's owner, a network switch, scripts/verify-network.sh);
   # - chain: its chaining through a test tool's SOCKS5 proxy on the phone (the tool found, TCP, UDP and lookups through it, a
   #   wrong password refused, nothing direct once it stops, scripts/verify-chain.sh);
-  # - chain-off: the tool's own row while no app goes through it, an app left out of the VPN and taken back, and the profile
-  #   turned on while the chain is on (scripts/verify-chain-off.sh);
+  # - chain-off: what the page "This app does not work" says that Datapavan saw (ADR 0073, scripts/app-account.sh), the tool's own
+  #   row while no app goes through it, an app left out of the VPN and taken back, and the profile turned on while the chain is on
+  #   (scripts/verify-chain-off.sh);
   # - activity: the network part's live counters by the apps' states (scripts/verify-activity.sh), its connection log
   #   (flows with their bytes, no destination in the clear or in logcat, an earlier day shut while the screen is
   #   locked, the wipe, scripts/verify-log.sh), and its release build as users get it (traffic through it, each flow's
@@ -479,7 +480,8 @@ jobs:
   #   (ADR 0047, scripts/verify-import-locked.sh), which needs no WireGuard server; some 20 minutes, which neither the
   #   wireguard shard nor the blocking one has left;
   # - dns: the network part's encrypted resolver for the apps that go directly, against the DNS lab's resolvers on the
-  #   runner (W8, part 1, ADR 0042, scripts/verify-dns.sh), a skip failing;
+  #   runner (W8, part 1, ADR 0042, scripts/verify-dns.sh), and what an app's page says while names have no answer (ADR 0073,
+  #   scripts/app-account.sh), a skip failing;
   # - proxies: apps' built-in proxies named, against the proxy lab's SOCKS5, HTTP and MTProto proxies on the runner (W8,
   #   part 2a, ADR 0052, scripts/verify-proxies.sh), a skip failing; then the tool's port taken by the project's port
   #   stranger while the tool is stopped, no byte of the chain's sessions reaching it and the search not taking its

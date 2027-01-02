@@ -41,4 +41,97 @@
     <string name="import_compare_code">If the page where this code was made shows the server\'s address too, compare them. Or ask whoever gave it to you.</string>
     <!-- At the foot of that page while it can be scrolled further. "Save" is the button's label (import_save). -->
     <string name="import_more_below">More below. Save is at the end.</string>
+
+    <!-- ADR 0073: the page "This app does not work" says what Datapavan saw of the app's connections, and never why. Please name no cause and nobody: not "blocked",
+         "filtered" or "censored", but where Datapavan itself refused something. The page is made once and stands still, with its time beside it.
+
+         First, what holds for the whole phone. This one: no Wi-Fi and no mobile data. -->
+    <string name="saw_no_network">This phone is on no network now, so no app gets an answer. Turn on Wi-Fi or mobile data, then look again.</string>
+    <!-- Android's own word, and told as that: a hotel's or a train's network that wants a name, a click or money first. -->
+    <string name="saw_sign_in">Android says that this network wants you to sign in first. Until you do, apps may get no answer. You can sign in from Android\'s own message, or from the phone\'s Wi-Fi settings.</string>
+    <!-- Android asks a server of its own whether a network has internet. A network can stop that question alone, or let it alone through. -->
+    <string name="saw_no_internet">Android found no internet on this network. That is Android\'s word: it asks one server, and a network can stop just that. Try another network if you can.</string>
+    <!-- In its place where the user set a Private DNS provider in Android's settings: names then go to that provider alone, and Android calls no network good while the provider does not
+         answer. It may also be the network itself, so please keep "could not confirm" and "If". "Private DNS" as Android's own settings call it in your language. -->
+    <string name="saw_provider">Android could not confirm that this network has internet. You set a Private DNS provider in Android. If that provider does not answer here, no app finds its servers. You can change it in the phone\'s network settings.</string>
+    <!-- %1$s: a time of day. "Your own way": the user chose how names are looked up, and allowed no other way. "Below": the same page, further down. -->
+    <string name="saw_names">Since %1$s, names have had no answer, for every app that goes directly. Without them, apps cannot find their servers. You allow only your own way for names. You can change that below.</string>
+    <!-- The same where Android sends the names of all apps to one provider, whose own address it cannot get now. -->
+    <string name="saw_names_all">Since %1$s, names have had no answer, for every app. Without them, apps cannot find their servers. You allow only your own way for names. You can change that below.</string>
+    <!-- %1$s: the name of a WireGuard configuration. The next line says what is wrong with it, such as "The server does not answer." -->
+    <string name="saw_tunnel">This app goes through the WireGuard configuration %1$s:</string>
+
+    <!-- Then what Datapavan itself refused this app. Under each stands the button that undoes it. -->
+    <string name="saw_refused_internet">Datapavan itself kept this app from the internet, because you limited it.</string>
+    <string name="saw_refused_trackers">Datapavan itself refused connections of this app to trackers. Some apps stop when a tracker does not answer.</string>
+    <!-- The same where it was the name of a tracker that got no address. Datapavan knows that it was so, and not when: please write no time. The button that undoes it stands further down. -->
+    <string name="saw_refused_names">Datapavan itself gave this app no address for some trackers.</string>
+
+    <!-- Then the app. An "address on the internet" is a server that it tried, such as example.org, counted once, however many connections there were. "No data came back": nothing at
+         all arrived from there. Please do not write that it was refused, blocked or stopped. Each of these two is followed by one of the sentences after them. -->
+    <plurals name="saw_addresses">
+        <item quantity="one">This app tried %1$d address on the internet.</item>
+        <item quantity="other">This app tried %1$d addresses on the internet.</item>
+    </plurals>
+    <!-- The same where one of them is in the user's own home or office network, such as a printer. -->
+    <plurals name="saw_addresses_near">
+        <item quantity="one">This app tried %1$d address.</item>
+        <item quantity="other">This app tried %1$d addresses.</item>
+    </plurals>
+    <!-- After one of the two before it: of one address, of all of them, and of some. -->
+    <string name="saw_none_of_one">No data came back from there.</string>
+    <string name="saw_none_of_all">No data came back from any of them.</string>
+    <plurals name="saw_silent">
+        <item quantity="one">From %1$d of them no data came back.</item>
+        <item quantity="other">From %1$d of them no data came back.</item>
+    </plurals>
+    <string name="saw_back_from_one">At some time in these minutes, data came back from there.</string>
+    <string name="saw_back_from_each">At some time in these minutes, data came back from each of them.</string>
+    <!-- With no number. "In these minutes": of when it is stands right below. Data may have come back at first and not since. -->
+    <string name="saw_back">At some time in these minutes, data came back for this app.</string>
+    <string name="saw_none_back">No data came back for this app.</string>
+    <!-- After each sentence that says that data came back. -->
+    <string name="saw_not_works">That does not mean that it works now.</string>
+    <!-- %1$s: a time of day. Nothing came in for this app since then, whether it tried or not. -->
+    <string name="saw_nothing">Since %1$s, Datapavan has seen no data arrive for this app. Open the app, try again, then look again.</string>
+    <!-- The same where something stands above it that Datapavan refused this app. -->
+    <string name="saw_nothing_beside">Apart from that, Datapavan has seen no data arrive for this app since %1$s. Open the app, try again, then look again.</string>
+    <!-- UDP is a way of sending that video calls and games use, among others. Many such messages expect no answer, so silence there says little. -->
+    <string name="saw_udp_alone">This app sent data in a way that does not always get an answer (UDP). Nothing came back.</string>
+    <!-- After "No data came back from any of them". -->
+    <string name="saw_udp">It also sent data in a way that does not always get an answer (UDP). That is not counted here.</string>
+    <!-- The time that all of this is of. %1$s: the time of day at which the page was made, or "Look again" was tapped. -->
+    <string name="saw_ten_minutes">Datapavan saw this in the ten minutes before %1$s.</string>
+    <!-- From when to when, where it is less than ten minutes: Datapavan began to watch only then. -->
+    <string name="saw_between">Datapavan saw this from %1$s to %2$s.</string>
+    <string name="saw_short">Datapavan began to watch less than a minute ago.</string>
+    <!-- A server that says nothing: the app waits, and Datapavan knows it only once the wait is over. -->
+    <string name="saw_late">A try that nobody answers shows here only after up to two minutes.</string>
+    <string name="saw_late_tunnel">Through a WireGuard configuration, a try that nobody answers may not show here.</string>
+    <!-- On an Android 10, in place of all that is said of the app. -->
+    <string name="saw_unasked">Until the phone restarts, Datapavan does not ask Android which app a connection belongs to. So it cannot say what it saw of this app.</string>
+    <!-- Some apps of one maker share a number in Android, and nobody can tell them apart by it. This app is one of them. -->
+    <string name="saw_together">Android counts some apps of one maker together. This is of all of them.</string>
+    <!-- Other apps in the same minutes. "The same way": directly, through the circumvention tool, or through the same WireGuard configuration. It is known that it was so at some time, and not
+         when: the network may have stopped for them too since then. -->
+    <string name="saw_others_back">At some time in these minutes, data came back for other apps that go the same way. It may have stopped since.</string>
+    <string name="saw_others_none">In these minutes, other apps that go the same way tried too, and no data came back for them.</string>
+    <!-- The last of what Datapavan saw, in one of four forms: as it is; where settings of the user's stand below it on the page; and both where something stands above it that Datapavan
+         refused this app. -->
+    <string name="saw_cannot_tell">The network, the app\'s server, a tool or the app itself can be the cause. Datapavan cannot tell which.</string>
+    <string name="saw_cannot_tell_below">The network, the app\'s server, a tool, the app itself or one of your settings below can be the cause. Datapavan cannot tell which.</string>
+    <string name="saw_cannot_tell_beside">Apart from what Datapavan refused, the network, the app\'s server, a tool or the app itself can be the cause. Datapavan cannot tell which.</string>
+    <string name="saw_cannot_tell_beside_below">Apart from what Datapavan refused, the network, the app\'s server, a tool, the app itself or one of your settings below can be the cause. Datapavan cannot tell which.</string>
+    <!-- A button: all of it is made anew, for now. -->
+    <string name="saw_again">Look again</string>
+
+    <!-- Then the settings, and what helps to find out. The first of these two stands where turning the VPN off undoes nothing that the user chose: it is not_working_nothing of the earlier
+         translations, with what the network then sees. The second stands where it would. -->
+    <string name="not_working_vpn_off">As far as Datapavan can tell, nothing that you set in it stops this app. To be sure, turn Datapavan\'s VPN off for a moment and try the app. While it is off, none of your choices holds, and the network can see the names that your apps look up. If the app still does not work, the cause is probably somewhere else.</string>
+    <string name="not_working_no_setting">As far as Datapavan can tell, nothing that you set in it stops this app.</string>
+    <string name="not_working_other_network">Try the app on another network too: mobile data in place of Wi-Fi, or the other way round. Then you know whether it is only this network.</string>
+    <!-- "Its operator": whoever runs the servers of the user's circumvention tool. -->
+    <string name="not_working_through_tool">You can also send this app through your circumvention tool for a moment. The tool\'s operator then sees where the app connects.</string>
+    <!-- "Apps and the VPN" is the label left_out_title, to the letter. The last sentence says why the page does not advise turning the VPN off. -->
+    <string name="not_working_leave_out">To be sure, leave this one app out of Datapavan\'s VPN for a moment and try it. You find that on the network screen, under \"Apps and the VPN\". While it is out, none of your choices holds for it, and the network sees where it connects. Turning the whole VPN off would uncover your other apps too.</string>
 </resources>

@@ -91,6 +91,8 @@ moments late, and the screen's words for the choice say so. A Wi-Fi that is a ph
 choice, so that one forgotten for months is found.
 
 (c) **"This app does not work":** its page puts the choices in the order in which they may be the cause (this one, a tracker blocked in it, traffic Android names no app for, the way it goes, the resolver), each with its own undo.
+Since ADR [0073](0073-what-datapavan-saw-of-an-app.md) it says before them what Datapavan saw of the app's connections, and it advises turning the VPN off only where no app's way and
+no choice of the user's would go with it, and says what the network can see then.
 
 (d) **Said where it matters:** before the first limit, that whoever put the app on the phone may notice; and while the VPN is off, that the choice does not hold now.
 

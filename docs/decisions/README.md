@@ -85,6 +85,7 @@ point 5), and holds them.
 | [0070](0070-apps-installed-from-now-on.md) | Apps installed from now on: the user's choice of internet holds from an app's first packet | Accepted |
 | [0071](0071-the-verifier.md) | The Verifier: a second phone checks what this phone's hardware says | Accepted |
 | [0072](0072-a-providers-wireguard-file.md) | A provider's WireGuard file: a shorter way in, and the copy left behind | Accepted |
+| [0073](0073-what-datapavan-saw-of-an-app.md) | "This app does not work" says what Datapavan saw: whether data came back, and never why not | Accepted |
 
 ## Template
 
