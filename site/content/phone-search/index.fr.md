@@ -42,7 +42,7 @@ ce que vous avez fait ni de ce qu’ont fait les autres applis.
   jusqu’à ce que l’écran s’éteigne.
 - Quand l’écran s’éteint, les écrans de Datapavan se ferment, et rien d’une appli que vous avez consultée ne réapparaît.
 - À partir d’Android 14, il se peut qu’Android n’annonce que plus tard à une appli en arrière-plan que l’écran s’est
-  éteint. Ces deux choses se produisent alors quand vous rouvrez Datapavan ou quand Android y met fin, ce
+  éteint. Ces deux choses se produisent alors quand vous rouvrez Datapavan ou quand Android le ferme, ce
   qui peut arriver des heures plus tard.
 - Datapavan disparaît de la liste des applis récentes dès que vous le quittez.
 - Dans Datapavan Basic, les téléphones que vous le laissez mémoriser lors d’une vérification avec un second téléphone

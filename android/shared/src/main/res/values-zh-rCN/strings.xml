@@ -8,7 +8,7 @@
     <string name="profile_sets_this">此项由“不在这部手机上保留任何内容”设定。</string>
     <string name="profile_costs_title">有何代价</string>
     <string name="profile_costs">没有历史记录。通过计划所做的更改，您只能在屏幕关闭之前撤销。每次检查您的应用时，都会重新读取每个应用。在一部装有约 400 个应用（包括 Android 自身的应用）的 2019 年中端手机上，每次大约需要 15 秒；在安装或更新后的最初几次启动时，最多需要大约 20 秒。应用越多，耗时越长。</string>
-    <string name="profile_costs_late">此版本的 Android 可能稍后才会告知后台应用屏幕已关闭。这时，本应在屏幕关闭时清除的内容会一直保留，直到您下次打开 Datapavan 或 Android 结束它，这可能是数小时之后。</string>
+    <string name="profile_costs_late">此版本的 Android 可能要过一段时间才会告知后台应用屏幕已关闭。这时，本应在屏幕关闭时清除的内容会一直保留，直到您下次打开 Datapavan 或 Android 结束它，这可能是数小时之后。</string>
     <string name="profile_costs_advanced">每次您回到 Datapavan Advanced 时，它都会要求输入它自己的密码。连接日志不保留任何内容。</string>
     <string name="profile_tool_servers">在您用来绕过网络限制的工具运行期间，Now 会显示它连接到哪里；在屏幕关闭之前，一直显示到每次连接结束后十分钟：它的服务器、网桥和中继，以及它为您设置为通过它连接的应用直接访问的网站。这些内容受 Datapavan Advanced 自己的密码保护。得到密码的人能看到它们，还可能让某个网桥或服务器被封锁，影响所有使用它的人。“忘记密码”会先删除 Datapavan 保存的内容，随后直到 VPN 关闭，Now 都不显示任何内容。此后，设置新密码的人可以再次看到您的工具连接到哪里。</string>
     <string name="profile_limits">任何拿到您已解锁手机的人，仍然可以看到 Datapavan 已安装，以及这个开关已开启。</string>
