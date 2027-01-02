@@ -320,9 +320,16 @@ so you can still undo a change until the screen turns off.</li>
 <li>On Android 14 and later, Android may tell an app in the background only later that the screen turned off. Both of
 these then happen when you next open Datapavan or when Android ends it, which can be hours later.</li>
 <li>Datapavan leaves the list of recent apps once you leave it.</li>
+<li>In Datapavan Basic, the phones that you let it remember from a check from a second phone stay in memory only, and go
+at the same moment as the plan&rsquo;s history. Turning the setting on deletes those that it remembered before.</li>
 <li>Keyboards are asked not to learn from what you type in Datapavan. Some keyboards ignore this.</li>
 <li>A value you copy, such as a fingerprint or a password, is marked as sensitive, so that the clipboard&rsquo;s preview
 does not show it (Android 13 and later).</li>
+<li>No other phone can recognise this one at a later check from a second phone. Whoever checks this phone gets an answer
+for that one time. If you let a phone recognise this one before, turning this on ends that, and at its next check
+that phone says that it does not recognise this one. The page with the digits looks the same with this setting on
+and off. But if somebody wants you to tap &ldquo;Let that phone recognise this one&rdquo;, the next page says that this phone
+cannot do that. So someone who insists, or who checks often, can guess that the setting is on.</li>
 </ul>
 <p><strong>In Datapavan Advanced</strong>, also:</p>
 <ul>
@@ -336,16 +343,21 @@ of it is recorded.</li>
 <li>The summary notification is off. Datapavan Advanced then shows a notification only to tell you something about its
 VPN, such as apps held until you unlock the phone: it names no app or tool, and the lock screen shows only its title.
 The Quick Settings tile shows only on or off.</li>
+<li>The page &ldquo;The last seven days&rdquo; and the letter to an app&rsquo;s maker are not there, since both are made from what was
+recorded.</li>
+<li>If you chose what newly installed apps may do, the list by which Datapavan knows a new app stays in memory only. An
+app that you install while Datapavan Advanced&rsquo;s VPN is off then counts as one that was there before, and your choice
+for new apps does not hold for it.</li>
 </ul>
 <p><strong>What it keeps</strong>, because it cannot work without it:</p>
 <ul>
 <li>the switch itself, your appearance and language settings, and the data packs, which are public lists;</li>
-<li>in Datapavan Advanced: the apps you send through your circumvention tool and the password Datapavan made for it,
-the apps you leave out of Datapavan&rsquo;s VPN, tracker blocking&rsquo;s settings and the trackers you allowed, your DNS
-settings, and the choice to send apps through a network&rsquo;s own proxy. You see them only after entering Datapavan
-Advanced&rsquo;s code, and &ldquo;Delete everything now&rdquo; deletes them. They are kept in one file, encrypted under a key that
-Android&rsquo;s keystore keeps, so a copy of the phone&rsquo;s files shows nothing of them unless whoever made it can run code
-as Datapavan Advanced on that phone;</li>
+<li>in Datapavan Advanced: the apps you send through your circumvention tool and the password Datapavan made for it, the
+apps you leave out of Datapavan&rsquo;s VPN, tracker blocking&rsquo;s settings and the trackers you allowed, which apps you gave
+less internet and what you chose for new ones, your DNS settings, and the choice to send apps through a network&rsquo;s
+own proxy. You see them only after entering Datapavan Advanced&rsquo;s code, and &ldquo;Delete everything now&rdquo; deletes them.
+They are kept in one file, encrypted under a key that Android&rsquo;s keystore keeps, so a copy of the phone&rsquo;s files shows
+nothing of them unless whoever made it can run code as Datapavan Advanced on that phone;</li>
 <li>in Datapavan Advanced, your WireGuard configurations, encrypted under a key in the phone&rsquo;s secure hardware that
 opens only while the phone is unlocked. If Datapavan starts again while the phone is locked, the apps that go
 through them wait until you unlock it.</li>
@@ -364,6 +376,8 @@ VPN, Android&rsquo;s VPN settings name it, even while it is off.</li>
 for ten minutes after each connection ends: its servers, bridges and relays, and the sites it reaches directly for
 the apps you send through it. This is behind Datapavan Advanced&rsquo;s own code. Someone who gets the code sees them, and
 could have a bridge or a server blocked for everyone who uses it.</li>
+<li><strong>That Datapavan Basic used the camera.</strong> If you check another phone and let Datapavan Basic read its codes with the
+camera, Android notes that, and from Android 12 on shows it in its settings for a while.</li>
 </ul>
 <p>It also costs a little: you can undo a change only until the screen turns off, each check of your apps reads every
 app again, and Datapavan Advanced asks for its code each time you come back to it. On a 2019 mid-range phone with about
@@ -378,6 +392,25 @@ open, so that a phone unlocked under pressure does not open it too. It is at lea
 never stored. It locks when the screen turns off and as soon as you leave its screens. After five wrong codes each try
 waits longer; nothing is deleted after wrong codes. It is not a fingerprint or a face on purpose: those are easier to
 force than a code. If you forget it, &ldquo;Forgot the code&rdquo; offers only to delete what it protects.</p>
+<h3 id="adding-a-wireguard-configuration-from-a-file">Adding a WireGuard configuration from a file</h3>
+<p>To choose a file, a picture or a photo, you leave Datapavan for a screen of Android&rsquo;s. Datapavan Advanced locks as you
+leave, and asks for its code before it shows what you chose.</p>
+<ul>
+<li><strong>While you choose, the list of recent apps can show Datapavan,</strong> with the names of your files or the camera&rsquo;s
+picture of the code. If you leave Android&rsquo;s screen with the Home button, it stays open behind until the phone&rsquo;s
+screen turns off.</li>
+<li><strong>Android&rsquo;s picture picker can cover only a part of Datapavan&rsquo;s page.</strong> Then Datapavan does not lock: it is still
+open beneath the picker, and asks for no code. Do not hand over the phone there.</li>
+<li><strong>In two cases Android&rsquo;s screen can still be open after the phone was locked and unlocked again:</strong> on Android 14 and
+later with Datapavan&rsquo;s VPN off, above all if you went to another app meanwhile; and where Android closed Datapavan
+to free memory. Whoever holds the unlocked phone can then see that you were choosing a file, and the names of your
+files. Datapavan itself stays locked. Go back from Android&rsquo;s screen before you put the phone down.</li>
+<li><strong>The file itself stays where your browser saved it, and it holds the private key.</strong> So does a picture of the code.
+Once the configuration&rsquo;s server answered for the first time, and while you are still on the page, Datapavan can
+offer to delete the file, if it lies in the phone&rsquo;s own storage. With this setting on, that offer seldom comes,
+since leaving the page ends it. Then delete the file or the picture yourself. A second download, a backup or a copy
+in a cloud stays.</li>
+</ul>
 <h2 id="uninstalling-before-a-search">Uninstalling before a search</h2>
 <p>To leave no trace of Datapavan at all, remove it before the phone is looked through and install it again afterwards
 from a source you trust. An APK file left in your downloads would be found too.</p>
@@ -412,9 +445,12 @@ restarts, it holds every app, so that none goes out directly, until you finish D
 first line says so once you type its code.</p>
 <p>Both editions also answer a <strong>panic app</strong>, such as <a href="https://guardianproject.info/code/panickit/">Ripple</a>, which can
 send a signal from a button or a shortcut. You connect it yourself, from the panic app, and confirm it in Datapavan;
-nothing connects it for you. Only the app you connected, checked by its package name and its signing certificate, can make Datapavan delete
-everything. A signal from any other app only locks Datapavan Advanced, and does nothing in Basic. Connecting a panic
-app always asks for Datapavan Advanced&rsquo;s code first, when one is set.</p>
+nothing connects it for you. Only the app you connected, checked by its package name and its signing certificate, can
+make Datapavan delete everything. If Keep nothing on this phone is off and you chose that the signal deletes
+everything, it also deletes the keys by which other phones recognise this one and, in Datapavan Basic, the phones that
+it remembers. At its next check, a phone that could recognise this one then says that it does not. Datapavan Basic and
+Datapavan Advanced each delete only their own. A signal from any other app only locks Datapavan Advanced, and does
+nothing in Basic. Connecting a panic app always asks for Datapavan Advanced&rsquo;s code first, when one is set.</p>
 <h2 id="deleting-in-front-of-someone">Deleting in front of someone</h2>
 <p>Datapavan has no second code that deletes everything, no decoy code that opens an empty app, and no deletion after
 wrong codes. With this setting on there is little left to delete at the moment of a search, and a deletion, if you

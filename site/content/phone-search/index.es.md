@@ -42,9 +42,18 @@ ningún historial de lo que hiciste tú ni de lo que hicieron otras apps.
   Entonces las dos cosas anteriores ocurren cuando vuelves a abrir Datapavan o cuando Android lo cierra, lo que puede
   ser horas después.
 - Datapavan desaparece de la lista de apps recientes en cuanto sales de él.
+- En Datapavan Basic, los teléfonos que le dejas recordar de una comprobación con un segundo teléfono se guardan solo
+  en la memoria, y desaparecen en el mismo momento que el historial del plan. Activar el ajuste borra los que
+  recordaba antes.
 - Se pide a los teclados que no aprendan de lo que escribes en Datapavan. Algunos teclados no lo respetan.
 - Un valor que copias, como una huella digital o una contraseña, se marca como confidencial, para que la vista previa
   del portapapeles no lo muestre (Android 13 y posteriores).
+- Ningún otro teléfono puede reconocer este en una comprobación posterior con un segundo teléfono. Quien comprueba
+  este teléfono recibe una respuesta solo para esa vez. Si antes dejaste que un teléfono reconociera este, activar
+  este ajuste le pone fin, y en su próxima comprobación ese teléfono dice que no reconoce este. La página con los
+  dígitos se ve igual con este ajuste activado o desactivado. Pero si alguien quiere que toques «Dejar que ese
+  teléfono reconozca este», la página siguiente dice que este teléfono no puede hacerlo. Así que alguien que insista,
+  o que haga comprobaciones a menudo, puede adivinar que el ajuste está activado.
 
 **En Datapavan Advanced**, además:
 
@@ -61,17 +70,22 @@ ningún historial de lo que hiciste tú ni de lo que hicieron otras apps.
   de algo sobre su VPN, como apps retenidas hasta que desbloquees el teléfono: no nombra ninguna app ni herramienta, y
   la pantalla de bloqueo solo muestra su título. El botón de Ajustes rápidos solo muestra si está activado o
   desactivado.
+- La página «Los últimos siete días» y la carta al desarrollador de una app no están, porque las dos se hacen a partir
+  de lo que se registró.
+- Si elegiste qué pueden hacer las apps recién instaladas, la lista con la que Datapavan distingue una app nueva se
+  guarda solo en la memoria. Una app que instales mientras la VPN de Datapavan Advanced está desactivada cuenta
+  después como una que ya estaba antes, y tu elección para las apps nuevas no se le aplica.
 
 **Lo que guarda**, porque no puede funcionar sin ello:
 
 - el propio interruptor, tus ajustes de apariencia e idioma, y los paquetes de datos, que son listas públicas;
 - en Datapavan Advanced: las apps que envías a través de tu herramienta para eludir bloqueos y la contraseña que
   Datapavan creó para ella, las apps que dejas fuera de la VPN de Datapavan, los ajustes del bloqueo de rastreadores y
-  los rastreadores que permitiste, tus ajustes de DNS, y la elección de enviar apps a través del propio proxy de una
-  red. Solo los ves después de introducir el código de Datapavan Advanced, y «Borrar todo ahora» los borra. Se guardan
-  en un solo archivo, cifrado con una clave que guarda el almacén de claves de Android, así que una copia de los
-  archivos del teléfono no muestra nada de ellos, salvo que quien la hizo pueda ejecutar código como Datapavan Advanced
-  en ese teléfono;
+  los rastreadores que permitiste, las apps a las que diste menos internet y lo que elegiste para las nuevas, tus
+  ajustes de DNS, y la elección de enviar apps a través del propio proxy de una red. Solo los ves después de
+  introducir el código de Datapavan Advanced, y «Borrar todo ahora» los borra. Se guardan en un solo archivo, cifrado
+  con una clave que guarda el almacén de claves de Android, así que una copia de los archivos del teléfono no muestra
+  nada de ellos, salvo que quien la hizo pueda ejecutar código como Datapavan Advanced en ese teléfono;
 - en Datapavan Advanced, tus configuraciones de WireGuard, cifradas con una clave, guardada en el hardware seguro del
   teléfono, que solo se abre mientras el teléfono está desbloqueado. Si Datapavan vuelve a iniciarse mientras el
   teléfono está bloqueado, las apps que pasan por ellas esperan hasta que lo desbloquees.
@@ -93,6 +107,8 @@ ningún historial de lo que hiciste tú ni de lo que hicieron otras apps.
   relés, y los sitios a los que llega directamente por las apps que envías a través de ella. Esto está protegido por
   el código propio de Datapavan Advanced. Quien consiga el código los ve, y podría hacer que se bloquee un puente o un
   servidor para todas las personas que lo usan.
+- **Que Datapavan Basic usó la cámara.** Si compruebas otro teléfono y dejas que Datapavan Basic lea sus códigos con
+  la cámara, Android lo anota y, desde Android 12, lo muestra en sus ajustes durante un tiempo.
 
 También tiene un pequeño coste: solo puedes deshacer un cambio hasta que se apaga la pantalla, cada comprobación de tus
 apps vuelve a leer todas las apps, y Datapavan Advanced te pide su código cada vez que vuelves a él. En un teléfono de
@@ -111,6 +127,27 @@ letras, y nunca se guarda. Se bloquea cuando se apaga la pantalla y en cuanto sa
 códigos incorrectos, cada nuevo intento tiene que esperar más; no se borra nada después de códigos incorrectos.
 Deliberadamente, no es una huella dactilar ni un rostro: es más fácil obligar a alguien a usarlos que a dar un código. Si lo olvidas,
 «Olvidé el código» solo ofrece borrar lo que protege.
+
+### Añadir una configuración de WireGuard desde un archivo
+
+Para elegir un archivo, una imagen o una foto, sales de Datapavan a una pantalla de Android. Datapavan Advanced se
+bloquea cuando sales, y pide su código antes de mostrar lo que elegiste.
+
+- **Mientras eliges, la lista de apps recientes puede mostrar Datapavan,** con los nombres de tus archivos o la imagen
+  del código que ve la cámara. Si sales de la pantalla de Android con el botón de inicio, queda abierta detrás hasta
+  que se apague la pantalla del teléfono.
+- **El selector de imágenes de Android puede tapar solo una parte de la página de Datapavan.** Entonces Datapavan no
+  se bloquea: sigue abierto debajo del selector y no pide ningún código. No entregues el teléfono en ese momento.
+- **En dos casos, la pantalla de Android puede seguir abierta después de que el teléfono se bloqueara y se
+  desbloqueara de nuevo:** en Android 14 y posteriores con la VPN de Datapavan desactivada, sobre todo si entretanto
+  fuiste a otra app; y cuando Android cerró Datapavan para liberar memoria. Entonces, quien tenga en la mano el
+  teléfono desbloqueado puede ver que estabas eligiendo un archivo, y los nombres de tus archivos. Datapavan en sí
+  sigue bloqueado. Vuelve atrás desde la pantalla de Android antes de dejar el teléfono.
+- **El archivo en sí se queda donde lo guardó tu navegador, y contiene la clave privada.** También la contiene una
+  imagen del código. Una vez que el servidor de la configuración haya respondido por primera vez, y mientras sigas en
+  la página, Datapavan puede ofrecerte borrar el archivo, si está en el almacenamiento del propio teléfono. Con este
+  ajuste activado, ese ofrecimiento aparece rara vez, porque salir de la página le pone fin. En ese caso, borra tú el
+  archivo o la imagen. Una segunda descarga, una copia de seguridad o una copia en una nube se queda.
 
 ## Desinstalar antes de una revisión
 
@@ -151,11 +188,15 @@ mismo antes que tú, como hace una VPN siempre activada después de reiniciar el
 que ninguna salga directamente, hasta que vuelvas a completar la configuración de Datapavan Advanced: su primera línea
 lo dice en cuanto escribes su código.
 
-Las dos ediciones también responden a una **app de pánico**, como [Ripple](https://guardianproject.info/code/panickit/),
-que puede enviar una señal desde un botón o un acceso directo. La conectas tú, desde la app de pánico, y lo confirmas en
-Datapavan; nada la conecta por ti. Solo la app que conectaste, comprobada por su nombre de paquete y su certificado de firma, puede hacer que Datapavan lo borre
-todo. Una señal de cualquier otra app solo bloquea Datapavan Advanced, y no hace nada en Basic. Conectar una app de
-pánico siempre pide antes el código de Datapavan Advanced, si hay uno configurado.
+Las dos ediciones también responden a una **app de pánico**, como
+[Ripple](https://guardianproject.info/code/panickit/), que puede enviar una señal desde un botón o un acceso directo.
+La conectas tú, desde la app de pánico, y lo confirmas en Datapavan; nada la conecta por ti. Solo la app que
+conectaste, comprobada por su nombre de paquete y su certificado de firma, puede hacer que Datapavan lo borre todo. Si
+«No guardar nada en este teléfono» está desactivado y elegiste que la señal lo borre todo, también borra las claves
+con las que otros teléfonos reconocen este y, en Datapavan Basic, los teléfonos que recuerda. Entonces, en su próxima
+comprobación, un teléfono que podía reconocer este dice que no lo reconoce. Datapavan Basic y Datapavan Advanced
+borran cada uno solo lo suyo. Una señal de cualquier otra app solo bloquea Datapavan Advanced, y no hace nada en
+Basic. Conectar una app de pánico siempre pide antes el código de Datapavan Advanced, si hay uno configurado.
 
 ## Borrar delante de alguien
 
