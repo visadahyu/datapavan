@@ -152,6 +152,8 @@ class KindsTest {
         val all = listOf(of("a", "b"), of("a", "c"), of("ab", ""), of("", "ab"), of("a", "b", ""))
         assertEquals(all.size, all.toSet().size)
         assertTrue(all.all { it.length == 64 } && of("a", "b") == all[0])
+        // By the rule too, whose number is the first byte: sums that the rule before 2027-01-02 made, the fourth, are made anew. By Python's hashlib, as the fifth gives it.
+        assertEquals("1c7a41879be23f5c901213cfa7c6be2e629cfc94ff84c41fb0a3479b9355ac00", of("a", "b"))
     }
 
     /**
