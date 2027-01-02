@@ -171,6 +171,32 @@ touch_text() {
     y=$((($2 + $4) / 2))
     adb emu event mouse "$x" "$y" 0 1 >/dev/null && adb emu event mouse "$x" "$y" 0 0 >/dev/null
 }
+# Taps the place $1 in the drawer of the documents screen's roots, and waits until the drawer is away. Where the screen stands at that place already, its
+# title beneath the drawer is the same text, and comes first in the dump: a tap there meets the drawer's head, the drawer stays, and the tap
+# for the file beneath it meets the drawer too (CI run 53216320618, Android 10).
+tap_in_drawer() {
+    local bounds previous="" x
+    for _ in 1 2 3 4 5; do
+        bounds=$(adb shell cat "$DUMP" </dev/null | grep -o "<node[^>]* text=\"$1\"[^>]*>" | tail -1 | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | paste -sd ' ')
+        [ -n "$bounds" ] && [ "$bounds" = "$previous" ] && break
+        previous=$bounds
+        sleep 1
+        dump_screen || true
+    done
+    [ -n "$bounds" ] && [ "$bounds" = "$previous" ] || return 1
+    set -- $bounds
+    x=$((($1 + $3) / 2))
+    adb shell input tap "$x" $((($2 + $4) / 2)) </dev/null
+    within 10 drawer_away || echo "  note: \"Open from\", the head of the roots' drawer, is still on the screen 10 s after the tap at $x, $((($2 + $4) / 2))"
+}
+opens_place() {
+    LAST_TAP="the documents screen's Show roots"
+    tap_desc "Show roots" || fail "the documents screen has no drawer of its roots"
+    within 10 screen_has "$1" || fail "the documents screen's roots have no $1"
+    LAST_TAP="the documents screen's $1"
+    tap_in_drawer "$1" || fail "the documents screen's $1 could not be opened"
+}
+drawer_away() { dump_screen && ! screen_text | grep_whole -q 'text="Open from"'; }
 # Picks the configuration's file on the documents screen: from where it opened, or from Downloads, as on Android 11 and where the screen opens
 # on the folder it was last left in (after a picture from Pictures). With a name $1 and a place $2, that file from that place of the
 # roots' drawer, wherever the screen opened.
@@ -179,11 +205,9 @@ pick_file() {
     if [ -n "$android_11" ] || [ -n "${2:-}" ] || ! within 20 screen_has "$name"; then
         within 20 has_id com.google.android.documentsui:id/dir_list || has_id com.android.documentsui:id/dir_list ||
             fail "the documents screen did not open"
-        LAST_TAP="the documents screen's Show roots"
-        tap_desc "Show roots" || fail "the documents screen has no drawer of its roots"
-        within 10 screen_has "$place" || fail "the documents screen's roots have no $place"
-        LAST_TAP="the documents screen's $place"
-        tap_text "$place" || fail "the documents screen's $place could not be opened"
+        opens_place "$place"
+        # Android may read its places anew while the drawer is open, and the rows move under the tap: then another place opens (Android 12, the same run).
+        within 10 screen_has "$name" || opens_place "$place"
     fi
     within 20 screen_has "$name" || fail "the documents screen does not show the configuration's file"
     if [ -n "$android_11" ]; then
