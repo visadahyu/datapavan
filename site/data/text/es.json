@@ -652,6 +652,7 @@
   "comma": ","
  },
  "number": {
+  "head": "SIM swap (intercambio de SIM) y códigos por SMS: tu número",
   "desc": "Qué demuestra un código por SMS y qué usar en su lugar, el segundo paso de cada app de mensajería, un PIN para tu SIM, y qué pueden y no pueden hacer un operador y una SIM.",
   "sources": "Fuentes:"
  },
