@@ -81,6 +81,8 @@ is as it was. Where a decision could not be built truly as it is written, this w
 - **"Datapavan has seen nothing of this app" would not be true** of one whose lookups it saw, or that opened a connection and sent nothing on it. The page says: "Since
   14:02, Datapavan has seen no data pass for this app. Open the app, try again, then look again."
 - **A connection that opened and carried nothing is not counted.** Its record cannot be told from the idle end of an older connection.
+- **An app's traffic to Datapavan itself,** to the address that answers its lookups, is no place: the engine neither records it as a connection nor counts it in "Now", so
+  that nothing of it comes this far.
 - **The number leaves out what Datapavan refused, and datagrams that got no answer,** and the page says so of each. A place that the app tried again after Datapavan's last
   refusal, and that failed, is counted: the user has let it through since.
 - **What Datapavan refused** is known by the records, and in two cases by what the engine counts. The limit of an app's internet refuses most at the lookup, which leaves no
