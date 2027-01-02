@@ -158,7 +158,7 @@ internal fun RecognisersPage(now: Checked, flow: CheckedFlow<ParcelFileDescripto
     val idle = now.work == null
     val pairs = now.pairs
     StepPage(R.string.second_list_title, "second-list", insets, onBack) {
-        words(SecondPhoneWords.recognisers())
+        words(SecondPhoneWords.recognisers(pairs))
         if (!idle) item { Busy(R.string.second_memory_busy) }
         item { Said(listOfNotNull(R.string.second_not_done.takeIf { now.notDone }, if (idle) SecondPhoneWords.noRecognisers(pairs) else null), "second-said") }
         if (idle && pairs == null) item { Buttons { Main(R.string.second_try_again, "second-try-again", onClick = flow::toList) } }

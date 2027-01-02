@@ -351,7 +351,7 @@ class SecondPhoneWordsTest {
             (states + notMade).map { result(it) } + later.map { result(it) } +
             later.flatMap { told -> listOf(true, false).map { SecondPhoneWords.offer(told, it) } } + listOf(true, false).map(SecondPhoneWords::choice) +
             listOf(today, null).map { SecondPhoneWords.known(Recognisers.Known(it), today) } + listOf(SecondPhoneWords.phone(phone, listOf(phone), today), Checked.Kept.entries.map(SecondPhoneWords::after)) +
-            listOf(SecondPhoneWords.underTheDigits(), listOf(SecondPhoneWords.noChoice()), listOf(true, false).map(SecondPhoneWords::asNew), Checked.Kept.entries.mapNotNull(SecondPhoneWords::showing), SecondPhoneWords.recognisers())
+            listOf(SecondPhoneWords.underTheDigits(), listOf(SecondPhoneWords.noChoice()), listOf(true, false).map(SecondPhoneWords::asNew), Checked.Kept.entries.mapNotNull(SecondPhoneWords::showing), SecondPhoneWords.recognisers(listOf("12345")))
         for (item in pages.flatten().distinct()) {
             val (words, values) = when (item) {
                 is SecondItem.Heading -> item.words to 0
@@ -691,7 +691,8 @@ class SecondPhoneWordsTest {
     /** Somebody afraid may find a phone there that they do not know. */
     @Test
     fun `the list of who can recognise this phone says what can stand there`() {
-        assertEquals(listOf(R.string.second_list_intro, R.string.second_list_left), words(SecondPhoneWords.recognisers()))
+        assertEquals(listOf(R.string.second_list_intro, R.string.second_list_left), words(SecondPhoneWords.recognisers(listOf("12345"))))
+        for (none in listOf(null, emptyList<String>())) assertEquals("$none", emptyList<SecondItem>(), SecondPhoneWords.recognisers(none))
         assertTrue("never finished" in text(R.string.second_list_left))
         // A list that cannot be read is never one without an entry, on either phone; and where there are entries neither is said.
         assertEquals(listOf(R.string.second_list_unread, R.string.second_list_none, null), listOf(null, emptyList(), listOf("12345")).map(SecondPhoneWords::noRecognisers))
@@ -733,7 +734,7 @@ class SecondPhoneWordsTest {
         assertTrue("compare their ends" in text(R.string.second_phone_digits) && "the same ending" in text(R.string.second_list_intro))
         // Whoever can open the other phone too can compare.
         assertTrue("this list alone does not tell whose phones they are" in text(R.string.second_list_intro))
-        for (page in listOf(read(SecondPhoneWords.phone(phone, listOf(phone), today)), read(SecondPhoneWords.recognisers()))) assertTrue("$page", page.none { phone.pair in it })
+        for (page in listOf(read(SecondPhoneWords.phone(phone, listOf(phone), today)), read(SecondPhoneWords.recognisers(listOf("12345"))))) assertTrue("$page", page.none { phone.pair in it })
     }
 
     @Test

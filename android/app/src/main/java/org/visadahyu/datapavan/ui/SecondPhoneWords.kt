@@ -517,8 +517,9 @@ internal object SecondPhoneWords {
         Checked.Kept.AS_BEFORE -> SecondItem.Line(R.string.second_showing_known)
     }
 
-    /** Above the list of the phones that can recognise this one: what stands there, and what does not. */
-    fun recognisers(): List<SecondItem> = listOf(SecondItem.Line(R.string.second_list_intro), SecondItem.Line(R.string.second_list_left))
+    /** Above the list of the phones that can recognise this one: what stands there, and what does not. Nothing over a list without an entry, whose one sentence is the answer. */
+    fun recognisers(pairs: List<String>?): List<SecondItem> =
+        if (pairs.isNullOrEmpty()) emptyList() else listOf(SecondItem.Line(R.string.second_list_intro), SecondItem.Line(R.string.second_list_left))
 
     /** In the place of its entries, where it has none: that there is no such phone, or that the keystore does not say ([pairs] null), which is never told as none. */
     @StringRes
