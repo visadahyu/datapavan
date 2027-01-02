@@ -55,8 +55,8 @@ All notable changes to this project are documented here. The format follows
 - Advanced: on Android 12 to 14, a phone without a screen lock cannot keep a WireGuard configuration with "Keep nothing on this phone" on. Datapavan now says so, where
   it only asked you to try again.
 
-- Advanced, seen on Android 16: **Private DNS set to a provider whose name gets no answer is recognised.** If it got none as the VPN came up, no app got a site's address, and Datapavan said that names
-  went by its own encrypted way. Now it reads Android's own setting, names the provider and says what you can do, also where Android names the provider for none of its networks.
+- Advanced, seen on Android 16: **Private DNS set to a provider whose name gets no answer is recognised also where Android names the provider for none of its networks,** as on a phone that joined its network
+  after the provider was set. 0.3.0 recognises it only where Android names it for one. Now Datapavan reads Android's own setting too.
 - Advanced, on Android 10 and 11: **the page that asks for Datapavan's code ignores your touches while another app's window lies over it.** This was meant to be so before,
   and was so only with "Keep nothing on this phone" on. On later versions Datapavan hides such windows.
 - Both editions: a screen reader says the title of a question that stands in a window of its own as a heading, and can jump to it.
@@ -157,6 +157,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Advanced, seen on Android 16: **Private DNS set to a provider whose name gets no answer is recognised in more cases.** If it got none as the VPN came up, no app got a site's address, and Datapavan said
+  that names went by its own encrypted way. Now it names the provider and says what you can do, where Android names the provider for the network beneath the VPN. Where Android does not, the older
+  sentence still stands.
 - Where the text is large or the words are long, buttons that stand beside each other go one below the other. At a text size of 200 per cent
   the second could break inside a word.
 - Advanced: when the resolver you had chosen did not answer and you chose another, the network screen said at once "Your resolver does not answer on this network" of the
