@@ -8,7 +8,9 @@ import org.visadahyu.datapavan.network.PrivateDns
 import org.visadahyu.datapavan.network.chain.ChainSettings
 import org.visadahyu.datapavan.network.dns.DnsSettings
 import org.visadahyu.datapavan.network.dns.DnsStatus
+import org.visadahyu.datapavan.network.internet.InternetChoice
 import org.visadahyu.datapavan.network.owner.Owners
+import org.visadahyu.datapavan.network.proxy.ProxyContext
 import org.visadahyu.datapavan.network.tunnel.TunnelStates
 import org.visadahyu.datapavan.network.tunnel.TunnelStore
 import org.visadahyu.datapavan.network.ui.Account
@@ -19,6 +21,7 @@ import org.visadahyu.datapavan.network.ui.Cause
 import org.visadahyu.datapavan.network.ui.HelpFacts
 import org.visadahyu.datapavan.network.ui.PhoneNow
 import org.visadahyu.datapavan.network.ui.causes
+import org.visadahyu.datapavan.network.ui.namesRefused
 import org.visadahyu.datapavan.network.ui.offUncovers
 import org.visadahyu.datapavan.network.ui.refusesNow
 
@@ -37,12 +40,16 @@ internal class AccountReader(private val context: Context) {
         val names = DnsStatus.parse(Engine.nativeDnsStatus())
         val network = NetworkVpnService.beneath.value
         val says = NetworkVpnService.androidSays()
+        val around = ProxyContext.state.value
         val asked = AppAccount.Asked(
             uid, way, snapshot, held, asks = Owners.asks, together = app.packages.size > 1,
-            // Counted for it since the live view was cleared last: what was refused is sure to be so still, and a lookup that is refused leaves no record.
-            limits = limited && (internet.tries ?: 0) > 0, blocks = refusesNow(blocking, uid, app.packages),
+            // A lookup that is refused leaves no record, only a count since the live view was cleared last. What was refused by "No internet" is refused still; of a limit that
+            // holds only at times the count tells nothing of now, and the records of these minutes do.
+            limits = limited && internet.choice.plain().use == InternetChoice.Use.NEVER && (internet.tries ?: 0) > 0,
+            blocks = refusesNow(blocking, uid, app.packages), namesRefused = namesRefused(blocking, uid, app.packages),
+            carriers = around.carriers.keys + listOfNotNull(around.pacHandler),
             phone = PhoneNow(
-                network, portal = says?.first, validated = says?.second, namesOut = names.failingSeconds,
+                network, signIn = says?.signIn == true, unconfirmed = says?.unconfirmed, namesOut = names.failingSeconds,
                 provider = NetworkVpnService.privateDns.value is PrivateDns.Strict, ownHeld = NetworkVpnService.ownHeld, tunnel = tunnel(way),
             ),
         )
@@ -66,7 +73,7 @@ internal class AccountReader(private val context: Context) {
             null
         }
         return HelpFacts(
-            network, tool = chain.on && chosen != null, isTool = tool || chosen in app.packages, lockdown = NetworkVpnService.vpnSettings()?.second,
+            network, tool = chain.on && chosen != null, isTool = tool || chosen in app.packages, lockdown = NetworkVpnService.vpnSettings()?.second, ownHeld = NetworkVpnService.ownHeld,
             // After a wipe the running tunnel goes on by what the stores no longer say ([Frozen]).
             uncovers = Frozen.on || offUncovers(
                 chained = chain.on && (chain.allApps || chain.apps.isNotEmpty()), tunnelled = tunnelled,

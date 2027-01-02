@@ -2402,7 +2402,6 @@
     <!-- An app's page: a button, and then the heading over what the user set that may be the cause, the likeliest first. -->
     <string name="not_working">This app does not work</string>
     <string name="not_working_try">These settings of yours can keep an app from working. The likeliest comes first. Change one, then try the app again.</string>
-    <string name="not_working_nothing">As far as Datapavan can tell, nothing that you set in it stops this app. To be sure, turn Datapavan\'s VPN off for a moment and try the app. While it is off, none of your choices holds. If the app still does not work, the cause is probably somewhere else.</string>
     <string name="not_working_trackers">Datapavan blocks trackers in this app. Some apps stop when a tracker does not answer.</string>
     <string name="not_working_tool">This app goes through your circumvention tool. If the tool does not answer, the app has no internet. You can send the app another way.</string>
     <!-- %1$s: the name of a WireGuard configuration. -->

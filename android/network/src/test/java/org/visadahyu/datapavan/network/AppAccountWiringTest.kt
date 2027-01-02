@@ -85,14 +85,16 @@ class AppAccountWiringTest {
         assertEquals("only that it is open is kept", listOf("var open by rememberSaveable(view.app.uid) { mutableStateOf(false) }"), page.map(String::trim).filter { "remember" in it && "import" !in it })
     }
 
-    /** ADR 0073's order, so that the first lines say the most important thing. */
+    /** ADR 0073's order, so that the first lines say the most important thing; and the settings with their undo whether what was seen is there or not. */
     @Test
     fun thePageHasItsPartsInTheirOrder() {
-        for (part in listOf("account.phone", "account.refused)", "account.said")) assertEquals("$part, in one place", 1, source("ui/NotWorking.kt").count { part in it })
         source("ui/NotWorking.kt").body("internal fun NotWorking(").has(
-            "R.string.not_working)", "account.phone.flatMap(::phoneWords)", "for (cause in account.refused)", "refusedWords(cause)", "InternetRow(", "AppBlockingLines(", "account.said", "saidWords(said)",
-            "R.string.saw_again", "Settings(", "found - account.refused.toSet()", "R.string.not_working_nothing else R.string.not_working_no_setting", "helpWords", "R.string.not_working_network",
+            "val account = view.account val left = found - account?.refused.orEmpty().mapNotNull { it.undo }.toSet()", "R.string.not_working)", "if (account != null) {", "accountLines(account, below = left.isNotEmpty())",
+            "if (line.spoken) Modifier.semantics { liveRegion = LiveRegionMode.Polite }", "Cause.INTERNET -> InternetRow(", "Cause.TRACKERS -> if (app != null) AppBlockingLines(", 
+            "R.string.saw_again)) } } Settings(context, packages, blocking, app, view, left, actions)", "helps(found, view.way, internet.choice, it.facts)", "R.string.not_working_vpn_off else R.string.not_working_no_setting", "helpWords",
+            "R.string.not_working_network",
         )
+        source("ui/AccountWords.kt").joinToString(" ") { it.trim() }.has("fun accountLines(", "account.phone", "account.refused", "account.said", "account.cannotTell(below)")
     }
 
     /** What decides on turning the VPN off is read from what the running tunnel goes by, and what cannot be read counts as in use. */
@@ -103,6 +105,24 @@ class AppAccountWiringTest {
             "uncovers = Frozen.on || offUncovers(", "chained = chain.on && (chain.allApps || chain.apps.isNotEmpty())", "tunnelled = tunnelled",
             "limited = blocking.internet.limits || blocking.internet.unread > 0", "onlyOdoh = names.onlyOdoh || DnsSettings.of(context).onlyOdoh",
         )
-        source("activity/AccountReader.kt").body("fun read(").has("asks = Owners.asks", "together = app.packages.size > 1", "limits = limited && (internet.tries ?: 0) > 0", "blocks = refusesNow(blocking, uid, app.packages)")
+    }
+
+    /** What the rule is asked with, each from where the running network part has it. */
+    @Test
+    fun whatTheRuleIsAskedWithIsReadWhereItStands() {
+        val reader = source("activity/AccountReader.kt")
+        reader.body("fun read(").has(
+            "asks = Owners.asks", "together = app.packages.size > 1", "limits = limited && internet.choice.plain().use == InternetChoice.Use.NEVER && (internet.tries ?: 0) > 0",
+            "blocks = refusesNow(blocking, uid, app.packages)", "namesRefused = namesRefused(blocking, uid, app.packages)", "carriers = around.carriers.keys + listOfNotNull(around.pacHandler)",
+            "signIn = says?.signIn == true, unconfirmed = says?.unconfirmed, namesOut = names.failingSeconds", "provider = NetworkVpnService.privateDns.value is PrivateDns.Strict",
+            "ownHeld = NetworkVpnService.ownHeld", "tunnel = tunnel(way)",
+        )
+        reader.body("private fun tunnel(").has("TunnelStore.of(context).name(slot)", "TunnelStates.read(Engine.nativeTunnelStates())[slot]")
+        reader.body("private fun helps(").has("lockdown = NetworkVpnService.vpnSettings()?.second, ownHeld = NetworkVpnService.ownHeld")
+        // Android's word has the time since it was first this one, on this network: set before the word itself.
+        val service = source("NetworkVpnService.kt")
+        service.body("override fun onAvailable(network: Network)").has("toldValidatedSince = SystemClock.elapsedRealtime()", "tellDnsNetwork(null, null, \"\")")
+        service.body("private fun tellDnsNetwork(").has("if (now.validated != before.validated) toldValidatedSince = SystemClock.elapsedRealtime()", "toldDnsNetwork = now")
+        service.joinToString(" ") { it.trim() }.has("AndroidSays(told.portal, if (told.validated) null else (SystemClock.elapsedRealtime() - service.toldValidatedSince) / 1_000)")
     }
 }

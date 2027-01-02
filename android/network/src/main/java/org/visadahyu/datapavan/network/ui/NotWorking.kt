@@ -69,28 +69,30 @@ internal fun NotWorking(
         return
     }
     LaunchedEffect(view.app.uid, view.looks) { if (!view.looks) onLook() }
+    val internet = blocking.internet.of(view.app.uid, packages)
+    val trackers = app != null && app.undo && app.allowedUntil == null
+    val found = causes(internet, blocking.internet, trackers, view.way, view.namesHeld)
+    val account = view.account
+    val left = found - account?.refused.orEmpty().mapNotNull { it.undo }.toSet()
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("not-working-causes")) {
         Text(stringResource(R.string.not_working), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        val account = view.account ?: return@Column
-        val internet = blocking.internet.of(view.app.uid, packages)
-        val trackers = app != null && app.undo && app.allowedUntil == null
-        val found = causes(internet, blocking.internet, trackers, view.way, view.namesHeld)
-        for (words in account.phone.flatMap(::phoneWords)) Text(words.text(context), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("saw-phone"))
-        for (cause in account.refused) {
-            Text(stringResource(refusedWords(cause)), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("saw-refused"))
-            // As it stands now: where the user let it through since, until when and the way back.
-            if (cause == Cause.INTERNET) InternetRow(context, internet, packages, actions.internet) else if (app != null) AppBlockingLines(context, app, packages, actions, counts = false)
+        if (account != null) {
+            for (line in accountLines(account, below = left.isNotEmpty())) {
+                val live = if (line.spoken) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
+                Text(line.words.joinToString(" ") { it.text(context) }, style = MaterialTheme.typography.bodyMedium, modifier = live.testTag(line.tag))
+                // As it stands now: where the user let it through since, until when and the way back.
+                when (line.undo) {
+                    Cause.INTERNET -> InternetRow(context, internet, packages, actions.internet)
+                    Cause.TRACKERS -> if (app != null) AppBlockingLines(context, app, packages, actions, counts = false)
+                    else -> Unit
+                }
+            }
+            OutlinedButton(onClick = onLook, modifier = Modifier.testTag("saw-again")) { Text(stringResource(R.string.saw_again)) }
         }
-        for ((at, said) in account.said.withIndex()) {
-            val words = saidWords(said).joinToString(" ") { it.text(context) }
-            // What "Look again" found, and of when it is, are said by themselves where they are new. Nothing else changes them.
-            val live = if (at == 0 || said is Said.TenMinutes || said is Said.Between) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier
-            Text(words, style = MaterialTheme.typography.bodyMedium, modifier = live.testTag("saw-app"))
-        }
-        OutlinedButton(onClick = onLook, modifier = Modifier.testTag("saw-again")) { Text(stringResource(R.string.saw_again)) }
-        Settings(context, packages, blocking, app, view, found - account.refused.toSet(), actions)
-        val helps = helps(found, view.way, internet.choice.cuts, account.facts)
-        if (found.isEmpty()) Text(stringResource(if (Help.VPN_OFF in helps) R.string.not_working_nothing else R.string.not_working_no_setting), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("not-working-says"))
+        // Whether the account is there or not: the undo of a setting waits for nothing.
+        Settings(context, packages, blocking, app, view, left, actions)
+        val helps = account?.let { helps(found, view.way, internet.choice, it.facts) }.orEmpty()
+        if (found.isEmpty()) Text(stringResource(if (Help.VPN_OFF in helps) R.string.not_working_vpn_off else R.string.not_working_no_setting), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("not-working-says"))
         for (words in helps.mapNotNull(::helpWords)) Text(stringResource(words), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("not-working-help"))
         // One button for all: the ways, the names and the apps left out are set there.
         if (Cause.WAY in found || Cause.NAMES in found || Help.TOOL in helps || Help.LEAVE_OUT in helps) {
@@ -122,56 +124,4 @@ private fun Settings(context: Context, packages: List<String>, blocking: Blockin
             Cause.NAMES -> Text(stringResource(R.string.not_working_names), style = MaterialTheme.typography.bodyMedium)
         }
     }
-}
-
-/** Words with what stands in them: a [count], of which they are the plural; the [times] of day; or the name of the configuration that the app goes through. */
-internal data class Words(val id: Int, val count: Int? = null, val times: List<Long> = emptyList(), val tunnel: AppWay.Tunnel? = null) {
-    fun text(context: Context): String = when {
-        count != null -> context.resources.getQuantityString(id, count, count)
-        tunnel != null -> context.getString(id, tunnel.name ?: context.getString(R.string.tunnel_closed_name))
-        else -> context.getString(id, *times.map { whenText(context, it) }.toTypedArray())
-    }
-}
-
-/** What is said of what holds for the whole phone, in lines. */
-internal fun phoneWords(fact: PhoneFact): List<Words> = when (fact) {
-    PhoneFact.NoNetwork -> listOf(Words(R.string.saw_no_network))
-    PhoneFact.OwnHeld -> listOf(Words(R.string.cut_off_title), Words(R.string.cut_off_text))
-    PhoneFact.SignIn -> listOf(Words(R.string.saw_sign_in))
-    PhoneFact.NoInternet -> listOf(Words(R.string.saw_no_internet))
-    is PhoneFact.Names -> listOf(Words(if (fact.all) R.string.saw_names_all else R.string.saw_names, times = listOf(fact.since)))
-    is PhoneFact.Tunnel -> listOf(Words(R.string.saw_tunnel, tunnel = fact.way), Words(kindWords(fact.kind)))
-}
-
-internal fun refusedWords(cause: Cause): Int = if (cause == Cause.INTERNET) R.string.saw_refused_internet else R.string.saw_refused_trackers
-
-/** One sentence of the account; two where the second is of the first's number. */
-internal fun saidWords(said: Said): List<Words> = when (said) {
-    Said.Unasked -> listOf(Words(R.string.saw_unasked))
-    is Said.From -> listOf(Words(R.plurals.saw_places, said.places), Words(R.plurals.saw_places_silent, said.from))
-    is Said.NoneOf -> listOf(Words(R.plurals.saw_places_none, said.places))
-    is Said.EachOf -> listOf(Words(R.plurals.saw_places_each, said.places))
-    Said.Back -> listOf(Words(R.string.saw_back))
-    Said.NoneBack -> listOf(Words(R.string.saw_none_back))
-    Said.NotKept -> listOf(Words(R.string.saw_not_kept))
-    is Said.Nothing -> listOf(Words(if (said.beside) R.string.saw_nothing_beside else R.string.saw_nothing, times = listOf(said.since)))
-    is Said.Datagrams -> listOf(Words(if (said.alone) R.string.saw_udp_alone else R.string.saw_udp))
-    Said.RefusedApart -> listOf(Words(R.string.saw_refused_apart))
-    is Said.TenMinutes -> listOf(Words(R.string.saw_ten_minutes, times = listOf(said.at)))
-    is Said.Between -> listOf(Words(R.string.saw_between, times = listOf(said.since, said.at)))
-    Said.Short -> listOf(Words(R.string.saw_short))
-    Said.Late -> listOf(Words(R.string.saw_late))
-    Said.LateTunnel -> listOf(Words(R.string.saw_late_tunnel))
-    Said.Together -> listOf(Words(R.string.saw_together))
-    Said.OthersBack -> listOf(Words(R.string.saw_others_back))
-    Said.OthersNone -> listOf(Words(R.string.saw_others_none))
-    is Said.CannotTell -> listOf(Words(if (said.beside) R.string.saw_cannot_tell_beside else R.string.saw_cannot_tell))
-}
-
-/** The words of what helps; null for the VPN turned off, which the sentence on the settings says itself. */
-internal fun helpWords(help: Help): Int? = when (help) {
-    Help.NETWORK -> R.string.not_working_other_network
-    Help.TOOL -> R.string.not_working_through_tool
-    Help.LEAVE_OUT -> R.string.not_working_leave_out
-    Help.VPN_OFF -> null
 }

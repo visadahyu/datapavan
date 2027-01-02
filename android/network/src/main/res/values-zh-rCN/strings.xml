@@ -1746,7 +1746,6 @@
     <string name="internet_refused_unnamed">已拒绝：Android 未指明它所属的应用，而您当时限制了某个应用联网。</string>
     <string name="not_working">此应用无法正常使用</string>
     <string name="not_working_try">您的这些设置可能会使应用无法正常使用。可能性最大的排在最前面。请更改其中一项，然后再试一次该应用。</string>
-    <string name="not_working_nothing">就 Datapavan 所知，您在其中的任何设置都没有妨碍此应用。要确认这一点，请将 Datapavan 的 VPN 关闭片刻，然后试一试该应用。VPN 关闭期间，您的所有选择都不起作用。如果该应用仍然无法正常使用，原因很可能在别处。</string>
     <string name="not_working_trackers">Datapavan 在此应用中拦截跟踪器。有些应用会在跟踪器没有响应时停止工作。</string>
     <string name="not_working_tool">此应用通过您用来绕过网络限制的工具连接。如果该工具没有响应，此应用就无法联网。您可以让此应用改用其他方式连接。</string>
     <string name="not_working_tunnel">此应用通过 WireGuard 配置 %1$s 连接。如果该配置的服务器没有响应，此应用就无法联网。您可以让此应用改用其他方式连接。</string>

@@ -294,22 +294,6 @@ class BlockingLinesTest {
         assertTrue(blocking.getValue("blocking_lookups").contains("lookups"))
     }
 
-    /** What the page "This app does not work" takes for refused before the log's record comes (ADR 0073): the names of the rows that the engine refused the app a connection by. */
-    @Test
-    fun aNameIsRefusedByTheRowThatTheEngineCountedForTheApp() {
-        val (one, two) = table.rows.map { it.host }.let { hosts -> hosts.first() to hosts.last() }
-        val counted = listOf(Tally(game, one, 0, 2, 0), Tally(game, two, 5, 0, 0), Tally(10_200, two, 0, 1, 0))
-        fun refused(view: BlockingView) = refusesNow(view, game, packages).let { refuses -> listOf(one, "x.$one", two, "a.example").map(refuses) }
-        assertEquals("a lookup alone has no connection that could look silent", listOf(true, true, false, false), refused(view(tallies = counted)))
-        val none = listOf(false, false, false, false)
-        assertEquals(none, refused(view(tallies = counted, on = false)))
-        assertEquals("the app is allowed for now", none, refused(view(tallies = counted, apps = mapOf("com.example.game" to 1L))))
-        assertEquals("the row is", none, refused(view(tallies = counted, entries = setOf("com.example.game" to one))))
-        assertEquals("another app's allowance is its own", true, refused(view(tallies = counted, entries = setOf("com.example.other" to one))).first())
-        assertEquals("blocking is paused", none, refused(view(tallies = counted).copy(pausedUntil = 1L)))
-        assertEquals(none, refused(BlockingView(on = true, tallies = counted)))
-    }
-
     /** The network part's English strings and plurals (their "other" form), by name. */
     private fun strings(): Map<String, String> {
         val text = listOf("strings.xml", "strings_untranslated.xml").map { File("src/main/res/values/$it") }.filter { it.isFile }

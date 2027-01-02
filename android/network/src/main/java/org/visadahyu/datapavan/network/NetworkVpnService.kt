@@ -299,6 +299,10 @@ class NetworkVpnService : VpnService() {
     @Volatile
     private var toldDnsNetwork: DnsNetwork? = null
 
+    /** Since when Android says of this network what it says of its internet, by the time since the phone started. */
+    @Volatile
+    private var toldValidatedSince = 0L
+
     /**
      * Debug builds: validation as scripts/verify-dns.sh sets it, in place of Android's, since the DNS lab's network
      * resolver knows only the lab's names and Android's own check of the network can never pass there.
@@ -334,6 +338,7 @@ class NetworkVpnService : VpnService() {
                 exchanger.networkChanged()
                 exchanger.warm()
                 // The search domains of the network before go with it, before this one's arrive (review S-C1).
+                toldValidatedSince = SystemClock.elapsedRealtime()
                 tellDnsNetwork(null, null, "")
                 // A tool not found yet may answer on this network (review N4).
                 main.post { chainHeld() }
@@ -3466,6 +3471,8 @@ class NetworkVpnService : VpnService() {
             domains = domains ?: before.domains,
         )
         if (now == toldDnsNetwork) return
+        // First, so that no reader takes the new word with the time of the old.
+        if (now.validated != before.validated) toldValidatedSince = SystemClock.elapsedRealtime()
         toldDnsNetwork = now
         Engine.nativeDnsNetwork(now.portal, now.validated, now.domains)
         if (now.portal != before.portal) askRelay()
@@ -5136,10 +5143,15 @@ class NetworkVpnService : VpnService() {
         }
 
         /**
-         * What Android says of the network beneath the running tunnel, for the page of an app (ADR 0073): whether it wants a sign-in, and whether Android found internet on it;
-         * null while it said nothing. Android's word alone: what it asks can itself be what a network stops.
+         * What Android says of the network beneath the running tunnel, for the page of an app (ADR 0073): whether it wants a [signIn], and for how many seconds Android has not
+         * confirmed that it has internet, null where it has. Android's word alone: what it asks can itself be what a network stops.
          */
-        internal fun androidSays(): Pair<Boolean, Boolean>? = live?.toldDnsNetwork?.let { it.portal to it.validated }
+        internal data class AndroidSays(val signIn: Boolean, val unconfirmed: Long?)
+
+        /** Null while Android said nothing of it. */
+        internal fun androidSays(): AndroidSays? = live?.let { service ->
+            service.toldDnsNetwork?.let { told -> AndroidSays(told.portal, if (told.validated) null else (SystemClock.elapsedRealtime() - service.toldValidatedSince) / 1_000) }
+        }
 
         /** Whether Android holds the network part's own packets back, for the same page ([OwnFilter.stands]). */
         internal val ownHeld: Boolean get() = live?.ownFilterStands == true

@@ -82,6 +82,14 @@ class TriedPlacesTest {
         assertEquals(Tried(10_001, null, How.UNANSWERED, 1, 0, t / minute), held().tried.single())
     }
 
+    /** One in the user's own network is told from the others, by its address, named or not. */
+    @Test
+    fun aPlaceOfTheUsersOwnNetworkIsMarkedSo() {
+        places.begin()
+        take(record("printer.example", address = "192.168.1.9"), record("", namedBy = 4, address = "fe80::1"), record("a.example"))
+        assertEquals(listOf("printer.example" to true, "fe80:0:0:0:0:0:0:1" to true, "a.example" to false), held().tried.map { it.place to it.local })
+    }
+
     /** Ten minutes, as "Now" counts them: this minute and the nine before it. It goes by itself, though nobody looks and nothing comes. */
     @Test
     fun itGoesAfterTenMinutesWhetherAnybodyLooksOrNot() {
@@ -145,26 +153,40 @@ class TriedPlacesTest {
         assertEquals(TriedPlaces.Held(wall, emptyMap(), emptyList(), emptySet()), held())
     }
 
-    /** Set back or ahead: its minutes were the old clock's. Less than a second is no setting. */
+    /**
+     * Set back or ahead: its minutes were the old clock's, and so the tries go, and it is said for as long as they would have counted. It was watched all the while. Less than
+     * a second is no setting.
+     */
     @Test
-    fun aClockThatWasSetTakesItAway() {
+    fun aClockThatWasSetTakesTheTriesAndNotTheTime() {
         for (step in listOf(-3_600_000L, -1_000L, 1_000L, 3_600_000L)) {
             places.begin()
-            take(record())
+            take(record(), *Array(TriedPlaces.PER_APP) { record("p$it.example", uid = 10_002) }, record("one-more.example", uid = 10_002))
             pass(minute)
             wall += step
             val old = record("old.example", start = wall - step + 1)
             if (step < 0) take(old) else places.look()
-            assertEquals("$step", wall to emptyList<Tried>(), held().since to held().tried)
+            assertEquals("$step", TriedPlaces.Held(wall - minute, emptyMap(), emptyList(), emptySet(), lost = true), held())
+            take(record("before.example", start = wall - 1))
+            assertEquals("a record of before it has the old clock's time", emptyList<String>(), names())
             pass(1)
             take(record("new.example"))
             assertEquals(listOf("new.example"), names())
+            pass(10 * minute - 2)
+            assertTrue(held().lost)
+            pass(1)
+            assertEquals("no try of before it would count now", false, held().lost)
         }
         places.begin()
         take(record())
         pass(minute)
         wall += 900
-        assertEquals(listOf("a.example"), names())
+        assertEquals(listOf("a.example") to false, names() to held().lost)
+        pass(minute)
+        wall += 5_000
+        places.look()
+        places.forget()
+        assertEquals("a clear begins anew", false, held().lost)
     }
 
     /** At most so many of one app, and so many in all: the oldest gives way, and it is said of whose there were more, for as long as that is in the window. */

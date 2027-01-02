@@ -16,7 +16,7 @@ import org.visadahyu.datapavan.network.log.LogRecord
  *
  * **In memory alone,** ten minutes at most, no more than [PER_APP] for one app and [ALL] together. Past a bound the oldest gives way, and [Held.more] says of which app
  * that was, so that the page gives no number that would be too small. All of it goes as the tunnel stops ([end]), with the live view ([forget]), and as the phone's
- * clock is set, since the minutes are that clock's.
+ * clock is set, since the minutes are that clock's; [Held.lost] then says so for the ten minutes after, in which the live view beside it still has what was there before.
  *
  * One for the process ([current]), over an engine set up again.
  */
@@ -41,16 +41,16 @@ internal class TriedPlaces(
         BLOCKED,
     }
 
-    /** One place that [uid] tried, null where its destination is not kept, by its way as the log codes it, and when last. */
-    data class Tried(val uid: Int, val place: String?, val how: How, val via: Int, val tunnel: Long, val minute: Long)
+    /** One place that [uid] tried, null where its destination is not kept, by its way as the log codes it, and when last; [local], where it is on the user's own network. */
+    data class Tried(val uid: Int, val place: String?, val how: How, val via: Int, val tunnel: Long, val minute: Long, val local: Boolean = false)
 
     /**
      * What is held now: [since] when it is watched, by the phone's clock, and for an app that came back into the VPN since, [back], from when;
-     * the apps of which [more] was tried than is held.
+     * the apps of which [more] was tried than is held; and whether tries of the window are [lost] since the phone's clock was set.
      */
-    data class Held(val since: Long, val back: Map<Int, Long>, val tried: List<Tried>, val more: Set<Int>)
+    data class Held(val since: Long, val back: Map<Int, Long>, val tried: List<Tried>, val more: Set<Int>, val lost: Boolean = false)
 
-    private data class Key(val uid: Int, val place: String?, val how: How, val via: Int, val tunnel: Long)
+    private data class Key(val uid: Int, val place: String?, val how: How, val via: Int, val tunnel: Long, val local: Boolean)
 
     /** Each with the minute of its last try; in the order of their coming, so that the first is the one to give way. */
     private val tried = LinkedHashMap<Key, Long>()
@@ -61,9 +61,12 @@ internal class TriedPlaces(
     /** When an app came back into the VPN, by [elapsed]. */
     private val back = HashMap<Int, Long>()
 
-    /** From when on it is watched, by [elapsed] and by the phone's clock; null while no tunnel runs. */
+    /** From when on it is watched, by [elapsed]; null while no tunnel runs. And when the phone's clock was last set, by [elapsed]. */
     private var began: Long? = null
-    private var beganAt = 0L
+    private var setAt: Long? = null
+
+    /** By the phone's clock: what began before it is of before a clear, or of the clock that was set. */
+    private var from = 0L
 
     /** The two clocks as they were read last. */
     private var lastWall = 0L
@@ -89,10 +92,11 @@ internal class TriedPlaces(
         began = null
     }
 
+    /** All goes, and it is watched from now on. */
     private fun anew(now: Long, up: Long) {
         clear()
         began = up
-        beganAt = now
+        from = now
         lastWall = now
         lastElapsed = up
     }
@@ -101,6 +105,7 @@ internal class TriedPlaces(
         tried.clear()
         more.clear()
         back.clear()
+        setAt = null
     }
 
     /** The apps [uids], which the user had left out, came back into the VPN. */
@@ -118,9 +123,10 @@ internal class TriedPlaces(
         for (record in records) {
             val uid = record.uid ?: continue
             val how = (record as? LogRecord.Segment)?.let(::howOf) ?: continue
-            // Of before the last clear, or of a clock that was set back since.
-            if (record.start < beganAt || record.start >= now + ReadingRules.SET_BACK_MS) continue
-            hold(Key(uid, placeOf(record.name, record.namedBy, record.dnsName, record.address), how, record.via, record.tunnel), record.start / MINUTE_MS)
+            // Of before the last clear, or of a clock that was set since.
+            if (record.start < from || record.start >= now + ReadingRules.SET_BACK_MS) continue
+            val place = placeOf(record.name, record.namedBy, record.dnsName, record.address)
+            hold(Key(uid, place, how, record.via, record.tunnel, place != null && ProxyFacts.isLocal(record.address)), record.start / MINUTE_MS)
         }
         tidy(now)
     }
@@ -146,17 +152,23 @@ internal class TriedPlaces(
         val up = elapsed()
         return Held(
             since = now - (up - checkNotNull(began)), back = back.mapValues { (_, at) -> now - (up - at) },
-            tried = tried.map { (key, minute) -> Tried(key.uid, key.place, key.how, key.via, key.tunnel, minute) }, more = more.keys.toSet(),
+            tried = tried.map { (key, minute) -> Tried(key.uid, key.place, key.how, key.via, key.tunnel, minute, key.local) }, more = more.keys.toSet(),
+            lost = setAt?.let { up - it < MINUTES * MINUTE_MS } == true,
         )
     }
 
-    /** Looks at the clocks: where the phone's was set, all goes. The phone's time; null while no tunnel runs. */
+    /** Looks at the clocks: where the phone's was set, the tries go, and since when it is watched stays. The phone's time; null while no tunnel runs. */
     @Synchronized
     fun look(): Long? {
         if (began == null) return null
         val now = wall()
         val up = elapsed()
-        if (ReadingRules.step(lastWall, lastElapsed, now, up) != 0L) anew(now, up)
+        if (ReadingRules.step(lastWall, lastElapsed, now, up) != 0L) {
+            tried.clear()
+            more.clear()
+            setAt = up
+            from = now
+        }
         lastWall = now
         lastElapsed = up
         return now

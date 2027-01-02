@@ -174,17 +174,6 @@ internal fun appBlocking(
     )
 }
 
-/**
- * Whether blocking refuses the app [uid] of the [packages] a name now, as far as the engine counted connections that it refused: by the row that the name reaches, where neither
- * the app nor the row is allowed, nor blocking paused. The log's record of such a connection comes a minute later (ADR 0073).
- */
-internal fun refusesNow(view: BlockingView, uid: Int, packages: List<String>): (String) -> Boolean {
-    val table = view.facts?.table
-    if (table == null || !view.on || view.pausedUntil != null || packages.any { it in view.appsAllowed }) return { false }
-    val hosts = talliesOf(view, uid).filter { it.connections > 0 }.map { it.host }.toSet() - view.entriesAllowed.filter { it.first in packages }.map { it.second }.toSet()
-    return { name -> table.find(name)?.host in hosts }
-}
-
 /** What the engine counted for the app [uid], or for the flows Android named no app for. */
 private fun talliesOf(view: BlockingView, uid: Int?): List<Tallies.Tally> = view.tallies.filter { it.uid == (uid ?: Coverage.UNNAMED) }
 
